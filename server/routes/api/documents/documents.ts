@@ -1081,14 +1081,19 @@ router.post(
   validate(T.DocumentsRestoreSchema),
   transaction(),
   async (ctx: Context<T.DocumentsRestoreReq>) => {
-    const { id, collectionId, revisionId } = ctx.input.body;
+    const { id, collectionId, parentDocumentId, revisionId } = ctx.input.body;
     const { user } = ctx.auth;
     const document = await Document.findByPkWithCtx(ctx, id, {
       paranoid: false,
     });
     authorize(user, "read", document);
 
-    await documentRestorer(ctx, { document, collectionId, revisionId });
+    await documentRestorer(ctx, {
+      document,
+      collectionId,
+      parentDocumentId,
+      revisionId,
+    });
 
     ctx.body = {
       data: await presentDocument(ctx, document),

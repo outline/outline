@@ -1564,7 +1564,10 @@ class Document extends ArchivableModel<
   // Restore an archived document back to being visible to the team
   restoreTo = async (
     ctx: Context,
-    { collectionId }: { collectionId: string }
+    {
+      collectionId,
+      parentDocumentId,
+    }: { collectionId: string; parentDocumentId?: string | null }
   ) => {
     const { transaction } = ctx;
     const collection = collectionId
@@ -1574,6 +1577,10 @@ class Document extends ArchivableModel<
           lock: transaction?.LOCK.NO_KEY_UPDATE,
         })
       : undefined;
+
+    if (parentDocumentId !== undefined) {
+      this.parentDocumentId = parentDocumentId;
+    }
 
     // If the parent is not an active, published document in the destination
     // collection then restore the document to the collection root.
