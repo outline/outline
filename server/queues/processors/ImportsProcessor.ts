@@ -47,9 +47,9 @@ import type {
 import ImportTask from "@server/models/ImportTask";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
-import { sequelize } from "@server/storage/database";
+import { sequelize, runInTransaction } from "@server/storage/database";
 import { afterCommit } from "@server/storage/transaction";
-import type { Event, ImportEvent } from "@server/types";
+import type { Context, Event, ImportEvent } from "@server/types";
 import { generateUrlId } from "@server/utils/url";
 import BaseProcessor from "./BaseProcessor";
 
@@ -77,43 +77,47 @@ export default abstract class ImportsProcessor<
   /**
    * Run the import processor.
    *
-   * @param event The import event
+   * @param ctx The API context rebuilt from the event.
+   * @param event The import event.
    */
-  public async perform(event: ImportEvent) {
+  public async perform(ctx: Context, event: ImportEvent) {
     let sourceAttachment: Attachment | null = null;
 
     try {
-      sourceAttachment = await sequelize.transaction(async (transaction) => {
-        const importModel = await Import.findByPk<Import<T>>(event.modelId, {
-          rejectOnEmpty: true,
-          paranoid: false,
-          transaction,
-          lock: { level: transaction.LOCK.NO_KEY_UPDATE, of: Import },
-        });
+      sourceAttachment = await runInTransaction(
+        ctx,
+        async (ctx, transaction) => {
+          const importModel = await Import.findByPk<Import<T>>(event.modelId, {
+            rejectOnEmpty: true,
+            paranoid: false,
+            transaction,
+            lock: { level: transaction.LOCK.NO_KEY_UPDATE, of: Import },
+          });
 
-        if (
-          !this.canProcess(importModel) ||
-          importModel.state === ImportState.Errored ||
-          importModel.state === ImportState.Canceled
-        ) {
+          if (
+            !this.canProcess(importModel) ||
+            importModel.state === ImportState.Errored ||
+            importModel.state === ImportState.Canceled
+          ) {
+            return null;
+          }
+
+          switch (event.name) {
+            case "imports.create":
+              await this.onCreation(ctx, importModel, transaction);
+              return null;
+
+            case "imports.processed":
+              return this.onProcessed(ctx, importModel, transaction);
+
+            case "imports.delete":
+              await this.onDeletion(ctx, importModel, transaction);
+              return null;
+          }
+
           return null;
         }
-
-        switch (event.name) {
-          case "imports.create":
-            await this.onCreation(importModel, transaction);
-            return null;
-
-          case "imports.processed":
-            return this.onProcessed(importModel, transaction);
-
-          case "imports.delete":
-            await this.onDeletion(importModel, event, transaction);
-            return null;
-        }
-
-        return null;
-      });
+      );
     } catch (err) {
       if (event.name !== "imports.delete" && err instanceof Error) {
         const importModel = await Import.findByPk<Import<T>>(event.modelId, {
@@ -162,11 +166,16 @@ export default abstract class ImportsProcessor<
   /**
    * Handle "imports.create" event.
    *
+   * @param ctx The transaction-bound API context.
    * @param importModel Import model associated with the event.
    * @param transaction Sequelize transaction.
    * @returns Promise that resolves when the creation flow setup is done.
    */
-  private async onCreation(importModel: Import<T>, transaction: Transaction) {
+  private async onCreation(
+    ctx: Context,
+    importModel: Import<T>,
+    transaction: Transaction
+  ) {
     const tasksInput = importModel.input.length
       ? await this.buildTasksInput(importModel, transaction)
       : [];
@@ -175,9 +184,7 @@ export default abstract class ImportsProcessor<
     if (!tasksInput.length) {
       importModel.state = ImportState.Errored;
       importModel.error = "Nothing to import";
-      await importModel.saveWithCtx(
-        createContext({ user: importModel.createdBy, transaction })
-      );
+      await importModel.saveWithCtx(ctx);
       return;
     }
 
@@ -206,7 +213,9 @@ export default abstract class ImportsProcessor<
     importModel.state = ImportState.InProgress;
     await importModel.save({ transaction });
 
-    await afterCommit(transaction, () => this.scheduleTask(importTasks[0]));
+    await afterCommit(transaction, () =>
+      this.scheduleTask(ctx, importTasks[0])
+    );
   }
 
   /**
@@ -214,17 +223,20 @@ export default abstract class ImportsProcessor<
    * This event is received when all the tasks for the import has been completed.
    * This method is responsible for persisting the collections and documents associated with the import.
    *
+   * @param ctx The transaction-bound API context.
    * @param importModel Import model associated with the event.
    * @param transaction Sequelize transaction.
    * @returns Source attachment to delete after the transaction commits.
    */
   private async onProcessed(
+    ctx: Context,
     importModel: Import<T>,
     transaction: Transaction
   ): Promise<Attachment | null> {
     try {
       const { collections, destination } =
         await this.createCollectionsAndDocuments({
+          ctx,
           importModel,
           transaction,
         });
@@ -266,11 +278,9 @@ export default abstract class ImportsProcessor<
         // Save with a ctx event (not silent) so WebsocketsProcessor pushes the
         // refreshed structure to clients — a pre-existing collection receives
         // no `collections.create` event.
-        await destination.collection.saveWithCtx(
-          createContext({ user: importModel.createdBy, transaction }),
-          undefined,
-          { name: "update" }
-        );
+        await destination.collection.saveWithCtx(ctx, undefined, {
+          name: "update",
+        });
       } else {
         // Once all collections and documents are created, update collection's document structure.
         // This ensures the root documents have the whole subtree available in the structure.
@@ -304,12 +314,7 @@ export default abstract class ImportsProcessor<
       importModel.state = ImportState.Completed;
       importModel.scratch = null;
       importModel.error = null; // unset any error from previous attempts.
-      await importModel.saveWithCtx(
-        createContext({
-          user: importModel.createdBy,
-          transaction,
-        })
-      );
+      await importModel.saveWithCtx(ctx);
 
       if (storageKey) {
         return Attachment.findOne({
@@ -341,27 +346,21 @@ export default abstract class ImportsProcessor<
    * Handle "imports.delete" event.
    * This method is responsible for deleting the collections and documents associated with the import.
    *
+   * @param ctx The transaction-bound API context.
    * @param importModel Import model associated with the event.
-   * @param event Received event.
    * @param transaction Sequelize transaction.
    * @returns Promise that resolves when the collections and documents are deleted.
    */
   private async onDeletion(
+    ctx: Context,
     importModel: Import<T>,
-    event: ImportEvent,
     transaction: Transaction
   ) {
     if (importModel.state !== ImportState.Completed) {
       return;
     }
 
-    const user = await User.findByPk(event.actorId, {
-      rejectOnEmpty: true,
-      paranoid: false,
-      transaction,
-    });
-
-    const ctx = createContext({ user, ip: event.ip, transaction });
+    const { user } = ctx.auth;
 
     // Collections created by this import (destination mode creates none — a
     // pre-existing destination collection has no apiImportId, so it's skipped).
@@ -481,14 +480,17 @@ export default abstract class ImportsProcessor<
    * nodes materialize as new collections by default, or as documents under an
    * existing destination when the import specifies one.
    *
+   * @param ctx The transaction-bound API context.
    * @param importModel Import model associated with the event.
    * @param transaction Sequelize transaction.
    * @returns Promise of the created collections and the resolved destination.
    */
   private async createCollectionsAndDocuments({
+    ctx,
     importModel,
     transaction,
   }: {
+    ctx: Context;
     importModel: Import<T>;
     transaction: Transaction;
   }): Promise<{
@@ -508,8 +510,6 @@ export default abstract class ImportsProcessor<
       importModel.input as BaseImportInput,
       "externalId"
     );
-    const ctx = createContext({ user: importModel.createdBy, transaction });
-
     const destination = await this.resolveDestination(importModel, transaction);
 
     // When a synthetic root node collapses in destination mode, its loose
@@ -1259,8 +1259,12 @@ export default abstract class ImportsProcessor<
   /**
    * Schedule the first `APIImportTask` for the import.
    *
+   * @param ctx The API context the import event was processed with.
    * @param importTask ImportTask model associated with the `APIImportTask`.
    * @returns Promise that resolves when the task is scheduled.
    */
-  protected abstract scheduleTask(importTask: ImportTask<T>): Promise<void>;
+  protected abstract scheduleTask(
+    ctx: Context,
+    importTask: ImportTask<T>
+  ): Promise<void>;
 }

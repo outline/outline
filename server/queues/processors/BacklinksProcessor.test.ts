@@ -33,7 +33,7 @@ const paragraphs = (nodes: ProsemirrorData[]): ProsemirrorData => ({
 });
 
 const publish = (document: Document) =>
-  new BacklinksProcessor().perform({
+  new BacklinksProcessor().run({
     name: "documents.publish",
     documentId: document.id,
     collectionId: document.collectionId!,
@@ -52,7 +52,7 @@ describe("documents.publish", () => {
     });
 
     const processor = new BacklinksProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.publish",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -84,7 +84,7 @@ describe("documents.publish", () => {
     await document.save();
 
     const processor = new BacklinksProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.publish",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -111,7 +111,7 @@ describe("documents.publish", () => {
     });
 
     const processor = new BacklinksProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.publish",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -160,7 +160,7 @@ describe("documents.update", () => {
     });
 
     const processor = new BacklinksProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.update",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -193,7 +193,7 @@ describe("documents.update", () => {
     await document.save();
 
     const processor = new BacklinksProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.update",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -222,7 +222,7 @@ describe("documents.update", () => {
     await document.save();
 
     const processor = new BacklinksProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.update",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -253,7 +253,7 @@ describe("documents.update", () => {
     });
 
     const processor = new BacklinksProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.publish",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -270,7 +270,7 @@ describe("documents.update", () => {
       ?.toJSON();
     await document.save();
 
-    await processor.perform({
+    await processor.run({
       name: "documents.update",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -302,7 +302,7 @@ describe("documents.delete", () => {
     await document.save();
 
     const processor = new BacklinksProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.update",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -313,7 +313,7 @@ describe("documents.delete", () => {
       ip,
     });
 
-    await processor.perform({
+    await processor.run({
       name: "documents.delete",
       documentId: document.id,
       collectionId: document.collectionId!,

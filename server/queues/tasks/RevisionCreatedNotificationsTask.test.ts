@@ -98,14 +98,17 @@ describe("revisions.create", () => {
             document
           );
           const task = new RevisionCreatedNotificationsTask();
-          await task.perform({
-            name: "revisions.create",
-            documentId: document.id,
-            teamId: document.teamId,
-            actorId: actor.id,
-            modelId: revision.id,
-            ip,
-          });
+          await task.run(
+            {},
+            {
+              name: "revisions.create",
+              documentId: document.id,
+              teamId: document.teamId,
+              actorId: actor.id,
+              modelId: revision.id,
+              ip,
+            }
+          );
 
           const notifications = await Notification.findAll({
             where: { documentId: document.id, event: eventType },
@@ -143,14 +146,17 @@ describe("revisions.create", () => {
     await document.save();
 
     const task = new RevisionCreatedNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: collaborator.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: collaborator.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
     expect(spy).toHaveBeenCalled();
   });
 
@@ -184,14 +190,17 @@ describe("revisions.create", () => {
     });
 
     const task = new RevisionCreatedNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: collaborator.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: collaborator.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -210,14 +219,17 @@ describe("revisions.create", () => {
     );
 
     const task = new RevisionCreatedNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: user.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: user.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -249,14 +261,17 @@ describe("revisions.create", () => {
 
     const task = new RevisionCreatedNotificationsTask();
 
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: collaborator.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: collaborator.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
 
     expect(spy).toHaveBeenCalled();
   });
@@ -285,14 +300,17 @@ describe("revisions.create", () => {
 
     const task = new RevisionCreatedNotificationsTask();
 
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: collaborator0.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: collaborator0.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
 
     const events = await Event.findAll({
       where: {
@@ -347,14 +365,17 @@ describe("revisions.create", () => {
     const task = new RevisionCreatedNotificationsTask();
 
     // Those changes will also emit a `revisions.create` event.
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: collaborator0.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: collaborator0.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
 
     // This should send out 2 emails, one for each collaborator that did not
     // participate in the edit
@@ -396,14 +417,17 @@ describe("revisions.create", () => {
 
     const task = new RevisionCreatedNotificationsTask();
 
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: collaborator0.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: collaborator0.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
 
     const events = await Event.findAll({
       where: {
@@ -459,14 +483,17 @@ describe("revisions.create", () => {
 
     const task = new RevisionCreatedNotificationsTask();
 
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: collaborator.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: collaborator.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
 
     expect(spy).toHaveBeenCalled();
   });
@@ -504,14 +531,17 @@ describe("revisions.create", () => {
 
     const task = new RevisionCreatedNotificationsTask();
 
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: collaborator.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: collaborator.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
 
     // Should send notification to `collaborator` and not `subscriber`.
     expect(spy).toHaveBeenCalledTimes(1);
@@ -553,14 +583,17 @@ describe("revisions.create", () => {
 
     const task = new RevisionCreatedNotificationsTask();
 
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: collaborator.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: collaborator.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
 
     // Should send notification to `collaborator` and not `subscriber`.
     expect(spy).toHaveBeenCalledTimes(1);
@@ -591,14 +624,17 @@ describe("revisions.create", () => {
 
     const task = new RevisionCreatedNotificationsTask();
 
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: collaborator.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: collaborator.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -616,14 +652,17 @@ describe("revisions.create", () => {
     );
 
     const task = new RevisionCreatedNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: user.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: user.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -665,14 +704,17 @@ describe("revisions.create", () => {
     );
 
     const task = new RevisionCreatedNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: actor.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: actor.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
 
     expect(spy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -732,14 +774,17 @@ describe("revisions.create", () => {
     );
 
     const task = new RevisionCreatedNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: actor.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: actor.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -770,14 +815,17 @@ describe("revisions.create", () => {
     );
 
     const task = new RevisionCreatedNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: actor.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: actor.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
 
     const subscription = await Subscription.findOne({
       where: {
@@ -823,14 +871,17 @@ describe("revisions.create", () => {
     );
 
     const task = new RevisionCreatedNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: actor.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: actor.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
 
     // No active subscription should exist.
     const active = await Subscription.findOne({
@@ -889,14 +940,17 @@ describe("revisions.create", () => {
     );
 
     const task = new RevisionCreatedNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: actor.id,
-      modelId: revision.id,
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: actor.id,
+        modelId: revision.id,
+        ip,
+      }
+    );
 
     const subscription = await Subscription.findOne({
       where: {

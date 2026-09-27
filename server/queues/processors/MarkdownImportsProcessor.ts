@@ -4,6 +4,7 @@ import { ImportTaskPhase, IntegrationService } from "@shared/types";
 import type { Import, ImportTask } from "@server/models";
 import MarkdownAPIImportTask from "../tasks/MarkdownAPIImportTask";
 import ImportsProcessor from "./ImportsProcessor";
+import type { Context } from "@server/types";
 
 export default class MarkdownImportsProcessor extends ImportsProcessor<IntegrationService.Markdown> {
   protected canProcess(
@@ -30,8 +31,11 @@ export default class MarkdownImportsProcessor extends ImportsProcessor<Integrati
   }
 
   protected async scheduleTask(
+    ctx: Context,
     importTask: ImportTask<IntegrationService.Markdown>
   ): Promise<void> {
-    await new MarkdownAPIImportTask().schedule({ importTaskId: importTask.id });
+    await new MarkdownAPIImportTask().schedule(ctx, {
+      importTaskId: importTask.id,
+    });
   }
 }

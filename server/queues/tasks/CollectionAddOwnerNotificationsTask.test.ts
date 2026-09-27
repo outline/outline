@@ -7,15 +7,18 @@ const ip = "127.0.0.1";
 
 describe("CollectionAddOwnerNotificationsTask", () => {
   const perform = (userId: string, collectionId: string, teamId: string) =>
-    new CollectionAddOwnerNotificationsTask().perform({
-      name: "collections.add_owner",
-      userId,
-      modelId: collectionId,
-      collectionId,
-      teamId,
-      actorId: userId,
-      ip,
-    });
+    new CollectionAddOwnerNotificationsTask().run(
+      {},
+      {
+        name: "collections.add_owner",
+        userId,
+        modelId: collectionId,
+        collectionId,
+        teamId,
+        actorId: userId,
+        ip,
+      }
+    );
 
   it("should notify a user made an owner of a collection", async () => {
     const owner = await buildUser();

@@ -1,4 +1,5 @@
-import type { Event } from "@server/types";
+import { createContextFromJob } from "@server/queues/jobContext";
+import type { Context, Event } from "@server/types";
 
 export default abstract class BaseProcessor {
   /**
@@ -20,13 +21,26 @@ export default abstract class BaseProcessor {
   static shouldQueue?: (event: Event) => Promise<boolean>;
 
   /**
-   * Handle an applicable event. Called once per queued job, with retries on
-   * failure.
+   * Run the processor for an event. Rebuilds the API context from the event
+   * and then hands both to `perform`.
    *
    * @param event The event to process.
    * @returns A promise that resolves once the event has been processed.
    */
-  public abstract perform(event: Event): Promise<void>;
+  public async run(event: Event): Promise<void> {
+    const ctx = await this.createContext(event);
+    await this.perform(ctx, event);
+  }
+
+  /**
+   * Handle an applicable event. Called once per queued job, with retries on
+   * failure.
+   *
+   * @param ctx The API context rebuilt from the event, with the actor loaded.
+   * @param event The event to process.
+   * @returns A promise that resolves once the event has been processed.
+   */
+  public abstract perform(ctx: Context, event: Event): Promise<void>;
 
   /**
    * Handle failure when all attempts are exhausted for the processor.
@@ -37,5 +51,16 @@ export default abstract class BaseProcessor {
   // oxlint-disable-next-line @typescript-eslint/no-unused-vars
   public onFailed(event: Event): Promise<void> {
     return Promise.resolve();
+  }
+
+  /**
+   * Build the API context passed to `perform`. Override to change how the
+   * actor is resolved from the event.
+   *
+   * @param event The event to build the context from.
+   * @returns A promise that resolves to the API context.
+   */
+  protected createContext(event: Event): Promise<Context> {
+    return createContextFromJob(event);
   }
 }

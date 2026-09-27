@@ -27,7 +27,7 @@ describe("RevokeDynamicOAuthClientsTask", () => {
     });
 
     const task = new RevokeDynamicOAuthClientsTask();
-    await task.perform({ teamId: user.teamId });
+    await task.run({}, { teamId: user.teamId });
 
     expect(await OAuthAuthentication.findByPk(authentication.id)).toBeNull();
     expect(await OAuthAuthorizationCode.findByPk(code.id)).toBeNull();
@@ -43,7 +43,7 @@ describe("RevokeDynamicOAuthClientsTask", () => {
     });
 
     const task = new RevokeDynamicOAuthClientsTask();
-    await task.perform({ teamId: user.teamId });
+    await task.run({}, { teamId: user.teamId });
 
     expect(
       await OAuthAuthentication.findByPk(authentication.id)
@@ -64,7 +64,7 @@ describe("RevokeDynamicOAuthClientsTask", () => {
     });
 
     const task = new RevokeDynamicOAuthClientsTask();
-    await task.perform({ teamId: user.teamId });
+    await task.run({}, { teamId: user.teamId });
 
     expect(
       await OAuthAuthentication.findByPk(authentication.id)
@@ -91,7 +91,7 @@ describe("RevokeDynamicOAuthClientsTask", () => {
     });
 
     const task = new RevokeDynamicOAuthClientsTask();
-    await task.perform({ teamId: user.teamId });
+    await task.run({}, { teamId: user.teamId });
 
     expect(await OAuthAuthentication.findByPk(authentication.id)).toBeNull();
     expect(await OAuthAuthorizationCode.findByPk(code.id)).toBeNull();

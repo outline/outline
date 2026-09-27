@@ -28,14 +28,17 @@ describe("DocumentAccessRequestNotificationsTask", () => {
     it("should fail with the correct error if the document is not found", async () => {
       const loggerSpy = vi.spyOn(Logger, "debug");
 
-      await task.perform({
-        name: "access_requests.create",
-        modelId: "ar1",
-        documentId: "doc1",
-        teamId: "team1",
-        actorId: "actor1",
-        ip,
-      });
+      await task.run(
+        {},
+        {
+          name: "access_requests.create",
+          modelId: "ar1",
+          documentId: "doc1",
+          teamId: "team1",
+          actorId: "actor1",
+          ip,
+        }
+      );
 
       expect(loggerSpy).toHaveBeenCalledWith(
         "task",
@@ -73,14 +76,17 @@ describe("DocumentAccessRequestNotificationsTask", () => {
       });
 
       const task = new DocumentAccessRequestNotificationsTask();
-      await task.perform({
-        name: "access_requests.create",
-        modelId: accessRequest.id,
-        documentId: document.id,
-        teamId: team.id,
-        actorId: actor.id,
-        ip,
-      });
+      await task.run(
+        {},
+        {
+          name: "access_requests.create",
+          modelId: accessRequest.id,
+          documentId: document.id,
+          teamId: team.id,
+          actorId: actor.id,
+          ip,
+        }
+      );
 
       expect(spy).toHaveBeenCalledTimes(2);
       expect(spy).toHaveBeenCalledWith(
@@ -132,14 +138,17 @@ describe("DocumentAccessRequestNotificationsTask", () => {
       });
 
       const task = new DocumentAccessRequestNotificationsTask();
-      await task.perform({
-        name: "access_requests.create",
-        modelId: accessRequest.id,
-        documentId: document.id,
-        teamId: team.id,
-        actorId: actor.id,
-        ip,
-      });
+      await task.run(
+        {},
+        {
+          name: "access_requests.create",
+          modelId: accessRequest.id,
+          documentId: document.id,
+          teamId: team.id,
+          actorId: actor.id,
+          ip,
+        }
+      );
 
       expect(spy).toHaveBeenCalledTimes(2);
       expect(spy).toHaveBeenCalledWith(
@@ -188,14 +197,17 @@ describe("DocumentAccessRequestNotificationsTask", () => {
       });
 
       const task = new DocumentAccessRequestNotificationsTask();
-      await task.perform({
-        name: "access_requests.create",
-        modelId: accessRequest.id,
-        documentId: document.id,
-        teamId: team.id,
-        actorId: actor.id,
-        ip,
-      });
+      await task.run(
+        {},
+        {
+          name: "access_requests.create",
+          modelId: accessRequest.id,
+          documentId: document.id,
+          teamId: team.id,
+          actorId: actor.id,
+          ip,
+        }
+      );
 
       expect(spy).not.toHaveBeenCalled();
     });
@@ -231,14 +243,17 @@ describe("DocumentAccessRequestNotificationsTask", () => {
       await admin.save();
 
       const task = new DocumentAccessRequestNotificationsTask();
-      await task.perform({
-        name: "access_requests.create",
-        modelId: accessRequest.id,
-        documentId: document.id,
-        teamId: team.id,
-        actorId: actor.id,
-        ip,
-      });
+      await task.run(
+        {},
+        {
+          name: "access_requests.create",
+          modelId: accessRequest.id,
+          documentId: document.id,
+          teamId: team.id,
+          actorId: actor.id,
+          ip,
+        }
+      );
 
       expect(spy).not.toHaveBeenCalled();
     });
@@ -265,14 +280,17 @@ describe("DocumentAccessRequestNotificationsTask", () => {
       });
 
       const task = new DocumentAccessRequestNotificationsTask();
-      await task.perform({
-        name: "access_requests.create",
-        modelId: accessRequest.id,
-        documentId: document.id,
-        teamId: team.id,
-        actorId: actor.id,
-        ip,
-      });
+      await task.run(
+        {},
+        {
+          name: "access_requests.create",
+          modelId: accessRequest.id,
+          documentId: document.id,
+          teamId: team.id,
+          actorId: actor.id,
+          ip,
+        }
+      );
 
       expect(spy).toHaveBeenCalledTimes(1);
       expect(spy).toHaveBeenCalledWith(
@@ -311,14 +329,17 @@ describe("DocumentAccessRequestNotificationsTask", () => {
       });
 
       const task = new DocumentAccessRequestNotificationsTask();
-      await task.perform({
-        name: "access_requests.create",
-        modelId: accessRequest.id,
-        documentId: document.id,
-        teamId: team.id,
-        actorId: actor.id,
-        ip,
-      });
+      await task.run(
+        {},
+        {
+          name: "access_requests.create",
+          modelId: accessRequest.id,
+          documentId: document.id,
+          teamId: team.id,
+          actorId: actor.id,
+          ip,
+        }
+      );
 
       expect(spy).toHaveBeenCalledTimes(1);
       expect(spy).toHaveBeenCalledWith(
@@ -368,14 +389,17 @@ describe("DocumentAccessRequestNotificationsTask with owners", () => {
       teamId: team.id,
     });
 
-    await new DocumentAccessRequestNotificationsTask().perform({
-      name: "access_requests.create",
-      modelId: accessRequest.id,
-      documentId: document.id,
-      teamId: team.id,
-      actorId: actor.id,
-      ip,
-    });
+    await new DocumentAccessRequestNotificationsTask().run(
+      {},
+      {
+        name: "access_requests.create",
+        modelId: accessRequest.id,
+        documentId: document.id,
+        teamId: team.id,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     const notifications = await Notification.findAll({
       where: {
@@ -432,14 +456,17 @@ describe("DocumentAccessRequestNotificationsTask with owners", () => {
       teamId: team.id,
     });
 
-    await new DocumentAccessRequestNotificationsTask().perform({
-      name: "access_requests.create",
-      modelId: accessRequest.id,
-      documentId: document.id,
-      teamId: team.id,
-      actorId: actor.id,
-      ip,
-    });
+    await new DocumentAccessRequestNotificationsTask().run(
+      {},
+      {
+        name: "access_requests.create",
+        modelId: accessRequest.id,
+        documentId: document.id,
+        teamId: team.id,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     const notifications = await Notification.findAll({
       where: {

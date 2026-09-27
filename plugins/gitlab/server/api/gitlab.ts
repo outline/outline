@@ -362,7 +362,7 @@ router.post(
 
     await Promise.all(
       teamIds.map((teamId) =>
-        new GitLabWebhookTask().schedule({
+        new GitLabWebhookTask().schedule(ctx, {
           payload: body,
           headers,
           teamId,

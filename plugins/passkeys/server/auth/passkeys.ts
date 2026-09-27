@@ -13,6 +13,7 @@ import { User, UserPasskey, Team } from "@server/models";
 import auth from "@server/middlewares/authentication";
 import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
+import { withUser } from "@server/context";
 import env from "@server/env";
 import { AuthorizationError, ValidationError } from "@server/errors";
 import type { Context } from "@server/types";
@@ -377,7 +378,7 @@ router.post(
 
       // Revoke the session if the user also has SSO and lost access there.
       await new ValidateSSOAccessTask()
-        .schedule({ userId: user.id })
+        .schedule(withUser(ctx, user), { userId: user.id })
         .catch((err) => {
           Logger.warn("passkeys: Failed to schedule SSO validation", {
             error: toError(err).message,

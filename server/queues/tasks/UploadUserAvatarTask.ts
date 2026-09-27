@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { AttachmentPreset } from "@shared/types";
 import attachmentCreator from "@server/commands/attachmentCreator";
+import type { SerializedContext } from "@server/context";
 import { createContext } from "@server/context";
 import { Attachment, User, UserAuthentication } from "@server/models";
+import type { Context } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 type Props = {
@@ -23,11 +25,8 @@ type Props = {
  * access token is used to authorize the download.
  */
 export default class UploadUserAvatarTask extends BaseTask<Props> {
-  public async perform(props: Props) {
-    const user = await User.findByPk(props.userId, {
-      rejectOnEmpty: true,
-    });
-
+  public async perform(ctx: Context, props: Props) {
+    const { user } = ctx.auth;
     const hash = createHash("sha256").update(props.avatarUrl).digest("hex");
 
     // If the user's avatar URL already contains this hash, skip the upload.
@@ -66,7 +65,7 @@ export default class UploadUserAvatarTask extends BaseTask<Props> {
       url: props.avatarUrl,
       user,
       preset: AttachmentPreset.Avatar,
-      ctx: createContext({ user }),
+      ctx,
       fetchOptions,
     });
 
@@ -80,5 +79,10 @@ export default class UploadUserAvatarTask extends BaseTask<Props> {
       attempts: 3,
       priority: TaskPriority.Normal,
     };
+  }
+
+  protected async createContext(context: SerializedContext, props: Props) {
+    const user = await User.findByPk(props.userId, { rejectOnEmpty: true });
+    return createContext({ user });
   }
 }

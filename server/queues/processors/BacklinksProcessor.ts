@@ -4,7 +4,12 @@ import { UrlHelper } from "@shared/utils/UrlHelper";
 import { Document, Relationship } from "@server/models";
 import { RelationshipType } from "@server/models/Relationship";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
-import type { Event, DocumentEvent, RevisionEvent } from "@server/types";
+import type {
+  Context,
+  DocumentEvent,
+  Event,
+  RevisionEvent,
+} from "@server/types";
 import BaseProcessor from "./BaseProcessor";
 
 export default class BacklinksProcessor extends BaseProcessor {
@@ -14,7 +19,7 @@ export default class BacklinksProcessor extends BaseProcessor {
     "documents.delete",
   ];
 
-  async perform(event: DocumentEvent | RevisionEvent) {
+  async perform(ctx: Context, event: DocumentEvent | RevisionEvent) {
     switch (event.name) {
       case "documents.publish": {
         const document = await Document.findByPk(event.documentId);

@@ -1,15 +1,14 @@
 import { Transaction } from "sequelize";
 import { SubscriptionType } from "@shared/types";
-import { createContext } from "@server/context";
 import Logger from "@server/logging/Logger";
 import { Collection, Subscription, User } from "@server/models";
 import { can } from "@server/policies";
-import { sequelize } from "@server/storage/database";
-import type { CollectionUserEvent } from "@server/types";
+import type { Context, CollectionUserEvent } from "@server/types";
+import { runInTransaction } from "@server/storage/database";
 import { BaseTask } from "./base/BaseTask";
 
 export default class CollectionSubscriptionRemoveUserTask extends BaseTask<CollectionUserEvent> {
-  public async perform(event: CollectionUserEvent) {
+  public async perform(ctx: Context, event: CollectionUserEvent) {
     const user = await User.findByPk(event.userId);
 
     if (!user) {
@@ -28,7 +27,7 @@ export default class CollectionSubscriptionRemoveUserTask extends BaseTask<Colle
       return;
     }
 
-    await sequelize.transaction(async (transaction) => {
+    await runInTransaction(ctx, async (ctx, transaction) => {
       const subscription = await Subscription.findOne({
         where: {
           userId: user.id,
@@ -39,14 +38,7 @@ export default class CollectionSubscriptionRemoveUserTask extends BaseTask<Colle
         lock: Transaction.LOCK.UPDATE,
       });
 
-      await subscription?.destroyWithCtx(
-        createContext({
-          user,
-          authType: event.authType,
-          ip: event.ip,
-          transaction,
-        })
-      );
+      await subscription?.destroyWithCtx(ctx);
     });
   }
 }

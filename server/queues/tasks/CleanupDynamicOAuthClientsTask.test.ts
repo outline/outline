@@ -24,10 +24,13 @@ describe("CleanupDynamicOAuthClientsTask", () => {
     });
 
     const task = new CleanupDynamicOAuthClientsTask();
-    await task.perform({
-      limit: 100,
-      partition: { partitionIndex: 0, partitionCount: 1 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 100,
+        partition: { partitionIndex: 0, partitionCount: 1 },
+      }
+    );
 
     expect(await clientExists(client)).toBe(false);
   });
@@ -39,10 +42,13 @@ describe("CleanupDynamicOAuthClientsTask", () => {
     });
 
     const task = new CleanupDynamicOAuthClientsTask();
-    await task.perform({
-      limit: 100,
-      partition: { partitionIndex: 0, partitionCount: 1 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 100,
+        partition: { partitionIndex: 0, partitionCount: 1 },
+      }
+    );
 
     expect(await clientExists(client)).toBe(true);
   });
@@ -55,10 +61,13 @@ describe("CleanupDynamicOAuthClientsTask", () => {
     });
 
     const task = new CleanupDynamicOAuthClientsTask();
-    await task.perform({
-      limit: 100,
-      partition: { partitionIndex: 0, partitionCount: 1 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 100,
+        partition: { partitionIndex: 0, partitionCount: 1 },
+      }
+    );
 
     expect(await clientExists(client)).toBe(false);
   });
@@ -71,10 +80,13 @@ describe("CleanupDynamicOAuthClientsTask", () => {
     });
 
     const task = new CleanupDynamicOAuthClientsTask();
-    await task.perform({
-      limit: 100,
-      partition: { partitionIndex: 0, partitionCount: 1 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 100,
+        partition: { partitionIndex: 0, partitionCount: 1 },
+      }
+    );
 
     expect(await clientExists(client)).toBe(true);
   });
@@ -87,10 +99,13 @@ describe("CleanupDynamicOAuthClientsTask", () => {
     });
 
     const task = new CleanupDynamicOAuthClientsTask();
-    await task.perform({
-      limit: 100,
-      partition: { partitionIndex: 0, partitionCount: 1 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 100,
+        partition: { partitionIndex: 0, partitionCount: 1 },
+      }
+    );
 
     expect(await clientExists(client)).toBe(true);
   });
@@ -103,10 +118,13 @@ describe("CleanupDynamicOAuthClientsTask", () => {
     });
 
     const task = new CleanupDynamicOAuthClientsTask();
-    await task.perform({
-      limit: 100,
-      partition: { partitionIndex: 0, partitionCount: 1 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 100,
+        partition: { partitionIndex: 0, partitionCount: 1 },
+      }
+    );
 
     expect(await clientExists(client)).toBe(true);
   });
@@ -124,10 +142,13 @@ describe("CleanupDynamicOAuthClientsTask", () => {
     });
 
     const task = new CleanupDynamicOAuthClientsTask();
-    await task.perform({
-      limit: 100,
-      partition: { partitionIndex: 0, partitionCount: 1 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 100,
+        partition: { partitionIndex: 0, partitionCount: 1 },
+      }
+    );
 
     expect(await clientExists(client)).toBe(true);
   });
@@ -148,10 +169,13 @@ describe("CleanupDynamicOAuthClientsTask", () => {
     });
 
     const task = new CleanupDynamicOAuthClientsTask();
-    await task.perform({
-      limit: 100,
-      partition: { partitionIndex: 0, partitionCount: 1 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 100,
+        partition: { partitionIndex: 0, partitionCount: 1 },
+      }
+    );
 
     expect(await clientExists(client)).toBe(false);
   });
@@ -162,10 +186,13 @@ describe("CleanupDynamicOAuthClientsTask", () => {
     });
 
     const task = new CleanupDynamicOAuthClientsTask();
-    await task.perform({
-      limit: 100,
-      partition: { partitionIndex: 0, partitionCount: 1 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 100,
+        partition: { partitionIndex: 0, partitionCount: 1 },
+      }
+    );
 
     expect(await clientExists(client)).toBe(false);
   });
@@ -176,10 +203,13 @@ describe("CleanupDynamicOAuthClientsTask", () => {
     });
 
     const task = new CleanupDynamicOAuthClientsTask();
-    await task.perform({
-      limit: 100,
-      partition: { partitionIndex: 0, partitionCount: 1 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 100,
+        partition: { partitionIndex: 0, partitionCount: 1 },
+      }
+    );
 
     expect(await clientExists(client)).toBe(true);
   });
@@ -195,10 +225,13 @@ describe("CleanupDynamicOAuthClientsTask", () => {
     });
 
     const task = new CleanupDynamicOAuthClientsTask();
-    await task.perform({
-      limit: 100,
-      partition: { partitionIndex: 0, partitionCount: 1 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 100,
+        partition: { partitionIndex: 0, partitionCount: 1 },
+      }
+    );
 
     expect(deleteFile).toHaveBeenCalledWith(key);
     deleteFile.mockRestore();
@@ -220,10 +253,13 @@ describe("CleanupDynamicOAuthClientsTask", () => {
     );
 
     const task = new CleanupDynamicOAuthClientsTask();
-    await task.perform({
-      limit: 1,
-      partition: { partitionIndex: 0, partitionCount: 1 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 1,
+        partition: { partitionIndex: 0, partitionCount: 1 },
+      }
+    );
 
     // Other tests can leave clients that match, so count only these.
     const remaining = await Promise.all(clients.map(clientExists));

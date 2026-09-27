@@ -11,14 +11,17 @@ describe("GroupUserNotificationsTask", () => {
     const user = await buildUser({ teamId: actor.teamId });
     const group = await buildGroup({ teamId: actor.teamId });
 
-    await new GroupUserNotificationsTask().perform({
-      name: "groups.add_user",
-      userId: user.id,
-      modelId: group.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await new GroupUserNotificationsTask().run(
+      {},
+      {
+        name: "groups.add_user",
+        userId: user.id,
+        modelId: group.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     const notifications = await Notification.findAll({
       where: { userId: user.id },
@@ -36,14 +39,17 @@ describe("GroupUserNotificationsTask", () => {
     const user = await buildUser({ teamId: actor.teamId });
     const group = await buildGroup({ teamId: actor.teamId });
 
-    await new GroupUserNotificationsTask().perform({
-      name: "groups.remove_user",
-      userId: user.id,
-      modelId: group.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await new GroupUserNotificationsTask().run(
+      {},
+      {
+        name: "groups.remove_user",
+        userId: user.id,
+        modelId: group.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     const notifications = await Notification.findAll({
       where: { userId: user.id },
@@ -67,17 +73,23 @@ describe("GroupUserNotificationsTask", () => {
       ip,
     };
 
-    await new GroupUserNotificationsTask().perform({
-      ...props,
-      name: "groups.remove_user",
-    });
+    await new GroupUserNotificationsTask().run(
+      {},
+      {
+        ...props,
+        name: "groups.remove_user",
+      }
+    );
     const removal = await Notification.findOne({
       where: { userId: user.id },
     });
-    await new GroupUserNotificationsTask().perform({
-      ...props,
-      name: "groups.add_user",
-    });
+    await new GroupUserNotificationsTask().run(
+      {},
+      {
+        ...props,
+        name: "groups.add_user",
+      }
+    );
 
     const notifications = await Notification.findAll({
       where: { userId: user.id },
@@ -104,14 +116,20 @@ describe("GroupUserNotificationsTask", () => {
       ip,
     };
 
-    await new GroupUserNotificationsTask().perform({
-      ...props,
-      name: "groups.add_user",
-    });
-    await new GroupUserNotificationsTask().perform({
-      ...props,
-      name: "groups.remove_user",
-    });
+    await new GroupUserNotificationsTask().run(
+      {},
+      {
+        ...props,
+        name: "groups.add_user",
+      }
+    );
+    await new GroupUserNotificationsTask().run(
+      {},
+      {
+        ...props,
+        name: "groups.remove_user",
+      }
+    );
 
     const notifications = await Notification.findAll({
       where: { userId: user.id },
@@ -133,18 +151,24 @@ describe("GroupUserNotificationsTask", () => {
       ip,
     };
 
-    await new GroupUserNotificationsTask().perform({
-      ...props,
-      name: "groups.add_user",
-    });
+    await new GroupUserNotificationsTask().run(
+      {},
+      {
+        ...props,
+        name: "groups.add_user",
+      }
+    );
     await Notification.update(
       { viewedAt: new Date() },
       { where: { userId: user.id } }
     );
-    await new GroupUserNotificationsTask().perform({
-      ...props,
-      name: "groups.remove_user",
-    });
+    await new GroupUserNotificationsTask().run(
+      {},
+      {
+        ...props,
+        name: "groups.remove_user",
+      }
+    );
 
     const count = await Notification.count({ where: { userId: user.id } });
     expect(count).toEqual(2);
@@ -158,14 +182,17 @@ describe("GroupUserNotificationsTask", () => {
       externalId: "ext-1",
     });
 
-    await new GroupUserNotificationsTask().perform({
-      name: "groups.add_user",
-      userId: user.id,
-      modelId: group.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await new GroupUserNotificationsTask().run(
+      {},
+      {
+        name: "groups.add_user",
+        userId: user.id,
+        modelId: group.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     const count = await Notification.count({ where: { userId: user.id } });
     expect(count).toEqual(0);
@@ -178,14 +205,17 @@ describe("GroupUserNotificationsTask", () => {
     await user.save();
     const group = await buildGroup({ teamId: actor.teamId });
 
-    await new GroupUserNotificationsTask().perform({
-      name: "groups.remove_user",
-      userId: user.id,
-      modelId: group.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await new GroupUserNotificationsTask().run(
+      {},
+      {
+        name: "groups.remove_user",
+        userId: user.id,
+        modelId: group.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     const count = await Notification.count({ where: { userId: user.id } });
     expect(count).toEqual(0);
@@ -198,14 +228,17 @@ describe("GroupUserNotificationsTask", () => {
     await user.save();
     const group = await buildGroup({ teamId: actor.teamId });
 
-    await new GroupUserNotificationsTask().perform({
-      name: "groups.add_user",
-      userId: user.id,
-      modelId: group.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await new GroupUserNotificationsTask().run(
+      {},
+      {
+        name: "groups.add_user",
+        userId: user.id,
+        modelId: group.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     const count = await Notification.count({ where: { userId: user.id } });
     expect(count).toEqual(0);
@@ -219,14 +252,17 @@ describe("GroupUserNotificationsTask", () => {
     });
     const group = await buildGroup({ teamId: actor.teamId });
 
-    await new GroupUserNotificationsTask().perform({
-      name: "groups.remove_user",
-      userId: user.id,
-      modelId: group.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await new GroupUserNotificationsTask().run(
+      {},
+      {
+        name: "groups.remove_user",
+        userId: user.id,
+        modelId: group.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     const count = await Notification.count({ where: { userId: user.id } });
     expect(count).toEqual(0);

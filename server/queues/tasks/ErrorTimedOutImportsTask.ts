@@ -6,13 +6,14 @@ import { Import, ImportTask } from "@server/models";
 import { sequelize } from "@server/storage/database";
 import { TaskPriority } from "./base/BaseTask";
 import type { Props } from "./base/CronTask";
+import type { Context } from "@server/types";
 import { CronTask, TaskInterval } from "./base/CronTask";
 
 /**
  * A task that moves the stuck imports to errored state.
  */
 export default class ErrorTimedOutImportsTask extends CronTask {
-  public async perform({ limit }: Props) {
+  public async perform(_ctx: Context, { limit }: Props) {
     const thresholdHours = 24;
     const cutOffTime = subHours(new Date(), thresholdHours);
     const importsErrored: Record<string, boolean> = {};

@@ -1,7 +1,7 @@
 import { Op } from "sequelize";
 import { NotificationEventType } from "@shared/types";
 import { Group, GroupUser, Notification, User } from "@server/models";
-import type { CommentEvent } from "@server/types";
+import type { Context, CommentEvent } from "@server/types";
 import { canUserAccessDocument } from "@server/utils/permissions";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
@@ -13,7 +13,7 @@ type GroupMentionEvent = Omit<CommentEvent, "data"> & {
 };
 
 export default class GroupMentionedInCommentNotificationsTask extends BaseTask<GroupMentionEvent> {
-  public async perform(event: GroupMentionEvent) {
+  public async perform(ctx: Context, event: GroupMentionEvent) {
     const { groupId, actorId } = event.data;
 
     // Defensive check: ensure group has mentions enabled.

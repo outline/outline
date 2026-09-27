@@ -32,10 +32,13 @@ describe("RevokeUserNotificationsTask", () => {
       documentId: document.id,
     });
 
-    await new RevokeUserNotificationsTask().perform({
-      userId: user.id,
-      collectionId: collection.id,
-    });
+    await new RevokeUserNotificationsTask().run(
+      {},
+      {
+        userId: user.id,
+        collectionId: collection.id,
+      }
+    );
 
     expect(await Notification.findByPk(notification.id)).toBeNull();
   });
@@ -57,10 +60,13 @@ describe("RevokeUserNotificationsTask", () => {
       documentId: document.id,
     });
 
-    await new RevokeUserNotificationsTask().perform({
-      userId: user.id,
-      collectionId: collection.id,
-    });
+    await new RevokeUserNotificationsTask().run(
+      {},
+      {
+        userId: user.id,
+        collectionId: collection.id,
+      }
+    );
 
     expect(await Notification.findByPk(notification.id)).not.toBeNull();
   });
@@ -88,10 +94,13 @@ describe("RevokeUserNotificationsTask", () => {
       documentId: document.id,
     });
 
-    await new RevokeUserNotificationsTask().perform({
-      userId: user.id,
-      collectionId: collection.id,
-    });
+    await new RevokeUserNotificationsTask().run(
+      {},
+      {
+        userId: user.id,
+        collectionId: collection.id,
+      }
+    );
 
     expect(await Notification.findByPk(notification.id)).not.toBeNull();
   });
@@ -118,10 +127,13 @@ describe("RevokeUserNotificationsTask", () => {
       documentId: child.id,
     });
 
-    await new RevokeUserNotificationsTask().perform({
-      userId: user.id,
-      documentId: parent.id,
-    });
+    await new RevokeUserNotificationsTask().run(
+      {},
+      {
+        userId: user.id,
+        documentId: parent.id,
+      }
+    );
 
     expect(await Notification.findByPk(notification.id)).toBeNull();
   });
@@ -143,10 +155,13 @@ describe("RevokeUserNotificationsTask", () => {
       documentId: document.id,
     });
 
-    await new RevokeUserNotificationsTask().perform({
-      userId: user.id,
-      collectionId: collection.id,
-    });
+    await new RevokeUserNotificationsTask().run(
+      {},
+      {
+        userId: user.id,
+        collectionId: collection.id,
+      }
+    );
 
     expect(await Notification.findByPk(notification.id)).toBeNull();
   });
@@ -165,10 +180,13 @@ describe("RevokeUserNotificationsTask", () => {
       event: NotificationEventType.AddUserToCollection,
     });
 
-    await new RevokeUserNotificationsTask().perform({
-      userId: user.id,
-      collectionId: collection.id,
-    });
+    await new RevokeUserNotificationsTask().run(
+      {},
+      {
+        userId: user.id,
+        collectionId: collection.id,
+      }
+    );
 
     expect(await Notification.findByPk(notification.id)).toBeNull();
   });
@@ -209,7 +227,7 @@ describe("RevokeUserNotificationsTask", () => {
       event: NotificationEventType.AddUserToCollection,
     });
 
-    await new RevokeUserNotificationsTask().perform({ userId: user.id });
+    await new RevokeUserNotificationsTask().run({}, { userId: user.id });
 
     expect(await Notification.findByPk(revoked.id)).toBeNull();
     expect(await Notification.findByPk(retained.id)).not.toBeNull();
@@ -237,10 +255,13 @@ describe("RevokeUserNotificationsTask", () => {
       documentId: document.id,
     });
 
-    await new RevokeUserNotificationsTask().perform({
-      userId: user.id,
-      collectionId: collection.id,
-    });
+    await new RevokeUserNotificationsTask().run(
+      {},
+      {
+        userId: user.id,
+        collectionId: collection.id,
+      }
+    );
 
     expect(await Notification.findByPk(notification.id)).not.toBeNull();
   });
@@ -262,10 +283,13 @@ describe("RevokeUserNotificationsTask", () => {
       documentId: document.id,
     });
 
-    await new RevokeUserNotificationsTask().perform({
-      userId: user.id,
-      documentId: document.id,
-    });
+    await new RevokeUserNotificationsTask().run(
+      {},
+      {
+        userId: user.id,
+        documentId: document.id,
+      }
+    );
 
     expect(await Notification.findByPk(notification.id)).toBeNull();
   });

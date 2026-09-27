@@ -61,10 +61,12 @@ describe("GET /api/cron.daily", () => {
 
     const schedule = vi.mocked(BaseTask.prototype.schedule);
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({ limit: 50 }),
       expect.anything()
     );
     expect(schedule).not.toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({ limit: 500 }),
       expect.anything()
     );
@@ -147,7 +149,7 @@ describe("cron scheduling", () => {
     const getDelays = (TaskClass: new () => BaseTask<never>) =>
       schedule.mock.calls
         .filter((_, i) => schedule.mock.contexts[i] instanceof TaskClass)
-        .map(([, options]) => Number(options?.delay));
+        .map(([, , options]) => Number(options?.delay));
 
     const popularity = getDelays(UpdateDocumentsPopularityScoreTask);
     const daily = getDelays(RollupDocumentInsightsTask);

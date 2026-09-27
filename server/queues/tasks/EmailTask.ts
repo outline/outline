@@ -1,4 +1,5 @@
 import emails from "@server/emails/templates";
+import type { Context } from "@server/types";
 import { BaseTask } from "./base/BaseTask";
 
 type Props = {
@@ -7,7 +8,10 @@ type Props = {
 };
 
 export default class EmailTask extends BaseTask<Props> {
-  public async perform({ templateName, props, ...metadata }: Props) {
+  public async perform(
+    ctx: Context,
+    { templateName, props, ...metadata }: Props
+  ) {
     const EmailClass = emails[templateName];
     if (!EmailClass) {
       throw new Error(

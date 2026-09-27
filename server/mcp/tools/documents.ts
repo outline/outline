@@ -479,7 +479,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           // every other request, so hand it to a worker instead.
           const document =
             input.format === "html"
-              ? await DocumentImportTask.scheduleAndWait({
+              ? await DocumentImportTask.scheduleAndWait(ctx, {
                   content: input.text ?? "",
                   sourceMetadata: {
                     fileName: input.sourceFileName ?? "document.html",
@@ -492,12 +492,9 @@ export function documentTools(server: McpServer, scopes: string[]) {
                     fullWidth: input.fullWidth,
                     ownerIds: input.ownerIds,
                   },
-                  userId: user.id,
                   publish: input.publish !== false,
                   collectionId: collection?.id,
                   parentDocumentId: parentDocument?.id,
-                  authType: ctx.auth.type,
-                  ip: ctx.ip,
                 })
               : await sequelize.transaction(async (transaction) => {
                   ctx.transaction = transaction;

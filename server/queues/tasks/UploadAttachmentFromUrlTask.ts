@@ -1,9 +1,9 @@
 import { errToString } from "@shared/utils/error";
-import { createContext } from "@server/context";
 import { Attachment } from "@server/models";
+import { runInTransaction } from "@server/storage/database";
 import FileStorage from "@server/storage/files";
+import type { Context } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
-import { sequelize } from "@server/storage/database";
 
 type Props = {
   /** The ID of the attachment */
@@ -16,10 +16,9 @@ type Props = {
  * A task that uploads the provided url to a known attachment.
  */
 export default class UploadAttachmentFromUrlTask extends BaseTask<Props> {
-  public async perform(props: Props) {
+  public async perform(ctx: Context, props: Props) {
     const attachment = await Attachment.findByPk(props.attachmentId, {
       rejectOnEmpty: true,
-      include: [{ association: "user" }],
     });
 
     try {
@@ -33,14 +32,13 @@ export default class UploadAttachmentFromUrlTask extends BaseTask<Props> {
         return { error: "Failed to upload file from URL" };
       }
 
-      await sequelize.transaction(async (transaction) => {
-        const ctx = createContext({ user: attachment.user, transaction });
-        await attachment.updateWithCtx(ctx, {
+      await runInTransaction(ctx, (ctx) =>
+        attachment.updateWithCtx(ctx, {
           url: res.url,
           size: res.contentLength,
           contentType: res.contentType,
-        });
-      });
+        })
+      );
     } catch (err) {
       return { error: errToString(err) };
     }

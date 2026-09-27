@@ -32,7 +32,13 @@ import slugify from "slugify";
 import { isEmail } from "validator";
 import { TeamPreferenceDefaults } from "@shared/constants";
 import type { Plan, TeamPreferences } from "@shared/types";
-import { PlanFeature, TeamPreference, UserRole } from "@shared/types";
+import {
+  AuthenticationType,
+  PlanFeature,
+  TeamPreference,
+  UserRole,
+} from "@shared/types";
+import { createContext } from "@server/context";
 import {
   getBaseDomain,
   parseDomain,
@@ -53,6 +59,7 @@ import Document from "./Document";
 import Share from "./Share";
 import TeamDomain from "./TeamDomain";
 import User from "./User";
+import type { HookContext } from "./base/Model";
 import ParanoidModel from "./base/ParanoidModel";
 import IsFQDN from "./validators/IsFQDN";
 import IsUrlOrRelativePath from "./validators/IsUrlOrRelativePath";
@@ -594,7 +601,10 @@ class Team extends ParanoidModel<
   }
 
   @AfterUpdate
-  static deletePreviousAvatar = async (model: Team) => {
+  static deletePreviousAvatar = async (
+    model: Team,
+    options: Partial<HookContext>
+  ) => {
     const previousAvatarUrl = model.previous("avatarUrl");
     if (previousAvatarUrl && previousAvatarUrl !== model.avatarUrl) {
       const attachmentIds = parseAttachmentIds(previousAvatarUrl, true);
@@ -610,7 +620,13 @@ class Team extends ParanoidModel<
       });
 
       if (attachment) {
-        await new DeleteAttachmentTask().schedule({
+        const ctx = createContext({
+          user: options.auth?.user,
+          authType: options.auth?.type ?? AuthenticationType.INTERNAL,
+          ip: options.ip,
+          transaction: options.transaction,
+        });
+        await new DeleteAttachmentTask().schedule(ctx, {
           attachmentId: attachment.id,
           teamId: model.id,
         });

@@ -4,11 +4,11 @@ import { loadPublicShare } from "@server/commands/shareLoader";
 import ShareDocumentUpdatedEmail from "@server/emails/templates/ShareDocumentUpdatedEmail";
 import Logger from "@server/logging/Logger";
 import { Document, Share, ShareSubscription } from "@server/models";
-import type { RevisionEvent } from "@server/types";
+import type { Context, RevisionEvent } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 export default class ShareSubscriptionNotificationsTask extends BaseTask<RevisionEvent> {
-  public async perform(event: RevisionEvent) {
+  public async perform(ctx: Context, event: RevisionEvent) {
     const document = await Document.findByPk(event.documentId);
     if (!document) {
       return;

@@ -1,7 +1,9 @@
 import { AttachmentPreset } from "@shared/types";
 import attachmentCreator from "@server/commands/attachmentCreator";
+import type { SerializedContext } from "@server/context";
 import { createContext } from "@server/context";
 import { Team, User } from "@server/models";
+import type { Context } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 type Props = {
@@ -16,27 +18,17 @@ type Props = {
  * team's record with the new url.
  */
 export default class UploadTeamAvatarTask extends BaseTask<Props> {
-  public async perform(props: Props) {
+  public async perform(ctx: Context, props: Props) {
     const team = await Team.findByPk(props.teamId, {
       rejectOnEmpty: true,
     });
 
-    const user = await User.findOne({
-      where: {
-        teamId: team.id,
-      },
-    });
-
-    if (!user) {
-      return;
-    }
-
     const attachment = await attachmentCreator({
       name: "avatar",
       url: props.avatarUrl,
-      user,
+      user: ctx.auth.user,
       preset: AttachmentPreset.Avatar,
-      ctx: createContext({ user }),
+      ctx,
     });
 
     if (attachment) {
@@ -49,5 +41,14 @@ export default class UploadTeamAvatarTask extends BaseTask<Props> {
       attempts: 3,
       priority: TaskPriority.Normal,
     };
+  }
+
+  protected async createContext(context: SerializedContext, props: Props) {
+    // A team is created before its first user, so the event carries no actor.
+    const user = await User.findOne({
+      where: { teamId: props.teamId },
+      rejectOnEmpty: true,
+    });
+    return createContext({ user });
   }
 }

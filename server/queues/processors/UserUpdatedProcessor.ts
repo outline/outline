@@ -1,12 +1,12 @@
 import EmailUpdatedEmail from "@server/emails/templates/EmailUpdatedEmail";
 import { User } from "@server/models";
-import type { Event as TEvent, UserEvent } from "@server/types";
+import type { Context, Event as TEvent, UserEvent } from "@server/types";
 import BaseProcessor from "./BaseProcessor";
 
 export default class UserUpdatedProcessor extends BaseProcessor {
   static applicableEvents: TEvent["name"][] = ["users.update"];
 
-  async perform(event: UserEvent) {
+  async perform(_ctx: Context, event: UserEvent) {
     const previous = event.changes?.previous.email;
     const email = event.changes?.attributes.email;
 

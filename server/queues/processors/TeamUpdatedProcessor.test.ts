@@ -1,5 +1,5 @@
 import { TeamPreference } from "@shared/types";
-import { buildTeam } from "@server/test/factories";
+import { buildTeam, buildUser } from "@server/test/factories";
 import RevokeDynamicOAuthClientsTask from "../tasks/RevokeDynamicOAuthClientsTask";
 import TeamUpdatedProcessor from "./TeamUpdatedProcessor";
 
@@ -12,13 +12,14 @@ afterEach(() => {
 describe("TeamUpdatedProcessor", () => {
   it("should schedule revocation when the MCP preference is disabled", async () => {
     const team = await buildTeam();
+    const actor = await buildUser({ teamId: team.id });
     const spy = vi.spyOn(RevokeDynamicOAuthClientsTask.prototype, "schedule");
 
     const processor = new TeamUpdatedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "teams.update",
       teamId: team.id,
-      actorId: team.id,
+      actorId: actor.id,
       ip,
       changes: {
         attributes: { preferences: { [TeamPreference.MCP]: false } },
@@ -26,18 +27,19 @@ describe("TeamUpdatedProcessor", () => {
       },
     });
 
-    expect(spy).toHaveBeenCalledWith({ teamId: team.id });
+    expect(spy).toHaveBeenCalledWith(expect.anything(), { teamId: team.id });
   });
 
   it("should not schedule revocation when the MCP preference is enabled", async () => {
     const team = await buildTeam();
+    const actor = await buildUser({ teamId: team.id });
     const spy = vi.spyOn(RevokeDynamicOAuthClientsTask.prototype, "schedule");
 
     const processor = new TeamUpdatedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "teams.update",
       teamId: team.id,
-      actorId: team.id,
+      actorId: actor.id,
       ip,
       changes: {
         attributes: { preferences: { [TeamPreference.MCP]: true } },
@@ -50,13 +52,14 @@ describe("TeamUpdatedProcessor", () => {
 
   it("should not schedule revocation for an unrelated preference change", async () => {
     const team = await buildTeam();
+    const actor = await buildUser({ teamId: team.id });
     const spy = vi.spyOn(RevokeDynamicOAuthClientsTask.prototype, "schedule");
 
     const processor = new TeamUpdatedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "teams.update",
       teamId: team.id,
-      actorId: team.id,
+      actorId: actor.id,
       ip,
       changes: {
         attributes: {

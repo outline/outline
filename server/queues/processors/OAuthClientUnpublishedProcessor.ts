@@ -1,12 +1,12 @@
 import { Op } from "sequelize";
 import { OAuthAuthentication, OAuthClient, User } from "@server/models";
-import type { OAuthClientEvent, Event as TEvent } from "@server/types";
+import type { Context, Event as TEvent, OAuthClientEvent } from "@server/types";
 import BaseProcessor from "./BaseProcessor";
 
 export default class OAuthClientUnpublishedProcessor extends BaseProcessor {
   static applicableEvents: TEvent["name"][] = ["oauthClients.update"];
 
-  async perform(event: OAuthClientEvent) {
+  async perform(ctx: Context, event: OAuthClientEvent) {
     if (
       event.changes?.previous.published === true &&
       event.changes.attributes.published === false

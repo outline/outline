@@ -3,6 +3,7 @@ import { Event, User, UserAuthentication } from "@server/models";
 import { MutexLock } from "@server/utils/MutexLock";
 import { Minute } from "@shared/utils/time";
 import SyncUserGroupsTask from "./SyncUserGroupsTask";
+import type { Context } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 type Props = {
@@ -14,7 +15,7 @@ export default class ValidateSSOAccessTask extends BaseTask<Props> {
     return `validate-sso:${userId}`;
   }
 
-  public async perform({ userId }: Props) {
+  public async perform(ctx: Context, { userId }: Props) {
     await MutexLock.using(
       `validateSSO:${userId}`,
       Minute.ms,
@@ -56,7 +57,7 @@ export default class ValidateSSOAccessTask extends BaseTask<Props> {
           // Re-sync group memberships from each provider that was just
           // validated with the third party.
           for (const authentication of freshlyValidated) {
-            await new SyncUserGroupsTask().schedule({
+            await new SyncUserGroupsTask().schedule(ctx, {
               userAuthenticationId: authentication.id,
             });
           }

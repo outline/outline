@@ -3,6 +3,7 @@ import Logger from "@server/logging/Logger";
 import { OAuthClient } from "@server/models";
 import { ImageHelper } from "@server/models/helpers/ImageHelper";
 import FileStorage from "@server/storage/files";
+import type { Context } from "@server/types";
 import fetch from "@server/utils/fetch";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
@@ -26,7 +27,7 @@ export default class UploadOAuthClientLogoTask extends BaseTask<Props> {
   /** The maximum time to wait for a logo. */
   public static fetchTimeout = 5000;
 
-  public async perform({ oauthClientId, logoUrl }: Props) {
+  public async perform(_ctx: Context, { oauthClientId, logoUrl }: Props) {
     const client = await OAuthClient.findByPk(oauthClientId);
     if (!client) {
       return;

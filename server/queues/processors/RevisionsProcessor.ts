@@ -1,10 +1,14 @@
 import { Minute } from "@shared/utils/time";
-import { createContext } from "@server/context";
 import Redis from "@server/storage/redis";
-import { Revision, Document, User } from "@server/models";
+import { Revision, Document } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
-import { sequelize } from "@server/storage/database";
-import type { DocumentEvent, RevisionEvent, Event } from "@server/types";
+import { runInTransaction } from "@server/storage/database";
+import type {
+  Context,
+  DocumentEvent,
+  RevisionEvent,
+  Event,
+} from "@server/types";
 import DocumentUpdateTextTask from "../tasks/DocumentUpdateTextTask";
 import BaseProcessor from "./BaseProcessor";
 
@@ -15,7 +19,7 @@ export default class RevisionsProcessor extends BaseProcessor {
     "documents.update.debounced",
   ];
 
-  async perform(event: DocumentEvent | RevisionEvent) {
+  async perform(ctx: Context, event: DocumentEvent | RevisionEvent) {
     switch (event.name) {
       case "documents.publish":
       case "documents.update.debounced":
@@ -23,7 +27,7 @@ export default class RevisionsProcessor extends BaseProcessor {
         if (event.name === "documents.update" && !event.data?.done) {
           // Ensure new docs are searchable immediately
           if (await this.isNew(event.documentId)) {
-            await new DocumentUpdateTextTask().schedule(event);
+            await new DocumentUpdateTextTask().schedule(ctx, event);
           }
           return;
         }
@@ -62,28 +66,15 @@ export default class RevisionsProcessor extends BaseProcessor {
           return;
         }
 
-        const [collaboratorIds, , user] = await Promise.all([
+        const [collaboratorIds] = await Promise.all([
           sequence === undefined
             ? []
             : Redis.defaultClient.zrangebyscore(key, "-inf", sequence),
-          new DocumentUpdateTextTask().schedule(event),
-          User.findByPk(event.actorId, {
-            paranoid: false,
-            rejectOnEmpty: true,
-          }),
+          new DocumentUpdateTextTask().schedule(ctx, event),
         ]);
 
-        await sequelize.transaction((transaction) =>
-          Revision.createFromDocument(
-            createContext({
-              user,
-              authType: event.authType,
-              ip: event.ip,
-              transaction,
-            }),
-            document,
-            collaboratorIds
-          )
+        await runInTransaction(ctx, (ctx) =>
+          Revision.createFromDocument(ctx, document, collaboratorIds)
         );
         if (sequence !== undefined) {
           // A subsequent edit by the same user has a higher score and survives

@@ -1,6 +1,7 @@
 import { Op } from "sequelize";
 import documentPermanentDeleter from "@server/commands/documentPermanentDeleter";
 import { Document } from "@server/models";
+import type { Context } from "@server/types";
 import { BaseTask } from "./base/BaseTask";
 
 type Props = {
@@ -8,7 +9,7 @@ type Props = {
 };
 
 export default class EmptyTrashTask extends BaseTask<Props> {
-  public async perform({ documentIds }: Props) {
+  public async perform(ctx: Context, { documentIds }: Props) {
     if (!documentIds.length) {
       return;
     }
@@ -28,7 +29,7 @@ export default class EmptyTrashTask extends BaseTask<Props> {
       },
       async (documents) => {
         if (documents.length) {
-          await documentPermanentDeleter(documents);
+          await documentPermanentDeleter(ctx, documents);
         }
       }
     );

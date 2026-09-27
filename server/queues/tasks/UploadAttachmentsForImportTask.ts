@@ -5,6 +5,7 @@ import { Attachment } from "@server/models";
 import FileStorage from "@server/storage/files";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 import env from "@server/env";
+import type { Context } from "@server/types";
 
 const ConcurrentUploads = 5;
 
@@ -19,7 +20,7 @@ type Item = {
  * A task that uploads a list of provided urls to known attachments.
  */
 export default class UploadAttachmentsForImportTask extends BaseTask<Item[]> {
-  public async perform(items: Item[]) {
+  public async perform(ctx: Context, items: Item[]) {
     const sema = new Sema(ConcurrentUploads, {
       // perf: pre-allocate the queue size
       capacity:

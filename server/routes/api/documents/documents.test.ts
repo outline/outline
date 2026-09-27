@@ -6804,6 +6804,7 @@ describe("#documents.import", () => {
     expect(res.status).toEqual(200);
     expect(body.data.id).toEqual(childDocument.id);
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({ collectionId: collection.id })
     );
 
@@ -6867,6 +6868,7 @@ describe("#documents.import", () => {
     });
     expect(res.status).toEqual(200);
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({ collectionId: ownCollection.id })
     );
 
@@ -10353,7 +10355,7 @@ describe("#documents.empty_trash", () => {
 
     const res = await server.post("/api/documents.empty_trash", admin);
     expect(res.status).toEqual(200);
-    expect(schedule).toHaveBeenCalledWith({
+    expect(schedule).toHaveBeenCalledWith(expect.anything(), {
       documentIds: [otherDocument.id],
     });
   });

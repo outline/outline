@@ -147,7 +147,7 @@ export default async function userProvisioner(
 
     if (user) {
       if (avatarUrl && !user.getFlag(UserFlag.AvatarUpdated)) {
-        await new UploadUserAvatarTask().schedule({
+        await new UploadUserAvatarTask().schedule(ctx, {
           userId: user.id,
           avatarUrl,
         });
@@ -238,7 +238,7 @@ export default async function userProvisioner(
     });
 
     if (avatarUrl && !existingUser.getFlag(UserFlag.AvatarUpdated)) {
-      await new UploadUserAvatarTask().schedule({
+      await new UploadUserAvatarTask().schedule(ctx, {
         userId: existingUser.id,
         avatarUrl,
       });

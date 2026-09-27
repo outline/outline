@@ -19,12 +19,12 @@ import {
 } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import NotificationHelper from "@server/models/helpers/NotificationHelper";
-import type { RevisionEvent } from "@server/types";
+import type { Context, RevisionEvent } from "@server/types";
 import { canUserAccessDocument } from "@server/utils/permissions";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 export default class RevisionCreatedNotificationsTask extends BaseTask<RevisionEvent> {
-  public async perform(event: RevisionEvent) {
+  public async perform(ctx: Context, event: RevisionEvent) {
     const [document, revision] = await Promise.all([
       Document.findByPk(event.documentId, { includeState: true }),
       Revision.findByPk(event.modelId),

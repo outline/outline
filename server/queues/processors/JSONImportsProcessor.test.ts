@@ -10,7 +10,7 @@ describe("JSONImportsProcessor", () => {
       input: [],
     });
 
-    await new JSONImportsProcessor().perform({
+    await new JSONImportsProcessor().run({
       name: "imports.create",
       modelId: importModel.id,
       teamId: importModel.teamId,

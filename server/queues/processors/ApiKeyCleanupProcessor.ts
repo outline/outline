@@ -2,13 +2,13 @@ import { Op } from "sequelize";
 import { TeamPreference, UserRole } from "@shared/types";
 import Logger from "@server/logging/Logger";
 import { ApiKey, User } from "@server/models";
-import type { Event, TeamEvent } from "@server/types";
+import type { Context, Event, TeamEvent } from "@server/types";
 import BaseProcessor from "./BaseProcessor";
 
 export default class ApiKeyCleanupProcessor extends BaseProcessor {
   static applicableEvents: Event["name"][] = ["teams.update"];
 
-  async perform(event: TeamEvent) {
+  async perform(ctx: Context, event: TeamEvent) {
     // If the team preference to allow members to create API keys has been disabled, we need to
     // clean up any existing API keys created by non-admins as they are no longer valid.
     if (

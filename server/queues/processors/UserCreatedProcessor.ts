@@ -1,6 +1,6 @@
 import WelcomeEmail from "@server/emails/templates/WelcomeEmail";
 import { Team, User } from "@server/models";
-import type { Event, UserEvent } from "@server/types";
+import type { Context, Event, UserEvent } from "@server/types";
 import BaseProcessor from "./BaseProcessor";
 
 export default class UserCreatedProcessor extends BaseProcessor {
@@ -9,7 +9,7 @@ export default class UserCreatedProcessor extends BaseProcessor {
     "users.invite_accepted",
   ];
 
-  async perform(event: UserEvent) {
+  async perform(ctx: Context, event: UserEvent) {
     const [user, team] = await Promise.all([
       User.findByPk(event.userId),
       Team.findByPk(event.teamId),

@@ -65,8 +65,8 @@ describe("GranolaNoteTask", () => {
     const getNote = vi.spyOn(Granola, "getNote").mockResolvedValue(note);
 
     const task = new GranolaNoteTask();
-    await task.perform({ integrationId: integration.id, noteId: note.id });
-    await task.perform({ integrationId: integration.id, noteId: note.id });
+    await task.run({}, { integrationId: integration.id, noteId: note.id });
+    await task.run({}, { integrationId: integration.id, noteId: note.id });
 
     const documents = await Document.findAll({
       where: { collectionId: collection.id },
@@ -97,10 +97,13 @@ describe("GranolaNoteTask", () => {
     ]);
     vi.spyOn(Granola, "getNote").mockResolvedValue(note);
 
-    await new GranolaNoteTask().perform({
-      integrationId: integration.id,
-      noteId: note.id,
-    });
+    await new GranolaNoteTask().run(
+      {},
+      {
+        integrationId: integration.id,
+        noteId: note.id,
+      }
+    );
 
     expect(
       await Document.count({ where: { collectionId: collection.id } })
@@ -123,10 +126,13 @@ describe("GranolaNoteTask", () => {
     ]);
     vi.spyOn(Granola, "getNote").mockResolvedValue(note);
 
-    await new GranolaNoteTask().perform({
-      integrationId: integration.id,
-      noteId: note.id,
-    });
+    await new GranolaNoteTask().run(
+      {},
+      {
+        integrationId: integration.id,
+        noteId: note.id,
+      }
+    );
 
     const document = await Document.findOne({
       where: { parentDocumentId: parent.id },
@@ -145,10 +151,13 @@ describe("GranolaNoteTask", () => {
     ]);
     vi.spyOn(Granola, "getNote").mockResolvedValue(note);
 
-    await new GranolaNoteTask().perform({
-      integrationId: integration.id,
-      noteId: note.id,
-    });
+    await new GranolaNoteTask().run(
+      {},
+      {
+        integrationId: integration.id,
+        noteId: note.id,
+      }
+    );
 
     expect(
       await Document.count({ where: { collectionId: collection.id } })
@@ -166,10 +175,13 @@ describe("GranolaNoteTask", () => {
     ]);
     vi.spyOn(Granola, "getNote").mockResolvedValue(note);
 
-    await new GranolaNoteTask().perform({
-      integrationId: integration.id,
-      noteId: note.id,
-    });
+    await new GranolaNoteTask().run(
+      {},
+      {
+        integrationId: integration.id,
+        noteId: note.id,
+      }
+    );
 
     expect(
       await Document.count({ where: { collectionId: collection.id } })
@@ -190,10 +202,13 @@ describe("GranolaNoteTask", () => {
     );
 
     await expect(
-      new GranolaNoteTask().perform({
-        integrationId: integration.id,
-        noteId: note.id,
-      })
+      new GranolaNoteTask().run(
+        {},
+        {
+          integrationId: integration.id,
+          noteId: note.id,
+        }
+      )
     ).resolves.toBeUndefined();
   });
 });

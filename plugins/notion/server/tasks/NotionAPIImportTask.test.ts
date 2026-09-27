@@ -51,7 +51,7 @@ describe("NotionAPIImportTask", () => {
     });
     mockFetchPage([childPage(pageId), childPage(childId)]);
 
-    await new NotionAPIImportTask().perform({ importTaskId: importTask.id });
+    await new NotionAPIImportTask().run({}, { importTaskId: importTask.id });
 
     const tasks = await createdTasks(importModel.id);
     expect(tasks).toHaveLength(1);
@@ -76,7 +76,7 @@ describe("NotionAPIImportTask", () => {
     });
     mockFetchPage([childPage(rootId), childPage(childId), childPage(childId)]);
 
-    await new NotionAPIImportTask().perform({ importTaskId: importTask.id });
+    await new NotionAPIImportTask().run({}, { importTaskId: importTask.id });
 
     const tasks = await createdTasks(importModel.id);
     expect(tasks).toHaveLength(1);
@@ -115,7 +115,7 @@ describe("NotionAPIImportTask", () => {
     );
 
     await expect(
-      new NotionAPIImportTask().perform({ importTaskId: importTask.id })
+      new NotionAPIImportTask().run({}, { importTaskId: importTask.id })
     ).rejects.toThrow("Notion unavailable");
     expect(slowSettled).toBe(true);
     expect(schedule).not.toHaveBeenCalled();
@@ -128,7 +128,7 @@ describe("NotionAPIImportTask", () => {
     });
     const fetchPage = mockFetchPage([childPage(randomUUID())]);
 
-    await new NotionAPIImportTask().perform({ importTaskId: importTask.id });
+    await new NotionAPIImportTask().run({}, { importTaskId: importTask.id });
 
     await importTask.reload();
     expect(importTask.state).toEqual(ImportTaskState.Canceled);

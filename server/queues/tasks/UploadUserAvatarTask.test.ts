@@ -25,11 +25,14 @@ describe("UploadUserAvatarTask", () => {
     });
     await authentication.update({ accessToken: "token" });
 
-    await new UploadUserAvatarTask().perform({
-      userId: user.id,
-      avatarUrl,
-      userAuthenticationId: authentication.id,
-    });
+    await new UploadUserAvatarTask().run(
+      {},
+      {
+        userId: user.id,
+        avatarUrl,
+        userAuthenticationId: authentication.id,
+      }
+    );
 
     expect(storeFromUrl).toHaveBeenCalledWith(
       avatarUrl,
@@ -52,11 +55,14 @@ describe("UploadUserAvatarTask", () => {
     });
     await authentication.update({ accessToken: "token" });
 
-    await new UploadUserAvatarTask().perform({
-      userId: user.id,
-      avatarUrl,
-      userAuthenticationId: authentication.id,
-    });
+    await new UploadUserAvatarTask().run(
+      {},
+      {
+        userId: user.id,
+        avatarUrl,
+        userAuthenticationId: authentication.id,
+      }
+    );
 
     expect(storeFromUrl).not.toHaveBeenCalled();
   });
@@ -67,10 +73,13 @@ describe("UploadUserAvatarTask", () => {
       .mockResolvedValue(undefined);
     const user = await buildUser();
 
-    await new UploadUserAvatarTask().perform({
-      userId: user.id,
-      avatarUrl: "https://example.com/avatar.png",
-    });
+    await new UploadUserAvatarTask().run(
+      {},
+      {
+        userId: user.id,
+        avatarUrl: "https://example.com/avatar.png",
+      }
+    );
 
     expect(storeFromUrl).toHaveBeenCalledWith(
       "https://example.com/avatar.png",

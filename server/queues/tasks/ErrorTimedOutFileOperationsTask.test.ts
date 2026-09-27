@@ -39,7 +39,7 @@ describe("ErrorTimedOutFileOperationsTask", () => {
     });
 
     const task = new ErrorTimedOutFileOperationsTask();
-    await task.perform(props);
+    await task.run({}, props);
 
     const data = await FileOperation.count({
       where: {
@@ -60,7 +60,7 @@ describe("ErrorTimedOutFileOperationsTask", () => {
     });
 
     const task = new ErrorTimedOutFileOperationsTask();
-    await task.perform(props);
+    await task.run({}, props);
 
     const data = await FileOperation.count({
       where: {

@@ -35,10 +35,13 @@ describe("UploadOAuthClientLogoTask", () => {
       const logoUrl = buildLogoUrl();
       mockLogo(logoUrl, png);
 
-      await new UploadOAuthClientLogoTask().perform({
-        oauthClientId: client.id,
-        logoUrl,
-      });
+      await new UploadOAuthClientLogoTask().run(
+        {},
+        {
+          oauthClientId: client.id,
+          logoUrl,
+        }
+      );
 
       await client.reload();
       expect(client.avatarUrl).toContain("oauth-clients/");
@@ -52,8 +55,8 @@ describe("UploadOAuthClientLogoTask", () => {
       mockLogo(logoUrl, png);
 
       const task = new UploadOAuthClientLogoTask();
-      await task.perform({ oauthClientId: first.id, logoUrl });
-      await task.perform({ oauthClientId: second.id, logoUrl });
+      await task.run({}, { oauthClientId: first.id, logoUrl });
+      await task.run({}, { oauthClientId: second.id, logoUrl });
 
       await Promise.all([first.reload(), second.reload()]);
       expect(first.avatarUrl).toContain(first.id);
@@ -65,10 +68,13 @@ describe("UploadOAuthClientLogoTask", () => {
       const logoUrl = buildLogoUrl();
       mockLogo(logoUrl, "<html><script>alert(1)</script></html>");
 
-      await new UploadOAuthClientLogoTask().perform({
-        oauthClientId: client.id,
-        logoUrl,
-      });
+      await new UploadOAuthClientLogoTask().run(
+        {},
+        {
+          oauthClientId: client.id,
+          logoUrl,
+        }
+      );
 
       await client.reload();
       expect(client.avatarUrl).toBeNull();
@@ -81,10 +87,13 @@ describe("UploadOAuthClientLogoTask", () => {
       mockLogo(target, png);
       mockLogo(logoUrl, "", { status: 302, headers: { Location: target } });
 
-      await new UploadOAuthClientLogoTask().perform({
-        oauthClientId: client.id,
-        logoUrl,
-      });
+      await new UploadOAuthClientLogoTask().run(
+        {},
+        {
+          oauthClientId: client.id,
+          logoUrl,
+        }
+      );
 
       await client.reload();
       expect(client.avatarUrl).toBeNull();
@@ -102,10 +111,13 @@ describe("UploadOAuthClientLogoTask", () => {
       );
 
       await expect(
-        new UploadOAuthClientLogoTask().perform({
-          oauthClientId: client.id,
-          logoUrl,
-        })
+        new UploadOAuthClientLogoTask().run(
+          {},
+          {
+            oauthClientId: client.id,
+            logoUrl,
+          }
+        )
       ).rejects.toThrow();
 
       await client.reload();

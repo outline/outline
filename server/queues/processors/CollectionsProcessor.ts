@@ -1,8 +1,7 @@
 import teamUpdater from "@server/commands/teamUpdater";
-import { createContext } from "@server/context";
-import { Team, User } from "@server/models";
-import { sequelize } from "@server/storage/database";
-import type { Event as TEvent, CollectionEvent } from "@server/types";
+import { Team } from "@server/models";
+import { runInTransaction } from "@server/storage/database";
+import type { Context, Event as TEvent, CollectionEvent } from "@server/types";
 import DetachDraftsFromCollectionTask from "../tasks/DetachDraftsFromCollectionTask";
 import BaseProcessor from "./BaseProcessor";
 
@@ -12,35 +11,21 @@ export default class CollectionsProcessor extends BaseProcessor {
     "collections.archive",
   ];
 
-  async perform(event: CollectionEvent) {
-    await new DetachDraftsFromCollectionTask().schedule({
+  async perform(ctx: Context, event: CollectionEvent) {
+    await new DetachDraftsFromCollectionTask().schedule(ctx, {
       collectionId: event.collectionId,
-      actorId: event.actorId,
-      ip: event.ip,
     });
 
-    await sequelize.transaction(async (transaction) => {
+    await runInTransaction(ctx, async (ctx, transaction) => {
       const team = await Team.findByPk(event.teamId, {
         transaction,
         lock: transaction.LOCK.NO_KEY_UPDATE,
       });
 
       if (team?.defaultCollectionId === event.collectionId) {
-        const user = await User.findByPk(event.actorId, {
-          rejectOnEmpty: true,
-          paranoid: false,
-          transaction,
-        });
-
-        const ctx = createContext({
-          user,
-          transaction,
-          ip: event.ip,
-        });
-
         await teamUpdater(ctx, {
           params: { defaultCollectionId: null },
-          user,
+          user: ctx.auth.user,
           team,
         });
       }

@@ -1,6 +1,10 @@
 import { FileOperationFormat, FileOperationType } from "@shared/types";
 import { FileOperation } from "@server/models";
-import type { Event as TEvent, FileOperationEvent } from "@server/types";
+import type {
+  Context,
+  Event as TEvent,
+  FileOperationEvent,
+} from "@server/types";
 import ExportHTMLZipTask from "../tasks/ExportHTMLZipTask";
 import ExportJSONTask from "../tasks/ExportJSONTask";
 import ExportMarkdownZipTask from "../tasks/ExportMarkdownZipTask";
@@ -11,7 +15,7 @@ import BaseProcessor from "./BaseProcessor";
 export default class FileOperationCreatedProcessor extends BaseProcessor {
   static applicableEvents: TEvent["name"][] = ["fileOperations.create"];
 
-  async perform(event: FileOperationEvent) {
+  async perform(ctx: Context, event: FileOperationEvent) {
     const fileOperation = await FileOperation.unscoped().findByPk(
       event.modelId,
       {
@@ -25,27 +29,27 @@ export default class FileOperationCreatedProcessor extends BaseProcessor {
     if (fileOperation.type === FileOperationType.Export) {
       switch (fileOperation.format) {
         case FileOperationFormat.HTMLZip:
-          await new ExportHTMLZipTask().schedule({
+          await new ExportHTMLZipTask().schedule(ctx, {
             fileOperationId: event.modelId,
           });
           break;
         case FileOperationFormat.MarkdownZip:
-          await new ExportMarkdownZipTask().schedule({
+          await new ExportMarkdownZipTask().schedule(ctx, {
             fileOperationId: event.modelId,
           });
           break;
         case FileOperationFormat.OKFZip:
-          await new ExportOKFZipTask().schedule({
+          await new ExportOKFZipTask().schedule(ctx, {
             fileOperationId: event.modelId,
           });
           break;
         case FileOperationFormat.TextBundleZip:
-          await new ExportTextBundleZipTask().schedule({
+          await new ExportTextBundleZipTask().schedule(ctx, {
             fileOperationId: event.modelId,
           });
           break;
         case FileOperationFormat.JSON:
-          await new ExportJSONTask().schedule({
+          await new ExportJSONTask().schedule(ctx, {
             fileOperationId: event.modelId,
           });
           break;
