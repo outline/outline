@@ -30,6 +30,7 @@ import type {
   UserPasskey,
   WebhookSubscription,
   Pin,
+  Proposal,
   Star,
   Document,
   Collection,
@@ -386,6 +387,19 @@ export type PinEvent = BaseEvent<Pin> & {
   collectionId?: string;
 };
 
+export type ProposalEvent = BaseEvent<Proposal> & {
+  name:
+    | "proposals.create"
+    | "proposals.update"
+    | "proposals.delete"
+    | "proposals.accept"
+    | "proposals.reject"
+    | "proposals.withdraw";
+  modelId: string;
+  documentId: string;
+  collectionId?: string | null;
+};
+
 export type CommentUpdateEvent = BaseEvent<Comment> & {
   name: "comments.update";
   modelId: string;
@@ -515,6 +529,7 @@ export type Event =
   | DocumentMovedEvent
   | DocumentGroupEvent
   | PinEvent
+  | ProposalEvent
   | CommentEvent
   | StarEvent
   | CollectionEvent

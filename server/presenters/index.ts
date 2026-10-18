@@ -19,6 +19,7 @@ import presentNavigationNode from "./navigationNode";
 import presentOAuthClient, { presentPublishedOAuthClient } from "./oauthClient";
 import presentPin from "./pin";
 import presentPolicies from "./policy";
+import presentProposal, { presentProposalPatch } from "./proposal";
 import presentProviderConfig from "./providerConfig";
 import presentPublicTeam from "./publicTeam";
 import presentReaction from "./reaction";
@@ -60,6 +61,8 @@ export {
   presentPublicTeam,
   presentPin,
   presentPolicies,
+  presentProposal,
+  presentProposalPatch,
   presentProviderConfig,
   presentReaction,
   presentRelationship,

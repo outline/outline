@@ -9,6 +9,7 @@ export * from "./notifications";
 export * from "./permissions";
 export * from "./plans";
 export * from "./prosemirror";
+export * from "./proposals";
 export * from "./team";
 export * from "./unfurl";
 export * from "./user";

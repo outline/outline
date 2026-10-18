@@ -7,6 +7,7 @@ import { dateLocale } from "@shared/utils/date";
 import { RevisionHelper } from "@shared/utils/RevisionHelper";
 import type Document from "~/models/Document";
 import type Event from "~/models/Event";
+import type Proposal from "~/models/Proposal";
 import Revision from "~/models/Revision";
 import { InputSelect, type Option } from "~/components/InputSelect";
 import Switch from "~/components/Switch";
@@ -20,7 +21,7 @@ export const COMPARE_TO_PREVIOUS = "previous";
 interface Props {
   showChanges: boolean;
   onShowChangesToggle: (checked: boolean) => void;
-  items: (Revision | Event<Document>)[];
+  items: (Revision | Event<Document> | Proposal)[];
   document?: Document;
   selectedRevisionId?: string;
   compareTo: string;

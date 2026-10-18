@@ -1,0 +1,180 @@
+import { TextEditMode, ProposalPatchStatus } from "@shared/types";
+import { ProposalPatch } from "@server/models";
+import { buildDocument, buildUser } from "@server/test/factories";
+import { withAPIContext } from "@server/test/support";
+import documentProposalCreator from "./documentProposalCreator";
+
+describe("documentProposalCreator", () => {
+  it("should create a proposal and pending patch without modifying the document", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      text: "Original content",
+    });
+    const originalText = document.text;
+
+    const { proposal, patch } = await withAPIContext(user, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        title: "Improve wording",
+        rationale: "Clearer phrasing",
+        text: "Changed content",
+        editMode: TextEditMode.Patch,
+        findText: "Original content",
+      })
+    );
+
+    expect(proposal.title).toEqual("Improve wording");
+    expect(proposal.authorId).toEqual(user.id);
+    expect(proposal.sessionId).toEqual("run-1");
+    expect(patch.sequence).toEqual(0);
+    expect(patch.status).toEqual(ProposalPatchStatus.Pending);
+    expect(patch.updateData.length).toBeGreaterThan(0);
+
+    await document.reload();
+    expect(document.text).toEqual(originalText);
+  });
+
+  it("should group subsequent edits from the same session into one proposal", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      text: "First paragraph\n\nSecond paragraph",
+    });
+
+    const first = await withAPIContext(user, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        title: "Rewrite",
+        text: "First changed",
+        editMode: TextEditMode.Patch,
+        findText: "First paragraph",
+      })
+    );
+
+    const second = await withAPIContext(user, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        text: "Second changed",
+        editMode: TextEditMode.Patch,
+        findText: "Second paragraph",
+      })
+    );
+
+    expect(second.proposal.id).toEqual(first.proposal.id);
+    expect(second.patch.sequence).toEqual(1);
+
+    const patches = await ProposalPatch.findAll({
+      where: { proposalId: first.proposal.id },
+    });
+    expect(patches.length).toEqual(2);
+  });
+
+  it("should keep separate sessions in separate proposals", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      text: "First paragraph\n\nSecond paragraph",
+    });
+
+    const first = await withAPIContext(user, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        title: "Run one",
+        text: "First changed",
+        editMode: TextEditMode.Patch,
+        findText: "First paragraph",
+      })
+    );
+
+    const second = await withAPIContext(user, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-2",
+        title: "Run two",
+        text: "Second changed",
+        editMode: TextEditMode.Patch,
+        findText: "Second paragraph",
+      })
+    );
+
+    expect(second.proposal.id).not.toEqual(first.proposal.id);
+    expect(second.proposal.yjsClientId).not.toEqual(first.proposal.yjsClientId);
+  });
+
+  it("should require a title when creating a proposal", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      text: "Original content",
+    });
+
+    await expect(
+      withAPIContext(user, (ctx) =>
+        documentProposalCreator(ctx, {
+          document,
+          sessionId: "run-1",
+          text: "Changed content",
+        })
+      )
+    ).rejects.toThrow("title is required");
+  });
+
+  it("should reject a no-op edit", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      text: "Original content",
+    });
+
+    await expect(
+      withAPIContext(user, (ctx) =>
+        documentProposalCreator(ctx, {
+          document,
+          sessionId: "run-1",
+          title: "No-op",
+          text: "Original content",
+          editMode: TextEditMode.Patch,
+          findText: "Original content",
+        })
+      )
+    ).rejects.toThrow("no changes");
+  });
+
+  it("should base each patch on the fork including earlier pending patches", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      text: "Original content",
+    });
+
+    await withAPIContext(user, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        title: "Iterate",
+        text: "Changed content",
+        editMode: TextEditMode.Patch,
+        findText: "Original content",
+      })
+    );
+
+    // The text only exists in the fork, so resolving findText against it
+    // proves the second patch is computed against the rehydrated fork.
+    const { patch } = await withAPIContext(user, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        text: "Changed content again",
+        editMode: TextEditMode.Patch,
+        findText: "Changed content",
+      })
+    );
+
+    expect(patch.sequence).toEqual(1);
+  });
+});

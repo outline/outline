@@ -43,7 +43,7 @@ const DocumentEvents = [
 ];
 
 function History() {
-  const { events, documents, revisions } = useStores();
+  const { events, documents, proposals, revisions } = useStores();
   const { t } = useTranslation();
   const match = useRouteMatch<{ documentSlug: string }>();
   const historyMatch = useRouteMatch<{ revisionId?: string }>({
@@ -246,6 +246,26 @@ function History() {
     [document, events.orderedData, eventsOffset]
   );
 
+  // Pending proposals are future revisions, so they are loaded separately from
+  // the paginated past history and pinned above it.
+  const documentId = document?.id;
+  React.useEffect(() => {
+    if (documentId) {
+      void proposals.fetchPage({ documentId });
+    }
+  }, [proposals, documentId]);
+
+  const pendingProposals = React.useMemo(
+    () =>
+      documentId
+        ? proposals
+            .getByDocumentId(documentId)
+            .filter((proposal) => proposal.pendingPatches.length > 0)
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [documentId, proposals.orderedData]
+  );
+
   const items = React.useMemo(() => {
     const merged = orderBy(
       [...revisionEvents, ...nonRevisionEvents],
@@ -268,8 +288,17 @@ function History() {
       );
     }
 
-    return merged;
-  }, [revisions, document, revisionEvents, nonRevisionEvents, isDocUpdated]);
+    // Proposals are future revisions, so they sit above the current version
+    // regardless of when they were created.
+    return [...pendingProposals, ...merged];
+  }, [
+    revisions,
+    document,
+    revisionEvents,
+    nonRevisionEvents,
+    pendingProposals,
+    isDocUpdated,
+  ]);
 
   const onCloseHistory = React.useCallback(() => {
     if (isMobile) {
