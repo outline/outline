@@ -43,6 +43,12 @@ export default function presentProposal(
     sessionId: proposal.sessionId,
     title: proposal.title,
     rationale: proposal.rationale,
+    sourceMetadata: proposal.sourceMetadata
+      ? {
+          authType: proposal.sourceMetadata.authType,
+          clientName: proposal.sourceMetadata.clientName,
+        }
+      : null,
     author: presentUser(proposal.author),
     authorId: proposal.authorId,
     createdAt: proposal.createdAt,

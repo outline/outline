@@ -13,6 +13,7 @@ import Time from "~/components/Time";
 import { useLocationSidebarContext } from "~/hooks/useLocationSidebarContext";
 import { documentHistoryPath } from "~/utils/routeHelpers";
 import { lineStyle } from "./EventListItem";
+import { sourceSuffix } from "./utils";
 
 type Props = {
   document: Document;
@@ -58,8 +59,8 @@ const ProposalListItem = ({ item, document, ...rest }: Props) => {
       image={<Avatar model={item.author} size={AvatarSize.Large} />}
       subtitle={
         <Meta>
-          {t("Proposed by {{userName}}", { userName: item.author.name })}{" "}
-          &middot;{" "}
+          {t("Proposed by {{userName}}", { userName: item.author.name })}
+          {sourceSuffix(item.sourceMetadata, t)} &middot;{" "}
           <Time
             dateTime={item.updatedAt}
             relative

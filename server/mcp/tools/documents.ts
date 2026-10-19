@@ -1,4 +1,3 @@
-import crypto from "crypto";
 import { z } from "zod";
 import { PersonalCollectionId } from "@shared/constants";
 import type { McpServer, CallToolResult } from "@modelcontextprotocol/server";
@@ -7,7 +6,6 @@ import documentCreator, {
   authorizeDocumentPublish,
 } from "@server/commands/documentCreator";
 import documentMover from "@server/commands/documentMover";
-import documentProposalCreator from "@server/commands/documentProposalCreator";
 import { resolvePersonalCollectionId } from "@server/commands/personalCollectionLoader";
 import documentRestorer from "@server/commands/documentRestorer";
 import documentUpdater from "@server/commands/documentUpdater";
@@ -29,6 +27,9 @@ import {
   success,
   buildAPIContext,
   buildSiblingIndexMap,
+  editFindTextDescription,
+  editModeDescription,
+  editTextDescription,
   getActorFromContext,
   getBreadcrumbsForDocuments,
   getDocumentBreadcrumb,
@@ -636,7 +637,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
       {
         title: "Update document",
         description:
-          'Updates an existing document by its ID. Only the fields provided will be updated. IMPORTANT: When editing an existing document\'s content, always prefer editMode "patch" with findText and text — this surgically replaces only the matched section and preserves all rich formatting (highlights, comments, table widths, etc) in the rest of the document. Using "replace" will overwrite the entire document and lose any formatting that cannot be represented in markdown. Set propose to true to submit the edit as a pending proposal for a human to review instead of applying it immediately.',
+          'Updates an existing document by its ID. Only the fields provided will be updated. IMPORTANT: When editing an existing document\'s content, always prefer editMode "patch" with findText and text — this surgically replaces only the matched section and preserves all rich formatting (highlights, comments, table widths, etc) in the rest of the document. Using "replace" will overwrite the entire document and lose any formatting that cannot be represented in markdown. In interactive sessions, use propose_document_update for text edits instead, so that a person reviews them, unless the user explicitly asks to edit the document directly.',
         annotations: {
           destructiveHint: true,
           idempotentHint: false,
@@ -647,24 +648,13 @@ export function documentTools(server: McpServer, scopes: string[]) {
           id: z
             .string()
             .describe("The unique identifier of the document to update."),
-          title: optionalString().describe(
-            "The new title for the document. When propose is true, this is the reviewer-facing label for the proposal instead, required when the proposal is created."
-          ),
-          text: z
-            .string()
-            .optional()
-            .describe(
-              'The markdown content to apply. In "replace" mode this becomes the entire document. In "append"/"prepend" mode it is added to the end/beginning. In "patch" mode this is the replacement text for the matched findText.'
-            ),
+          title: optionalString().describe("The new title for the document."),
+          text: z.string().optional().describe(editTextDescription),
           editMode: z
             .enum(TextEditMode)
             .optional()
-            .describe(
-              'How to apply the text update. "replace" (default) replaces the entire document content. "append" adds text to the end. "prepend" adds text to the beginning. "patch" finds the exact markdown specified in findText and replaces only that portion, preserving the rest of the document including any rich formatting that cannot be represented in markdown.'
-            ),
-          findText: optionalString().describe(
-            'Required when editMode is "patch". The exact markdown substring to find in the document. This should be copied verbatim from the document\'s existing markdown content. The first occurrence will be replaced with the text parameter. Can span multiple blocks (paragraphs, headings, etc).'
-          ),
+            .describe(editModeDescription),
+          findText: optionalString().describe(editFindTextDescription),
           collectionId: optionalString().describe(
             `The collection ID to publish a draft to, or "${PersonalCollectionId}" for the user's personal collection. Required when publishing a draft that has no collection.`
           ),
@@ -694,21 +684,6 @@ export function documentTools(server: McpServer, scopes: string[]) {
             .describe(
               "Whether the document should occupy full width of the screen."
             ),
-          propose: z
-            .boolean()
-            .optional()
-            .describe(
-              "When true, the text edit is submitted as a pending proposal for a human to review instead of being applied to the document immediately. Only text edits are supported; other fields are ignored."
-            ),
-          proposalId: optionalString().describe(
-            "The ID of an existing proposal to attach this edit to. When omitted, edits from the same session are grouped into one proposal, created on first use."
-          ),
-          sessionId: optionalString().describe(
-            "An identifier for the current run, used to group proposed edits into a single proposal. Defaults to a value derived from the access token."
-          ),
-          rationale: optionalString().describe(
-            "An optional explanation of why the change is proposed, shown to the reviewer."
-          ),
         }),
       },
       withTracing("update_document", async (input, context) => {

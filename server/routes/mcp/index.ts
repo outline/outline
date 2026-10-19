@@ -42,6 +42,7 @@ interface McpAuthExtra {
   scope: string[];
   ip: string;
   origin: string;
+  clientName?: string;
 }
 
 /**
@@ -169,7 +170,7 @@ router.post(
   }),
   validateOrigin,
   async (ctx) => {
-    const { user, token, scope } = ctx.state.auth;
+    const { user, token, scope, clientName } = ctx.state.auth;
 
     if (!user.team.getPreference(TeamPreference.MCP)) {
       throw NotFoundError();
@@ -183,6 +184,7 @@ router.post(
       scope: scope ?? [],
       ip: ctx.request.ip,
       origin: OAuthHelper.getIssuer(ctx),
+      clientName,
     };
     const options = {
       authInfo: {

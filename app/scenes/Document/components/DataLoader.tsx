@@ -31,6 +31,7 @@ import {
 } from "~/utils/errors";
 import history from "~/utils/history";
 import {
+  documentPath,
   matchDocumentEdit,
   settingsPath,
   updateDocumentPath,
@@ -79,8 +80,7 @@ function DataLoader({ match, children }: Props) {
     proposals,
     revisions,
     collections,
-  } =
-    useStores();
+  } = useStores();
   const team = useCurrentTeam();
   const user = useCurrentUser();
   const { setDocument } = useDocumentContext();
@@ -158,10 +158,15 @@ function DataLoader({ match, children }: Props) {
     [revisions, document?.id]
   );
 
+  const [loadedProposalId, setLoadedProposalId] = React.useState<string>();
+
   React.useEffect(() => {
     setError(null);
     if (proposalId) {
-      proposals.fetch(proposalId).catch((err) => setError(toError(err)));
+      proposals
+        .fetch(proposalId)
+        .then(() => setLoadedProposalId(proposalId))
+        .catch((err) => setError(toError(err)));
     } else if (revisionId) {
       void fetchRevisionById(revisionId, setError);
     }
@@ -311,6 +316,11 @@ function DataLoader({ match, children }: Props) {
 
   if (can.read === false) {
     return <Error404 />;
+  }
+
+  // A loaded proposal leaves the store once all of its patches are resolved.
+  if (document && proposalId && !proposal && loadedProposalId === proposalId) {
+    return <Redirect to={documentPath(document)} />;
   }
 
   if (!document || (revisionId && !revision && !proposal)) {

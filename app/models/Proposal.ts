@@ -1,5 +1,5 @@
 import { computed, observable } from "mobx";
-import { ProposalPatchStatus } from "@shared/types";
+import { ProposalPatchStatus, type SourceMetadata } from "@shared/types";
 import User from "~/models/User";
 import type ProposalsStore from "~/stores/ProposalsStore";
 import Document from "./Document";
@@ -50,6 +50,11 @@ class Proposal extends Model {
    */
   @observable
   rationale: string | null;
+
+  /**
+   * Metadata about how the proposal was made, such as the client used.
+   */
+  sourceMetadata: Pick<SourceMetadata, "authType" | "clientName"> | null;
 
   /**
    * The document ID the proposal targets.

@@ -1,7 +1,6 @@
 import { observer } from "mobx-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { useHistory } from "react-router-dom";
 import { toast } from "sonner";
 import styled from "styled-components";
 import CodeWordBreak from "@shared/editor/extensions/CodeWordBreak";
@@ -24,8 +23,17 @@ import usePolicy from "~/hooks/usePolicy";
 import useQuery from "~/hooks/useQuery";
 import useStores from "~/hooks/useStores";
 import type { ProposalDiff } from "~/stores/ProposalsStore";
-import { documentPath } from "~/utils/routeHelpers";
 import DocumentTitle from "./DocumentTitle";
+import { sourceSuffix } from "./History/utils";
+
+interface LoadedDiff {
+  /** The proposal that the diff was loaded for. */
+  proposalId: string;
+  /** The loaded diff. */
+  diff: ProposalDiff;
+  /** Increments on every load, so the editor remounts with new content. */
+  version: number;
+}
 
 type Props = Omit<EditorProps, "extensions" | "defaultValue"> & {
   /** The current document */
@@ -44,12 +52,11 @@ function ProposalViewer(props: Props, ref: React.Ref<TEditor>) {
   const { document, proposal, children } = props;
   const { proposals } = useStores();
   const { t } = useTranslation();
-  const history = useHistory();
   const user = useCurrentUser();
   const can = usePolicy(document);
   const query = useQuery();
   const showChanges = query.has("changes");
-  const [diff, setDiff] = React.useState<ProposalDiff | null>(null);
+  const [loadedDiff, setLoadedDiff] = React.useState<LoadedDiff | null>(null);
   const [isResolving, setIsResolving] = React.useState(false);
 
   const isAuthor = proposal.authorId === user.id;
@@ -60,7 +67,11 @@ function ProposalViewer(props: Props, ref: React.Ref<TEditor>) {
       .fetchDiff(proposal.id)
       .then((result) => {
         if (!stale) {
-          setDiff(result);
+          setLoadedDiff((previous) => ({
+            proposalId: proposal.id,
+            diff: result,
+            version: (previous?.version ?? 0) + 1,
+          }));
         }
       })
       .catch(() => toast.error(t("Could not load the proposed changes")));
@@ -68,6 +79,9 @@ function ProposalViewer(props: Props, ref: React.Ref<TEditor>) {
       stale = true;
     };
   }, [proposals, proposal.id, proposal.updatedAt, t]);
+
+  // A diff loaded for a previously selected proposal is never shown.
+  const diff = loadedDiff?.proposalId === proposal.id ? loadedDiff.diff : null;
 
   const extensions = React.useMemo(() => {
     const changeset =
@@ -86,13 +100,12 @@ function ProposalViewer(props: Props, ref: React.Ref<TEditor>) {
     try {
       await proposals.accept(proposal.id);
       toast.success(t("The proposed changes were applied to the document"));
-      history.push(documentPath(document));
     } catch {
       toast.error(t("Could not accept the proposal"));
     } finally {
       setIsResolving(false);
     }
-  }, [proposals, proposal.id, document, history, t]);
+  }, [proposals, proposal.id, t]);
 
   const handleReject = React.useCallback(async () => {
     setIsResolving(true);
@@ -103,13 +116,12 @@ function ProposalViewer(props: Props, ref: React.Ref<TEditor>) {
           ? t("The proposal was withdrawn")
           : t("The proposal was rejected")
       );
-      history.push(documentPath(document));
     } catch {
       toast.error(t("Could not reject the proposal"));
     } finally {
       setIsResolving(false);
     }
-  }, [proposals, proposal.id, document, history, isAuthor, t]);
+  }, [proposals, proposal.id, isAuthor, t]);
 
   return (
     <Flex auto column>
@@ -128,8 +140,9 @@ function ProposalViewer(props: Props, ref: React.Ref<TEditor>) {
           <Text type="tertiary" size="xsmall">
             {t("Proposed by {{userName}}", {
               userName: proposal.author.name,
-            })}{" "}
-            &middot; <Time dateTime={proposal.updatedAt} addSuffix />
+            })}
+            {sourceSuffix(proposal.sourceMetadata, t)} &middot;{" "}
+            <Time dateTime={proposal.updatedAt} addSuffix />
             {proposal.rationale ? <> &middot; {proposal.rationale}</> : null}
           </Text>
         </Flex>
@@ -146,9 +159,9 @@ function ProposalViewer(props: Props, ref: React.Ref<TEditor>) {
           )}
         </Flex>
       </Meta>
-      {diff && (
+      {diff && loadedDiff && (
         <Editor
-          key={`${proposal.id}-${proposal.updatedAt}-${showChanges ? "changes" : "no-changes"}`}
+          key={`${loadedDiff.version}-${showChanges ? "changes" : "no-changes"}`}
           ref={ref}
           defaultValue={diff.proposedDoc}
           extensions={extensions}

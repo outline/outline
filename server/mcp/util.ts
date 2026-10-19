@@ -34,11 +34,13 @@ export function buildAPIContext(context: McpContext) {
   const user = context.http?.authInfo?.extra?.user as User;
   const token = context.http?.authInfo?.token ?? "";
   const ip = context.http?.authInfo?.extra?.ip as string | undefined;
+  const clientName = context.http?.authInfo?.extra?.clientName;
 
   const auth = {
     user,
     token,
     type: AuthenticationType.MCP,
+    clientName: typeof clientName === "string" ? clientName : undefined,
   };
 
   return {
@@ -68,6 +70,18 @@ export function optionalString() {
 
 /** The URI of the MCP resource that lists the available named icons. */
 export const iconNamesResourceUri = "outline://icons";
+
+/** Describes the markdown text of a document edit, shared by edit tools. */
+export const editTextDescription =
+  'The markdown content to apply. In "replace" mode this becomes the entire document. In "append"/"prepend" mode it is added to the end/beginning. In "patch" mode this is the replacement text for the matched findText.';
+
+/** Describes how a document edit is applied, shared by edit tools. */
+export const editModeDescription =
+  'How to apply the text update. "replace" (default) replaces the entire document content. "append" adds text to the end. "prepend" adds text to the beginning. "patch" finds the exact markdown specified in findText and replaces only that portion, preserving the rest of the document including any rich formatting that cannot be represented in markdown.';
+
+/** Describes the text to find for a patch edit, shared by edit tools. */
+export const editFindTextDescription =
+  'Required when editMode is "patch". The exact markdown substring to find in the document. This should be copied verbatim from the document\'s existing markdown content. The first occurrence will be replaced with the text parameter. Can span multiple blocks (paragraphs, headings, etc).';
 
 /**
  * Helper function to format successful MCP tool responses.

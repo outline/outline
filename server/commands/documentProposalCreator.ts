@@ -56,7 +56,7 @@ export default async function documentProposalCreator(
     editorVersion,
   }: Props
 ): Promise<{ proposal: Proposal; patch: ProposalPatch }> {
-  const { user } = ctx.state.auth;
+  const { user, type: authType, clientName } = ctx.state.auth;
   const { transaction } = ctx.state;
 
   // Serialize concurrent submits and accepts for the same document by taking
@@ -71,6 +71,7 @@ export default async function documentProposalCreator(
   });
 
   let proposal: Proposal | null;
+  let isNewProposal = false;
 
   if (proposalId) {
     proposal = await Proposal.findOne({
@@ -101,8 +102,10 @@ export default async function documentProposalCreator(
         rationale: rationale ?? null,
         yjsClientId: Proposal.deriveYjsClientId(id),
         editorVersion: editorVersion ?? null,
+        sourceMetadata: authType ? { authType, clientName } : null,
       });
       proposal.author = user;
+      isNewProposal = true;
     }
   }
 
@@ -172,6 +175,12 @@ export default async function documentProposalCreator(
     },
     { transaction }
   );
+
+  // A new proposal already published a create event.
+  if (!isNewProposal) {
+    proposal.changed("updatedAt", true);
+    await proposal.saveWithCtx(ctx);
+  }
 
   return { proposal, patch };
 }

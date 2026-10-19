@@ -60,7 +60,7 @@ export default function auth(options: AuthenticationOptions = {}) {
     }
 
     try {
-      const { type, token, user, service, scope } =
+      const { type, token, user, service, scope, clientName } =
         await validateAuthentication(ctx, options);
 
       await optionalWrite(() =>
@@ -73,6 +73,7 @@ export default function auth(options: AuthenticationOptions = {}) {
         type,
         service,
         scope,
+        clientName,
       };
 
       if (tracer) {
@@ -174,6 +175,7 @@ async function validateAuthentication(
   type: AuthenticationType;
   service?: string;
   scope?: string[];
+  clientName?: string;
 }> {
   const { token, transport } = parseAuthentication(ctx, options.transports);
 
@@ -185,6 +187,7 @@ async function validateAuthentication(
   let type: AuthenticationType;
   let service: string | undefined;
   let scope: string[] | undefined;
+  let clientName: string | undefined;
 
   if (OAuthAuthentication.match(token)) {
     if (transport !== "header") {
@@ -229,6 +232,7 @@ async function validateAuthentication(
     }
 
     scope = authentication.scope;
+    clientName = authentication.oauthClient.name;
     await optionalWrite(authentication.updateActiveAt);
   } else if (ApiKey.match(token)) {
     if (transport === "cookie") {
@@ -315,5 +319,6 @@ async function validateAuthentication(
     token,
     service,
     scope,
+    clientName,
   };
 }

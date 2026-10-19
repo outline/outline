@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import type { InferAttributes, InferCreationAttributes } from "sequelize";
+import type { SourceMetadata } from "@shared/types";
 import {
+  AllowNull,
   BelongsTo,
   Column,
   DataType,
@@ -73,6 +75,11 @@ class Proposal extends ParanoidModel<
 
   @Column(DataType.STRING)
   editorVersion: string | null;
+
+  /** Metadata about how the proposal was made, such as the client used. */
+  @AllowNull
+  @Column(DataType.JSONB)
+  sourceMetadata: SourceMetadata | null;
 
   // associations
 

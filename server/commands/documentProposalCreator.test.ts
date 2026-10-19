@@ -1,5 +1,5 @@
 import { TextEditMode, ProposalPatchStatus } from "@shared/types";
-import { ProposalPatch } from "@server/models";
+import { Event, ProposalPatch } from "@server/models";
 import { buildDocument, buildUser } from "@server/test/factories";
 import { withAPIContext } from "@server/test/support";
 import documentProposalCreator from "./documentProposalCreator";
@@ -71,6 +71,50 @@ describe("documentProposalCreator", () => {
       where: { proposalId: first.proposal.id },
     });
     expect(patches.length).toEqual(2);
+  });
+
+  it("should publish an update event when a patch is added to an existing proposal", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      text: "First paragraph\n\nSecond paragraph",
+    });
+
+    const first = await withAPIContext(user, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        title: "Rewrite",
+        text: "First changed",
+        editMode: TextEditMode.Patch,
+        findText: "First paragraph",
+      })
+    );
+    const createdAt = first.proposal.updatedAt;
+
+    await withAPIContext(user, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        text: "Second changed",
+        editMode: TextEditMode.Patch,
+        findText: "Second paragraph",
+      })
+    );
+
+    const events = await Event.findAll({
+      where: { modelId: first.proposal.id },
+      order: [["createdAt", "ASC"]],
+    });
+    expect(events.map((event) => event.name)).toEqual([
+      "proposals.create",
+      "proposals.update",
+    ]);
+
+    await first.proposal.reload();
+    expect(first.proposal.updatedAt.getTime()).toBeGreaterThan(
+      createdAt.getTime()
+    );
   });
 
   it("should keep separate sessions in separate proposals", async () => {

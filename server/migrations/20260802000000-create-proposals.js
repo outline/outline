@@ -59,6 +59,10 @@ module.exports = {
             type: Sequelize.STRING,
             allowNull: true,
           },
+          sourceMetadata: {
+            type: Sequelize.JSONB,
+            allowNull: true,
+          },
           createdAt: {
             type: Sequelize.DATE,
             allowNull: false,
