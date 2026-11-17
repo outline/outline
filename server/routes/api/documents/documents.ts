@@ -10,6 +10,7 @@ import type { Order, WhereOptions } from "sequelize";
 import type { Filter } from "@shared/helpers/FilterHelper";
 import { Op, Sequelize } from "sequelize";
 import { randomUUID } from "node:crypto";
+import { PersonalCollectionId } from "@shared/constants";
 import type { DirectionFilter, SortFilter } from "@shared/types";
 import { type NavigationNode } from "@shared/types";
 import {
@@ -32,6 +33,9 @@ import documentMover from "@server/commands/documentMover";
 import documentPermanentDeleter from "@server/commands/documentPermanentDeleter";
 import documentRestorer from "@server/commands/documentRestorer";
 import documentUpdater from "@server/commands/documentUpdater";
+import personalCollectionLoader, {
+  resolvePersonalCollectionId,
+} from "@server/commands/personalCollectionLoader";
 import env from "@server/env";
 import {
   InvalidRequestError,
@@ -1367,8 +1371,7 @@ router.post(
   validate(T.DocumentsUpdateSchema),
   transaction(),
   async (ctx: Context<T.DocumentsUpdateReq>) => {
-    const { id, insightsEnabled, publish, collectionId, ...input } =
-      ctx.input.body;
+    const { id, insightsEnabled, publish, ...input } = ctx.input.body;
     const updatingDeprecatedReason =
       input.deprecatedReason !== undefined &&
       Object.keys(ctx.input.body).every(
@@ -1401,6 +1404,15 @@ router.post(
     if (input.ownerIds) {
       authorize(user, "manageOwners", document);
     }
+
+    // The collection is only used when publishing a draft that has none, so
+    // the personal collection is only created in that case.
+    const collectionId =
+      input.collectionId === PersonalCollectionId
+        ? publish && !document.collectionId
+          ? await resolvePersonalCollectionId(ctx, input.collectionId)
+          : undefined
+        : input.collectionId;
 
     if (publish) {
       await authorizeDocumentPublish(ctx, document, collectionId);
@@ -1474,9 +1486,12 @@ router.post(
         ? await Collection.findByPkWithCtx(ctx, parent.collectionId)
         : undefined;
     } else {
-      collection = collectionId
-        ? await Collection.findByPkWithCtx(ctx, collectionId)
-        : document?.collection;
+      collection =
+        collectionId === PersonalCollectionId
+          ? await personalCollectionLoader(ctx)
+          : collectionId
+            ? await Collection.findByPkWithCtx(ctx, collectionId)
+            : document?.collection;
 
       // The copy is created in the destination collection, so create permission
       // is required there rather than on the source.
@@ -1526,8 +1541,12 @@ router.post(
         throw InvalidRequestError("Cannot move document inside a draft");
       }
     } else if (collectionId) {
-      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
+      const collection =
+        collectionId === PersonalCollectionId
+          ? await personalCollectionLoader(ctx)
+          : await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "updateDocument", collection);
+      collectionId = collection.id;
     } else {
       throw InvalidRequestError("collectionId is required to move a document");
     }
