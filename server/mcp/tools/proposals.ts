@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { z } from "zod";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import { TextEditMode } from "@shared/types";
 import documentProposalCreator from "@server/commands/documentProposalCreator";
@@ -36,10 +36,12 @@ export function proposalTools(server: McpServer, scopes: string[]) {
         description:
           'Proposes a text edit to an existing document for a person to review. The edit is not applied until a reviewer accepts it in Outline. Use this tool by default for text edits in interactive sessions, unless the user explicitly asks to edit the document directly. Edits from the same session are grouped into one proposal; pass proposalId to add an edit to a specific proposal. When editing, always prefer editMode "patch" with findText and text, as it preserves the formatting of the rest of the document. Use withdraw_proposal to withdraw a proposal.',
         annotations: {
+          destructiveHint: false,
           idempotentHint: false,
+          openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: {
+        inputSchema: z.object({
           id: z
             .string()
             .describe("The unique identifier of the document to edit."),
@@ -61,7 +63,7 @@ export function proposalTools(server: McpServer, scopes: string[]) {
           sessionId: optionalString().describe(
             "An identifier for the current run, used to group edits into one proposal. Defaults to a value derived from the access token."
           ),
-        },
+        }),
       },
       withTracing("propose_document_update", async (input, context) => {
         try {
@@ -124,10 +126,12 @@ export function proposalTools(server: McpServer, scopes: string[]) {
         description:
           "Withdraws pending edits from a proposal that you created with propose_document_update. Withdrawn edits are never applied to the document. Pending edits that depend on a withdrawn edit can no longer apply and are marked stale. The proposal is removed once none of its edits are pending.",
         annotations: {
+          destructiveHint: true,
           idempotentHint: false,
+          openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: {
+        inputSchema: z.object({
           id: z
             .string()
             .describe("The unique identifier of the proposal to withdraw."),
@@ -137,7 +141,7 @@ export function proposalTools(server: McpServer, scopes: string[]) {
             .describe(
               "Withdraw only these patches. Defaults to every pending patch in the proposal."
             ),
-        },
+        }),
       },
       withTracing("withdraw_proposal", async ({ id, patchIds }, context) => {
         try {

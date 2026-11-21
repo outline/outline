@@ -1,5 +1,7 @@
 import { TextEditMode, ProposalPatchStatus } from "@shared/types";
 import { Event, ProposalPatch } from "@server/models";
+import { ProposalHelper } from "@server/models/helpers/ProposalHelper";
+import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import { buildDocument, buildUser } from "@server/test/factories";
 import { withAPIContext } from "@server/test/support";
 import documentProposalCreator from "./documentProposalCreator";
@@ -115,6 +117,34 @@ describe("documentProposalCreator", () => {
     expect(first.proposal.updatedAt.getTime()).toBeGreaterThan(
       createdAt.getTime()
     );
+  });
+
+  it("should attribute new mentions to the author", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      text: "Original content",
+    });
+
+    const { proposal, patch } = await withAPIContext(user, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        title: "Add mention",
+        text: `@[Writer](mention://user/${user.id})`,
+        editMode: TextEditMode.Patch,
+        findText: "Original content",
+      })
+    );
+
+    const fork = ProposalHelper.rehydrateFork(document.state!, [patch]);
+    const mentions = ProsemirrorHelper.parseMentions(
+      ProposalHelper.toNode(fork)
+    );
+    expect(proposal.authorId).toEqual(user.id);
+    expect(mentions).toEqual([
+      expect.objectContaining({ modelId: user.id, actorId: user.id }),
+    ]);
   });
 
   it("should keep separate sessions in separate proposals", async () => {

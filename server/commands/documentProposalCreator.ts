@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { updateYFragment } from "y-prosemirror";
 import * as Y from "yjs";
+import { withTrailingNode } from "@shared/editor/lib/trailingNode";
 import { ProposalPatchStatus, type TextEditMode } from "@shared/types";
 import { ValidationError } from "@server/errors";
 import { Document, Proposal, ProposalPatch } from "@server/models";
@@ -152,12 +153,19 @@ export default async function documentProposalCreator(
     );
   }
 
+  // Match the normalized form of a direct edit to the document.
+  const normalizedNode = withTrailingNode(
+    ProsemirrorHelper.assignMissingIds(
+      ProsemirrorHelper.assignMentionActors(proposedNode, user.id, forkNode)
+    )
+  );
+
   const preVector = Y.encodeStateVector(fork);
   const fragment = fork.get("default", Y.XmlFragment) as Y.XmlFragment;
   if (!fragment.doc) {
     throw new Error("fragment.doc not found");
   }
-  updateYFragment(fragment.doc, fragment, proposedNode, {
+  updateYFragment(fragment.doc, fragment, normalizedNode, {
     mapping: new Map(),
     isOMark: new Map(),
   });

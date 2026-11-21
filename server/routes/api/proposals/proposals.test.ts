@@ -120,6 +120,19 @@ describe("#proposals.accept", () => {
     expect(updated!.text).toContain("Changed content");
   });
 
+  it("should always apply the whole proposal", async () => {
+    const { reviewer, document, proposal } = await buildProposal();
+
+    const res = await server.post("/api/proposals.accept", reviewer, {
+      body: { id: proposal.id, patchIds: [] },
+    });
+
+    expect(res.status).toEqual(200);
+
+    const updated = await Document.findByPk(document.id);
+    expect(updated!.text).toContain("Changed content");
+  });
+
   it("should not allow a comment-only author to accept their own proposal", async () => {
     const { author, proposal } = await buildProposal({
       permission: CollectionPermission.Read,

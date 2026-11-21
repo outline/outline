@@ -85,6 +85,90 @@ describe("documentProposalAcceptor", () => {
     expect(document.text).toContain("Second changed by agent");
   });
 
+  it("should apply every pending patch of the proposal", async () => {
+    const author = await buildUser();
+    const reviewer = await buildUser({ teamId: author.teamId });
+    const document = await buildDocument({
+      teamId: author.teamId,
+      text: "First paragraph\n\nSecond paragraph",
+    });
+
+    const first = await withAPIContext(author, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        title: "Rewrite",
+        text: "First changed",
+        editMode: TextEditMode.Patch,
+        findText: "First paragraph",
+      })
+    );
+    const second = await withAPIContext(author, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        text: "Second changed",
+        editMode: TextEditMode.Patch,
+        findText: "Second paragraph",
+      })
+    );
+
+    const accepted = await withAPIContext(reviewer, (ctx) =>
+      documentProposalAcceptor(ctx, { proposal: first.proposal })
+    );
+
+    expect(accepted.map((patch) => patch.id)).toEqual([
+      first.patch.id,
+      second.patch.id,
+    ]);
+    await document.reload();
+    expect(document.text).toContain("First changed");
+    expect(document.text).toContain("Second changed");
+  });
+
+  it("should not apply patches that can no longer integrate", async () => {
+    const author = await buildUser();
+    const reviewer = await buildUser({ teamId: author.teamId });
+    const document = await buildDocument({
+      teamId: author.teamId,
+      text: "First paragraph\n\nSecond paragraph",
+    });
+
+    const first = await withAPIContext(author, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        title: "Rewrite",
+        text: "First changed",
+        editMode: TextEditMode.Patch,
+        findText: "First paragraph",
+      })
+    );
+    await withAPIContext(author, (ctx) =>
+      documentProposalCreator(ctx, {
+        document,
+        sessionId: "run-1",
+        text: "Second changed",
+        editMode: TextEditMode.Patch,
+        findText: "Second paragraph",
+      })
+    );
+
+    // Leaves a gap in the proposal's Yjs history before the second patch.
+    first.patch.status = ProposalPatchStatus.Rejected;
+    await first.patch.save();
+    const originalText = document.text;
+
+    await expect(
+      withAPIContext(reviewer, (ctx) =>
+        documentProposalAcceptor(ctx, { proposal: first.proposal })
+      )
+    ).rejects.toThrow("The proposal can no longer be applied");
+
+    await document.reload();
+    expect(document.text).toEqual(originalText);
+  });
+
   it("should throw when there are no pending patches", async () => {
     const author = await buildUser();
     const reviewer = await buildUser({ teamId: author.teamId });

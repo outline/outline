@@ -166,7 +166,7 @@ router.post(
   validate(T.ProposalsAcceptSchema),
   transaction(),
   async (ctx: APIContext<T.ProposalsAcceptReq>) => {
-    const { id, patchIds } = ctx.input.body;
+    const { id } = ctx.input.body;
     const { user } = ctx.state.auth;
     const { transaction } = ctx.state;
 
@@ -182,10 +182,7 @@ router.post(
     });
     authorize(user, "acceptProposal", document);
 
-    const accepted = await documentProposalAcceptor(ctx, {
-      proposal,
-      patchIds,
-    });
+    const accepted = await documentProposalAcceptor(ctx, { proposal });
 
     ctx.body = {
       data: {

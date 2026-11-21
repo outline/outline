@@ -28,10 +28,7 @@ export const ProposalsDiffSchema = BaseSchema.extend({
 export type ProposalsDiffReq = z.infer<typeof ProposalsDiffSchema>;
 
 export const ProposalsAcceptSchema = BaseSchema.extend({
-  body: BaseIdSchema.extend({
-    /** Accept only these patches, defaults to every pending patch */
-    patchIds: z.array(z.uuid()).optional(),
-  }),
+  body: BaseIdSchema,
 });
 
 export type ProposalsAcceptReq = z.infer<typeof ProposalsAcceptSchema>;

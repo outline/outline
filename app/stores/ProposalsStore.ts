@@ -52,11 +52,10 @@ export default class ProposalsStore extends Store<Proposal> {
    * Accepts a proposal's pending patches, applying them to the document.
    *
    * @param id - The ID of the proposal.
-   * @param patchIds - Optional subset of patches to accept.
    */
   @action
-  accept = async (id: string, patchIds?: string[]) => {
-    await client.post("/proposals.accept", { id, patchIds });
+  accept = async (id: string) => {
+    await client.post("/proposals.accept", { id });
     await this.refresh(id);
   };
 
