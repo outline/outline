@@ -110,20 +110,6 @@ if (element) {
   });
 }
 
-window.addEventListener("load", async () => {
-  // installation does not use Google Analytics, or tracking is blocked on client
-  // no point loading the rest of the analytics bundles
-  if (!env.GOOGLE_ANALYTICS_ID || !window.ga) {
-    return;
-  }
-  await import("~/utils/autotrack");
-  window.ga("require", "outboundLinkTracker");
-  window.ga("require", "urlChangeTracker");
-  window.ga("require", "eventTracker", {
-    attributePrefix: "data-",
-  });
-});
-
 // Skip registration on public share views, anonymous visitors gain nothing
 // from having the app precached.
 if (
