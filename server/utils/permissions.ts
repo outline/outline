@@ -102,7 +102,8 @@ export const getDocumentPermission = async ({
   const document = await Document.findByPk(documentId, { userId });
   const permissions: DocumentPermission[] = [];
 
-  const collection = document?.collection;
+  // Collection access does not cover restricted documents.
+  const collection = document?.isPrivate ? null : document?.collection;
   if (collection) {
     const collectionPermissions = orderBy(
       compact([
