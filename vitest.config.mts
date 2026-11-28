@@ -17,8 +17,6 @@ const aliases = {
   plugins: path.resolve(import.meta.dirname, "./plugins"),
 };
 
-const fileMock = path.resolve(import.meta.dirname, "./__mocks__/fileMock.js");
-
 // Mirrors the server build's SWC config (.swcrc). `decoratorMetadata` stays off
 // because every @Column has an explicit DataType, and emitting it would throw
 // on the circular model graph; `useDefineForClassFields:false` keeps bare class
@@ -48,13 +46,6 @@ const sharedConfig = {
   esbuild: false as const,
   oxc: false as const,
 };
-
-const aliasesAsArray = Object.entries(aliases).map(([find, replacement]) => ({
-  find,
-  replacement,
-}));
-
-const fileMockAlias = { find: /\.(gif|ttf|eot|svg)$/, replacement: fileMock };
 
 const serverTestFiles = [
   "server/**/*.test.{ts,tsx}",
@@ -116,7 +107,6 @@ export default defineConfig({
       },
       {
         ...sharedConfig,
-        resolve: { alias: [fileMockAlias, ...aliasesAsArray] },
         test: {
           name: "app",
           globals: true,
@@ -140,7 +130,6 @@ export default defineConfig({
       },
       {
         ...sharedConfig,
-        resolve: { alias: [fileMockAlias, ...aliasesAsArray] },
         test: {
           name: "shared-jsdom",
           globals: true,
