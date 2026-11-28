@@ -98,6 +98,13 @@ const Meta = styled(HeaderMeta)`
   // Aligns with the collection title, which is indented on mobile.
   margin-inline-start: 16px;
 
+  ${breakpoint("mobile", "tablet")`
+    // Icons have built-in padding, offset it so they align with stacked text.
+    ${IconLabel} svg {
+      margin-inline-start: -4px;
+    }
+  `}
+
   ${breakpoint("tablet")`
     margin-inline-start: 0;
   `}
