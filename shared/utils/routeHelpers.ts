@@ -2,8 +2,14 @@ export function signin(service = "slack"): string {
   return `/auth/${service}`;
 }
 
-export function settingsPath(section?: string): string {
-  return "/settings" + (section ? `/${section}` : "");
+/**
+ * Returns the path to a settings screen.
+ *
+ * @param args optional path segments appended to the settings path.
+ * @returns the settings path.
+ */
+export function settingsPath(...args: string[]): string {
+  return "/settings" + (args.length > 0 ? `/${args.join("/")}` : "");
 }
 
 export function integrationSettingsPath(id: string): string {
