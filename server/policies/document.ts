@@ -39,12 +39,16 @@ allow(User, "read", Document, (actor, document) =>
         DocumentPermission.Admin,
       ]),
       and(!!document?.isDraft, actor.id === document?.createdById),
+
+      // Drafts are not shared through the collection.
       and(
+        !document?.isDraft,
         !!document?.isPrivate,
         isTeamAdmin(actor, document),
         can(actor, "readDocument", document?.collection)
       ),
       and(
+        !document?.isDraft,
         document?.isPrivate === false,
         can(actor, "readDocument", document?.collection)
       )
@@ -247,6 +251,7 @@ allow(User, "restore", Document, (actor, document) =>
         DocumentPermission.Admin,
       ]),
       and(
+        !document?.isDraft,
         document?.isPrivate === false,
         can(actor, "updateDocument", document?.collection)
       ),
