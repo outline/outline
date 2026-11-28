@@ -121,14 +121,8 @@ async function revokeCollectionAccess(
  */
 async function revokeDocumentAccess(
   documentId: string,
-  {
-    collections,
-    documents,
-    policies,
-  }: Pick<RootStore, "collections" | "documents" | "policies">
+  { collections, documents }: Pick<RootStore, "collections" | "documents">
 ) {
-  policies.remove(documentId);
-
   try {
     await documents.fetch(documentId, { force: true });
   } catch (err) {
@@ -463,7 +457,6 @@ function useDocumentHandlers() {
           void revokeDocumentAccess(event.documentId!, {
             collections,
             documents,
-            policies,
           });
         }
       }
@@ -505,7 +498,6 @@ function useDocumentHandlers() {
         void revokeDocumentAccess(event.documentId!, {
           collections,
           documents,
-          policies,
         });
       }
     );
