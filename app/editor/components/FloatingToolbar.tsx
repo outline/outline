@@ -27,8 +27,7 @@ type Props = {
   active?: boolean;
   children: React.ReactNode;
   width?: number;
-  forwardedRef?: React.RefObject<HTMLDivElement> | null;
-  ref?: React.RefObject<HTMLDivElement | null>;
+  ref: React.RefObject<HTMLDivElement | null>;
 };
 
 const defaultPosition = {
@@ -234,8 +233,7 @@ function usePosition({
   };
 }
 
-function FloatingToolbar({ ref, ...props }: Props) {
-  const menuRef = ref || React.createRef<HTMLDivElement>();
+function FloatingToolbar({ ref: menuRef, ...props }: Props) {
   const [isSelectingText, setSelectingText] = React.useState(false);
   const raisedClickAt = React.useRef(0);
 
