@@ -405,6 +405,119 @@ describe("duplicate", () => {
   });
 });
 
+describe("draft in collection", () => {
+  it("should allow no permissions for another collection member", async () => {
+    const team = await buildTeam();
+    const author = await buildUser({ teamId: team.id });
+    const user = await buildUser({ teamId: team.id });
+    const collection = await buildCollection({
+      teamId: team.id,
+      permission: CollectionPermission.ReadWrite,
+    });
+    const doc = await buildDraftDocument({
+      teamId: team.id,
+      userId: author.id,
+      collectionId: collection.id,
+    });
+    const document = await Document.findByPk(doc.id, { userId: user.id });
+    const abilities = serialize(user, document);
+    expect(abilities.read).toEqual(false);
+    expect(abilities.update).toEqual(false);
+    expect(abilities.publish).toEqual(false);
+    expect(abilities.delete).toEqual(false);
+    expect(abilities.move).toEqual(false);
+    expect(abilities.share).toEqual(false);
+    expect(abilities.manageUsers).toEqual(false);
+  });
+
+  it("should allow no permissions for a workspace admin", async () => {
+    const team = await buildTeam();
+    const author = await buildUser({ teamId: team.id });
+    const user = await buildAdmin({ teamId: team.id });
+    const collection = await buildCollection({
+      teamId: team.id,
+      permission: CollectionPermission.ReadWrite,
+    });
+    const doc = await buildDraftDocument({
+      teamId: team.id,
+      userId: author.id,
+      collectionId: collection.id,
+    });
+    const document = await Document.findByPk(doc.id, { userId: user.id });
+    const abilities = serialize(user, document);
+    expect(abilities.read).toEqual(false);
+    expect(abilities.update).toEqual(false);
+    expect(abilities.delete).toEqual(false);
+  });
+
+  it("should allow access for the creator", async () => {
+    const team = await buildTeam();
+    const user = await buildUser({ teamId: team.id });
+    const collection = await buildCollection({
+      teamId: team.id,
+      permission: CollectionPermission.ReadWrite,
+    });
+    const doc = await buildDraftDocument({
+      teamId: team.id,
+      userId: user.id,
+      collectionId: collection.id,
+    });
+    const document = await Document.findByPk(doc.id, { userId: user.id });
+    const abilities = serialize(user, document);
+    expect(abilities.read).toBeTruthy();
+    expect(abilities.update).toBeTruthy();
+    expect(abilities.publish).toBeTruthy();
+    expect(abilities.delete).toBeTruthy();
+  });
+
+  it("should allow access for a member with a direct membership", async () => {
+    const team = await buildTeam();
+    const author = await buildUser({ teamId: team.id });
+    const user = await buildUser({ teamId: team.id });
+    const collection = await buildCollection({
+      teamId: team.id,
+      permission: CollectionPermission.ReadWrite,
+    });
+    const doc = await buildDraftDocument({
+      teamId: team.id,
+      userId: author.id,
+      collectionId: collection.id,
+    });
+    await UserMembership.create({
+      createdById: author.id,
+      documentId: doc.id,
+      userId: user.id,
+      permission: DocumentPermission.ReadWrite,
+    });
+    const document = await Document.findByPk(doc.id, { userId: user.id });
+    const abilities = serialize(user, document);
+    expect(abilities.read).toBeTruthy();
+    expect(abilities.update).toBeTruthy();
+  });
+
+  it("should not allow another collection member to restore", async () => {
+    const team = await buildTeam();
+    const author = await buildUser({ teamId: team.id });
+    const user = await buildUser({ teamId: team.id });
+    const collection = await buildCollection({
+      teamId: team.id,
+      permission: CollectionPermission.ReadWrite,
+    });
+    const doc = await buildDraftDocument({
+      teamId: team.id,
+      userId: author.id,
+      collectionId: collection.id,
+    });
+    await doc.destroy();
+    const document = await Document.findByPk(doc.id, {
+      userId: user.id,
+      paranoid: false,
+    });
+    const abilities = serialize(user, document);
+    expect(abilities.restore).toEqual(false);
+  });
+});
+
 describe("no collection", () => {
   it("should allow no permissions for team member", async () => {
     const team = await buildTeam();
