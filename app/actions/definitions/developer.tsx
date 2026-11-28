@@ -17,7 +17,6 @@ import {
 import { DeveloperSection } from "~/actions/sections";
 import env from "~/env";
 import { client } from "~/utils/ApiClient";
-import { Feature, FeatureFlags } from "~/utils/FeatureFlags";
 import Logger from "~/utils/Logger";
 import { deleteAllDatabases } from "~/utils/developer";
 import history from "~/utils/history";
@@ -216,30 +215,6 @@ export const toggleDebugSafeArea = createAction({
   },
 });
 
-export const toggleFeatureFlag = createActionWithChildren({
-  name: "Toggle feature flag",
-  icon: <BeakerIcon />,
-  section: DeveloperSection,
-  visible: () => env.ENVIRONMENT === "development",
-  children: Object.values(Feature).map((flag) =>
-    createAction({
-      id: `flag-${flag}`,
-      name: flag,
-      selected: () => FeatureFlags.isEnabled(flag),
-      section: DeveloperSection,
-      perform: () => {
-        if (FeatureFlags.isEnabled(flag)) {
-          FeatureFlags.disable(flag);
-          toast.success(`Disabled feature flag: ${flag}`);
-        } else {
-          FeatureFlags.enable(flag);
-          toast.success(`Enabled feature flag: ${flag}`);
-        }
-      },
-    })
-  ),
-});
-
 export const developer = createActionWithChildren({
   name: ({ t }) => t("Development"),
   keywords: "debug",
@@ -251,7 +226,6 @@ export const developer = createActionWithChildren({
     copyId,
     toggleDebugLogging,
     toggleDebugSafeArea,
-    toggleFeatureFlag,
     createToast,
     createTestUsers,
     createTestNotifications,
