@@ -24,7 +24,6 @@ type Props = Optional<
     | "color"
     | "collectionId"
     | "parentDocumentId"
-    | "importId"
     | "apiImportId"
     | "fullWidth"
     | "preferences"
@@ -178,7 +177,6 @@ export default async function documentCreator(
     template,
     fullWidth,
     preferences,
-    importId,
     apiImportId,
     createdAt,
     // allows override for import
@@ -194,7 +192,7 @@ export default async function documentCreator(
   const { user } = ctx.auth;
   const { transaction } = ctx;
   const templateId = template ? template.id : undefined;
-  const eventData = importId || apiImportId ? { source: "import" } : undefined;
+  const eventData = apiImportId ? { source: "import" } : undefined;
 
   if (state && template) {
     throw new Error(
@@ -252,7 +250,6 @@ export default async function documentCreator(
     createdById: createdById ?? user.id,
     templateId,
     publishedAt,
-    importId,
     apiImportId,
     sourceMetadata,
     fullWidth: fullWidth ?? template?.fullWidth,

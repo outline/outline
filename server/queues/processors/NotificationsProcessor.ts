@@ -127,10 +127,7 @@ export default class NotificationsProcessor extends BaseProcessor {
 
   async collectionCreated(event: CollectionEvent) {
     // never send notifications when batch importing
-    if (
-      !!event.changes?.attributes.apiImportId ||
-      !!event.changes?.attributes.importId
-    ) {
+    if (event.changes?.attributes.apiImportId) {
       return;
     }
 
