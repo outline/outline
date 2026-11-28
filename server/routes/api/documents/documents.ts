@@ -1447,8 +1447,11 @@ router.post(
 
     // Handle restrict/unrestrict toggle — validation and descendant cascade
     // are enforced by Document model hooks (@BeforeUpdate and @AfterUpdate)
+    // Only an explicit privacy request makes a document with an inherited restriction its own root.
     const privacyChanged =
-      isPrivate !== undefined && isPrivate !== document.isPrivate;
+      isPrivate !== undefined &&
+      (isPrivate !== document.isPrivate ||
+        (updatingPrivacy && isPrivate && !!document.restrictionSourceId));
     if (privacyChanged) {
       authorize(user, "manageUsers", document);
 
@@ -1468,6 +1471,7 @@ router.post(
 
       if (isPrivate) {
         document.isPrivate = true;
+        document.restrictionSourceId = null;
         // Ensure the acting user has direct admin access
         const existingMembership = await UserMembership.findOne({
           where: {

@@ -90,6 +90,12 @@ export const AccessControlList = observer(
     const restrictionSource = document.restrictionSourceId
       ? documents.get(document.restrictionSourceId)
       : undefined;
+    const isParentRestricted =
+      isRestrictionInherited ||
+      !!(
+        document.parentDocumentId &&
+        documents.get(document.parentDocumentId)?.isPrivate
+      );
 
     const handleAccessChange = React.useCallback(
       async (value: string) => {
@@ -107,13 +113,13 @@ export const AccessControlList = observer(
         },
         {
           type: "item" as const,
-          label: collection?.isPrivate
-            ? t("Collection members")
-            : t("Everyone in workspace"),
+          label: isParentRestricted
+            ? isRestrictionInherited ? t("Restricted") : t("Access inherited")
+            : t("Everyone in collection"),
           value: "inherited",
         },
       ],
-      [t, collection?.isPrivate]
+      [t, collection?.isPrivate, isParentRestricted]
     );
 
     const hasMemberships =
@@ -163,7 +169,11 @@ export const AccessControlList = observer(
                 title={
                   <SmallInputSelect
                     options={accessOptions}
-                    value={document.isPrivate ? "private" : "inherited"}
+                    value={
+                      document.isPrivate && !isRestrictionInherited
+                        ? "private"
+                        : "inherited"
+                    }
                     onChange={handleAccessChange}
                     label={t("Access")}
                     labelHidden

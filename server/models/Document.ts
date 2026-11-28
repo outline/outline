@@ -1316,50 +1316,9 @@ class Document extends ArchivableModel<
       );
     }
 
-    const allDocIds = [this.id, ...childDocumentIds];
-
-    // Destroy all sourced memberships in the subtree
-    await UserMembership.destroy({
-      where: {
-        documentId: { [Op.in]: allDocIds },
-        sourceId: { [Op.ne]: null },
-      },
+    await this.rebuildSourcedMemberships([this.id, ...childDocumentIds], {
       transaction,
     });
-    await GroupMembership.destroy({
-      where: {
-        documentId: { [Op.in]: allDocIds },
-        sourceId: { [Op.ne]: null },
-      },
-      transaction,
-    });
-
-    // Rebuild sourced memberships from direct memberships within the subtree
-    const directUserMemberships = await UserMembership.findAll({
-      where: {
-        documentId: { [Op.in]: allDocIds },
-        sourceId: null,
-      },
-      transaction,
-    });
-    for (const membership of directUserMemberships) {
-      await UserMembership.recreateSourcedMemberships(membership, {
-        transaction,
-      });
-    }
-
-    const directGroupMemberships = await GroupMembership.findAll({
-      where: {
-        documentId: { [Op.in]: allDocIds },
-        sourceId: null,
-      },
-      transaction,
-    });
-    for (const membership of directGroupMemberships) {
-      await GroupMembership.recreateSourcedMemberships(membership, {
-        transaction,
-      });
-    }
   };
 
   /**
@@ -1449,6 +1408,14 @@ class Document extends ArchivableModel<
     if (previousSourceId === null && this.restrictionSourceId) {
       await this.inheritAncestorMemberships({ transaction });
     }
+
+    // This document became its own restriction root, so memberships from the
+    // enclosing scope no longer apply to the subtree.
+    if (previousSourceId !== null && !this.restrictionSourceId) {
+      await this.rebuildSourcedMemberships([this.id, ...childDocumentIds], {
+        transaction,
+      });
+    }
   };
 
   /**
@@ -1474,6 +1441,44 @@ class Document extends ArchivableModel<
       });
 
     return parent?.isPrivate ? (parent.restrictionSourceId ?? parent.id) : null;
+  };
+
+  /**
+   * Replace the sourced memberships of the documents with those built from
+   * the direct memberships among them.
+   *
+   * @param documentIds the documents of the subtree.
+   * @param options - options including transaction.
+   */
+  private rebuildSourcedMemberships = async (
+    documentIds: string[],
+    options: { transaction?: Transaction }
+  ) => {
+    const { transaction } = options;
+    const where = { documentId: documentIds, sourceId: { [Op.ne]: null } };
+    await UserMembership.destroy({ where, transaction });
+    await GroupMembership.destroy({ where, transaction });
+
+    const [directUserMemberships, directGroupMemberships] = await Promise.all([
+      UserMembership.findAll({
+        where: { documentId: documentIds, sourceId: null },
+        transaction,
+      }),
+      GroupMembership.findAll({
+        where: { documentId: documentIds, sourceId: null },
+        transaction,
+      }),
+    ]);
+    for (const membership of directUserMemberships) {
+      await UserMembership.recreateSourcedMemberships(membership, {
+        transaction,
+      });
+    }
+    for (const membership of directGroupMemberships) {
+      await GroupMembership.recreateSourcedMemberships(membership, {
+        transaction,
+      });
+    }
   };
 
   /**

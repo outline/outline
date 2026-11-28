@@ -2052,6 +2052,64 @@ describe("isPrivate", () => {
       ).toBe(0);
     });
 
+    it("should make a child with an inherited restriction its own root", async () => {
+      const team = await buildTeam();
+      const owner = await buildUser({ teamId: team.id });
+      const parentMember = await buildUser({ teamId: team.id });
+      const childMember = await buildUser({ teamId: team.id });
+      const collection = await buildCollection({
+        teamId: team.id,
+        userId: owner.id,
+      });
+      const props = {
+        teamId: team.id,
+        userId: owner.id,
+        collectionId: collection.id,
+      };
+      const parent = await buildDocument(props);
+      const child = await buildDocument({
+        ...props,
+        parentDocumentId: parent.id,
+      });
+      const grandchild = await buildDocument({
+        ...props,
+        parentDocumentId: child.id,
+      });
+      await UserMembership.create({
+        userId: parentMember.id,
+        documentId: parent.id,
+        permission: DocumentPermission.Read,
+        createdById: owner.id,
+      });
+      parent.isPrivate = true;
+      await parent.save();
+      await UserMembership.create({
+        userId: childMember.id,
+        documentId: child.id,
+        permission: DocumentPermission.Read,
+        createdById: owner.id,
+      });
+      await child.reload();
+      expect(child.restrictionSourceId).toBe(parent.id);
+
+      child.restrictionSourceId = null;
+      await child.save();
+
+      await grandchild.reload();
+      expect(grandchild.isPrivate).toBe(true);
+      expect(grandchild.restrictionSourceId).toBe(child.id);
+      const memberships = async (userId: string) =>
+        (
+          await UserMembership.findAll({
+            where: { userId, documentId: [child.id, grandchild.id] },
+          })
+        ).map((membership) => membership.documentId);
+      expect(await memberships(parentMember.id)).toEqual([]);
+      expect(new Set(await memberships(childMember.id))).toEqual(
+        new Set([child.id, grandchild.id])
+      );
+    });
+
     it("should cascade restriction changes to deleted descendants", async () => {
       const team = await buildTeam();
       const user = await buildUser({ teamId: team.id });

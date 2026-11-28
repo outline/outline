@@ -7541,6 +7541,58 @@ describe("#documents.create", () => {
 });
 
 describe("#documents.update", () => {
+  it("should make a child with an inherited restriction its own root, and back", async () => {
+    const team = await buildTeam();
+    const owner = await buildUser({ teamId: team.id });
+    const collection = await buildCollection({
+      teamId: team.id,
+      userId: owner.id,
+    });
+    const parent = await buildDocument({
+      teamId: team.id,
+      userId: owner.id,
+      collectionId: collection.id,
+    });
+    const child = await buildDocument({
+      teamId: team.id,
+      userId: owner.id,
+      collectionId: collection.id,
+      parentDocumentId: parent.id,
+    });
+    await server.post("/api/documents.update", owner, {
+      body: { id: parent.id, isPrivate: true },
+    });
+
+    const res = await server.post("/api/documents.update", owner, {
+      body: { id: child.id, isPrivate: true },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+    expect(body.data.isPrivate).toBe(true);
+    expect(body.data.restrictionSourceId).toBeNull();
+    expect(
+      await UserMembership.count({
+        where: {
+          documentId: child.id,
+          userId: owner.id,
+          sourceId: null,
+          permission: DocumentPermission.Admin,
+        },
+      })
+    ).toEqual(1);
+
+    const back = await server.post("/api/documents.update", owner, {
+      body: { id: child.id, isPrivate: false },
+    });
+    expect((await back.json()).data.restrictionSourceId).toBe(parent.id);
+
+    // An edit that sends the current isPrivate value does not change the root.
+    const edit = await server.post("/api/documents.update", owner, {
+      body: { id: child.id, title: "Renamed", isPrivate: true },
+    });
+    expect((await edit.json()).data.restrictionSourceId).toBe(parent.id);
+  });
+
   it("should let a team admin remove a restriction without write access", async () => {
     const team = await buildTeam();
     const owner = await buildUser({ teamId: team.id });
