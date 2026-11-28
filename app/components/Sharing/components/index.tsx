@@ -121,6 +121,15 @@ export const SmallInputSelect = styled(InputSelect)`
     background: none;
   }
 
+  /* A select that the user cannot change reads as plain text. */
+  &:disabled {
+    color: ${s("buttonNeutralText")};
+
+    svg {
+      display: none;
+    }
+  }
+
   & > * {
     min-height: 0;
     font-weight: 500;
