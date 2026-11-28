@@ -278,10 +278,6 @@ class Collection extends ParanoidModel<
   @Column(DataType.STRING)
   permission: CollectionPermission | null;
 
-  @Default(false)
-  @Column(DataType.BOOLEAN)
-  maintainerApprovalRequired: boolean;
-
   @Default(null)
   @Column(DataType.JSONB)
   documentStructure: NavigationNode[] | null;
