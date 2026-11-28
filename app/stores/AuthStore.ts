@@ -117,9 +117,17 @@ export default class AuthStore extends Store<Team> {
       const data = this.asJson;
 
       // An echo of another tab's change can make two tabs flip each other in a loop.
-      if (!this.isApplyingStorageEvent) {
-        Storage.set(this.name, data);
+      if (this.isApplyingStorageEvent) {
+        // Serialize anyway so that nested model fields stay tracked.
+        try {
+          JSON.stringify(data);
+        } catch (_err) {
+          // Storage.set ignores serialization errors in the same way.
+        }
+        return;
       }
+
+      Storage.set(this.name, data);
     });
 
     // listen to the localstorage value changing in other tabs to react to
