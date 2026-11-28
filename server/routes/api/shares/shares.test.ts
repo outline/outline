@@ -967,6 +967,41 @@ describe("#shares.info", () => {
     expect(otherBody.data.shares[0].lastAccessedAt).toBeUndefined();
   });
 
+  it("should return the policy of a shared private collection to a user without access", async () => {
+    const user = await buildUser();
+    const viewer = await buildUser({ teamId: user.teamId });
+    const collection = await buildCollection({
+      userId: user.id,
+      teamId: user.teamId,
+      permission: null,
+    });
+    const share = await buildShare({
+      collectionId: collection.id,
+      teamId: user.teamId,
+      userId: user.id,
+    });
+
+    const res = await server.post("/api/shares.info", viewer, {
+      body: { id: share.id },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+    expect(body.data.collection.id).toEqual(collection.id);
+
+    const policy = body.policies.find(
+      (p: { id: string }) => p.id === collection.id
+    );
+    expect(policy.abilities.read).toBe(false);
+
+    const anonymous = await server.post("/api/shares.info", {
+      body: { id: share.id },
+    });
+    const anonymousBody = await anonymous.json();
+    expect(anonymousBody.policies.map((p: { id: string }) => p.id)).toEqual([
+      share.id,
+    ]);
+  });
+
   it("should not return the sharer for an unauthenticated viewer", async () => {
     const user = await buildUser();
     const document = await buildDocument({

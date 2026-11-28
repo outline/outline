@@ -114,7 +114,12 @@ router.post(
           collection: serializedCollection,
           document: serializedDocument,
         },
-        policies: presentPolicies(user, [share]),
+        // A signed in user gets the policies of the shared models, so that the
+        // client does not request models that the user cannot read.
+        policies: presentPolicies(
+          user,
+          user ? [share, collection, document] : [share]
+        ),
       };
       return;
     }
