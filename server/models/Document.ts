@@ -1391,26 +1391,25 @@ class Document extends ArchivableModel<
     // These may have been added while the document was private and couldn't
     // cascade to children that were also marked private.
     const allDocIds = [this.id, ...childDocumentIds];
-    for (const docId of allDocIds) {
-      const directUserMemberships = await UserMembership.findAll({
-        where: { documentId: docId, sourceId: null },
+    const [directUserMemberships, directGroupMemberships] = await Promise.all([
+      UserMembership.findAll({
+        where: { documentId: allDocIds, sourceId: null },
+        transaction,
+      }),
+      GroupMembership.findAll({
+        where: { documentId: allDocIds, sourceId: null },
+        transaction,
+      }),
+    ]);
+    for (const membership of directUserMemberships) {
+      await UserMembership.recreateSourcedMemberships(membership, {
         transaction,
       });
-      for (const membership of directUserMemberships) {
-        await UserMembership.recreateSourcedMemberships(membership, {
-          transaction,
-        });
-      }
-
-      const directGroupMemberships = await GroupMembership.findAll({
-        where: { documentId: docId, sourceId: null },
+    }
+    for (const membership of directGroupMemberships) {
+      await GroupMembership.recreateSourcedMemberships(membership, {
         transaction,
       });
-      for (const membership of directGroupMemberships) {
-        await GroupMembership.recreateSourcedMemberships(membership, {
-          transaction,
-        });
-      }
     }
   };
 
