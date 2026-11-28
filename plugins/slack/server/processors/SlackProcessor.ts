@@ -119,8 +119,8 @@ export default class SlackProcessor extends BaseProcessor {
       return;
     }
 
-    // never send notifications for draft documents
-    if (!document.publishedAt) {
+    // never send notifications for draft or restricted documents
+    if (!document.publishedAt || document.isPrivate) {
       return;
     }
 
@@ -158,7 +158,7 @@ export default class SlackProcessor extends BaseProcessor {
       Document.findByPk(event.documentId),
       Team.findByPk(event.teamId),
     ]);
-    if (!latest?.publishedAt || !team) {
+    if (!latest?.publishedAt || latest.isPrivate || !team) {
       return;
     }
 

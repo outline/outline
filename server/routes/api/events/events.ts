@@ -58,8 +58,9 @@ router.post(
       where = { ...where, actorId };
     }
 
-    // Non-admins must specify either documentId or collectionId to use the read policy
-    if (!user.isAdmin && !documentId && !collectionId) {
+    // Non-admins must specify a documentId to use the read policy, as collection
+    // access does not cover every document in the collection.
+    if (!user.isAdmin && !documentId) {
       authorize(user, "listAllEvents", user.team);
     }
 
