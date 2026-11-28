@@ -14,11 +14,6 @@ export default class Analytics {
     action: string,
     metadata?: Record<string, string>
   ) => {
-    // GA3
-    if (window.ga) {
-      window.ga("send", "event", event, action);
-    }
-
     // GA4
     if (window.gtag) {
       window.gtag("event", event, { action, ...metadata });

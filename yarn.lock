@@ -6311,13 +6311,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/google.analytics@npm:^0.0.46":
-  version: 0.0.46
-  resolution: "@types/google.analytics@npm:0.0.46"
-  checksum: 10c0/1d763c3e99711eb24b2723195aef398ee1bdbbd32d02e28d493707706f6c0b7bd2a9c23903f5ddce887b8c4cf202c507e78cf77f7ea229b0cba04667cc8cce51
-  languageName: node
-  linkType: hard
-
 "@types/hast@npm:^3.0.0":
   version: 3.0.5
   resolution: "@types/hast@npm:3.0.5"
@@ -14023,7 +14016,6 @@ __metadata:
     "@types/formidable": "npm:^3.5.1"
     "@types/fs-extra": "npm:^11.0.4"
     "@types/fuzzy-search": "npm:^2.1.5"
-    "@types/google.analytics": "npm:^0.0.46"
     "@types/invariant": "npm:^2.2.37"
     "@types/ioredis-mock": "npm:^8.2.8"
     "@types/js-yaml": "npm:^4.0.9"

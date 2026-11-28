@@ -276,7 +276,6 @@
     "@types/formidable": "^3.5.1",
     "@types/fs-extra": "^11.0.4",
     "@types/fuzzy-search": "^2.1.5",
-    "@types/google.analytics": "^0.0.46",
     "@types/invariant": "^2.2.37",
     "@types/ioredis-mock": "^8.2.8",
     "@types/js-yaml": "^4.0.9",
