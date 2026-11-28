@@ -45,33 +45,31 @@ export const CollectionMeta = observer(function CollectionMeta_({
 
   return (
     <Meta align="center" dir="ltr">
-      <Tooltip
-        content={
-          collection.isPrivate
-            ? t("Only members with access can view")
-            : t("All members in the workspace can view")
-        }
-        side="bottom"
-      >
-        <IconLabel align="center">
-          {collection.isPrivate ? (
-            <PadlockIcon size={18} />
-          ) : (
-            <TeamIcon size={18} />
-          )}
-          {collection.isPrivate ? t("Private") : t("Workspace")}
-        </IconLabel>
-      </Tooltip>
-      {isPubliclyShared && (
-        <>
-          <Separator />
-          <Tooltip content={t("Anyone with the link can view")} side="bottom">
-            <IconLabel align="center">
-              <GlobeIcon size={18} />
-              {t("Publicly shared")}
-            </IconLabel>
-          </Tooltip>
-        </>
+      {isPubliclyShared ? (
+        <Tooltip content={t("Anyone with the link can view")} side="bottom">
+          <IconLabel align="center">
+            <GlobeIcon size={18} />
+            {t("Publicly shared")}
+          </IconLabel>
+        </Tooltip>
+      ) : (
+        <Tooltip
+          content={
+            collection.isPrivate
+              ? t("Only members with access can view")
+              : t("All members in the workspace can view")
+          }
+          side="bottom"
+        >
+          <IconLabel align="center">
+            {collection.isPrivate ? (
+              <PadlockIcon size={18} />
+            ) : (
+              <TeamIcon size={18} />
+            )}
+            {collection.isPrivate ? t("Restricted") : t("Workspace")}
+          </IconLabel>
+        </Tooltip>
       )}
       {documentCount !== undefined && (
         <span>
