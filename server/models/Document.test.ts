@@ -2071,12 +2071,25 @@ describe("isPrivate", () => {
         parentDocumentId: parent.id,
       });
       await withContext(user, (ctx) => child.destroyWithCtx(ctx));
+      await UserMembership.create({
+        userId: user.id,
+        documentId: parent.id,
+        permission: DocumentPermission.Admin,
+        createdById: user.id,
+      });
 
       parent.isPrivate = true;
       await parent.save();
       await child.reload({ paranoid: false });
       expect(child.isPrivate).toBe(true);
       expect(child.restrictionSourceId).toBe(parent.id);
+
+      // The member of the parent can still restore the deleted child.
+      expect(
+        await UserMembership.count({
+          where: { documentId: child.id, userId: user.id },
+        })
+      ).toBe(1);
 
       parent.isPrivate = false;
       await parent.save();

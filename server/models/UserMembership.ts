@@ -404,8 +404,10 @@ class UserMembership extends IdModel<
         whereClause.isPrivate = false;
       }
 
+      // Deleted descendants are included so that members can still restore them.
       childDocumentIds = await document.findAllChildDocumentIds(whereClause, {
         transaction,
+        paranoid: false,
       });
     }
 
