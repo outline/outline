@@ -80,6 +80,7 @@ export function initSentry(history: History) {
       if (
         typeof error === "object" &&
         error !== null &&
+        !(error instanceof DOMException) &&
         "name" in error &&
         typeof error.name === "string" &&
         ignoredErrorNames.has(error.name)
