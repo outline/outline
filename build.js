@@ -1,6 +1,5 @@
 /* oxlint-disable no-console */
 /* oxlint-disable typescript/no-require-imports */
-/* oxlint-disable no-undef */
 const { exec, spawn } = require("child_process");
 const {
   copyFileSync,

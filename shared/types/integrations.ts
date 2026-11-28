@@ -80,7 +80,6 @@ export interface EmbedIntegrationSettings {
 }
 
 /** The settings stored on a linked account integration, plugins augment it with their keys. */
-// oxlint-disable-next-line typescript/no-empty-object-type -- populated by module augmentation.
 export interface LinkedAccountIntegrationSettings {}
 
 // Mapped copies, because interfaces are not assignable to JSON index signatures.
