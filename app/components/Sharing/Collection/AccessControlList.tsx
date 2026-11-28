@@ -201,7 +201,7 @@ export const AccessControlList = observer(
                     })
               }
               actions={
-                <div style={{ marginRight: -8 }}>
+                <div style={{ marginRight: -4 }}>
                   {collection.permission && (
                     <InputSelect
                       options={permissionOptions}
@@ -255,7 +255,7 @@ export const AccessControlList = observer(
                         </GroupMembersPopover>
                       }
                       actions={
-                        <div style={{ marginRight: -8 }}>
+                        <div style={{ marginRight: -4 }}>
                           <InputMemberPermissionSelect
                             permissions={permissions}
                             onChange={async (
@@ -317,7 +317,7 @@ export const AccessControlList = observer(
                         title={membership.user.name}
                         subtitle={membership.user.email}
                         actions={
-                          <div style={{ marginRight: -8 }}>
+                          <div style={{ marginRight: -4 }}>
                             <InputMemberPermissionSelect
                               permissions={
                                 isOwner || canBeOwner

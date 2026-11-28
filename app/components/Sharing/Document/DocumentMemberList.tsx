@@ -187,7 +187,7 @@ function DocumentMemberList({ document, invitedInSession }: Props) {
                 )
               }
               actions={
-                <div style={{ marginRight: -8 }}>
+                <div style={{ marginRight: -4 }}>
                   <InputMemberPermissionSelect
                     permissions={
                       membership.sourceId ? inheritedPermissions : permissions
