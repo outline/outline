@@ -55,14 +55,8 @@ export class MarkdownSerializer {
     // :: Object<(MarkdownSerializerState, Node)> The node serializer
     // functions for this serializer.
     this.nodes = nodes;
-    // :: Object The mark serializer info. Mark specs are static, so each is
-    // built once rather than on every lookup.
-    this.marks = Object.fromEntries(
-      Object.entries(marks).map(([name, getSpec]) => {
-        let spec;
-        return [name, () => (spec ??= getSpec())];
-      })
-    );
+    // :: Object The mark serializer info.
+    this.marks = marks;
   }
 
   // :: (Node, ?Object) → string
@@ -123,6 +117,7 @@ export class MarkdownSerializerState {
   lastChar = "";
   options: Options;
   blockMap = null;
+  markSpecs = new Map();
 
   // The serialized output so far. Use `append` to add to it — direct
   // assignment still works but reads the last character back out of the
@@ -351,7 +346,7 @@ export class MarkdownSerializerState {
         node &&
         node.isText &&
         marks.some((mark) => {
-          const info = this.marks[mark.type.name]();
+          const info = this.markSpec(mark.type.name);
           return info && info.expelEnclosingWhitespace;
         })
       ) {
@@ -370,7 +365,7 @@ export class MarkdownSerializerState {
       }
 
       const inner = marks.length && marks[marks.length - 1],
-        noEsc = inner && this.marks[inner.type.name]().escape === false;
+        noEsc = inner && this.markSpec(inner.type.name).escape === false;
       const len = marks.length - (noEsc ? 1 : 0);
 
       // Try to reorder 'mixable' marks, such as em and strong, which
@@ -379,12 +374,12 @@ export class MarkdownSerializerState {
       // active.
       outer: for (let i = 0; i < len; i++) {
         const mark = marks[i];
-        if (!this.marks[mark.type.name]().mixable) {
+        if (!this.markSpec(mark.type.name).mixable) {
           break;
         }
         for (let j = 0; j < active.length; j++) {
           const other = active[j];
-          if (!this.marks[other.type.name]().mixable) {
+          if (!this.markSpec(other.type.name).mixable) {
             break;
           }
           if (mark.eq(other)) {
@@ -537,6 +532,7 @@ export class MarkdownSerializerState {
           this.options
         );
         cellState.inTable = true;
+        cellState.markSpecs = this.markSpecs;
         cellState.inList = this.inList;
         cellState.inTightList = this.inTightList;
 
@@ -640,10 +636,21 @@ export class MarkdownSerializerState {
     return out;
   }
 
+  // Get the serializer spec for a mark type. Specs are static, so each is
+  // built once per serialization rather than on every lookup.
+  markSpec(name) {
+    let spec = this.markSpecs.get(name);
+    if (!spec) {
+      spec = this.marks[name]();
+      this.markSpecs.set(name, spec);
+    }
+    return spec;
+  }
+
   // : (Mark, bool, string?) → string
   // Get the markdown string for a given opening or closing mark.
   markString(mark, open, parent, index) {
-    const info = this.marks[mark.type.name]();
+    const info = this.markSpec(mark.type.name);
     const value = open ? info.open : info.close;
     return typeof value === "string" ? value : value(this, mark, parent, index);
   }
