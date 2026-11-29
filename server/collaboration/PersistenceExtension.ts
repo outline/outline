@@ -17,6 +17,7 @@ import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import { sequelize } from "@server/storage/database";
 import Redis from "@server/storage/redis";
 import documentCollaborativeUpdater from "../commands/documentCollaborativeUpdater";
+import { APIUpdateExtension } from "./APIUpdateExtension";
 import type { withContext } from "./types";
 
 @trace()
@@ -247,6 +248,17 @@ export default class PersistenceExtension implements Extension {
         document
           .getConnections()
           .forEach((connection) => connection.close(DocumentReset));
+
+        // Rooms on other instances are closed by the update notification.
+        APIUpdateExtension.notifyUpdate(
+          documentId,
+          editingUserId ?? context?.user?.id
+        ).catch((err) => {
+          Logger.warn("Unable to notify reset of document", {
+            documentId,
+            message: toError(err).message,
+          });
+        });
       }
     } catch (err) {
       const failures = (this.persistFailureCounts.get(documentName) ?? 0) + 1;

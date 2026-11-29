@@ -156,8 +156,11 @@ function CollaborativeEditor({
     provider.on("authenticationFailed", ({ reason }: { reason: string }) => {
       provider.shouldConnect = false;
 
-      // A reset is followed by its close event, which is handled below.
-      if (reason === DocumentReset.reason) {
+      // These are followed by their close event, which is handled below.
+      if (
+        reason === DocumentReset.reason ||
+        reason === EditorUpdateError.reason
+      ) {
         return;
       }
 

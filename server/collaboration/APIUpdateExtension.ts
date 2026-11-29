@@ -192,11 +192,11 @@ export class APIUpdateExtension implements Extension {
    * This should be called from the document update command.
    *
    * @param documentId - the id of the document that was updated.
-   * @param actorId - the id of the user who made the update.
+   * @param actorId - the id of the user who made the update, if known.
    */
   static async notifyUpdate(
     documentId: string,
-    actorId: string
+    actorId?: string
   ): Promise<void> {
     const channel = `${CHANNEL_PREFIX}:${documentId}`;
     const message = JSON.stringify({
