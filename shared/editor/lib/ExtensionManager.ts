@@ -114,8 +114,7 @@ export default class ExtensionManager {
         .filter((extension) => extension.type === "node")
         .map((extension: Node) => [
           extension.name,
-          (...args: Parameters<Node["toMarkdown"]>) =>
-            extension.toMarkdown(...args),
+          extension.toMarkdown.bind(extension),
         ])
     );
 
@@ -124,8 +123,7 @@ export default class ExtensionManager {
         .filter((extension) => extension.type === "mark")
         .map((extension: Mark) => [
           extension.name,
-          (...args: Parameters<Mark["toMarkdown"]>) =>
-            extension.toMarkdown(...args),
+          extension.toMarkdown.bind(extension),
         ])
     );
 
