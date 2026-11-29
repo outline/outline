@@ -2,18 +2,20 @@ import type {
   onStoreDocumentPayload,
   onLoadDocumentPayload,
   afterLoadDocumentPayload,
+  onDisconnectPayload,
   Connection,
   Extension,
 } from "@hocuspocus/server";
 import * as Y from "yjs";
 import { DocumentReset } from "@shared/collaboration/CloseEvents";
 import { parseDocumentName } from "@shared/collaboration/documentName";
-import { Day } from "@shared/utils/time";
+import { Day, Minute } from "@shared/utils/time";
 import { toError } from "@shared/utils/error";
 import Logger from "@server/logging/Logger";
 import { trace } from "@server/logging/tracing";
 import Document from "@server/models/Document";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
+import FlattenDocumentStateTask from "@server/queues/tasks/FlattenDocumentStateTask";
 import { sequelize } from "@server/storage/database";
 import Redis from "@server/storage/redis";
 import documentCollaborativeUpdater from "../commands/documentCollaborativeUpdater";
@@ -33,6 +35,9 @@ export default class PersistenceExtension implements Extension {
 
   /** Attribution captured synchronously with each document update. */
   private lastEditors = new WeakMap<Y.Doc, Promise<CollaborativeEdit>>();
+
+  /** Rooms that changed since they were loaded, from any origin. */
+  private changedDocuments = new WeakSet<Y.Doc>();
 
   async onLoadDocument({
     documentName,
@@ -136,6 +141,7 @@ export default class PersistenceExtension implements Extension {
     const [, documentId] = documentName.split(".");
     document.on("update", (_update: Uint8Array, origin?: Connection) => {
       this.unsavedDocumentNames.add(documentName);
+      this.changedDocuments.add(document);
       const context:
         | withContext<afterLoadDocumentPayload>["context"]
         | undefined = origin?.context;
@@ -283,6 +289,35 @@ export default class PersistenceExtension implements Extension {
     } finally {
       snapshot.destroy();
     }
+  }
+
+  /**
+   * Schedule the state to be flattened when the last connection to a room
+   * that changed leaves this instance.
+   *
+   * @param data the disconnect payload.
+   * @returns a promise resolving when the task is scheduled.
+   */
+  async onDisconnect({
+    document,
+    documentName,
+    clientsCount,
+    context,
+  }: withContext<onDisconnectPayload>) {
+    const { documentId } = parseDocumentName(documentName) ?? {};
+    if (
+      clientsCount > 0 ||
+      !documentId ||
+      !context.user ||
+      !this.changedDocuments.has(document)
+    ) {
+      return;
+    }
+
+    await new FlattenDocumentStateTask().scheduleOptional(
+      { documentId, actorId: context.user.id },
+      { delay: Minute.ms }
+    );
   }
 }
 

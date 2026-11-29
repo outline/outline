@@ -8,13 +8,11 @@ import type {
 } from "@hocuspocus/server";
 import { parseDocumentName } from "@shared/collaboration/documentName";
 import { toError } from "@shared/utils/error";
-import { Minute, Second } from "@shared/utils/time";
+import { Second } from "@shared/utils/time";
 import Logger from "@server/logging/Logger";
 import { trace } from "@server/logging/tracing";
-import FlattenDocumentStateTask from "@server/queues/tasks/FlattenDocumentStateTask";
 import RedisAdapter from "@server/storage/redis";
 import { collaborationSessionKey } from "./sessions";
-import type { withContext } from "./types";
 
 /**
  * Records which documents have a collaboration session open on any instance,
@@ -32,54 +30,40 @@ export class SessionExtension implements Extension {
   }
 
   async connected({ documentName }: connectedPayload) {
-    const parts = parseDocumentName(documentName);
-    if (parts) {
-      await this.add([parts.documentId]);
+    const { documentId } = parseDocumentName(documentName) ?? {};
+    if (documentId) {
+      await this.add([documentId]);
     }
   }
 
   /**
    * Remove the session when the last connection to the document leaves this
-   * instance, and schedule the state of the document to be flattened.
+   * instance.
    *
    * @param data the disconnect payload.
    * @returns a promise resolving when the session is removed.
    */
-  async onDisconnect({
-    documentName,
-    clientsCount,
-    context,
-  }: withContext<onDisconnectPayload>) {
-    const parts = parseDocumentName(documentName);
-    if (clientsCount > 0 || !parts) {
+  async onDisconnect({ documentName, clientsCount }: onDisconnectPayload) {
+    const { documentId } = parseDocumentName(documentName) ?? {};
+    if (clientsCount > 0 || !documentId) {
       return;
     }
 
     // A room of another state generation can be open for the same document.
-    if (this.loadedDocumentIds(documentName).has(parts.documentId)) {
+    if (this.loadedDocumentIds(documentName).has(documentId)) {
       return;
     }
 
     try {
       await RedisAdapter.collaborationClient.zrem(
-        collaborationSessionKey(parts.documentId),
+        collaborationSessionKey(documentId),
         this.instanceId
       );
     } catch (err) {
       Logger.warn("Unable to remove collaboration session", {
-        documentId: parts.documentId,
+        documentId,
         message: toError(err).message,
       });
-    }
-
-    if (context.user) {
-      await new FlattenDocumentStateTask().scheduleOptional(
-        {
-          documentId: parts.documentId,
-          actorId: context.user.id,
-        },
-        { delay: Minute.ms }
-      );
     }
   }
 
@@ -115,9 +99,13 @@ export class SessionExtension implements Extension {
     const documentIds = new Set<string>();
 
     for (const [name, document] of this.instance?.documents ?? []) {
-      const parts = parseDocumentName(name);
-      if (parts && name !== exceptName && document.getConnectionsCount() > 0) {
-        documentIds.add(parts.documentId);
+      const { documentId } = parseDocumentName(name) ?? {};
+      if (
+        documentId &&
+        name !== exceptName &&
+        document.getConnectionsCount() > 0
+      ) {
+        documentIds.add(documentId);
       }
     }
 
