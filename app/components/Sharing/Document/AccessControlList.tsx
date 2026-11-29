@@ -114,12 +114,14 @@ export const AccessControlList = observer(
         {
           type: "item" as const,
           label: isParentRestricted
-            ? isRestrictionInherited ? t("Restricted") : t("Access inherited")
+            ? isRestrictionInherited
+              ? t("Restricted")
+              : t("Access inherited")
             : t("Everyone in collection"),
           value: "inherited",
         },
       ],
-      [t, collection?.isPrivate, isParentRestricted]
+      [t, isParentRestricted, isRestrictionInherited]
     );
 
     const hasMemberships =
