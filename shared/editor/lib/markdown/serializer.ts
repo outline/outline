@@ -55,8 +55,14 @@ export class MarkdownSerializer {
     // :: Object<(MarkdownSerializerState, Node)> The node serializer
     // functions for this serializer.
     this.nodes = nodes;
-    // :: Object The mark serializer info.
-    this.marks = marks;
+    // :: Object The mark serializer info. Mark specs are static, so each is
+    // built once rather than on every lookup.
+    this.marks = Object.fromEntries(
+      Object.entries(marks).map(([name, getSpec]) => {
+        let spec;
+        return [name, () => (spec ??= getSpec())];
+      })
+    );
   }
 
   // :: (Node, ?Object) → string
@@ -81,6 +87,12 @@ export class MarkdownSerializer {
     return { markdown: state.out, blockMap: state.blockMap };
   }
 }
+
+// Matches strings that contain a character escaped anywhere in a line.
+const escapeCharsTest = /[`*\\~]/;
+
+// Matches strings that begin with syntax only special at the start of a line.
+const startOfLineTest = /^(?:[:#\-*+]|\d+\.(?=\s|$)|[a-z]\.(?=\s))/i;
 
 // Tracks whether we have already warned about direct assignment to `out`,
 // so a hot loop cannot flood the console.
@@ -235,6 +247,10 @@ export class MarkdownSerializerState {
   // Add the given text to the document. When escape is not `false`,
   // it will be escaped.
   text(text, escape) {
+    if (text.indexOf("\n") === -1) {
+      this.textLine(text, escape);
+      return;
+    }
     const lines = text.split("\n");
     for (let i = 0; i < lines.length; i++) {
       // A <br> in a table cell becomes a new line when the cell is parsed.
@@ -250,6 +266,16 @@ export class MarkdownSerializerState {
         this.append("\n");
       }
     }
+  }
+
+  // Add a single line of text, see `text`.
+  textLine(line, escape) {
+    const startOfLine =
+      this.atBlank() ||
+      this.closed ||
+      (this.inTable && this.out.endsWith("<br>"));
+    this.write();
+    this.append(escape !== false ? this.esc(line, startOfLine) : line);
   }
 
   // :: (Node)
@@ -292,6 +318,12 @@ export class MarkdownSerializerState {
     const active = [];
     let trailing = "";
     const progress = (node, _, index) => {
+      // Fast path for unmarked content between unmarked content.
+      if (node && !node.marks.length && !active.length && !trailing) {
+        this.render(node, parent, index);
+        return;
+      }
+
       let marks = node ? node.marks : [];
 
       // Remove marks from `hard_break` that are the last node inside
@@ -514,20 +546,17 @@ export class MarkdownSerializerState {
           }
 
           if (
-            !(
-              cellNode.textContent === "" &&
-              cellNode.content.size === 0 &&
-              cellNode.type.name === "paragraph"
-            )
+            !(cellNode.content.size === 0 && cellNode.type.name === "paragraph")
           ) {
             cellState.closed = false;
             cellState.render(cellNode, row, j);
           }
         });
 
-        const content = cellState.out
-          .replace(/^\n+|\n+$/g, "")
-          .replace(/\n/g, "<br>");
+        const content =
+          cellState.out.indexOf("\n") === -1
+            ? cellState.out
+            : cellState.out.replace(/^\n+|\n+$/g, "").replace(/\n/g, "<br>");
         this.append(content);
 
         // Pad to column width
@@ -564,10 +593,30 @@ export class MarkdownSerializerState {
   // content. If `startOfLine` is true, also escape characters that
   // has special meaning only at the start of the line.
   esc(str = "", startOfLine) {
-    str = str.replace(/[`*\\~]/g, "\\$&");
+    if (escapeCharsTest.test(str)) {
+      str = str.replace(/[`*\\~]/g, "\\$&");
+    }
     // Only escape an opening square bracket when the same line later contains a
     // `](`, meaning it could otherwise be parsed as an inline link or image
-    str = str
+    if (str.indexOf("](") !== -1) {
+      str = this.escLinkBrackets(str);
+    }
+    if (startOfLine && startOfLineTest.test(str)) {
+      str = str
+        .replace(/^[:#\-*+]/, "\\$&")
+        .replace(/^(\d+)\.(?=\s|$)/, "$1\\.")
+        .replace(/^([a-z])\.(?=\s)/i, "$1\\.");
+    }
+
+    if (this.inTable && str.indexOf("|") !== -1) {
+      str = str.replace(/\|/gi, "\\$&");
+    }
+
+    return str;
+  }
+
+  escLinkBrackets(str) {
+    return str
       .split("\n")
       .map((line) => {
         const last = line.lastIndexOf("](");
@@ -577,18 +626,6 @@ export class MarkdownSerializerState {
         return line.slice(0, last).replace(/\[/g, "\\$&") + line.slice(last);
       })
       .join("\n");
-    if (startOfLine) {
-      str = str
-        .replace(/^[:#\-*+]/, "\\$&")
-        .replace(/^(\d+)\.(?=\s|$)/, "$1\\.")
-        .replace(/^([a-z])\.(?=\s)/i, "$1\\.");
-    }
-
-    if (this.inTable) {
-      str = str.replace(/\|/gi, "\\$&");
-    }
-
-    return str;
   }
 
   quote(str) {
