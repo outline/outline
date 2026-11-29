@@ -13,9 +13,12 @@ import type { Filter } from "@shared/helpers/FilterHelper";
 import type { SearchableModel } from "@shared/types";
 import { DirectionFilter, SortFilter } from "@shared/types";
 import { regexIndexOf, regexLastIndexOf } from "@shared/utils/string";
-import { flattenTree } from "@shared/utils/tree";
 import { getUrls } from "@shared/utils/urls";
 import { ValidationError } from "@server/errors";
+import {
+  getAllIdsInSharedTree,
+  loadDocumentShareTree,
+} from "@server/commands/shareLoader";
 import { createContext } from "@server/context";
 import Collection from "@server/models/Collection";
 import type Comment from "@server/models/Comment";
@@ -245,18 +248,14 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
         const sharedDocument = await options.share.$get("document");
         invariant(sharedDocument, "Cannot find document for share");
 
-        // The share exposes the subtree that its creator can read.
         const collection = sharedDocument.collectionId
-          ? await Collection.findByPk(sharedDocument.collectionId)
+          ? await Collection.findByPk(sharedDocument.collectionId, {
+              includeDocumentStructure: true,
+            })
           : null;
-        const [node] =
-          (await collection?.structureFor(options.share.user, {
-            documentId: sharedDocument.id,
-          })) ?? [];
+        const tree = await loadDocumentShareTree(options.share, collection);
 
-        documentIds = node
-          ? flattenTree(node).map((item) => item.id)
-          : [sharedDocument.id];
+        documentIds = tree ? getAllIdsInSharedTree(tree) : [sharedDocument.id];
       }
 
       where[Op.and].push({

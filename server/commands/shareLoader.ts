@@ -2,6 +2,7 @@ import type { WhereOptions } from "sequelize";
 import { Op } from "sequelize";
 import isUUID from "validator/lib/isUUID";
 import type { NavigationNode } from "@shared/types";
+import { flattenTree } from "@shared/utils/tree";
 import { UrlHelper } from "@shared/utils/UrlHelper";
 import {
   AuthorizationError,
@@ -9,7 +10,8 @@ import {
   NotFoundError,
   PaymentRequiredError,
 } from "@server/errors";
-import { Collection, Document, Share, User } from "@server/models";
+import type { User } from "@server/models";
+import { Collection, Document, Share } from "@server/models";
 import { authorize, can } from "@server/policies";
 
 type LoadPublicShareProps = {
@@ -97,12 +99,7 @@ export async function loadPublicShare({
       await share.collection.structureFor(null)
     );
   } else if (share.document && share.includeChildDocuments) {
-    // The share exposes the subtree that its creator can read.
-    const [node] =
-      (await associatedCollection?.structureFor(share.user, {
-        documentId: share.document.id,
-      })) ?? [];
-    sharedTree = node ?? null;
+    sharedTree = await loadDocumentShareTree(share, associatedCollection);
   }
 
   if (sharedTree && share.domain) {
@@ -272,20 +269,33 @@ export async function loadShareWithParent({
 export function getAllIdsInSharedTree(
   sharedTree: NavigationNode | null
 ): string[] {
-  if (!sharedTree) {
-    return [];
-  }
-
-  const ids = [sharedTree.id];
-  for (const child of sharedTree.children) {
-    ids.push(...getAllIdsInSharedTree(child));
-  }
-  return ids;
+  return flattenTree(sharedTree).map((node) => node.id);
 }
 
 /**
- * Find the first share whose public tree includes the document. The tree of a
- * document share is the subtree that the share's creator can read.
+ * Loads the tree that a document share exposes, which is the subtree of the
+ * shared document that the share's creator can read.
+ *
+ * @param share the document share, with its user loaded.
+ * @param collection the collection of the shared document.
+ * @returns the root node of the tree, or null.
+ */
+export async function loadDocumentShareTree(
+  share: Share,
+  collection: Collection | null | undefined
+): Promise<NavigationNode | null> {
+  if (!share.documentId || !collection) {
+    return null;
+  }
+
+  const [node] = await collection.structureFor(share.user, {
+    documentId: share.documentId,
+  });
+  return node ?? null;
+}
+
+/**
+ * Find the first share whose public tree includes the document.
  *
  * @param document the document to look for.
  * @param shares the document shares to check, in order.
@@ -304,16 +314,8 @@ async function findShareIncludingDocument(
   });
 
   for (const share of shares) {
-    if (!share.documentId) {
-      continue;
-    }
-
-    const creator = await User.findByPk(share.userId);
-    const [node] =
-      (await collection?.structureFor(creator, {
-        documentId: share.documentId,
-      })) ?? [];
-    if (getAllIdsInSharedTree(node ?? null).includes(document.id)) {
+    const tree = await loadDocumentShareTree(share, collection);
+    if (getAllIdsInSharedTree(tree).includes(document.id)) {
       return share;
     }
   }
