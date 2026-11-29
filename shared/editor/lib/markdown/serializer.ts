@@ -599,7 +599,16 @@ export class MarkdownSerializerState {
     // Only escape an opening square bracket when the same line later contains a
     // `](`, meaning it could otherwise be parsed as an inline link or image
     if (str.indexOf("](") !== -1) {
-      str = this.escLinkBrackets(str);
+      str = str
+        .split("\n")
+        .map((line) => {
+          const last = line.lastIndexOf("](");
+          if (last === -1) {
+            return line;
+          }
+          return line.slice(0, last).replace(/\[/g, "\\$&") + line.slice(last);
+        })
+        .join("\n");
     }
     if (startOfLine && startOfLineTest.test(str)) {
       str = str
@@ -613,19 +622,6 @@ export class MarkdownSerializerState {
     }
 
     return str;
-  }
-
-  escLinkBrackets(str) {
-    return str
-      .split("\n")
-      .map((line) => {
-        const last = line.lastIndexOf("](");
-        if (last === -1) {
-          return line;
-        }
-        return line.slice(0, last).replace(/\[/g, "\\$&") + line.slice(last);
-      })
-      .join("\n");
   }
 
   quote(str) {
