@@ -235,23 +235,24 @@ export default class WebsocketsProcessor {
         ]);
         socketio.to(channels).emit(event.name, data);
 
-        // Users who lost access get an invalidation only, not the document.
+        // A restriction change alters access to the subtree in either direction,
+        // so the collection audience gets an ID-only invalidation, not the document.
+        const attributes = event.changes?.attributes;
         if (
           event.name === "documents.update" &&
-          document.isPrivate &&
-          event.changes?.attributes.isPrivate !== undefined &&
+          attributes &&
+          ("isPrivate" in attributes || "restrictionSourceId" in attributes) &&
           document.collectionId
         ) {
           const documentIds = [
             document.id,
             ...(await document.findAllChildDocumentIds()),
           ];
-          const formerChannels = document.collection
+          const collectionChannels = document.collection
             ? this.getCollectionEventChannels(event, document.collection)
             : [`collection-${document.collectionId}`];
           socketio
-            .to(formerChannels)
-            .except(channels)
+            .to(uniq(concat(collectionChannels, channels)))
             .emit("entities", {
               event: event.name,
               invalidatedPolicies: documentIds,

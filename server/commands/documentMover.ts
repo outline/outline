@@ -109,6 +109,11 @@ async function documentMover(
         document.restrictionSourceId !== newRestrictionSourceId
       ) {
         document.restrictionSourceId = newRestrictionSourceId;
+
+        // A new restriction root does not inherit access, so the mover keeps direct access.
+        if (!newRestrictionSourceId) {
+          await document.grantOwnerAccess(ctx, [user.id]);
+        }
       }
     } else if (newRestrictionSourceId) {
       // Auto-restrict when moving into a restricted parent — descendant
@@ -158,15 +163,15 @@ async function documentMover(
     result.collections.push(collection);
   }
 
-  let childDocumentIds: string[] = [];
+  // A new parent or collection can change access to the whole subtree.
+  const childDocumentIds =
+    collectionChanged || document.changed("parentDocumentId")
+      ? await document.findAllChildDocumentIds()
+      : [];
 
   // If the collection has changed then we also need to update the properties
   // on all of the documents children to reflect the new collectionId
   if (collectionChanged) {
-    // Efficiently find the ID's of all the documents that are children of
-    // the moved document and update in one query
-    childDocumentIds = await document.findAllChildDocumentIds();
-
     if (collectionId) {
       // Reload the collection to get relationship data
       newCollection = await Collection.findByPk(collectionId, {

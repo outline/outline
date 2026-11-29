@@ -9,8 +9,7 @@ import {
   NotFoundError,
   PaymentRequiredError,
 } from "@server/errors";
-import type { User } from "@server/models";
-import { Collection, Document, Share } from "@server/models";
+import { Collection, Document, Share, User } from "@server/models";
 import { authorize, can } from "@server/policies";
 
 type LoadPublicShareProps = {
@@ -227,9 +226,11 @@ export async function loadShareWithParent({
       }),
     ]);
 
-    // prefer collection share if it exists and user has read access.
+    // prefer collection share if it exists and user has read access. A
+    // collection share never includes restricted documents.
     if (
       collectionShare &&
+      !document.isPrivate &&
       can(user, "read", collectionShare) &&
       can(user, "read", collectionShare.collection)
     ) {
@@ -250,10 +251,12 @@ export async function loadShareWithParent({
         },
       });
 
-      parentShare =
-        allParentShares.find(
-          (s) => can(user, "read", s) && can(user, "read", s.document)
-        ) ?? null;
+      const readableShares = allParentShares.filter(
+        (s) => can(user, "read", s) && can(user, "read", s.document)
+      );
+      parentShare = document.isPrivate
+        ? await findShareIncludingDocument(document, readableShares)
+        : (readableShares[0] ?? null);
     }
   }
 
@@ -278,4 +281,42 @@ export function getAllIdsInSharedTree(
     ids.push(...getAllIdsInSharedTree(child));
   }
   return ids;
+}
+
+/**
+ * Find the first share whose public tree includes the document. The tree of a
+ * document share is the subtree that the share's creator can read.
+ *
+ * @param document the document to look for.
+ * @param shares the document shares to check, in order.
+ * @returns the first share that includes the document, or null.
+ */
+async function findShareIncludingDocument(
+  document: Document,
+  shares: Share[]
+): Promise<Share | null> {
+  if (!shares.length || !document.collectionId) {
+    return null;
+  }
+
+  const collection = await Collection.findByPk(document.collectionId, {
+    includeDocumentStructure: true,
+  });
+
+  for (const share of shares) {
+    if (!share.documentId) {
+      continue;
+    }
+
+    const creator = await User.findByPk(share.userId);
+    const [node] =
+      (await collection?.structureFor(creator, {
+        documentId: share.documentId,
+      })) ?? [];
+    if (getAllIdsInSharedTree(node ?? null).includes(document.id)) {
+      return share;
+    }
+  }
+
+  return null;
 }

@@ -1,4 +1,5 @@
-import { Collection } from "@server/models";
+import { DocumentPermission } from "@shared/types";
+import { Collection, Event, UserMembership } from "@server/models";
 import Pin from "@server/models/Pin";
 import {
   buildDocument,
@@ -441,6 +442,11 @@ describe("documentMover", () => {
     await child.reload();
     expect(child.isPrivate).toBe(true);
     expect(child.restrictionSourceId).toBe(parent.id);
+
+    const event = await Event.findOne({
+      where: { name: "documents.move", documentId: document.id },
+    });
+    expect(event?.data?.documentIds).toEqual([child.id, document.id]);
   });
 
   it("should become its own restriction root when moved out of a restricted parent", async () => {
@@ -485,6 +491,11 @@ describe("documentMover", () => {
     // The document stays restricted but now manages its own restriction
     expect(document.isPrivate).toBe(true);
     expect(document.restrictionSourceId).toBeNull();
+
+    const membership = await UserMembership.findOne({
+      where: { userId: user.id, documentId: document.id, sourceId: null },
+    });
+    expect(membership?.permission).toBe(DocumentPermission.Admin);
 
     await child.reload();
     expect(child.isPrivate).toBe(true);

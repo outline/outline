@@ -418,6 +418,75 @@ describe("shareLoader", () => {
       expect(result.parentShare?.id).toEqual(parentShare.id);
     });
 
+    it("should not return a parent share whose tree excludes a restricted document", async () => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const parent = await buildDocument({
+        collectionId: collection.id,
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const { document, member } = await buildRestrictedDocument({
+        collectionId: collection.id,
+        parentDocumentId: parent.id,
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      await buildShare({
+        includeChildDocuments: true,
+        userId: user.id,
+        teamId: user.teamId,
+        documentId: parent.id,
+      });
+      await buildShare({
+        userId: user.id,
+        teamId: user.teamId,
+        collectionId: collection.id,
+      });
+
+      const result = await loadShareWithParent({
+        documentId: document.id,
+        user: member,
+      });
+
+      expect(result.parentShare).toBeNull();
+    });
+
+    it("should return a parent share whose creator can read the restricted document", async () => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const parent = await buildDocument({
+        collectionId: collection.id,
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const { document, member } = await buildRestrictedDocument({
+        collectionId: collection.id,
+        parentDocumentId: parent.id,
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const parentShare = await buildShare({
+        includeChildDocuments: true,
+        userId: member.id,
+        teamId: user.teamId,
+        documentId: parent.id,
+      });
+
+      const result = await loadShareWithParent({
+        documentId: document.id,
+        user: member,
+      });
+
+      expect(result.parentShare?.id).toEqual(parentShare.id);
+    });
+
     it("should return parentShare from a grandparent document", async () => {
       const user = await buildUser();
       const collection = await buildCollection({

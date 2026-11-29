@@ -13,6 +13,7 @@ import type { Filter } from "@shared/helpers/FilterHelper";
 import type { SearchableModel } from "@shared/types";
 import { DirectionFilter, SortFilter } from "@shared/types";
 import { regexIndexOf, regexLastIndexOf } from "@shared/utils/string";
+import { flattenTree } from "@shared/utils/tree";
 import { getUrls } from "@shared/utils/urls";
 import { ValidationError } from "@server/errors";
 import { createContext } from "@server/context";
@@ -244,13 +245,18 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
         const sharedDocument = await options.share.$get("document");
         invariant(sharedDocument, "Cannot find document for share");
 
-        const childDocumentIds = await sharedDocument.findAllChildDocumentIds({
-          archivedAt: {
-            [Op.is]: null,
-          },
-        });
+        // The share exposes the subtree that its creator can read.
+        const collection = sharedDocument.collectionId
+          ? await Collection.findByPk(sharedDocument.collectionId)
+          : null;
+        const [node] =
+          (await collection?.structureFor(options.share.user, {
+            documentId: sharedDocument.id,
+          })) ?? [];
 
-        documentIds = [sharedDocument.id, ...childDocumentIds];
+        documentIds = node
+          ? flattenTree(node).map((item) => item.id)
+          : [sharedDocument.id];
       }
 
       where[Op.and].push({
@@ -807,8 +813,13 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
         collectionIds = await model.collectionIds();
       }
       if (collectionIds.length) {
-        // Team-level searches fail closed and never include restricted documents
-        where[Op.or].push({ collectionId: collectionIds, isPrivate: false });
+        // Team-level searches never include restricted documents, except those
+        // in the authorized tree of a document share.
+        where[Op.or].push(
+          options.share?.documentId && options.share.includeChildDocuments
+            ? { collectionId: collectionIds }
+            : { collectionId: collectionIds, isPrivate: false }
+        );
       }
     }
 
