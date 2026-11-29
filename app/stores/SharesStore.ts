@@ -151,7 +151,8 @@ export default class SharesStore extends Store<Share> {
       ? this.getByCollectionId(document.collectionId)
       : undefined;
 
-    if (collectionShare?.isActive) {
+    // A collection share never includes restricted documents.
+    if (collectionShare?.isActive && !document.isPrivate) {
       return collectionShare;
     }
 

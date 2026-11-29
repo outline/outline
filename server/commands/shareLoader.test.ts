@@ -5,6 +5,7 @@ import { UserMembership } from "@server/models";
 import {
   buildCollection,
   buildDocument,
+  buildRestrictedDocument,
   buildShare,
   buildTeam,
   buildUser,
@@ -13,6 +14,22 @@ import { loadPublicShare, loadShareWithParent } from "./shareLoader";
 
 describe("shareLoader", () => {
   describe("collection share", () => {
+    it("should not list restricted documents", async () => {
+      const user = await buildUser();
+      const { document } = await buildRestrictedDocument({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const share = await buildShare({
+        userId: user.id,
+        teamId: user.teamId,
+        collectionId: document.collectionId,
+      });
+
+      const result = await loadPublicShare({ id: share.id });
+      expect(result.sharedTree?.children).toEqual([]);
+    });
+
     it("should return share with tree and collection when requested with id", async () => {
       const user = await buildUser();
       const collection = await buildCollection({
@@ -129,6 +146,60 @@ describe("shareLoader", () => {
   });
 
   describe("document share", () => {
+    it("should not list or serve a restricted child", async () => {
+      const user = await buildUser();
+      const parent = await buildDocument({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const { document: child } = await buildRestrictedDocument({
+        userId: user.id,
+        teamId: user.teamId,
+        collectionId: parent.collectionId,
+        parentDocumentId: parent.id,
+      });
+      const share = await buildShare({
+        includeChildDocuments: true,
+        userId: user.id,
+        teamId: user.teamId,
+        documentId: parent.id,
+      });
+
+      const result = await loadPublicShare({ id: share.id });
+      expect(result.sharedTree?.id).toEqual(parent.id);
+      expect(result.sharedTree?.children).toEqual([]);
+      await expect(
+        loadPublicShare({ id: share.id, documentId: child.id })
+      ).rejects.toThrow();
+    });
+
+    it("should list and serve the restricted subtree that the creator can read", async () => {
+      const { document: root, member } = await buildRestrictedDocument();
+      const child = await buildDocument({
+        userId: root.createdById,
+        teamId: root.teamId,
+        collectionId: root.collectionId,
+        parentDocumentId: root.id,
+      });
+      const share = await buildShare({
+        includeChildDocuments: true,
+        userId: member.id,
+        teamId: root.teamId,
+        documentId: root.id,
+      });
+
+      const result = await loadPublicShare({ id: share.id });
+      expect(result.sharedTree?.id).toEqual(root.id);
+      expect(result.sharedTree?.children.map((node) => node.id)).toEqual([
+        child.id,
+      ]);
+      const childResult = await loadPublicShare({
+        id: share.id,
+        documentId: child.id,
+      });
+      expect(childResult.document?.id).toEqual(child.id);
+    });
+
     it("should return share with tree and document when requested with id", async () => {
       const user = await buildUser();
       const collection = await buildCollection({
@@ -344,6 +415,75 @@ describe("shareLoader", () => {
       });
 
       expect(result.share).toBeNull();
+      expect(result.parentShare?.id).toEqual(parentShare.id);
+    });
+
+    it("should not return a parent share whose tree excludes a restricted document", async () => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const parent = await buildDocument({
+        collectionId: collection.id,
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const { document, member } = await buildRestrictedDocument({
+        collectionId: collection.id,
+        parentDocumentId: parent.id,
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      await buildShare({
+        includeChildDocuments: true,
+        userId: user.id,
+        teamId: user.teamId,
+        documentId: parent.id,
+      });
+      await buildShare({
+        userId: user.id,
+        teamId: user.teamId,
+        collectionId: collection.id,
+      });
+
+      const result = await loadShareWithParent({
+        documentId: document.id,
+        user: member,
+      });
+
+      expect(result.parentShare).toBeNull();
+    });
+
+    it("should return a parent share whose creator can read the restricted document", async () => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const parent = await buildDocument({
+        collectionId: collection.id,
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const { document, member } = await buildRestrictedDocument({
+        collectionId: collection.id,
+        parentDocumentId: parent.id,
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const parentShare = await buildShare({
+        includeChildDocuments: true,
+        userId: member.id,
+        teamId: user.teamId,
+        documentId: parent.id,
+      });
+
+      const result = await loadShareWithParent({
+        documentId: document.id,
+        user: member,
+      });
+
       expect(result.parentShare?.id).toEqual(parentShare.id);
     });
 

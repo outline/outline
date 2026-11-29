@@ -8,6 +8,7 @@ import {
   buildShare,
   buildGroup,
 } from "@server/test/factories";
+import Share from "@server/models/Share";
 import UserMembership from "@server/models/UserMembership";
 import GroupMembership from "@server/models/GroupMembership";
 import SearchProviderManager from "@server/utils/SearchProviderManager";
@@ -126,6 +127,65 @@ describe("PostgresSearchProvider", () => {
         share,
       });
       expect(results.length).toBe(1);
+    });
+
+    it("should return restricted documents in a shared tree that the share creator can read", async () => {
+      const team = await buildTeam();
+      const user = await buildUser({ teamId: team.id });
+      const otherUser = await buildUser({ teamId: team.id });
+      const collection = await buildCollection({
+        teamId: team.id,
+        userId: user.id,
+      });
+      const document = await buildDocument({
+        teamId: team.id,
+        collectionId: collection.id,
+        userId: user.id,
+        title: "test root",
+      });
+      const readable = await buildDocument({
+        teamId: team.id,
+        collectionId: collection.id,
+        userId: otherUser.id,
+        parentDocumentId: document.id,
+        isPrivate: true,
+        title: "test readable",
+      });
+      const hidden = await buildDocument({
+        teamId: team.id,
+        collectionId: collection.id,
+        userId: otherUser.id,
+        parentDocumentId: document.id,
+        isPrivate: true,
+        title: "test hidden",
+      });
+      await UserMembership.create({
+        documentId: readable.id,
+        userId: user.id,
+        permission: DocumentPermission.Read,
+        createdById: otherUser.id,
+      });
+      for (const doc of [document, readable, hidden]) {
+        await collection.reload();
+        await collection.addDocumentToStructure(doc);
+      }
+
+      const { id } = await buildShare({
+        teamId: team.id,
+        userId: user.id,
+        documentId: document.id,
+        includeChildDocuments: true,
+      });
+      const share = await Share.findByPk(id, { rejectOnEmpty: true });
+
+      const { results } = await provider.searchForTeam(team, {
+        query: "test",
+        filter: { field: "collectionId", operator: "eq", value: collection.id },
+        share,
+      });
+      expect(results.map((result) => result.document.id).sort()).toEqual(
+        [document.id, readable.id].sort()
+      );
     });
 
     it("should handle no collections", async () => {

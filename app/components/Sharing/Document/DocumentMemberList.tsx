@@ -1,8 +1,8 @@
 import { orderBy } from "es-toolkit/compat";
 import { observer } from "mobx-react";
 import * as React from "react";
-import { useTranslation, Trans } from "react-i18next";
-import { Link, useHistory } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { useHistory } from "react-router-dom";
 import { toast } from "sonner";
 import styled, { useTheme } from "styled-components";
 import { s } from "@shared/styles";
@@ -133,12 +133,6 @@ function DocumentMemberList({ document, invitedInSession }: Props) {
     [t]
   );
 
-  // Access inherited from a parent document cannot be removed here.
-  const inheritedPermissions = React.useMemo(
-    () => permissions.filter((p) => p.value !== EmptySelectValue),
-    [permissions]
-  );
-
   return (
     <>
       {Array.from(
@@ -156,66 +150,57 @@ function DocumentMemberList({ document, invitedInSession }: Props) {
             (invitedInSession.includes(b.group.id) ? "_" : "") + b.group.name
           )
         )
-        .map((membership) => {
-          const MaybeLink = membership?.source ? StyledLink : React.Fragment;
-          return (
-            <ListItem
-              key={membership.id}
-              image={
-                <GroupAvatar
-                  group={membership.group}
-                  backgroundColor={theme.modalBackground}
-                />
-              }
-              title={membership.group.name}
-              subtitle={
-                membership.sourceId ? (
-                  <Trans>
-                    Has access through{" "}
-                    <MaybeLink to={membership.source?.document?.path ?? ""}>
-                      parent
-                    </MaybeLink>
-                  </Trans>
-                ) : (
-                  <GroupMembersPopover group={membership.group}>
-                    <StyledButtonLink>
-                      {t("{{ count }} member", {
-                        count: membership.group.memberCount,
-                      })}
-                    </StyledButtonLink>
-                  </GroupMembersPopover>
-                )
-              }
-              actions={
-                <div style={{ marginRight: -8 }}>
-                  <InputMemberPermissionSelect
-                    permissions={
-                      membership.sourceId ? inheritedPermissions : permissions
+        .map((membership) => (
+          <ListItem
+            key={membership.id}
+            image={
+              <GroupAvatar
+                group={membership.group}
+                backgroundColor={theme.modalBackground}
+              />
+            }
+            title={membership.group.name}
+            subtitle={
+              membership.sourceId ? (
+                t("Has access through parent")
+              ) : (
+                <GroupMembersPopover group={membership.group}>
+                  <StyledButtonLink>
+                    {t("{{ count }} member", {
+                      count: membership.group.memberCount,
+                    })}
+                  </StyledButtonLink>
+                </GroupMembersPopover>
+              )
+            }
+            actions={
+              <div style={{ marginRight: -4 }}>
+                <InputMemberPermissionSelect
+                  permissions={permissions}
+                  onChange={async (
+                    permission: DocumentPermission | typeof EmptySelectValue
+                  ) => {
+                    if (permission === EmptySelectValue) {
+                      await groupMemberships.delete({
+                        documentId: document.id,
+                        groupId: membership.groupId,
+                      });
+                    } else {
+                      await groupMemberships.create({
+                        documentId: document.id,
+                        groupId: membership.groupId,
+                        permission,
+                      });
                     }
-                    onChange={async (
-                      permission: DocumentPermission | typeof EmptySelectValue
-                    ) => {
-                      if (permission === EmptySelectValue) {
-                        await groupMemberships.delete({
-                          documentId: document.id,
-                          groupId: membership.groupId,
-                        });
-                      } else {
-                        await groupMemberships.create({
-                          documentId: document.id,
-                          groupId: membership.groupId,
-                          permission,
-                        });
-                      }
-                    }}
-                    disabled={!can.manageUsers}
-                    value={membership.permission}
-                  />
-                </div>
-              }
-            />
-          );
-        })}
+                  }}
+                  // Access inherited from a parent document is managed there.
+                  disabled={!can.manageUsers || !!membership.sourceId}
+                  value={membership.permission}
+                />
+              </div>
+            }
+          />
+        ))}
       {members.map((item) => (
         <DocumentMemberListItem
           key={item.id}
@@ -247,11 +232,6 @@ const StyledButtonLink = styled(ButtonLink)`
   &:hover {
     text-decoration: underline;
   }
-`;
-
-const StyledLink = styled(Link)`
-  color: ${s("textTertiary")};
-  text-decoration: underline;
 `;
 
 export default observer(DocumentMemberList);

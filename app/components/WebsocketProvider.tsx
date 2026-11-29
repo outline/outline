@@ -112,6 +112,59 @@ async function revokeCollectionAccess(
   }
 }
 
+/**
+ * Re-check the current user's access to a document with the server and discard
+ * it when they can no longer read it.
+ *
+ * @param documentId the ID of the document access may have been lost to.
+ * @param stores the stores to remove the document from.
+ */
+async function revokeDocumentAccess(
+  documentId: string,
+  { collections, documents }: Pick<RootStore, "collections" | "documents">
+) {
+  try {
+    await documents.fetch(documentId, { force: true });
+  } catch (err) {
+    if (err instanceof AuthorizationError || err instanceof NotFoundError) {
+      // The document can be in a collection tree without being in the store.
+      collections.orderedData.forEach((collection) =>
+        collection.removeDocument(documentId)
+      );
+      documents.remove(documentId, { permanent: true });
+    } else {
+      Logger.error(
+        "Failed to fetch document after access change",
+        toError(err)
+      );
+    }
+  }
+}
+
+/**
+ * Load a restricted document into its collection tree, where it is hidden
+ * until the current user can read it.
+ *
+ * @param document the document that the user may have gained access to.
+ * @param collections the store with the collection of the document.
+ */
+async function showInCollectionTree(
+  document: Document,
+  collections: RootStore["collections"]
+) {
+  const collection = document.collectionId
+    ? collections.get(document.collectionId)
+    : undefined;
+
+  if (
+    document.isPrivate &&
+    collection?.documents &&
+    !collection.pathToDocument(document.id).length
+  ) {
+    await collection.fetchDocuments({ force: true });
+  }
+}
+
 function useConnectionHandlers() {
   const { auth } = useStores();
 
@@ -381,12 +434,13 @@ function useDocumentHandlers() {
         try {
           // The event only references related models by ID, load any that are
           // not already in memory so that the membership can be displayed.
-          await Promise.all([
+          const [document] = await Promise.all([
             documents.fetch(event.documentId!, {
               force: event.userId === currentUserId,
             }),
             membership.loadRelations({ withoutPolicies: true }),
           ]);
+          await showInCollectionTree(document, collections);
         } catch (err) {
           Logger.error("Failed to fetch document after add_user", toError(err));
         }
@@ -400,11 +454,10 @@ function useDocumentHandlers() {
 
         if (event.userId === currentUserId) {
           invalidateChildPolicies(event.documentId!, { documents, policies });
-        }
-
-        const policy = policies.get(event.documentId!);
-        if (policy && policy.abilities.read === false) {
-          documents.remove(event.documentId!, { permanent: true });
+          void revokeDocumentAccess(event.documentId!, {
+            collections,
+            documents,
+          });
         }
       }
     );
@@ -423,7 +476,11 @@ function useDocumentHandlers() {
         try {
           // The event only references related models by ID, load any that are
           // not already in memory so that the membership can be displayed.
-          await membership.loadRelations({ withoutPolicies: true });
+          const [document] = await Promise.all([
+            documents.fetch(event.documentId!),
+            membership.loadRelations({ withoutPolicies: true }),
+          ]);
+          await showInCollectionTree(document, collections);
         } catch (err) {
           Logger.error(
             "Failed to load relations after add_group",
@@ -438,10 +495,10 @@ function useDocumentHandlers() {
       (event: PartialExcept<GroupMembership, "id">) => {
         groupMemberships.remove(event.id);
 
-        const policy = policies.get(event.documentId!);
-        if (policy && policy.abilities.read === false) {
-          documents.remove(event.documentId!, { permanent: true });
-        }
+        void revokeDocumentAccess(event.documentId!, {
+          collections,
+          documents,
+        });
       }
     );
   };

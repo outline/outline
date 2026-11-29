@@ -58,7 +58,7 @@ describe("#events.list", () => {
     });
     const res = await server.post("/api/events.list", user, {
       body: {
-        collectionId: collection.id,
+        documentId: document.id,
       },
     });
     const body = await res.json();
@@ -212,7 +212,7 @@ describe("#events.list", () => {
     const res = await server.post("/api/events.list", user, {
       body: {
         actorId: user.id,
-        collectionId: collection.id,
+        documentId: document.id,
       },
     });
     const body = await res.json();
@@ -308,7 +308,7 @@ describe("#events.list", () => {
     const res = await server.post("/api/events.list", user, {
       body: {
         name: "documents.publish",
-        collectionId: collection.id,
+        documentId: document.id,
       },
     });
     const body = await res.json();
@@ -347,7 +347,7 @@ describe("#events.list", () => {
     const res = await server.post("/api/events.list", user, {
       body: {
         events: ["documents.publish"],
-        collectionId: collection.id,
+        documentId: document.id,
       },
     });
     const body = await res.json();
@@ -484,37 +484,19 @@ describe("#events.list", () => {
     expect(eventIds).toContain(draftEvent.id);
   });
 
-  it("should allow non-admins to list events when collectionId is specified", async () => {
+  it("should not allow non-admins to list events by collectionId", async () => {
     const user = await buildUser();
     const collection = await buildCollection({
       userId: user.id,
       teamId: user.teamId,
     });
-    const document = await buildDocument({
-      userId: user.id,
-      collectionId: collection.id,
-      teamId: user.teamId,
-    });
 
-    const event = await buildEvent({
-      name: "documents.publish",
-      documentId: document.id,
-      collectionId: collection.id,
-      teamId: user.teamId,
-      actorId: user.id,
-    });
-
-    // user lists events for their collection
     const res = await server.post("/api/events.list", user, {
       body: {
         collectionId: collection.id,
       },
     });
-
-    const body = await res.json();
-    expect(res.status).toEqual(200);
-    expect(body.data.length).toEqual(1);
-    expect(body.data[0].id).toEqual(event.id);
+    expect(res.status).toEqual(403);
   });
 
   describe("audit log coverage", () => {

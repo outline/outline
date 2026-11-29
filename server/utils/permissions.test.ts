@@ -37,6 +37,27 @@ describe("permissions", () => {
       expect(isElevated).toBe(false);
     });
 
+    it("should return true when the document is restricted", async () => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        teamId: user.teamId,
+        permission: CollectionPermission.ReadWrite,
+      });
+      const document = await buildDocument({
+        collectionId: collection.id,
+        teamId: user.teamId,
+        isPrivate: true,
+      });
+
+      const isElevated = await isElevatedPermission({
+        userId: user.id,
+        documentId: document.id,
+        permission: DocumentPermission.Read,
+      });
+
+      expect(isElevated).toBe(true);
+    });
+
     it("should return false when user has higher permission through document", async () => {
       const user = await buildUser();
       const collection = await buildCollection({

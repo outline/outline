@@ -1,9 +1,6 @@
 import { observer } from "mobx-react";
-import { useCallback, Fragment } from "react";
+import { useCallback } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import styled from "styled-components";
-import { s } from "@shared/styles";
 import { DocumentPermission } from "@shared/types";
 import type User from "~/models/User";
 import type UserMembership from "~/models/UserMembership";
@@ -96,7 +93,6 @@ const DocumentMemberListItem = ({
   if (!currentPermission) {
     return null;
   }
-  const MaybeLink = membership?.source ? StyledLink : Fragment;
 
   const leave: Permission[] = canRemove
     ? [{ label: `${t("Leave")}…`, value: EmptySelectValue }]
@@ -133,12 +129,7 @@ const DocumentMemberListItem = ({
       image={<Avatar model={user} size={AvatarSize.Medium} />}
       subtitle={
         membership?.sourceId ? (
-          <Trans>
-            Has access through{" "}
-            <MaybeLink to={membership.source?.document?.path ?? ""}>
-              parent
-            </MaybeLink>
-          </Trans>
+          t("Has access through parent")
         ) : user.isSuspended ? (
           t("Suspended")
         ) : user.isInvited ? (
@@ -152,22 +143,17 @@ const DocumentMemberListItem = ({
         )
       }
       actions={
-        <div style={{ marginRight: -8 }}>
+        <div style={{ marginRight: -6 }}>
           <InputMemberPermissionSelect
             permissions={onLeave ? ownPermissions : permissions}
             value={value}
             onChange={handleChange}
-            disabled={!onUpdate && !onLeave}
+            disabled={(!onUpdate && !onLeave) || !!membership?.sourceId}
           />
         </div>
       }
     />
   );
 };
-
-const StyledLink = styled(Link)`
-  color: ${s("textTertiary")};
-  text-decoration: underline;
-`;
 
 export default observer(DocumentMemberListItem);

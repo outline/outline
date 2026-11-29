@@ -15,6 +15,10 @@ import { DirectionFilter, SortFilter } from "@shared/types";
 import { regexIndexOf, regexLastIndexOf } from "@shared/utils/string";
 import { getUrls } from "@shared/utils/urls";
 import { ValidationError } from "@server/errors";
+import {
+  getAllIdsInSharedTree,
+  loadDocumentShareTree,
+} from "@server/commands/shareLoader";
 import { createContext } from "@server/context";
 import Collection from "@server/models/Collection";
 import type Comment from "@server/models/Comment";
@@ -244,13 +248,14 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
         const sharedDocument = await options.share.$get("document");
         invariant(sharedDocument, "Cannot find document for share");
 
-        const childDocumentIds = await sharedDocument.findAllChildDocumentIds({
-          archivedAt: {
-            [Op.is]: null,
-          },
-        });
+        const collection = sharedDocument.collectionId
+          ? await Collection.findByPk(sharedDocument.collectionId, {
+              includeDocumentStructure: true,
+            })
+          : null;
+        const tree = await loadDocumentShareTree(options.share, collection);
 
-        documentIds = [sharedDocument.id, ...childDocumentIds];
+        documentIds = tree ? getAllIdsInSharedTree(tree) : [sharedDocument.id];
       }
 
       where[Op.and].push({
@@ -807,7 +812,13 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
         collectionIds = await model.collectionIds();
       }
       if (collectionIds.length) {
-        where[Op.or].push({ collectionId: collectionIds });
+        // Team-level searches never include restricted documents, except those
+        // in the authorized tree of a document share.
+        where[Op.or].push(
+          options.share?.documentId && options.share.includeChildDocuments
+            ? { collectionId: collectionIds }
+            : { collectionId: collectionIds, isPrivate: false }
+        );
       }
     }
 
