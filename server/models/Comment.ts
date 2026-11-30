@@ -9,6 +9,7 @@ import type {
 import { Op } from "sequelize";
 import {
   DataType,
+  Default,
   BelongsTo,
   BeforeCreate,
   ForeignKey,
@@ -73,11 +74,30 @@ class Comment extends ParanoidModel<
   // associations
 
   @BelongsTo(() => User, "createdById")
-  createdBy: User;
+  createdBy: User | null;
 
   @ForeignKey(() => User)
   @Column(DataType.UUID)
-  createdById: string;
+  createdById: string | null;
+
+  @Column(DataType.STRING)
+  guestName: string | null;
+
+  /**
+   * The optional email address a guest supplied to receive notifications
+   * about replies. Never presented to any client — only used server-side to
+   * resolve the `ShareSubscription` for the thread's other guest replies.
+   */
+  @Length({
+    max: 255,
+    msg: "guestEmail must be 255 characters or less",
+  })
+  @Column(DataType.STRING)
+  guestEmail: string | null;
+
+  @Default(false)
+  @Column(DataType.BOOLEAN)
+  isPublic: boolean;
 
   @Column(DataType.DATE)
   resolvedAt: Date | null;
@@ -89,8 +109,14 @@ class Comment extends ParanoidModel<
   @Column(DataType.UUID)
   resolvedById: string | null;
 
+  // Not populated by the default scope (see the removed Document include
+  // above) — routes and tasks must assign this explicitly from a document
+  // they already loaded, before authorizing against it. Null when the
+  // caller could not load the document, e.g. it does not exist or the
+  // requester lacks access to it; policies fall back to `createdBy` in
+  // that case.
   @BelongsTo(() => Document, "documentId")
-  document: Document;
+  document: Document | null;
 
   @ForeignKey(() => Document)
   @Column(DataType.UUID)
@@ -125,6 +151,8 @@ class Comment extends ParanoidModel<
       parentCommentId?: string;
       /** Only comments with these resolution states. */
       statusFilter?: CommentStatusFilter[];
+      /** Only comments that are visible to public visitors of a share. */
+      isPublic?: boolean;
       /** Whether to load and attach the document each comment belongs to. */
       includeDocuments?: boolean;
       sort?: string;
@@ -139,6 +167,7 @@ class Comment extends ParanoidModel<
       collectionId,
       parentCommentId,
       statusFilter,
+      isPublic,
       includeDocuments,
       sort = "createdAt",
       direction = "DESC",
@@ -163,6 +192,9 @@ class Comment extends ParanoidModel<
     }
     if (statusQuery.length) {
       and.push({ [Op.or]: statusQuery });
+    }
+    if (isPublic) {
+      and.push({ isPublic: true });
     }
 
     // Without a document the join restricts results to documents the user
@@ -288,6 +320,10 @@ class Comment extends ParanoidModel<
   // already-resolved thread inherits the parent's resolved state so the
   // resolvedAt column alone can answer "is this thread resolved?" — keeping
   // read queries simple and the counter cache index-only.
+  // A reply also has its visibility constrained by the parent: a reply to an
+  // internal thread is always internal, while a reply to a public thread may
+  // be public or internal, defaulting to public when the caller did not
+  // choose a visibility for it.
   @BeforeCreate
   public static async validateParentComment(
     model: Comment,
@@ -316,6 +352,7 @@ class Comment extends ParanoidModel<
       model.resolvedAt = parent.resolvedAt;
       model.resolvedById = parent.resolvedById;
     }
+    model.isPublic = parent.isPublic ? (model.isPublic ?? true) : false;
   }
 
   // When a thread root is resolved or unresolved, propagate the same state to

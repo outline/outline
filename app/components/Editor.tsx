@@ -141,14 +141,19 @@ function Editor({ ref, ...props }: Props & { ref?: React.Ref<SharedEditor> }) {
   const mergedRef = useMergeRefs([ref, localRef, handleRefChanged]);
 
   // Read-only content that needs no node views or plugins is rendered from
-  // the schema alone, avoiding an editor view per instance.
+  // the schema alone, avoiding an editor view per instance. Commentable
+  // content always needs a real editor view to anchor comment marks.
   const staticHTML = React.useMemo(() => {
-    if (props.readOnly && typeof props.value === "object") {
+    if (
+      props.readOnly &&
+      !props.canComment &&
+      typeof props.value === "object"
+    ) {
       const node = ProsemirrorHelper.toStaticNode(props.value);
       return node ? ProsemirrorHelper.toHTML(node) : undefined;
     }
     return undefined;
-  }, [props.readOnly, props.value]);
+  }, [props.readOnly, props.canComment, props.value]);
 
   return (
     <ErrorBoundary component="div" reloadOnChunkMissing>

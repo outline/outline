@@ -1,6 +1,6 @@
 import { observer } from "mobx-react";
 import * as React from "react";
-import { Route, matchPath, useHistory, useLocation } from "react-router-dom";
+import { matchPath, useHistory, useLocation } from "react-router-dom";
 import {
   RightSidebarWrappedContext,
   useSetRightSidebar,
@@ -10,6 +10,7 @@ import PlaceholderText from "~/components/PlaceholderText";
 import { useSplitView } from "~/components/SplitView/context";
 import useMobile from "~/hooks/useMobile";
 import useStores from "~/hooks/useStores";
+import useShare from "@shared/hooks/useShare";
 import lazyWithRetry from "@shared/utils/lazyWithRetry";
 import {
   documentPath,
@@ -44,6 +45,7 @@ const DocumentSidebarContent = observer(function DocumentSidebarContent({
   const { ui } = useStores();
   const { pane, isSplitView } = useSplitView();
   const isMobile = useMobile();
+  const { shareId } = useShare();
   const panel = ui.getRightSidebar(pane);
 
   // The store clears the panel before the sidebar has animated closed, so the
@@ -63,19 +65,24 @@ const DocumentSidebarContent = observer(function DocumentSidebarContent({
   // Both panels stay mounted so that switching between them keeps their state
   // and does not re-suspend on the lazy chunk. Effects, and with them the MobX
   // reactions of observer components, are disposed while a panel is hidden.
+  // History is not available on public shares, so it is never mounted there.
   const inner = (
-    <Route path={`/doc/${matchDocumentSlug}`}>
+    <>
       <React.Activity mode={visiblePanel === "comments" ? "visible" : "hidden"}>
         <React.Suspense fallback={fallback}>
           <DocumentComments />
         </React.Suspense>
       </React.Activity>
-      <React.Activity mode={visiblePanel === "history" ? "visible" : "hidden"}>
-        <React.Suspense fallback={fallback}>
-          <DocumentHistory />
-        </React.Suspense>
-      </React.Activity>
-    </Route>
+      {!shareId && (
+        <React.Activity
+          mode={visiblePanel === "history" ? "visible" : "hidden"}
+        >
+          <React.Suspense fallback={fallback}>
+            <DocumentHistory />
+          </React.Suspense>
+        </React.Activity>
+      )}
+    </>
   );
 
   if (isMobile) {

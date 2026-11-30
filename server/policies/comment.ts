@@ -9,12 +9,15 @@ allow(User, "listComments", Team, (actor, team) =>
 );
 
 allow(User, "read", Comment, (actor, comment) =>
-  and(isTeamModel(actor, comment?.createdBy), isCommentingEnabled(actor))
+  and(
+    isTeamModel(actor, comment?.document ?? comment?.createdBy),
+    isCommentingEnabled(actor)
+  )
 );
 
 allow(User, "resolve", Comment, (actor, comment) =>
   and(
-    isTeamModel(actor, comment?.createdBy),
+    isTeamModel(actor, comment?.document ?? comment?.createdBy),
     isCommentingEnabled(actor),
     comment?.parentCommentId === null,
     comment?.resolvedById === null
@@ -23,18 +26,33 @@ allow(User, "resolve", Comment, (actor, comment) =>
 
 allow(User, "unresolve", Comment, (actor, comment) =>
   and(
-    isTeamModel(actor, comment?.createdBy),
+    isTeamModel(actor, comment?.document ?? comment?.createdBy),
     isCommentingEnabled(actor),
     comment?.parentCommentId === null,
     comment?.resolvedById !== null
   )
 );
 
-allow(User, ["update", "delete"], Comment, (actor, comment) =>
+allow(User, "update", Comment, (actor, comment) =>
   and(
-    isTeamModel(actor, comment?.createdBy),
+    isTeamModel(actor, comment?.document ?? comment?.createdBy),
     isCommentingEnabled(actor),
     or(actor.isAdmin, actor?.id === comment?.createdById)
+  )
+);
+
+// Guest (public visitor) comments have no author to defer to, so any team
+// member able to comment on the document may remove them – this is the only
+// way to moderate spam left by anonymous visitors without involving an admin.
+allow(User, "delete", Comment, (actor, comment) =>
+  and(
+    isTeamModel(actor, comment?.document ?? comment?.createdBy),
+    isCommentingEnabled(actor),
+    or(
+      actor.isAdmin,
+      actor?.id === comment?.createdById,
+      comment?.createdById === null
+    )
   )
 );
 
@@ -43,5 +61,8 @@ allow(
   ["readReaction", "addReaction", "removeReaction"],
   Comment,
   (actor, comment) =>
-    and(isTeamModel(actor, comment?.createdBy), isCommentingEnabled(actor))
+    and(
+      isTeamModel(actor, comment?.document ?? comment?.createdBy),
+      isCommentingEnabled(actor)
+    )
 );
