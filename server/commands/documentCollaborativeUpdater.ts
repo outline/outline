@@ -89,9 +89,12 @@ export default async function documentCollaborativeUpdater({
   }
 
   return sequelize.transaction(async (transaction) => {
-    await sequelize.query(`SET LOCAL lock_timeout = '15s';`, {
-      transaction,
-    });
+    // Persistence is not bound to an HTTP request, so it must not inherit the
+    // request statement timeout of the collaboration process.
+    await sequelize.query(
+      `SET LOCAL statement_timeout = '30s'; SET LOCAL lock_timeout = '15s';`,
+      { transaction }
+    );
 
     // Only the columns read below are selected, the deprecated markdown text
     // and collaborative state can each be megabytes and are not needed here.
