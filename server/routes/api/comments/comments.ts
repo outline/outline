@@ -45,26 +45,14 @@ router.post(
     const { transaction } = ctx;
     const anchored = !!(anchorText || anchorNodeId);
 
-    if (anchored) {
-      // Acquire the row lock on the document directly when anchoring so a
-      // concurrent inline comment can't overwrite our state update.
-      await Document.unscoped().findOne({
-        where: { id: documentId },
-        attributes: ["id"],
-        transaction,
-        lock: transaction.LOCK.NO_KEY_UPDATE,
-      });
-    }
-
-    const document = await Document.findByPk(documentId, {
+    let document = await Document.findByPk(documentId, {
       userId: user.id,
       transaction,
-      // The content and state are only needed when applying a comment mark
-      includeState: anchored,
-      includeContent: anchored,
+      includeContent: false,
     });
     authorize(user, "comment", document);
 
+    // Fetch remote images before the row lock below, as this can be slow.
     const text = ctx.input.body.text
       ? await TextHelper.replaceImagesWithAttachments(
           ctx,
@@ -79,6 +67,23 @@ router.post(
     const commentId = id || uuidv4();
 
     if (anchored) {
+      // Acquire the row lock on the document directly when anchoring so a
+      // concurrent inline comment can't overwrite our state update.
+      await Document.unscoped().findOne({
+        where: { id: documentId },
+        attributes: ["id"],
+        transaction,
+        lock: transaction.LOCK.NO_KEY_UPDATE,
+      });
+
+      document = await Document.findByPk(documentId, {
+        userId: user.id,
+        transaction,
+        includeState: true,
+        includeContent: true,
+      });
+      authorize(user, "comment", document);
+
       const docState = DocumentHelper.toState(document);
 
       const updated = anchorText
