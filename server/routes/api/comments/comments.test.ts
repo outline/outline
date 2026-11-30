@@ -998,10 +998,12 @@ describe("#comments.create", () => {
           anchorNodeId: "unknown-hash",
         },
       });
+      const body = await res.json();
 
-      // The "was not found" message is transformed to a 404 by the API error
-      // handler, matching the behavior of a missing anchorText.
-      expect(res.status).toEqual(404);
+      expect(res.status).toEqual(400);
+      expect(body.message).toEqual(
+        "anchorNodeId was not found in the document"
+      );
     });
 
     it("should create state when the document has no collaborative state", async () => {
@@ -1055,8 +1057,12 @@ describe("#comments.create", () => {
           anchorNodeId: imageNodeId(),
         },
       });
+      const body = await res.json();
 
-      expect(res.status).toEqual(404);
+      expect(res.status).toEqual(400);
+      expect(body.message).toEqual(
+        "anchorNodeId was not found in the document"
+      );
     });
   });
 });
