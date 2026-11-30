@@ -85,7 +85,6 @@ router.post(
       where: {
         documentId: document.id,
         collectionId: collectionId ?? null,
-        createdById: user.id,
         teamId: user.teamId,
       },
     });

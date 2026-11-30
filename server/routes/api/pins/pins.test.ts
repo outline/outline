@@ -290,6 +290,30 @@ describe("#pins.info", () => {
     expect(pin.data.collectionId).toEqual(document.collectionId);
   });
 
+  it("should provide info about a pin created by another user", async () => {
+    const admin = await buildAdmin();
+    const user = await buildUser({ teamId: admin.teamId });
+    const document = await buildDocument({
+      userId: admin.id,
+      teamId: admin.teamId,
+    });
+    const created = await buildPin({
+      teamId: admin.teamId,
+      createdById: admin.id,
+      documentId: document.id,
+    });
+
+    const res = await server.post("/api/pins.info", user, {
+      body: {
+        documentId: document.id,
+      },
+    });
+    const pin = await res.json();
+
+    expect(res.status).toEqual(200);
+    expect(pin.data.id).toEqual(created.id);
+  });
+
   it("should return 204 if no pin for input", async () => {
     const user = await buildUser();
     const document = await buildDocument({
