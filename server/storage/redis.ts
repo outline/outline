@@ -20,9 +20,9 @@ const defaultOptions: RedisOptions = {
 
   retryStrategy(times: number) {
     if (times === 1) {
-      Logger.info("lifecycle", `Retrying redis connection: attempt ${times}`);
+      Logger.info("lifecycle", "Retrying redis connection", { attempt: times });
     } else {
-      Logger.warn(`Retrying redis connection: attempt ${times}`);
+      Logger.warn("Retrying redis connection", { attempt: times });
     }
     return Math.min(times * 500, 3000);
   },
