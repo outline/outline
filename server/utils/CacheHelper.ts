@@ -148,7 +148,7 @@ export class CacheHelper {
       }
     } catch (err) {
       // just log it, response can still be obtained using the fetch call
-      Logger.error(
+      Logger.warn(
         `Could not fetch cached response against ${key}`,
         toError(err)
       );
@@ -173,7 +173,7 @@ export class CacheHelper {
       );
     } catch (err) {
       // just log it, can skip caching and directly return response
-      Logger.error(`Could not cache response against ${key}`, toError(err));
+      Logger.warn(`Could not cache response against ${key}`, toError(err));
     }
   }
 
@@ -186,10 +186,7 @@ export class CacheHelper {
     try {
       await Redis.ephemeralClient.del(key);
     } catch (err) {
-      Logger.error(
-        `Could not remove cached entry against ${key}`,
-        toError(err)
-      );
+      Logger.warn(`Could not remove cached entry against ${key}`, toError(err));
     }
   }
 
