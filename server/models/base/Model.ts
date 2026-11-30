@@ -188,16 +188,23 @@ class Model<
       return [existing as M, false];
     }
 
-    // Record not found, try to create it
+    const attributes = Object.assign(
+      {},
+      options.defaults,
+      options.where
+    ) as CreationAttributes<M>;
+
+    // Record not found, try to create it. A savepoint keeps the outer
+    // transaction usable if the insert fails on a unique constraint.
     try {
-      const created = await this.create(
-        Object.assign(
-          {},
-          options.defaults,
-          options.where
-        ) as CreationAttributes<M>,
-        { ...hookContext, transaction }
-      );
+      const created = transaction
+        ? await this.sequelize!.transaction({ transaction }, (savepoint) =>
+            this.create(attributes, {
+              ...hookContext,
+              transaction: savepoint,
+            })
+          )
+        : await this.create(attributes, hookContext);
       return [created as M, true];
     } catch (err) {
       // Handle race condition: another request created the record first
