@@ -49,6 +49,43 @@ export function requestErrorHandler(error: any, ctx: AppContext) {
   }
 }
 
+/**
+ * Removes the request body, cookies, sensitive query parameters, and sensitive
+ * headers from an event.
+ *
+ * @param event the event to scrub in place.
+ */
+export function scrubRequest(event: SentryNode.ErrorEvent) {
+  const { request } = event;
+  if (!request) {
+    return;
+  }
+
+  delete request.data;
+  delete request.cookies;
+
+  if (typeof request.query_string === "string") {
+    request.query_string = filterQueryString(request.query_string);
+  } else {
+    delete request.query_string;
+  }
+
+  const queryIndex = request.url?.indexOf("?") ?? -1;
+  if (request.url && queryIndex !== -1) {
+    request.url =
+      request.url.slice(0, queryIndex + 1) +
+      filterQueryString(request.url.slice(queryIndex + 1));
+  }
+
+  if (request.headers) {
+    request.headers = Object.fromEntries(
+      Object.entries(request.headers).filter(
+        ([name]) => !SensitiveHeaderPattern.test(name)
+      )
+    );
+  }
+}
+
 export default Sentry;
 
 function loadSentry(dsn: string): typeof SentryNode {
@@ -107,25 +144,24 @@ function loadSentry(dsn: string): typeof SentryNode {
 const SensitiveHeaderPattern =
   /auth|cookie|token|secret|key|session|signature/i;
 
+// OAuth callback codes and state, and signed attachment URL signatures.
+const SensitiveQueryParamPattern = /^(code|state|sig)$/i;
+
 /**
- * Removes the request body, cookies, and sensitive headers from an event.
+ * Replaces the values of sensitive parameters in a query string.
  *
- * @param event the event to scrub in place.
+ * @param query the query string, without a leading "?".
+ * @returns the filtered query string.
  */
-function scrubRequest(event: SentryNode.ErrorEvent) {
-  const { request } = event;
-  if (!request) {
-    return;
+function filterQueryString(query: string): string {
+  const params = new URLSearchParams(query);
+  for (const name of Array.from(params.keys())) {
+    if (
+      SensitiveQueryParamPattern.test(name) ||
+      SensitiveHeaderPattern.test(name)
+    ) {
+      params.set(name, "[Filtered]");
+    }
   }
-
-  delete request.data;
-  delete request.cookies;
-
-  if (request.headers) {
-    request.headers = Object.fromEntries(
-      Object.entries(request.headers).filter(
-        ([name]) => !SensitiveHeaderPattern.test(name)
-      )
-    );
-  }
+  return params.toString();
 }
