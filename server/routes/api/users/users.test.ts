@@ -1018,6 +1018,23 @@ describe("#users.delete", () => {
     expect(res.status).toEqual(400);
   });
 
+  it("should not allow deleting self when the only other admin is suspended", async () => {
+    const admin = await buildAdmin();
+    await buildAdmin({
+      teamId: admin.teamId,
+      suspendedById: admin.id,
+      suspendedAt: new Date(),
+    });
+    const res = await server.post("/api/users.delete", admin, {
+      body: {
+        code: admin.deleteConfirmationCode,
+      },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(400);
+    expect(body.message).toContain("Cannot delete account as only admin");
+  });
+
   it("should require correct code when no id passed", async () => {
     const user = await buildAdmin();
     await buildUser({

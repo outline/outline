@@ -195,6 +195,29 @@ describe("user model", () => {
     });
   });
 
+  describe("suspend", () => {
+    it("should prevent suspending the last active admin", async () => {
+      const admin = await buildAdmin();
+      await buildAdmin({
+        teamId: admin.teamId,
+        suspendedAt: new Date(),
+      });
+
+      await expect(admin.update({ suspendedAt: new Date() })).rejects.toThrow(
+        "At least one admin is required"
+      );
+    });
+
+    it("should allow suspending an admin when another admin is active", async () => {
+      const admin = await buildAdmin();
+      await buildAdmin({ teamId: admin.teamId });
+
+      await admin.update({ suspendedAt: new Date() });
+      await admin.reload();
+      expect(admin.suspendedAt).toBeTruthy();
+    });
+  });
+
   describe("getSessionToken", () => {
     it("should set JWT secret", async () => {
       const user = await buildUser();
