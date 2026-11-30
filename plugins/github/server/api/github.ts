@@ -1,4 +1,4 @@
-import Router from "koa-router";
+import Router from "@koa/router";
 import { find } from "es-toolkit/compat";
 import { IntegrationService, IntegrationType } from "@shared/types";
 import { createContext } from "@server/context";
@@ -9,11 +9,13 @@ import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
 import validateWebhook from "@server/middlewares/validateWebhook";
 import { IntegrationAuthentication, Integration } from "@server/models";
-import type { APIContext } from "@server/types";
+import { authorize } from "@server/policies";
+import type { Context } from "@server/types";
 import { verifyOAuthStateNonce } from "@server/utils/oauth";
+import { RequestHelper } from "@server/utils/RequestHelper";
 import { GitHubOAuthNonceCookie, GitHubUtils } from "../../shared/GitHubUtils";
 import env from "../env";
-import { GitHub } from "../github";
+import { GitHub, InstallationAccess } from "../github";
 import GitHubWebhookTask from "../tasks/GitHubWebhookTask";
 import * as T from "./schema";
 
@@ -33,7 +35,7 @@ router.get(
     getErrorPath: () => GitHubUtils.errorUrl("unauthenticated"),
   }),
   transaction(),
-  async (ctx: APIContext<T.GitHubCallbackReq>) => {
+  async (ctx: Context<T.GitHubCallbackReq>) => {
     const {
       code,
       state,
@@ -41,8 +43,8 @@ router.get(
       installation_id: installationId,
       setup_action: setupAction,
     } = ctx.input.query;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     if (error) {
       ctx.redirect(GitHubUtils.errorUrl(error));
@@ -60,6 +62,7 @@ router.get(
     }
 
     verifyOAuthStateNonce(ctx, GitHubOAuthNonceCookie, parsedState.nonce);
+    authorize(user, "createIntegration", user.team);
 
     const client = await GitHub.authenticateAsUser(code!, state);
     const installationsByUser = await client.requestAppInstallations();
@@ -70,6 +73,11 @@ router.get(
 
     if (!installation) {
       return ctx.redirect(GitHubUtils.errorUrl("unauthenticated"));
+    }
+
+    const access = await GitHub.canManageInstallation(client, installation);
+    if (access !== InstallationAccess.Allowed) {
+      return ctx.redirect(GitHubUtils.errorUrl(access));
     }
 
     const scopes = Object.entries(installation.permissions).map(
@@ -121,8 +129,9 @@ router.post(
       return signature?.split("=")[1];
     },
   }),
-  async (ctx: APIContext) => {
-    const { headers, body } = ctx.request;
+  async (ctx: Context) => {
+    const { headers } = ctx.request;
+    const body = RequestHelper.getBodyObject(ctx.request);
 
     await new GitHubWebhookTask().schedule({
       payload: body,

@@ -1,5 +1,6 @@
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import { v4 as uuidv4 } from "uuid";
+import type { Transition } from "framer-motion";
 import { m } from "framer-motion";
 import { action } from "mobx";
 import { observer } from "mobx-react";
@@ -29,7 +30,7 @@ import useStores from "~/hooks/useStores";
 import { Bubble } from "./CommentThreadItem";
 import { GuestNameDialog } from "./GuestNameDialog";
 import { HighlightedText } from "./HighlightText";
-import lazyWithRetry from "~/utils/lazyWithRetry";
+import lazyWithRetry from "@shared/utils/lazyWithRetry";
 import { mergeRefs } from "react-merge-refs";
 import { HStack } from "~/components/primitives/HStack";
 import useShare from "@shared/hooks/useShare";
@@ -481,7 +482,7 @@ function CommentForm({
           transition: {
             duration: 0.2,
             ease: "easeOut",
-          },
+          } satisfies Transition,
         },
         exit: {
           opacity: 0,
@@ -489,13 +490,13 @@ function CommentForm({
           transition: {
             duration: 0.2,
             ease: "easeOut",
-          },
+          } satisfies Transition,
         },
       }
     : {};
 
   return (
-    <m.form ref={formRef} onSubmit={handleSubmit} {...presence} {...rest}>
+    <m.form {...presence} {...rest} ref={formRef} onSubmit={handleSubmit}>
       <VisuallyHidden.Root>
         <input
           ref={file}
@@ -562,7 +563,7 @@ function CommentForm({
               </HStack>
               <HStack spacing={4}>
                 {isShare && guestName && (
-                  <Tooltip content={t("Change your name")} placement="top">
+                  <Tooltip content={t("Change your name")}>
                     <GuestNameButton
                       type="button"
                       onClick={handleChangeGuestName}
@@ -580,7 +581,6 @@ function CommentForm({
                         ? t("Visible to anyone with the share link")
                         : t("Visible to team members only")
                     }
-                    placement="top"
                   >
                     <VisibilityButton
                       type="button"
@@ -594,7 +594,7 @@ function CommentForm({
                   </Tooltip>
                 )}
                 {!isShare && (
-                  <Tooltip content={t("Upload image")} placement="top">
+                  <Tooltip content={t("Upload image")}>
                     <NudeButton onClick={handleImageUpload}>
                       <ImageIcon color={theme.textTertiary} />
                     </NudeButton>

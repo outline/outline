@@ -1,4 +1,3 @@
-// oxlint-disable-next-line import/no-unresolved
 import "vite/modulepreload-polyfill";
 // Keep ahead of the other imports so polyfills apply before they evaluate.
 import "~/utils/polyfills";
@@ -9,7 +8,6 @@ import { configure as configureMobx } from "mobx";
 import { StrictMode } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
-import { HelmetProvider } from "react-helmet-async";
 import { Router } from "react-router-dom";
 import stores from "~/stores";
 import Analytics from "~/components/Analytics";
@@ -23,9 +21,8 @@ import Toasts from "~/components/Toasts";
 import env from "~/env";
 import { initI18n } from "~/utils/i18n";
 import Desktop from "./components/DesktopEventHandler";
-import LazyPolyfill from "./components/LazyPolyfills";
 import PageScroll from "./components/PageScroll";
-import Routes from "./routes";
+import Routes, { preloadShared } from "./routes";
 import Logger from "./utils/Logger";
 import { PluginManager } from "./utils/PluginManager";
 import history from "./utils/history";
@@ -36,7 +33,8 @@ import { ActionContextProvider } from "./hooks/useActionContext";
 // Load plugins as soon as possible
 void PluginManager.loadPlugins();
 
-initI18n(env.DEFAULT_LANGUAGE);
+// Start with the language of the stored user to prevent a second fetch.
+initI18n(stores.auth.user?.language ?? env.DEFAULT_LANGUAGE);
 
 // Register ahead of rendering so the capture-phase listeners run before any
 // React-mounted listener, such as kbar's Enter handler.
@@ -71,56 +69,46 @@ const commandBarOptions = {
 if (element) {
   const App = () => (
     <StrictMode>
-      <HelmetProvider>
-        <Provider rootStore={stores}>
-          <Analytics>
-            <Router history={history}>
-              <Theme>
-                <ActionContextProvider>
-                  <ErrorBoundary showTitle>
-                    <KBarProvider actions={[]} options={commandBarOptions}>
-                      <LazyPolyfill>
-                        <LazyMotion features={domMax}>
-                          <PageScroll>
-                            <PageTheme />
-                            <ScrollToTop>
-                              <Routes />
-                            </ScrollToTop>
-                            <Toasts />
-                            <Dialogs />
-                            <Presentation />
-                            <Desktop />
-                          </PageScroll>
-                        </LazyMotion>
-                      </LazyPolyfill>
-                    </KBarProvider>
-                  </ErrorBoundary>
-                </ActionContextProvider>
-              </Theme>
-            </Router>
-          </Analytics>
-        </Provider>
-      </HelmetProvider>
+      <Provider rootStore={stores}>
+        <Analytics>
+          <Router history={history}>
+            <Theme>
+              <ActionContextProvider>
+                <ErrorBoundary showTitle>
+                  <KBarProvider actions={[]} options={commandBarOptions}>
+                    <LazyMotion features={domMax}>
+                      <PageScroll>
+                        <PageTheme />
+                        <ScrollToTop>
+                          <Routes />
+                        </ScrollToTop>
+                        <Toasts />
+                        <Dialogs />
+                        <Presentation />
+                        <Desktop />
+                      </PageScroll>
+                    </LazyMotion>
+                  </KBarProvider>
+                </ErrorBoundary>
+              </ActionContextProvider>
+            </Theme>
+          </Router>
+        </Analytics>
+      </Provider>
     </StrictMode>
   );
 
-  element.__reactRoot ??= createRoot(element);
-  element.__reactRoot.render(<App />);
-}
+  // A lazy chunk that suspends the first render holds back the content for
+  // 300ms after it loads, so share pages wait for their chunks before render.
+  const ready = env.isShare
+    ? preloadShared().catch(() => undefined)
+    : Promise.resolve();
 
-window.addEventListener("load", async () => {
-  // installation does not use Google Analytics, or tracking is blocked on client
-  // no point loading the rest of the analytics bundles
-  if (!env.GOOGLE_ANALYTICS_ID || !window.ga) {
-    return;
-  }
-  await import("~/utils/autotrack");
-  window.ga("require", "outboundLinkTracker");
-  window.ga("require", "urlChangeTracker");
-  window.ga("require", "eventTracker", {
-    attributePrefix: "data-",
+  void ready.then(() => {
+    element.__reactRoot ??= createRoot(element);
+    element.__reactRoot.render(<App />);
   });
-});
+}
 
 // Skip registration on public share views, anonymous visitors gain nothing
 // from having the app precached.

@@ -1,6 +1,7 @@
 import { escape } from "es-toolkit/compat";
-import type { Context } from "koa";
+import { isbot } from "isbot";
 import { addMissingUrlPort } from "@shared/utils/urls";
+import type { AppContext } from "@server/types";
 
 /**
  * Performs a redirect on the browser so that the user's auth cookies are
@@ -11,7 +12,7 @@ import { addMissingUrlPort } from "@shared/utils/urls";
  * preventing links in emails from being clicked by bots. Otherwise, use GET.
  */
 export function redirectOnClient(
-  this: Context,
+  this: AppContext,
   redirectTo: string,
   method: "GET" | "POST" = "GET"
 ) {
@@ -33,7 +34,7 @@ export function redirectOnClient(
 
     // Bots are shown a manual submit button instead of auto-submitting, so that
     // link scanners in email clients don't follow the redirect.
-    const isBot = this.userAgent.isBot;
+    const isBot = isbot(this.get("user-agent"));
 
     if (isBot) {
       formFields += `

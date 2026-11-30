@@ -1,7 +1,7 @@
 import { observer } from "mobx-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { mergeRefs } from "react-merge-refs";
+import { useMergeRefs } from "react-merge-refs";
 import { useLocation, useRouteMatch } from "react-router-dom";
 import styled from "styled-components";
 import Text from "@shared/components/Text";
@@ -20,6 +20,7 @@ import Editor from "~/components/Editor";
 import { useSplitView } from "~/components/SplitView/context";
 import type { Editor as SharedEditor } from "~/editor";
 import Flex from "~/components/Flex";
+import { headerMetaStyles } from "~/components/HeaderMeta";
 import PlaceholderDocument from "~/components/PlaceholderDocument";
 import Time from "~/components/Time";
 import { withUIExtensions } from "~/editor/extensions";
@@ -61,13 +62,14 @@ type Props = Omit<EditorProps, "editorStyle"> & {
     publish?: boolean;
   }) => void;
   children?: React.ReactNode;
+  ref?: React.Ref<SharedEditor>;
 };
 
 /**
  * The main document editor includes an editable title with metadata below it,
  * and support for commenting.
  */
-function DocumentEditor(props: Props, ref: React.ForwardedRef<SharedEditor>) {
+function DocumentEditor(props: Props) {
   const editorRef = React.useRef<SharedEditor>(null);
   const titleRef = React.useRef<RefHandle>(null);
   const { t } = useTranslation();
@@ -90,6 +92,7 @@ function DocumentEditor(props: Props, ref: React.ForwardedRef<SharedEditor>) {
     readOnly,
     children,
     multiplayer,
+    ref,
     ...rest
   } = props;
   const can = usePolicy(document);
@@ -198,6 +201,7 @@ function DocumentEditor(props: Props, ref: React.ForwardedRef<SharedEditor>) {
     updateState: updateDocState,
   } = useDocumentContext();
   const handleRefChanged = React.useCallback(setEditor, [setEditor]);
+  const mergedRef = useMergeRefs([ref, editorRef, handleRefChanged]);
   const EditorComponent = multiplayer ? MultiplayerEditor : Editor;
 
   const childOffsetHeight = childRef.current?.offsetHeight || 0;
@@ -229,9 +233,7 @@ function DocumentEditor(props: Props, ref: React.ForwardedRef<SharedEditor>) {
         readOnly={readOnly}
         documentId={document.id}
         title={
-          !document.title && readOnly
-            ? document.titleWithDefault
-            : document.title
+          !document.title && readOnly ? document.displayTitle : document.title
         }
         icon={document.icon}
         color={iconColor}
@@ -265,9 +267,8 @@ function DocumentEditor(props: Props, ref: React.ForwardedRef<SharedEditor>) {
           from hiding mounted content, which would detach refs mid-commit. */}
       <React.Suspense fallback={<PlaceholderDocument />}>
         <EditorComponent
-          ref={mergeRefs([ref, editorRef, handleRefChanged])}
+          ref={mergedRef}
           lang={getLangFor(document.language)}
-          autoFocus={!!document.title && !props.defaultValue}
           placeholder={t("Type '/' to insert, or start writing…")}
           scrollTo={decodeURIComponentSafe(location.hash)}
           readOnly={readOnly}
@@ -307,8 +308,7 @@ function DocumentEditor(props: Props, ref: React.ForwardedRef<SharedEditor>) {
 }
 
 const SharedMeta = styled(Text)`
-  margin: -12px 0 2em 0;
-  font-size: 14px;
+  ${headerMetaStyles}
 `;
 
-export default observer(React.forwardRef(DocumentEditor));
+export default observer(DocumentEditor);

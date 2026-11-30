@@ -62,7 +62,7 @@ function mathInline(state: StateInline, silent: boolean): boolean {
   const start = state.pos + inlineMathDelimiter.length;
   match = start;
   while ((match = state.src.indexOf(inlineMathDelimiter, match)) !== -1) {
-    // found potential delimeter, look for escapes, pos will point to
+    // found potential delimiter, look for escapes, pos will point to
     // first non escape when complete
     pos = match - 1;
     while (state.src[pos] === "\\") {
@@ -140,6 +140,15 @@ function mathDisplay(
   pos += blockMathDelimiter.length;
   firstLine = state.src.slice(pos, max);
 
+  // Text after the opening delimiter is only valid in the single line form.
+  const trimmedFirstLine = firstLine.trim();
+  if (
+    trimmedFirstLine &&
+    trimmedFirstLine.slice(-blockMathDelimiter.length) !== blockMathDelimiter
+  ) {
+    return false;
+  }
+
   if (silent) {
     return true;
   }
@@ -151,7 +160,7 @@ function mathDisplay(
     found = true;
   }
 
-  for (next = start; !found; ) {
+  for (next = start; !found;) {
     next++;
 
     if (next >= end) {

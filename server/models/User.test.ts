@@ -55,6 +55,23 @@ describe("user model", () => {
     });
   });
 
+  describe("findByEmail", () => {
+    it("should match email case-insensitively within the workspace only", async () => {
+      const email = faker.internet.email().toLowerCase();
+      const user = await buildUser({ email: email.toUpperCase() });
+      const otherTeamUser = await buildUser();
+
+      const found = await User.findByEmail(createContext({ user }), email);
+      expect(found?.id).toEqual(user.id);
+
+      const notFound = await User.findByEmail(
+        createContext({ user: otherTeamUser }),
+        email
+      );
+      expect(notFound).toBeNull();
+    });
+  });
+
   describe("create", () => {
     it("should not allow URLs in name", async () => {
       await expect(
@@ -178,6 +195,29 @@ describe("user model", () => {
     });
   });
 
+  describe("suspend", () => {
+    it("should prevent suspending the last active admin", async () => {
+      const admin = await buildAdmin();
+      await buildAdmin({
+        teamId: admin.teamId,
+        suspendedAt: new Date(),
+      });
+
+      await expect(admin.update({ suspendedAt: new Date() })).rejects.toThrow(
+        "At least one admin is required"
+      );
+    });
+
+    it("should allow suspending an admin when another admin is active", async () => {
+      const admin = await buildAdmin();
+      await buildAdmin({ teamId: admin.teamId });
+
+      await admin.update({ suspendedAt: new Date() });
+      await admin.reload();
+      expect(admin.suspendedAt).toBeTruthy();
+    });
+  });
+
   describe("getSessionToken", () => {
     it("should set JWT secret", async () => {
       const user = await buildUser();
@@ -276,6 +316,36 @@ describe("user model", () => {
       const response = await user.collectionIds();
       expect(response.length).toEqual(1);
       expect(response[0]).toEqual(collection.id);
+    });
+
+    it("should not return a cached response after a membership change", async () => {
+      const team = await buildTeam();
+      const user = await buildUser({
+        teamId: team.id,
+      });
+      const collection = await buildCollection({
+        teamId: team.id,
+        permission: null,
+      });
+      expect(await user.collectionIds()).toEqual([]);
+
+      const membership = await sequelize.transaction((transaction) =>
+        UserMembership.create(
+          {
+            createdById: user.id,
+            collectionId: collection.id,
+            userId: user.id,
+            permission: CollectionPermission.Read,
+          },
+          { transaction }
+        )
+      );
+      expect(await user.collectionIds()).toEqual([collection.id]);
+
+      await sequelize.transaction((transaction) =>
+        membership.destroy({ transaction })
+      );
+      expect(await user.collectionIds()).toEqual([]);
     });
   });
 

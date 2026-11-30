@@ -1,32 +1,47 @@
 import querystring from "node:querystring";
 import { addMonths } from "date-fns";
-import type { Context } from "koa";
 import { pick } from "es-toolkit/compat";
 import { toError } from "@shared/utils/error";
 import { Client } from "@shared/types";
 import { getCookieDomain } from "@shared/utils/domains";
+import { getActiveSessions } from "@shared/utils/sessions";
 import env from "@server/env";
 import Logger from "@server/logging/Logger";
 import { Event, Collection, View } from "@server/models";
-import type { APIContext, AuthenticationResult } from "@server/types";
+import type { Team } from "@server/models";
+import type { Context, AuthenticationResult, AppContext } from "@server/types";
 import { AuthenticationType } from "@server/types";
+import { SessionsCookieHelper } from "./SessionsCookieHelper";
+import { clearCSRFCookie } from "./csrf";
 
 /**
- * Parse and return the details from the "sessions" cookie in the request, if
- * any. The cookie is on the apex domain and includes session details for
- * other subdomains.
+ * Finds the workspace to send a request for the app root domain to, when the
+ * "sessions" cookie has exactly one usable workspace. Entries that are
+ * malformed, expired, deleted, suspended, or already the current host are
+ * ignored.
  *
- * @param ctx The Koa context
- * @returns The session details
+ * @param ctx the Koa context.
+ * @param teams the reconciled workspaces in cookie order.
+ * @returns the workspace url for the requested path, if there is one.
  */
-export function getSessionsInCookie(ctx: Context) {
-  try {
-    const sessionCookie = ctx.cookies.get("sessions") || "";
-    const decodedSessionCookie = decodeURIComponent(sessionCookie);
-    return decodedSessionCookie ? JSON.parse(decodedSessionCookie) : {};
-  } catch (_err) {
-    return {};
+export function getSessionRedirectUrl(
+  ctx: AppContext,
+  teams: Team[]
+): string | undefined {
+  const activeSessions = getActiveSessions(SessionsCookieHelper.read(ctx));
+  const candidates = teams.filter(
+    (team) => activeSessions[team.id] && !team.isTeamUrl(ctx.href)
+  );
+
+  // With several usable workspaces the client shows a workspace chooser.
+  if (candidates.length !== 1) {
+    return;
   }
+
+  const url = new URL(candidates[0].url);
+  url.pathname = ctx.path;
+  url.search = ctx.search;
+  return url.toString();
 }
 
 /**
@@ -38,11 +53,11 @@ export function getSessionsInCookie(ctx: Context) {
  * @param result the authentication result containing user and team details.
  */
 export async function signIn(
-  ctx: Context | APIContext,
+  ctx: AppContext | Context,
   service: string,
   { user, team, client, isNewTeam }: AuthenticationResult
 ) {
-  const { transaction } = ctx.state;
+  const { transaction } = ctx;
 
   if (team.isSuspended) {
     return ctx.redirect("/?notice=team-suspended");
@@ -112,23 +127,7 @@ export async function signIn(
   // sessions cookie so the web team switcher stays in sync. This applies to
   // both web and desktop clients.
   if (env.isCloudHosted && team.subdomain) {
-    // get any existing sessions (teams signed in) and add this team
-    const existing = getSessionsInCookie(ctx);
-    const sessions = encodeURIComponent(
-      JSON.stringify({
-        ...existing,
-        [team.id]: {
-          name: team.name,
-          logoUrl: team.avatarUrl,
-          url: team.url,
-        },
-      })
-    );
-    ctx.cookies.set("sessions", sessions, {
-      httpOnly: false,
-      expires,
-      domain,
-    });
+    SessionsCookieHelper.add(ctx, team, expires);
   }
 
   // If the authentication request originally came from the desktop app then we send the user
@@ -151,6 +150,7 @@ export async function signIn(
       sameSite: "lax",
       expires,
     });
+    clearCSRFCookie(ctx);
 
     const defaultCollectionId = team.defaultCollectionId;
 
@@ -159,6 +159,7 @@ export async function signIn(
         where: {
           id: defaultCollectionId,
           teamId: team.id,
+          ownerId: null,
         },
         transaction,
       });

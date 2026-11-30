@@ -28,6 +28,10 @@ type Props = RevokeScope & {
  * read, so that the record – which embeds the document title and text – does not outlive access.
  */
 export default class RevokeUserNotificationsTask extends BaseTask<Props> {
+  protected jobId({ userId, documentId, collectionId }: Props) {
+    return `revoke-notifications:${userId}:${documentId ?? collectionId ?? "all"}`;
+  }
+
   public async perform({ userId, documentId, collectionId }: Props) {
     const user = await User.findByPk(userId);
 
@@ -44,13 +48,9 @@ export default class RevokeUserNotificationsTask extends BaseTask<Props> {
       compact(notifications.map((notification) => notification.documentId))
     );
 
-    // Documents that are no longer visible to the user are not returned by this query at all, in
-    // which case the notification is left alone – only a document that exists and is unreadable is
-    // grounds for revoking. Naming a scope replaces the default scope, so drafts are included.
     const documents = candidateIds.length
-      ? await Document.scope({
-          method: ["withMembership", user.id],
-        }).findAll({
+      ? await Document.unsafeFindAll({
+          scope: { method: ["withMembership", user.id] },
           // The minimum needed to evaluate the read policy, alongside the memberships and
           // collection loaded by the scope.
           attributes: [

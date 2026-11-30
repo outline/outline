@@ -1,7 +1,9 @@
 import isEqual from "fast-deep-equal";
+import { isUndefined, omitBy } from "es-toolkit";
 import { isArray, isObject, pick } from "es-toolkit/compat";
 import type {
   Attributes,
+  CountOptions,
   CreateOptions,
   CreationAttributes,
   DestroyOptions,
@@ -10,6 +12,7 @@ import type {
   ModelStatic,
   NonAttribute,
   SaveOptions,
+  ScopeOptions,
 } from "sequelize";
 import { DataTypes, Op, UniqueConstraintError } from "sequelize";
 import {
@@ -22,15 +25,19 @@ import {
   Model as SequelizeModel,
 } from "sequelize-typescript";
 import Logger from "@server/logging/Logger";
-import type { Replace, APIContext } from "@server/types";
+import type { Replace, Context } from "@server/types";
+import { toHookContext, type HookContextFields } from "@server/context";
 import { getChangesetSkipped } from "../decorators/Changeset";
 import { InternalError } from "@server/errors";
+import { afterCommit } from "@server/storage/transaction";
 
 export type EventOverrideOptions = {
   /** Override the default event name. */
   name?: string;
   /** Additional data to publish in the event. */
   data?: Record<string, unknown>;
+  /** The user that the event is about, defaults to the userId of the model. */
+  userId?: string;
   /**
    * Whether to persist the event to the database. Defaults to true when using any `withCtx` methods.
    */
@@ -44,10 +51,17 @@ type EventOptions = EventOverrideOptions & {
   publish: boolean;
 };
 
-export type HookContext = APIContext["context"] & { event?: EventOptions };
+export type HookContext = HookContextFields & { event?: EventOptions };
+
+/** A scope for a query. `null` removes the default scope. */
+type ModelScope =
+  | string
+  | ScopeOptions
+  | readonly (string | ScopeOptions)[]
+  | null;
 
 class Model<
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Sequelize's Attributes<M> resolves to never under object default; load-bearing for static helpers like saveWithCtx<M extends Model>.
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any -- Sequelize's Attributes<M> resolves to never under object default; load-bearing for static helpers like saveWithCtx<M extends Model>.
   TModelAttributes extends object = any,
   TCreationAttributes extends object = TModelAttributes,
 > extends SequelizeModel<TModelAttributes, TCreationAttributes> {
@@ -67,12 +81,12 @@ class Model<
    * Validates this instance, and if the validation passes, persists it to the database.
    */
   public saveWithCtx<M extends Model>(
-    ctx: APIContext,
+    ctx: Context,
     options?: SaveOptions<Attributes<M>>,
     eventOpts?: EventOverrideOptions
   ) {
     const hookContext: HookContext = {
-      ...ctx.context,
+      ...toHookContext(ctx),
       event: {
         ...eventOpts,
         publish: true,
@@ -82,31 +96,42 @@ class Model<
   }
 
   /**
-   * This is the same as calling `set` and then calling `save`.
+   * This is the same as calling `fill` and then calling `save`.
    */
   public updateWithCtx(
-    ctx: APIContext,
+    ctx: Context,
     keys: Partial<TModelAttributes>,
     eventOpts?: EventOverrideOptions
   ) {
     const hookContext: HookContext = {
-      ...ctx.context,
+      ...toHookContext(ctx),
       event: {
         ...eventOpts,
         publish: true,
       },
     };
-    this.set(keys);
+    this.fill(keys);
     return this.save(hookContext);
+  }
+
+  /**
+   * Sets the given attributes on the instance, skipping any with an undefined
+   * value. Use `null` to clear an attribute.
+   *
+   * @param keys the attributes to set.
+   * @returns the instance.
+   */
+  public fill(keys: Partial<TModelAttributes>) {
+    return this.set(omitBy(keys, isUndefined));
   }
 
   /**
    * Destroy the row corresponding to this instance. Depending on your setting for paranoid, the row will
    * either be completely deleted, or have its deletedAt timestamp set to the current time.
    */
-  public destroyWithCtx(ctx: APIContext, eventOpts?: EventOverrideOptions) {
+  public destroyWithCtx(ctx: Context, eventOpts?: EventOverrideOptions) {
     const hookContext: HookContext = {
-      ...ctx.context,
+      ...toHookContext(ctx),
       event: {
         ...eventOpts,
         publish: true,
@@ -118,9 +143,9 @@ class Model<
   /**
    * Restore the row corresponding to this instance. Only available for paranoid models.
    */
-  public restoreWithCtx(ctx: APIContext, eventOpts?: EventOverrideOptions) {
+  public restoreWithCtx(ctx: Context, eventOpts?: EventOverrideOptions) {
     const hookContext: HookContext = {
-      ...ctx.context,
+      ...toHookContext(ctx),
       event: {
         ...eventOpts,
         publish: true,
@@ -133,25 +158,25 @@ class Model<
    * Find a row that matches the query, or build and save the row if none is found.
    * The successful result of the promise will be (instance, created) - Make sure to use `.then(([...]))`
    *
-   * @param ctx The API context.
+   * @param ctx The context.
    * @param options The find or create options.
    * @param eventOpts Optional event override options.
    * @returns a tuple of the instance and a boolean indicating if it was created.
    */
   public static async findOrCreateWithCtx<M extends Model>(
     this: ModelStatic<M>,
-    ctx: APIContext,
+    ctx: Context,
     options: FindOrCreateOptions<Attributes<M>, CreationAttributes<M>>,
     eventOpts?: EventOverrideOptions
   ): Promise<[M, boolean]> {
     const hookContext: HookContext = {
-      ...ctx.context,
+      ...toHookContext(ctx),
       event: {
         ...eventOpts,
         publish: true,
       },
     };
-    const transaction = ctx.context.transaction;
+    const transaction = ctx.transaction;
 
     // First, try to find an existing record
     const existing = await this.findOne({
@@ -193,19 +218,19 @@ class Model<
    * each. Rows are matched when the destroy runs, so rows written after the
    * options were prepared are destroyed too.
    *
-   * @param ctx The API context.
+   * @param ctx The context.
    * @param options The destroy options.
    * @param eventOpts Optional event override options.
    * @returns the number of destroyed rows.
    */
   public static destroyWithCtx<M extends Model>(
     this: ModelStatic<M>,
-    ctx: APIContext,
+    ctx: Context,
     options: DestroyOptions<Attributes<M>>,
     eventOpts?: EventOverrideOptions
   ) {
     const hookContext = {
-      ...ctx.context,
+      ...toHookContext(ctx),
       ...options,
       individualHooks: true,
       event: {
@@ -217,17 +242,53 @@ class Model<
   }
 
   /**
+   * Finds rows without an access check. Use it only for reads that are not
+   * returned or copied for a user, such as locks and background work.
+   *
+   * @param options the find options, and a scope where `null` removes the
+   * default scope.
+   * @returns a promise that resolves to the rows.
+   */
+  public static unsafeFindAll<M extends Model>(
+    this: ModelStatic<M>,
+    options: FindOptions<Attributes<M>> & { scope?: ModelScope } = {}
+  ): Promise<M[]> {
+    const { scope, ...findOptions } = options;
+    const model = scope === undefined ? this : this.scope(scope ?? undefined);
+    return model.findAll(findOptions);
+  }
+
+  /**
+   * Counts rows without an access check. Use it only for counts that are not
+   * shown to a user.
+   *
+   * @param options the count options, and a scope where `null` removes the
+   * default scope.
+   * @returns a promise that resolves to the number of rows.
+   */
+  public static unsafeCount<M extends Model>(
+    this: ModelStatic<M>,
+    options: Omit<CountOptions<Attributes<M>>, "group"> & {
+      scope?: ModelScope;
+    } = {}
+  ): Promise<number> {
+    const { scope, ...countOptions } = options;
+    const model = scope === undefined ? this : this.scope(scope ?? undefined);
+    return model.count(countOptions);
+  }
+
+  /**
    * Builds a new model instance and calls save on it.
    */
   public static createWithCtx<M extends Model>(
     this: ModelStatic<M>,
-    ctx: APIContext,
+    ctx: Context,
     values?: CreationAttributes<M>,
     eventOpts?: EventOverrideOptions,
     createOpts?: CreateOptions<M>
   ) {
     const hookContext = {
-      ...ctx.context,
+      ...toHookContext(ctx),
       ...createOpts,
       event: {
         ...eventOpts,
@@ -287,7 +348,7 @@ class Model<
    *
    * @param name The name of the event.
    * @param model The model that was mutated.
-   * @param context The API context.
+   * @param context The context.
    */
   protected static async insertEvent<T extends Model>(
     name: string,
@@ -365,11 +426,12 @@ class Model<
       collectionId,
       documentId,
       userId:
-        "userId" in model
+        context.event.userId ??
+        ("userId" in model
           ? model.userId
           : model instanceof models.user
             ? model.id
-            : undefined,
+            : undefined),
       teamId,
       actorId:
         context.auth?.user?.id ??
@@ -386,15 +448,12 @@ class Model<
       return models.event.create(attrs, {
         transaction: context.transaction,
       });
-    } else if (context.transaction) {
-      (context.transaction.parent || context.transaction).afterCommit(() =>
-        // @ts-expect-error Event class
-        models.event.schedule(attrs)
-      );
-    } else {
-      // @ts-expect-error Event class
-      return models.event.schedule(attrs);
     }
+
+    return afterCommit(context.transaction, () =>
+      // @ts-expect-error Event class
+      models.event.schedule(attrs)
+    );
   }
 
   /**
@@ -405,6 +464,7 @@ class Model<
    * @return The total number of results processed.
    */
   static async findAllInBatches<T extends Model>(
+    this: ModelStatic<T>,
     query: Omit<Replace<FindOptions<T>, "limit", "batchLimit">, "order"> & {
       /** The maximum number of results to return, after which the query will stop. */
       totalLimit?: number;
@@ -473,7 +533,6 @@ class Model<
         offset: currentOffset,
         where: cursor ? { [Op.and]: [rest.where ?? {}, cursor] } : rest.where,
       };
-      // @ts-expect-error this T
       results = await this.findAll<T>(findOptions);
       total += results.length;
       await callback(results, findOptions);
@@ -532,8 +591,10 @@ class Model<
       ) {
         const difference = Object.keys(previous)
           .concat(Object.keys(current))
-          // @ts-expect-error TODO
-          .filter((key) => !isEqual(previous[key], current[key]));
+          .filter(
+            (key) =>
+              !isEqual(Reflect.get(previous, key), Reflect.get(current, key))
+          );
 
         previousAttributes[change] = pick(
           previous,

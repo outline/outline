@@ -38,11 +38,11 @@ export default class ShareSubscriptionConfirmEmail extends BaseEmail<Props> {
   protected preview({ documentTitle, reason }: Props) {
     return reason === "comments"
       ? this.t(
-          'Confirm your subscription to receive replies to your comments on "{{ documentTitle }}".',
+          "Confirm your subscription to receive replies to your comments on “{{ documentTitle }}”.",
           { documentTitle }
         )
       : this.t(
-          'Confirm your subscription to receive updates when "{{ documentTitle }}" changes.',
+          "Confirm your subscription to receive updates when “{{ documentTitle }}” changes.",
           { documentTitle }
         );
   }
@@ -57,11 +57,11 @@ export default class ShareSubscriptionConfirmEmail extends BaseEmail<Props> {
     const body =
       reason === "comments"
         ? this.t(
-            'You requested to receive email notifications about new comments on "{{ documentTitle }}" on {{ appName }}. Please confirm your subscription by following the link below.',
+            "You requested to receive email notifications about new comments on “{{ documentTitle }}” on {{ appName }}. Please confirm your subscription by following the link below.",
             { documentTitle, appName }
           )
         : this.t(
-            'You requested to receive email notifications when "{{ documentTitle }}" is updated on {{ appName }}. Please confirm your subscription by following the link below.',
+            "You requested to receive email notifications when “{{ documentTitle }}” is updated on {{ appName }}. Please confirm your subscription by following the link below.",
             { documentTitle, appName }
           );
     return `
@@ -88,11 +88,11 @@ ${this.t("This link will expire in 24 hours.")}
           <p>
             {reason === "comments"
               ? this.t(
-                  'You requested to receive email notifications about new comments on "{{ documentTitle }}" on {{ appName }}.',
+                  "You requested to receive email notifications about new comments on “{{ documentTitle }}” on {{ appName }}.",
                   { documentTitle, appName }
                 )
               : this.t(
-                  'You requested to receive email notifications when "{{ documentTitle }}" is updated on {{ appName }}.',
+                  "You requested to receive email notifications when “{{ documentTitle }}” is updated on {{ appName }}.",
                   { documentTitle, appName }
                 )}
           </p>

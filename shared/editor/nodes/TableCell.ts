@@ -8,12 +8,16 @@ import type { EditorState } from "prosemirror-state";
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { TableMap } from "prosemirror-tables";
+import { isRemoteTransaction } from "../lib/multiplayer";
+import { isInlineTransaction } from "../queries/isInlineTransaction";
 import {
   getCellAttrs,
   isValidCellAlignment,
   isValidCellMarks,
   setCellAttrs,
 } from "../lib/table";
+import { hasTableRole } from "../queries/table";
+import { EditorStyleHelper } from "../styles/EditorStyleHelper";
 import Node from "./Node";
 import { presetColors, rgbaToHex } from "@shared/utils/color";
 import { parseToRgb, transparentize } from "polished";
@@ -146,9 +150,18 @@ export default class TableCell extends Node {
         state: {
           init: (_, state) => createCellDecorations(state),
           apply: (tr, pluginState, oldState, newState) => {
-            // Only recompute if document changed
             if (!tr.docChanged) {
               return pluginState;
+            }
+
+            // Local inline edits cannot change the table layout, so mapping
+            // the existing decorations is enough. Remote transactions do not
+            // reflect the shape of the change, so they always rebuild.
+            if (
+              !isRemoteTransaction(tr, newState) &&
+              isInlineTransaction(tr, hasTableRole)
+            ) {
+              return pluginState.map(tr.mapping, tr.doc);
             }
 
             return createCellDecorations(newState);
@@ -157,6 +170,25 @@ export default class TableCell extends Node {
         props: {
           decorations(state) {
             return this.getState(state);
+          },
+        },
+      }),
+      new Plugin({
+        key: new PluginKey("table-cell-active"),
+        props: {
+          decorations: (state) => {
+            const { $from } = state.selection;
+            for (let depth = $from.depth; depth > 0; depth--) {
+              const role = $from.node(depth).type.spec.tableRole;
+              if (role === "cell" || role === "header_cell") {
+                return DecorationSet.create(state.doc, [
+                  Decoration.node($from.before(depth), $from.after(depth), {
+                    class: EditorStyleHelper.tableCellActive,
+                  }),
+                ]);
+              }
+            }
+            return null;
           },
         },
       }),

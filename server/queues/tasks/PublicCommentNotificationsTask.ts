@@ -74,7 +74,7 @@ export default class PublicCommentNotificationsTask extends BaseTask<CommentEven
       await new ShareCommentCreatedEmail({
         to: subscription.email,
         shareSubscriptionId: subscription.id,
-        documentTitle: document.titleWithDefault,
+        documentTitle: document.displayTitle,
         shareUrl,
         commentId: comment.id,
       }).schedule();

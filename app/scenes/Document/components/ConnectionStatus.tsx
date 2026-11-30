@@ -2,7 +2,7 @@ import { observer } from "mobx-react";
 import { DisconnectedIcon } from "outline-icons";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
-import breakpoint from "styled-components-breakpoint";
+import { breakpoint } from "@shared/styles/breakpoint";
 import {
   AuthenticationFailed,
   AuthorizationFailed,
@@ -10,13 +10,13 @@ import {
   EditorUpdateError,
   TooManyConnections,
 } from "@shared/collaboration/CloseEvents";
+import { useDocumentContext } from "~/components/DocumentContext";
 import Fade from "~/components/Fade";
 import NudeButton from "~/components/NudeButton";
 import Tooltip from "~/components/Tooltip";
-import useStores from "~/hooks/useStores";
 
 function ConnectionStatus() {
-  const { ui } = useStores();
+  const { multiplayerStatus, multiplayerErrorCode } = useDocumentContext();
   const { t } = useTranslation();
 
   const codeToMessage = {
@@ -32,7 +32,7 @@ function ConnectionStatus() {
     },
     [AuthorizationFailed.code]: {
       title: t("Authorization failed"),
-      body: t("You may have lost access to this document, try reloading"),
+      body: t("You may have lost access to this document – try reloading"),
     },
     [TooManyConnections.code]: {
       title: t("Too many users connected to document"),
@@ -44,12 +44,12 @@ function ConnectionStatus() {
     },
   };
 
-  const message = ui.multiplayerErrorCode
-    ? codeToMessage[ui.multiplayerErrorCode as keyof typeof codeToMessage]
+  const message = multiplayerErrorCode
+    ? codeToMessage[multiplayerErrorCode as keyof typeof codeToMessage]
     : undefined;
 
-  return ui.multiplayerStatus === "connecting" ||
-    ui.multiplayerStatus === "disconnected" ? (
+  return multiplayerStatus === "connecting" ||
+    multiplayerStatus === "disconnected" ? (
     <Tooltip
       content={
         message ? (
@@ -66,7 +66,7 @@ function ConnectionStatus() {
           </Centered>
         )
       }
-      placement="bottom"
+      side="bottom"
     >
       <Fade>
         <Button width="auto">

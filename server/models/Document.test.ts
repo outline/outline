@@ -1,6 +1,8 @@
-import { EmptyResultError, Op } from "sequelize";
+import { createContext } from "@server/context";
+import { createHash } from "node:crypto";
+import { EmptyResultError, Op, QueryTypes } from "sequelize";
 import { CollectionPermission, DocumentPermission } from "@shared/types";
-import slugify from "@shared/utils/slugify";
+import slugify from "@server/utils/slugify";
 import { parser } from "@server/editor";
 import Document from "@server/models/Document";
 import {
@@ -14,18 +16,111 @@ import {
   buildUser,
   buildGuestUser,
 } from "@server/test/factories";
-import { withAPIContext } from "@server/test/support";
+import { withContext } from "@server/test/support";
 import { sequelize } from "@server/storage/database";
 import GroupMembership from "./GroupMembership";
 import GroupUser from "./GroupUser";
+import Event from "./Event";
 import UserMembership from "./UserMembership";
 
 beforeEach(() => {
   vi.resetAllMocks();
 });
 
+describe("#restoreTo", () => {
+  it.each(["archived", "deleted"])(
+    "should clear a reason saved after an %s document was loaded",
+    async (status) => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const document = await buildDocument({
+        userId: user.id,
+        teamId: user.teamId,
+        collectionId: collection.id,
+        archivedAt: status === "archived" ? new Date() : null,
+        deletedAt: status === "deleted" ? new Date() : null,
+      });
+
+      // Simulate another request saving a reason after the restore loaded its model.
+      await Document.update(
+        { deprecatedReason: "Outdated" },
+        { where: { id: document.id }, paranoid: false }
+      );
+      await withContext(user, (ctx) =>
+        document.restoreTo(ctx, { collectionId: collection.id })
+      );
+      await document.reload();
+      expect(document.isActive).toBe(true);
+      expect(document.deprecatedReason).toBeNull();
+    }
+  );
+
+  it.each(["archived", "deleted"])(
+    "should move an %s document to the root when restored into another collection",
+    async (status) => {
+      const user = await buildUser();
+      const [source, destination] = await Promise.all([
+        buildCollection({ userId: user.id, teamId: user.teamId }),
+        buildCollection({ userId: user.id, teamId: user.teamId }),
+      ]);
+      const parent = await buildDocument({
+        userId: user.id,
+        teamId: user.teamId,
+        collectionId: source.id,
+      });
+      const document = await buildDocument({
+        userId: user.id,
+        teamId: user.teamId,
+        collectionId: source.id,
+        parentDocumentId: parent.id,
+        archivedAt: status === "archived" ? new Date() : null,
+        deletedAt: status === "deleted" ? new Date() : null,
+      });
+
+      await withContext(user, (ctx) =>
+        document.restoreTo(ctx, { collectionId: destination.id })
+      );
+      await Promise.all([document.reload(), destination.reload()]);
+      expect(document.collectionId).toBe(destination.id);
+      expect(document.parentDocumentId).toBeNull();
+      expect(destination.documentStructure?.map((node) => node.id)).toContain(
+        document.id
+      );
+    }
+  );
+
+  it("should keep the parent when restored into the same collection", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const parent = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+      collectionId: collection.id,
+    });
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+      collectionId: collection.id,
+      parentDocumentId: parent.id,
+      archivedAt: new Date(),
+    });
+
+    await withContext(user, (ctx) =>
+      document.restoreTo(ctx, { collectionId: collection.id })
+    );
+    await document.reload();
+    expect(document.parentDocumentId).toBe(parent.id);
+  });
+});
+
 describe("#getSummary", () => {
-  test("should strip markdown", async () => {
+  it("should strip markdown", async () => {
     const document = await buildDocument({
       version: 1,
       text: `*paragraph*
@@ -35,7 +130,7 @@ paragraph 2`,
     expect(document.getSummary()).toBe("paragraph");
   });
 
-  test("should strip title when no version", async () => {
+  it("should strip title when no version", async () => {
     const document = await buildDocument({
       version: 0,
       text: `# Heading
@@ -47,10 +142,10 @@ paragraph 2`,
 });
 
 describe("#destroyWithCtx", () => {
-  test("should soft delete and set last modified", async () => {
+  it("should soft delete and set last modified", async () => {
     const document = await buildDocument();
     const user = await buildUser();
-    await withAPIContext(user, (ctx) => document.destroyWithCtx(ctx));
+    await withContext(user, (ctx) => document.destroyWithCtx(ctx));
 
     const newDocument = await Document.findByPk(document.id, {
       paranoid: false,
@@ -59,12 +154,12 @@ describe("#destroyWithCtx", () => {
     expect(newDocument?.deletedAt).toBeTruthy();
   });
 
-  test("should soft delete archived", async () => {
+  it("should soft delete archived", async () => {
     const document = await buildDocument({
       archivedAt: new Date(),
     });
     const user = await buildUser();
-    await withAPIContext(user, (ctx) => document.destroyWithCtx(ctx));
+    await withContext(user, (ctx) => document.destroyWithCtx(ctx));
     const newDocument = await Document.findByPk(document.id, {
       paranoid: false,
     });
@@ -72,7 +167,7 @@ describe("#destroyWithCtx", () => {
     expect(newDocument?.deletedAt).toBeTruthy();
   });
 
-  test("should soft delete archived document in an archived collection", async () => {
+  it("should soft delete archived document in an archived collection", async () => {
     const user = await buildUser();
     const collection = await buildCollection({
       archivedAt: new Date(),
@@ -87,7 +182,7 @@ describe("#destroyWithCtx", () => {
     });
     await collection.addDocumentToStructure(document, 0);
 
-    await withAPIContext(user, (ctx) => document.destroyWithCtx(ctx));
+    await withContext(user, (ctx) => document.destroyWithCtx(ctx));
     const [newDocument, newCollection] = await Promise.all([
       document.reload({ paranoid: false }),
       collection.reload(),
@@ -101,7 +196,7 @@ describe("#destroyWithCtx", () => {
   it("should delete draft without collection", async () => {
     const user = await buildUser();
     const document = await buildDraftDocument();
-    await withAPIContext(user, (ctx) => document.destroyWithCtx(ctx));
+    await withContext(user, (ctx) => document.destroyWithCtx(ctx));
     const deletedDocument = await Document.findByPk(document.id, {
       paranoid: false,
     });
@@ -111,19 +206,19 @@ describe("#destroyWithCtx", () => {
 });
 
 describe("#save", () => {
-  test("should have empty previousTitles by default", async () => {
+  it("should have empty previousTitles by default", async () => {
     const document = await buildDocument();
     expect(document.previousTitles).toBe(null);
   });
 
-  test("should include previousTitles on save", async () => {
+  it("should include previousTitles on save", async () => {
     const document = await buildDocument();
     document.title = "test";
     await document.save();
     expect(document.previousTitles.length).toBe(1);
   });
 
-  test("should not duplicate previousTitles", async () => {
+  it("should not duplicate previousTitles", async () => {
     const document = await buildDocument();
     document.title = "test";
     await document.save();
@@ -133,10 +228,51 @@ describe("#save", () => {
     await document.save();
     expect(document.previousTitles.length).toBe(3);
   });
+
+  it("should index text whose search vector exceeds the tsvector limit", async () => {
+    const document = await buildDocument({ title: "Original" });
+    const tokens: string[] = [];
+    for (let i = 0; i < 40_000; i++) {
+      tokens.push(createHash("md5").update(String(i)).digest("hex"));
+    }
+    document.title = "Unique tokens";
+    document.text = tokens.join(" ");
+    await document.save();
+
+    const [rows] = await sequelize.query<{ searchVector: string }>(
+      `SELECT "searchVector" FROM documents WHERE id = :id`,
+      { replacements: { id: document.id }, type: QueryTypes.SELECT }
+    );
+    expect(rows.searchVector).toContain("'uniqu':1A");
+    expect(rows.searchVector).toMatch(/'origin':\d+C/);
+    expect(rows.searchVector).toContain(tokens[0]);
+  });
+
+  it("should index text whose shorter prefix still exceeds the tsvector limit", async () => {
+    const document = await buildDocument({ title: "Original" });
+    const tokens: string[] = [];
+    for (let i = 0; i < 120_000; i++) {
+      tokens.push(
+        String.fromCharCode(19_968 + (i % 20_000)) +
+          String.fromCharCode(19_968 + Math.floor(i / 20_000))
+      );
+    }
+    document.title = "Unique tokens";
+    document.text = tokens.join(" ");
+    await document.save();
+
+    const [rows] = await sequelize.query<{ searchVector: string }>(
+      `SELECT "searchVector" FROM documents WHERE id = :id`,
+      { replacements: { id: document.id }, type: QueryTypes.SELECT }
+    );
+    expect(rows.searchVector).toContain("'uniqu':1A");
+    expect(rows.searchVector).toMatch(/'origin':\d+C/);
+    expect(rows.searchVector).toContain(`'${tokens[0]}'`);
+  });
 });
 
 describe("#findAllChildDocumentIds", () => {
-  test("should return empty array if no children", async () => {
+  it("should return empty array if no children", async () => {
     const team = await buildTeam();
     const user = await buildUser({ teamId: team.id });
     const collection = await buildCollection({
@@ -153,7 +289,7 @@ describe("#findAllChildDocumentIds", () => {
     expect(results.length).toBe(0);
   });
 
-  test("should return nested child document ids", async () => {
+  it("should return nested child document ids", async () => {
     const team = await buildTeam();
     const user = await buildUser({ teamId: team.id });
     const collection = await buildCollection({
@@ -186,7 +322,7 @@ describe("#findAllChildDocumentIds", () => {
     expect(results[1]).toBe(document3.id);
   });
 
-  test("should apply where filter and prune unmatched branches", async () => {
+  it("should apply where filter and prune unmatched branches", async () => {
     const team = await buildTeam();
     const user = await buildUser({ teamId: team.id });
     const collection = await buildCollection({
@@ -232,7 +368,7 @@ describe("#findAllChildDocumentIds", () => {
     expect(results).toEqual([publishedChild.id]);
   });
 
-  test("should include soft-deleted children when paranoid is false", async () => {
+  it("should include soft-deleted children when paranoid is false", async () => {
     const team = await buildTeam();
     const user = await buildUser({ teamId: team.id });
     const collection = await buildCollection({
@@ -261,14 +397,84 @@ describe("#findAllChildDocumentIds", () => {
   });
 });
 
+describe("#toNavigationNode", () => {
+  it("should build the nested tree of published children", async () => {
+    const collection = await buildCollection();
+    const props = {
+      teamId: collection.teamId,
+      collectionId: collection.id,
+    };
+    const root = await buildDocument({ ...props, title: "Root" });
+    const childA = await buildDocument({
+      ...props,
+      parentDocumentId: root.id,
+      title: "Child A",
+    });
+    const childB = await buildDocument({
+      ...props,
+      parentDocumentId: root.id,
+      title: "Child B",
+    });
+    const grandchild = await buildDocument({
+      ...props,
+      parentDocumentId: childA.id,
+      title: "Grandchild",
+    });
+    await buildDraftDocument({ ...props, parentDocumentId: root.id });
+
+    const node = await root.toNavigationNode();
+
+    expect(node.id).toBe(root.id);
+    expect(node.url).toBe(root.url);
+    expect(node.children.map((child) => child.id).sort()).toEqual(
+      [childA.id, childB.id].sort()
+    );
+
+    const nodeA = node.children.find((child) => child.id === childA.id);
+    expect(nodeA?.title).toBe("Child A");
+    expect(nodeA?.url).toBe(childA.url);
+    expect(nodeA?.children).toEqual([
+      {
+        id: grandchild.id,
+        title: "Grandchild",
+        url: grandchild.url,
+        icon: undefined,
+        color: undefined,
+        children: [],
+      },
+    ]);
+  });
+
+  it("should only include archived children when requested", async () => {
+    const collection = await buildCollection();
+    const root = await buildDocument({
+      teamId: collection.teamId,
+      collectionId: collection.id,
+    });
+    const archived = await buildDocument({
+      teamId: collection.teamId,
+      collectionId: collection.id,
+      parentDocumentId: root.id,
+      archivedAt: new Date(),
+    });
+
+    expect((await root.toNavigationNode()).children).toEqual([]);
+    expect(
+      (await root.toNavigationNode({ includeArchived: true })).children.map(
+        (child) => child.id
+      )
+    ).toEqual([archived.id]);
+  });
+});
+
 describe("#findAllParentDocumentIds", () => {
-  test("should return empty array if there is no parent", async () => {
+  it("should return empty array if there is no parent", async () => {
     const document = await buildDocument();
 
     expect(await document.findAllParentDocumentIds()).toEqual([]);
   });
 
-  test("should return nested parent document ids in one query", async () => {
+  it("should return nested parent document ids in one query", async () => {
     const parent = await buildDocument();
     const child = await buildDocument({
       parentDocumentId: parent.id,
@@ -295,7 +501,7 @@ describe("#findAllParentDocumentIds", () => {
     }
   });
 
-  test("should stop at soft-deleted parents unless paranoid is false", async () => {
+  it("should stop at soft-deleted parents unless paranoid is false", async () => {
     const parent = await buildDocument();
     const child = await buildDocument({
       parentDocumentId: parent.id,
@@ -318,10 +524,65 @@ describe("#findAllParentDocumentIds", () => {
   });
 });
 
-describe("#membershipDocumentIds", () => {
+describe("#membershipUserIds", () => {
+  it("should return unique users with direct and group memberships", async () => {
+    const team = await buildTeam();
+    const owner = await buildUser({ teamId: team.id });
+    const [direct, grouped, both] = await Promise.all([
+      buildUser({ teamId: team.id }),
+      buildUser({ teamId: team.id }),
+      buildUser({ teamId: team.id }),
+    ]);
+    const document = await buildDocument({
+      teamId: team.id,
+      userId: owner.id,
+    });
+    const group = await buildGroup({ teamId: team.id });
+    await group.$add("user", grouped, { through: { createdById: owner.id } });
+    await group.$add("user", both, { through: { createdById: owner.id } });
+    await GroupMembership.create({
+      createdById: owner.id,
+      groupId: group.id,
+      documentId: document.id,
+      permission: DocumentPermission.Read,
+    });
+    await UserMembership.create({
+      createdById: owner.id,
+      documentId: document.id,
+      userId: direct.id,
+      permission: DocumentPermission.ReadWrite,
+    });
+    await UserMembership.create({
+      createdById: owner.id,
+      documentId: document.id,
+      userId: both.id,
+      permission: DocumentPermission.Read,
+    });
+
+    const userIds = await Document.membershipUserIds(document.id);
+    expect(userIds.sort()).toEqual([direct.id, grouped.id, both.id].sort());
+
+    const writerIds = await Document.membershipUserIds(
+      document.id,
+      DocumentPermission.ReadWrite
+    );
+    expect(writerIds).toEqual([direct.id]);
+  });
+});
+
+describe("#membershipWhere", () => {
+  const membershipIds = async (userId: string) =>
+    (
+      await Document.unsafeFindAll({
+        scope: null,
+        attributes: ["id"],
+        where: Document.membershipWhere(userId),
+      })
+    ).map((document) => document.id);
+
   it("should return empty array when the user has no document memberships", async () => {
     const user = await buildUser();
-    const ids = await Document.membershipDocumentIds(user.id);
+    const ids = await membershipIds(user.id);
     expect(ids).toEqual([]);
   });
 
@@ -340,7 +601,7 @@ describe("#membershipDocumentIds", () => {
       permission: DocumentPermission.Read,
     });
 
-    const ids = await Document.membershipDocumentIds(user.id);
+    const ids = await membershipIds(user.id);
     expect(ids).toEqual([document.id]);
   });
 
@@ -361,7 +622,7 @@ describe("#membershipDocumentIds", () => {
       permission: DocumentPermission.Read,
     });
 
-    const ids = await Document.membershipDocumentIds(user.id);
+    const ids = await membershipIds(user.id);
     expect(ids).toEqual([document.id]);
   });
 
@@ -388,7 +649,7 @@ describe("#membershipDocumentIds", () => {
       permission: DocumentPermission.Read,
     });
 
-    const ids = await Document.membershipDocumentIds(user.id);
+    const ids = await membershipIds(user.id);
     expect(ids).toEqual([document.id]);
   });
 
@@ -420,7 +681,7 @@ describe("#membershipDocumentIds", () => {
       permission: CollectionPermission.Read,
     });
 
-    const ids = await Document.membershipDocumentIds(user.id);
+    const ids = await membershipIds(user.id);
     expect(ids).toEqual([]);
   });
 
@@ -442,11 +703,11 @@ describe("#membershipDocumentIds", () => {
     });
     await membership.destroy();
 
-    const ids = await Document.membershipDocumentIds(user.id);
+    const ids = await membershipIds(user.id);
     expect(ids).toEqual([]);
   });
 
-  it("should invalidate the cache when a direct membership is added or removed", async () => {
+  it("should update when a direct membership is added or removed", async () => {
     const team = await buildTeam();
     const user = await buildUser({ teamId: team.id });
     const otherUser = await buildUser({ teamId: team.id });
@@ -455,7 +716,7 @@ describe("#membershipDocumentIds", () => {
       userId: otherUser.id,
     });
 
-    expect(await Document.membershipDocumentIds(user.id)).toEqual([]);
+    expect(await membershipIds(user.id)).toEqual([]);
 
     const membership = await UserMembership.create({
       createdById: otherUser.id,
@@ -463,15 +724,13 @@ describe("#membershipDocumentIds", () => {
       userId: user.id,
       permission: DocumentPermission.Read,
     });
-    expect(await Document.membershipDocumentIds(user.id)).toEqual([
-      document.id,
-    ]);
+    expect(await membershipIds(user.id)).toEqual([document.id]);
 
     await membership.destroy();
-    expect(await Document.membershipDocumentIds(user.id)).toEqual([]);
+    expect(await membershipIds(user.id)).toEqual([]);
   });
 
-  it("should invalidate the cache when a group membership is added or removed", async () => {
+  it("should update when a group membership is added or removed", async () => {
     const team = await buildTeam();
     const user = await buildUser({ teamId: team.id });
     const otherUser = await buildUser({ teamId: team.id });
@@ -482,7 +741,7 @@ describe("#membershipDocumentIds", () => {
     const group = await buildGroup({ teamId: team.id });
     await group.$add("user", user, { through: { createdById: otherUser.id } });
 
-    expect(await Document.membershipDocumentIds(user.id)).toEqual([]);
+    expect(await membershipIds(user.id)).toEqual([]);
 
     const membership = await GroupMembership.create({
       createdById: otherUser.id,
@@ -490,15 +749,13 @@ describe("#membershipDocumentIds", () => {
       documentId: document.id,
       permission: DocumentPermission.Read,
     });
-    expect(await Document.membershipDocumentIds(user.id)).toEqual([
-      document.id,
-    ]);
+    expect(await membershipIds(user.id)).toEqual([document.id]);
 
     await membership.destroy();
-    expect(await Document.membershipDocumentIds(user.id)).toEqual([]);
+    expect(await membershipIds(user.id)).toEqual([]);
   });
 
-  it("should invalidate the cache when the user joins or leaves a group", async () => {
+  it("should update when the user joins or leaves a group", async () => {
     const team = await buildTeam();
     const user = await buildUser({ teamId: team.id });
     const otherUser = await buildUser({ teamId: team.id });
@@ -514,54 +771,29 @@ describe("#membershipDocumentIds", () => {
       permission: DocumentPermission.Read,
     });
 
-    expect(await Document.membershipDocumentIds(user.id)).toEqual([]);
+    expect(await membershipIds(user.id)).toEqual([]);
 
     const groupUser = await GroupUser.create({
       groupId: group.id,
       userId: user.id,
       createdById: otherUser.id,
     });
-    expect(await Document.membershipDocumentIds(user.id)).toEqual([
-      document.id,
-    ]);
+    expect(await membershipIds(user.id)).toEqual([document.id]);
 
     await groupUser.destroy();
-    expect(await Document.membershipDocumentIds(user.id)).toEqual([]);
-  });
-
-  it("should read through to the database when skipCache is set", async () => {
-    const team = await buildTeam();
-    const user = await buildUser({ teamId: team.id });
-    const otherUser = await buildUser({ teamId: team.id });
-    const document = await buildDocument({
-      teamId: team.id,
-      userId: otherUser.id,
-    });
-
-    expect(await Document.membershipDocumentIds(user.id)).toEqual([]);
-
-    await UserMembership.create({
-      createdById: otherUser.id,
-      documentId: document.id,
-      userId: user.id,
-      permission: DocumentPermission.Read,
-    });
-
-    expect(
-      await Document.membershipDocumentIds(user.id, { skipCache: true })
-    ).toEqual([document.id]);
+    expect(await membershipIds(user.id)).toEqual([]);
   });
 });
 
 describe("#findByPk", () => {
-  test("should return document when urlId is correct", async () => {
+  it("should return document when urlId is correct", async () => {
     const document = await buildDocument();
     const id = `${slugify(document.title)}-${document.urlId}`;
     const response = await Document.findByPk(id);
     expect(response?.id).toBe(document.id);
   });
 
-  test("should return document when urlId is given without the slug prefix", async () => {
+  it("should return document when urlId is given without the slug prefix", async () => {
     const document = await buildDocument();
     const id = document.urlId;
     const response = await Document.findByPk(id);
@@ -590,6 +822,20 @@ describe("#findByPk", () => {
 
     await expect(
       Document.findByPk("0e8280ea-7b4c-40e5-98ba-ec8a2f00f5e8", {
+        userId: user.id,
+        rejectOnEmpty: true,
+      })
+    ).rejects.toThrow(EmptyResultError);
+
+    await expect(
+      Document.findByPk("not a valid id", {
+        userId: user.id,
+        rejectOnEmpty: true,
+      })
+    ).rejects.toThrow(EmptyResultError);
+
+    await expect(
+      Document.findByPk(123, {
         userId: user.id,
         rejectOnEmpty: true,
       })
@@ -657,30 +903,58 @@ describe("#findByPk", () => {
   });
 });
 
-describe("findByIds", () => {
-  test("should return documents by ids", async () => {
-    const document1 = await buildDocument();
-    const document2 = await buildDocument();
-    const documents = await Document.findByIds([document1.id, document2.id]);
-    expect(documents.length).toBe(2);
+describe("#findAllWithCtx", () => {
+  it("should not load text for documents with content", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+      text: "Hello world",
+    });
+
+    const [loaded] = await Document.findAllWithCtx(createContext({ user }), {
+      where: { id: document.id },
+    });
+
+    expect(loaded.content).toBeTruthy();
+    expect(loaded.text).toBeNull();
   });
 
-  test("should return documents filtered to user access", async () => {
+  it("should load text for documents without content or state", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+      text: "Hello world",
+    });
+    await sequelize.query(
+      `UPDATE documents SET content = NULL, state = NULL WHERE id = :id`,
+      { replacements: { id: document.id } }
+    );
+
+    const [loaded] = await Document.findAllWithCtx(createContext({ user }), {
+      where: { id: document.id },
+    });
+
+    expect(loaded.text).toEqual("Hello world");
+  });
+});
+
+describe("#findAllWithCtx access", () => {
+  it("should return documents filtered to user access", async () => {
     const team = await buildTeam();
     const user = await buildUser({ teamId: team.id });
     const document1 = await buildDocument({ teamId: team.id });
     const document2 = await buildDocument({ teamId: team.id });
     const document3 = await buildDocument();
-    const documents = await Document.findByIds(
-      [document1.id, document2.id, document3.id],
-      {
-        userId: user.id,
-      }
-    );
+    const documents = await Document.findAllWithCtx(createContext({ user }), {
+      includeDrafts: true,
+      where: { id: [document1.id, document2.id, document3.id] },
+    });
     expect(documents.length).toBe(2);
   });
 
-  test("should return documents filtered to private collection access", async () => {
+  it("should return documents filtered to private collection access", async () => {
     const team = await buildTeam();
     const user = await buildUser({ teamId: team.id });
     const collection = await buildCollection({
@@ -693,16 +967,14 @@ describe("findByIds", () => {
     });
     const document2 = await buildDocument({ teamId: team.id });
     const document3 = await buildDocument();
-    const documents = await Document.findByIds(
-      [document1.id, document2.id, document3.id],
-      {
-        userId: user.id,
-      }
-    );
+    const documents = await Document.findAllWithCtx(createContext({ user }), {
+      includeDrafts: true,
+      where: { id: [document1.id, document2.id, document3.id] },
+    });
     expect(documents.length).toBe(1);
   });
 
-  test("should return documents filtered to guest access", async () => {
+  it("should return documents filtered to guest access", async () => {
     const team = await buildTeam();
     const user = await buildGuestUser({ teamId: team.id });
     const document1 = await buildDocument({ teamId: team.id });
@@ -718,12 +990,10 @@ describe("findByIds", () => {
       collectionId: collection.id,
     });
     const document3 = await buildDocument();
-    const documents = await Document.findByIds(
-      [document1.id, document2.id, document3.id],
-      {
-        userId: user.id,
-      }
-    );
+    const documents = await Document.findAllWithCtx(createContext({ user }), {
+      includeDrafts: true,
+      where: { id: [document1.id, document2.id, document3.id] },
+    });
     expect(documents.length).toBe(1);
   });
 
@@ -736,8 +1006,9 @@ describe("findByIds", () => {
       userId: author.id,
       collectionId: null,
     });
-    const documents = await Document.findByIds([draft.id], {
-      userId: user.id,
+    const documents = await Document.findAllWithCtx(createContext({ user }), {
+      includeDrafts: true,
+      where: { id: [draft.id] },
     });
     expect(documents.length).toBe(0);
   });
@@ -750,8 +1021,9 @@ describe("findByIds", () => {
       userId: user.id,
       collectionId: null,
     });
-    const documents = await Document.findByIds([draft.id], {
-      userId: user.id,
+    const documents = await Document.findAllWithCtx(createContext({ user }), {
+      includeDrafts: true,
+      where: { id: [draft.id] },
     });
     expect(documents.length).toBe(1);
   });
@@ -771,15 +1043,16 @@ describe("findByIds", () => {
       userId: user.id,
       permission: DocumentPermission.Read,
     });
-    const documents = await Document.findByIds([draft.id], {
-      userId: user.id,
+    const documents = await Document.findAllWithCtx(createContext({ user }), {
+      includeDrafts: true,
+      where: { id: [draft.id] },
     });
     expect(documents.length).toBe(1);
   });
 });
 
 describe("tasks", () => {
-  test("should return tasks keys set to 0 if check items isn't present", async () => {
+  it("should return tasks keys set to 0 if check items isn't present", async () => {
     const document = await buildDocument({
       text: `text`,
     });
@@ -788,7 +1061,7 @@ describe("tasks", () => {
     expect(tasks.total).toBe(0);
   });
 
-  test("should return tasks keys set to 0 if the text contains broken check items", async () => {
+  it("should return tasks keys set to 0 if the text contains broken check items", async () => {
     const document = await buildDocument({
       text: `
 - [x ] test
@@ -800,7 +1073,7 @@ describe("tasks", () => {
     expect(tasks.total).toBe(0);
   });
 
-  test("should return tasks", async () => {
+  it("should return tasks", async () => {
     const document = await buildDocument({
       text: `
 - [x] list item
@@ -811,7 +1084,7 @@ describe("tasks", () => {
     expect(tasks.total).toBe(2);
   });
 
-  test("should update tasks on save", async () => {
+  it("should update tasks on save", async () => {
     const document = await buildDocument({
       text: `
 - [x] list item
@@ -929,5 +1202,76 @@ describe("commentCount", () => {
     await thread.save();
 
     expect(await document.commentCount).toEqual(1);
+  });
+});
+
+describe("#owners", () => {
+  const ownerEvents = (documentId: string) =>
+    Event.findAll({
+      where: {
+        documentId,
+        name: ["documents.add_owner", "documents.remove_owner"],
+      },
+      order: [["createdAt", "ASC"]],
+    }).then((events) => events.map((event) => [event.name, event.userId]));
+
+  it("should add an owner with the manage permission", async () => {
+    const user = await buildUser();
+    const owner = await buildUser({ teamId: user.teamId });
+    const document = await buildDocument({ teamId: user.teamId });
+
+    await withContext(user, (ctx) => document.addOwner(ctx, owner.id));
+
+    await document.reload();
+    expect(document.ownerIds).toEqual([owner.id]);
+    const membership = await UserMembership.findOne({
+      where: { documentId: document.id, userId: owner.id },
+      rejectOnEmpty: true,
+    });
+    expect(membership.permission).toEqual(DocumentPermission.Admin);
+    expect(await ownerEvents(document.id)).toEqual([
+      ["documents.add_owner", owner.id],
+    ]);
+  });
+
+  it("should remove an owner and keep their access", async () => {
+    const user = await buildUser();
+    const owner = await buildUser({ teamId: user.teamId });
+    const document = await buildDocument({ teamId: user.teamId });
+    await withContext(user, (ctx) => document.addOwner(ctx, owner.id));
+
+    await withContext(user, (ctx) => document.removeOwner(ctx, owner.id));
+
+    await document.reload();
+    expect(document.ownerIds).toEqual([]);
+    expect(
+      await UserMembership.count({
+        where: { documentId: document.id, userId: owner.id },
+      })
+    ).toEqual(1);
+    expect(await ownerEvents(document.id)).toEqual([
+      ["documents.add_owner", owner.id],
+      ["documents.remove_owner", owner.id],
+    ]);
+  });
+
+  it("should keep owners added by another instance of the document", async () => {
+    const user = await buildUser();
+    const first = await buildUser({ teamId: user.teamId });
+    const second = await buildUser({ teamId: user.teamId });
+    const document = await buildDocument({ teamId: user.teamId });
+    const stale = await Document.findByPk(document.id, {
+      rejectOnEmpty: true,
+    });
+
+    await withContext(user, (ctx) => document.addOwner(ctx, first.id));
+    await withContext(user, (ctx) => stale.addOwner(ctx, second.id));
+
+    await document.reload();
+    expect(document.ownerIds).toEqual([first.id, second.id]);
+    expect(await ownerEvents(document.id)).toEqual([
+      ["documents.add_owner", first.id],
+      ["documents.add_owner", second.id],
+    ]);
   });
 });

@@ -1,8 +1,5 @@
 import { pick } from "es-toolkit";
-import {
-  ProsemirrorHelper,
-  type CommentMark,
-} from "@shared/utils/ProsemirrorHelper";
+import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
 import type { ProsemirrorData } from "@shared/types";
 import type { Comment } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
@@ -11,8 +8,6 @@ import presentUser from "./user";
 type Options = {
   /** Whether to include anchor text, if it exists */
   includeAnchorText?: boolean;
-  /** Precomputed comment marks to avoid reparsing the document. */
-  commentMarks?: CommentMark[];
   /** Whether to omit private account details from the author. */
   isPublic?: boolean;
 };
@@ -26,17 +21,15 @@ type Options = {
  */
 export default function present(
   comment: Comment,
-  { includeAnchorText, commentMarks, isPublic }: Options = {}
+  { includeAnchorText, isPublic }: Options = {}
 ) {
   let anchorText: string | undefined;
 
   if (includeAnchorText && comment.document) {
-    const marks =
-      commentMarks ??
-      ProsemirrorHelper.getComments(
-        DocumentHelper.toProsemirror(comment.document)
-      );
-    anchorText = ProsemirrorHelper.getAnchorTextForComment(marks, comment.id);
+    anchorText = ProsemirrorHelper.getAnchorTextForComment(
+      DocumentHelper.getCommentMarks(comment.document),
+      comment.id
+    );
   }
 
   const isGuest = !comment.createdById;

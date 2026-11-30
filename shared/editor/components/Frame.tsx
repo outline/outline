@@ -26,16 +26,19 @@ type Props = Omit<
   style?: React.CSSProperties;
   /** The allow policy of the frame */
   allow?: string;
+  /** Ref to the underlying iframe element */
+  ref?: React.Ref<HTMLIFrameElement>;
 };
 
-type PropsWithRef = Props & {
-  forwardedRef: React.Ref<HTMLIFrameElement>;
-};
+// Pages under /embeds/ are served from our origin but run third-party scripts,
+// so they must not get allow-same-origin.
+const sandbox =
+  "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads allow-storage-access-by-user-activation";
 
 const Frame = ({
   border,
   style = {},
-  forwardedRef,
+  ref,
   icon,
   title,
   canonicalUrl,
@@ -44,12 +47,11 @@ const Frame = ({
   className = "",
   src,
   ...rest
-}: PropsWithRef) => {
+}: Props) => {
   const [isLoaded, setIsLoaded] = useState(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
-    // Set mounted flag
     mountedRef.current = true;
 
     // Load iframe after a small delay
@@ -79,9 +81,13 @@ const Frame = ({
     >
       {isLoaded && (
         <Iframe
-          ref={forwardedRef}
+          ref={ref}
           $showBottomBar={showBottomBar}
-          sandbox="allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads allow-storage-access-by-user-activation"
+          sandbox={
+            src?.startsWith("/embeds/")
+              ? sandbox
+              : `allow-same-origin ${sandbox}`
+          }
           allow="fullscreen; encrypted-media; picture-in-picture; clipboard-read; clipboard-write"
           style={style}
           frameBorder="0"
@@ -163,6 +169,4 @@ const Bar = styled.div`
   position: relative;
 `;
 
-export default React.forwardRef<HTMLIFrameElement, Props>((props, ref) => (
-  <Frame {...props} forwardedRef={ref} />
-));
+export default Frame;

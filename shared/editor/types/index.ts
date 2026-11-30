@@ -11,8 +11,6 @@ export type NodeWithPos = {
   node: ProsemirrorNode;
 };
 
-export type PlainTextSerializer = (node: ProsemirrorNode) => string;
-
 /** The severity of a notice surfaced to the user from the editor. */
 export type EditorNoticeType = "info" | "success" | "warning" | "error";
 
@@ -25,6 +23,35 @@ export type EditorNotice = (message: string, type?: EditorNoticeType) => void;
 
 export enum TableLayout {
   fullWidth = "full-width",
+}
+
+/** How a table filter compares the cells of a column. */
+export enum TableFilterOperator {
+  /** The cell matches one of the values. */
+  Is = "is",
+  /** The cell matches none of the values. */
+  IsNot = "isNot",
+  /** The cell has no text. */
+  IsEmpty = "isEmpty",
+  /** The cell has text. */
+  IsNotEmpty = "isNotEmpty",
+  /** The cell includes the text. */
+  Contains = "contains",
+  /** The cell does not include the text. */
+  DoesNotContain = "doesNotContain",
+}
+
+/** A condition on one column that rows of a table must meet to be shown. */
+export interface TableFilter {
+  /** The index of the column. */
+  column: number;
+  /** How the cells of the column are compared. */
+  operator: TableFilterOperator;
+  /**
+   * The values to compare cells with. The "is" and "is not" operators use all
+   * of them, and the "contains" and "does not contain" operators use the first.
+   */
+  values: string[];
 }
 
 /** How a selection toolbar menu is presented. */
@@ -91,8 +118,8 @@ export type ComponentProps = {
   isSelected: boolean;
   /** Whether the editor is editable. */
   isEditable: boolean;
-  /** A function that returns the current position of the node in the document. */
-  getPos: () => number;
+  /** A function that returns the current position of the node in the document, or undefined once the node view is destroyed. */
+  getPos: () => number | undefined;
   /** The decorations applied to the node. */
   decorations: Decoration[];
   /** Ref callback marking the element that ProseMirror-managed content is mounted within. */

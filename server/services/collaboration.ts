@@ -1,7 +1,6 @@
 import type { IncomingMessage } from "node:http";
 import type http from "node:http";
 import type { Duplex } from "node:stream";
-import url from "node:url";
 import { Redis } from "@hocuspocus/extension-redis";
 import { Throttle } from "@hocuspocus/extension-throttle";
 import { Server } from "@hocuspocus/server";
@@ -10,13 +9,15 @@ import WebSocket from "ws";
 import { DocumentValidation } from "@shared/validations";
 import { APIUpdateExtension } from "@server/collaboration/APIUpdateExtension";
 import { ConnectionLimitExtension } from "@server/collaboration/ConnectionLimitExtension";
+import { SessionExtension } from "@server/collaboration/SessionExtension";
 import { ViewsExtension } from "@server/collaboration/ViewsExtension";
 import env from "@server/env";
 import Logger from "@server/logging/Logger";
 import { rejectUpgrade } from "@server/onupgrade";
 import RedisAdapter from "@server/storage/redis";
-import ShutdownHelper, { ShutdownOrder } from "@server/utils/ShutdownHelper";
+import { ShutdownHelper, ShutdownOrder } from "@server/utils/ShutdownHelper";
 import AuthenticationExtension from "../collaboration/AuthenticationExtension";
+import AwarenessIdentityExtension from "../collaboration/AwarenessIdentityExtension";
 import { EditorVersionExtension } from "../collaboration/EditorVersionExtension";
 import LoggerExtension from "../collaboration/LoggerExtension";
 import MetricsExtension from "../collaboration/MetricsExtension";
@@ -63,7 +64,9 @@ export default function init(
       new ConnectionLimitExtension(),
       new EditorVersionExtension(),
       new AuthenticationExtension(),
+      new AwarenessIdentityExtension(),
       new PersistenceExtension(),
+      new SessionExtension(),
       new APIUpdateExtension(),
       new ViewsExtension(),
       new LoggerExtension(),
@@ -76,9 +79,8 @@ export default function init(
     function (req: IncomingMessage, socket: Duplex, head: Buffer) {
       if (req.url?.startsWith(path)) {
         // parse document id and close connection if not present in request
-        const documentId = url
-          .parse(req.url)
-          .pathname?.replace(path, "")
+        const documentId = new URL(req.url, "http://localhost").pathname
+          .replace(path, "")
           .split("/")
           .pop();
 

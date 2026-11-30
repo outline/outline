@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { AttachmentPreset } from "@shared/types";
+import { AttachmentPreset } from "@shared/types";
 import type { User } from "@server/models";
 import { Attachment } from "@server/models";
 import AttachmentHelper from "@server/models/helpers/AttachmentHelper";
 import FileStorage from "@server/storage/files";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import type { RequestInit } from "@server/utils/fetch";
 
 type BaseProps = {
@@ -19,7 +19,7 @@ type BaseProps = {
   /** The preset to use for the attachment */
   preset: AttachmentPreset;
   /** The request context */
-  ctx: APIContext;
+  ctx: Context;
   /** Options to pass to fetch when downloading the attachment */
   fetchOptions?: RequestInit;
 };
@@ -51,7 +51,7 @@ export default async function attachmentCreator({
   if (id) {
     const existing = await Attachment.findOne({
       where: { id, teamId: user.teamId },
-      transaction: ctx.context.transaction,
+      transaction: ctx.transaction,
     });
 
     if (existing) {
@@ -71,7 +71,9 @@ export default async function attachmentCreator({
 
   if ("url" in rest) {
     const { url } = rest;
-    const res = await FileStorage.storeFromUrl(url, key, acl, fetchOptions);
+    const res = await FileStorage.storeFromUrl(url, key, acl, fetchOptions, {
+      imagesOnly: preset === AttachmentPreset.Avatar,
+    });
 
     if (!res) {
       return;

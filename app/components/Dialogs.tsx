@@ -1,7 +1,8 @@
 import { observer } from "mobx-react";
 import { Suspense } from "react";
+import { usePathnameChange } from "~/hooks/usePathnameChange";
 import useStores from "~/hooks/useStores";
-import lazyWithRetry from "~/utils/lazyWithRetry";
+import lazyWithRetry from "@shared/utils/lazyWithRetry";
 import { DialogProvider } from "./DialogContext";
 
 const Guide = lazyWithRetry(() => import("~/components/Guide"));
@@ -11,6 +12,12 @@ function Dialogs() {
   const { dialogs } = useStores();
   const { guide, modalStack } = dialogs;
   const modals = [...modalStack];
+
+  // Close open modals when navigating to another page.
+  usePathnameChange(() => {
+    dialogs.modalStack.forEach((modal) => modal.onClose?.());
+    dialogs.closeAllModals();
+  });
 
   return (
     <DialogProvider>

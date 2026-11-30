@@ -1,4 +1,4 @@
-import { NotificationEventType } from "@shared/types";
+import { FileOperationState, NotificationEventType } from "@shared/types";
 import { Minute } from "@shared/utils/time";
 import CollectionCreatedEmail from "@server/emails/templates/CollectionCreatedEmail";
 import CollectionSharedEmail from "@server/emails/templates/CollectionSharedEmail";
@@ -7,9 +7,13 @@ import CommentMentionedEmail from "@server/emails/templates/CommentMentionedEmai
 import CommentResolvedEmail from "@server/emails/templates/CommentResolvedEmail";
 import DocumentAccessRequestEmail from "@server/emails/templates/DocumentAccessRequestEmail";
 import DocumentMentionedEmail from "@server/emails/templates/DocumentMentionedEmail";
+import CollectionOwnerAddedEmail from "@server/emails/templates/CollectionOwnerAddedEmail";
+import DocumentOwnerAddedEmail from "@server/emails/templates/DocumentOwnerAddedEmail";
 import DocumentPublishedOrUpdatedEmail from "@server/emails/templates/DocumentPublishedOrUpdatedEmail";
 import DocumentSharedEmail from "@server/emails/templates/DocumentSharedEmail";
-import { Notification } from "@server/models";
+import ExportFailureEmail from "@server/emails/templates/ExportFailureEmail";
+import ExportSuccessEmail from "@server/emails/templates/ExportSuccessEmail";
+import { FileOperation, Notification } from "@server/models";
 import type { Event, NotificationEvent } from "@server/types";
 import BaseProcessor from "./BaseProcessor";
 import GroupDocumentMentionedEmail from "@server/emails/templates/GroupDocumentMentionedEmail";
@@ -48,6 +52,7 @@ export default class EmailsProcessor extends BaseProcessor {
             revisionId: notification.revisionId,
             documentId: notification.documentId,
             teamUrl: notification.team.url,
+            actorId: notification.actorId ?? undefined,
             actorName: notification.actor?.name ?? "",
           },
           { notificationId }
@@ -63,6 +68,40 @@ export default class EmailsProcessor extends BaseProcessor {
             userId: notification.userId,
             documentId: notification.documentId,
             membershipId: notification.membershipId,
+            teamUrl: notification.team.url,
+            actorName: notification.actor?.name ?? "",
+          },
+          { notificationId }
+        ).schedule({
+          delay: Minute.ms,
+        });
+        return;
+      }
+
+      case NotificationEventType.AddOwnerToDocument: {
+        await new DocumentOwnerAddedEmail(
+          {
+            to: notification.user.email,
+            language: notification.user.language,
+            userId: notification.userId,
+            documentId: notification.documentId,
+            teamUrl: notification.team.url,
+            actorName: notification.actor?.name ?? "",
+          },
+          { notificationId }
+        ).schedule({
+          delay: Minute.ms,
+        });
+        return;
+      }
+
+      case NotificationEventType.AddOwnerToCollection: {
+        await new CollectionOwnerAddedEmail(
+          {
+            to: notification.user.email,
+            language: notification.user.language,
+            userId: notification.userId,
+            collectionId: notification.collectionId,
             teamUrl: notification.team.url,
             actorName: notification.actor?.name ?? "",
           },
@@ -95,6 +134,7 @@ export default class EmailsProcessor extends BaseProcessor {
           {
             to: notification.user.email,
             language: notification.user.language,
+            userId: notification.userId,
             documentId: notification.documentId,
             revisionId: notification.revisionId,
             groupId: notification.groupId,
@@ -215,10 +255,50 @@ export default class EmailsProcessor extends BaseProcessor {
         return;
       }
 
+      case NotificationEventType.ExportCompleted: {
+        const fileOperation = notification.fileOperationId
+          ? await FileOperation.unscoped().findByPk(
+              notification.fileOperationId
+            )
+          : null;
+        if (fileOperation?.state === FileOperationState.Complete) {
+          await new ExportSuccessEmail(
+            {
+              to: notification.user.email,
+              language: notification.user.language,
+              userId: notification.userId,
+              id: fileOperation.id,
+              teamUrl: notification.team.url,
+              teamId: notification.teamId,
+            },
+            { notificationId }
+          ).schedule({
+            delay: Minute.ms,
+          });
+        }
+        if (fileOperation?.state === FileOperationState.Error) {
+          await new ExportFailureEmail(
+            {
+              to: notification.user.email,
+              language: notification.user.language,
+              userId: notification.userId,
+              teamUrl: notification.team.url,
+              teamId: notification.teamId,
+            },
+            { notificationId }
+          ).schedule({
+            delay: Minute.ms,
+          });
+        }
+        return;
+      }
+
       case NotificationEventType.RequestDocumentAccess: {
         await new DocumentAccessRequestEmail(
           {
             to: notification.user.email,
+            language: notification.user.language,
+            userId: notification.userId,
             documentId: notification.documentId,
             actorId: notification.actorId ?? "",
             teamUrl: notification.team.url,

@@ -16,10 +16,10 @@ import {
 import { CellSelection, selectedRect } from "prosemirror-tables";
 import { isNodeActive } from "@shared/editor/queries/isNodeActive";
 import {
+  canMergeCells,
   getAllSelectedColumns,
   getCellsInColumn,
   isMergedCellSelection,
-  isMultipleCellSelection,
   tableHasRowspan,
 } from "@shared/editor/queries/table";
 import { t } from "i18next";
@@ -30,8 +30,10 @@ import type {
 } from "@shared/editor/types";
 import { ArrowLeftIcon, ArrowRightIcon } from "~/components/Icons/ArrowIcon";
 import CircleIcon from "~/components/Icons/CircleIcon";
+import { FilterIcon } from "~/components/Icons/FilterIcon";
 import CellBackgroundColorPicker from "../components/CellBackgroundColorPicker";
 import TableCell from "@shared/editor/nodes/TableCell";
+import { isTableFilterable } from "@shared/editor/lib/tableFilter";
 import { DottedCircleIcon } from "~/components/Icons/DottedCircleIcon";
 import type { EditorState } from "prosemirror-state";
 
@@ -156,6 +158,14 @@ export default function tableColMenuItems(ctx: SelectionContext): MenuItem[] {
       ],
     },
     {
+      name: "openTableFilter",
+      label: t("Filter"),
+      icon: <FilterIcon />,
+      attrs: { index },
+      disabled: !isTableFilterable(tableMap.table),
+      visible: !isMultipleColumns,
+    },
+    {
       label: t("Background"),
       icon:
         colColors.size > 1 ? (
@@ -255,7 +265,7 @@ export default function tableColMenuItems(ctx: SelectionContext): MenuItem[] {
       name: "mergeCells",
       label: t("Merge cells"),
       icon: <TableMergeCellsIcon />,
-      visible: isMultipleCellSelection(state),
+      visible: canMergeCells(state),
     },
     {
       name: "splitCell",

@@ -31,4 +31,34 @@ describe("FileHelper", () => {
     expect(FileHelper.isAudio("text/plain")).toBe(false);
     expect(FileHelper.isAudio("application/json")).toBe(false);
   });
+
+  it("withContentType", () => {
+    const mov = FileHelper.withContentType(new File(["x"], "Clip.MOV"));
+    expect(mov.type).toBe("video/quicktime");
+    expect(mov.name).toBe("Clip.MOV");
+
+    const typed = new File(["x"], "clip.mov", { type: "video/mp4" });
+    expect(FileHelper.withContentType(typed)).toBe(typed);
+
+    const unknown = new File(["x"], "notes.txt");
+    expect(FileHelper.withContentType(unknown)).toBe(unknown);
+  });
+
+  describe("getImageSourceAttr", () => {
+    it("returns undefined when the file cannot be read", async () => {
+      for (const type of ["image/png", "image/svg+xml"]) {
+        const file = new File(["x"], "image", { type });
+        const error = new DOMException(
+          "The requested file could not be read",
+          "NotReadableError"
+        );
+        vi.spyOn(file, "arrayBuffer").mockRejectedValue(error);
+        vi.spyOn(file, "text").mockRejectedValue(error);
+
+        await expect(FileHelper.getImageSourceAttr(file)).resolves.toBe(
+          undefined
+        );
+      }
+    });
+  });
 });

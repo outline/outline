@@ -1,4 +1,4 @@
-import { HocuspocusProvider, WebSocketStatus } from "@hocuspocus/provider";
+import { WebSocketStatus } from "@hocuspocus/provider";
 import { throttle } from "es-toolkit/compat";
 import { Node as ProsemirrorNode } from "prosemirror-model";
 import {
@@ -6,68 +6,98 @@ import {
   useLayoutEffect,
   useMemo,
   useEffect,
-  forwardRef,
+  useEffectEvent,
   useRef,
-  type ForwardedRef,
+  type Ref,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useHistory } from "react-router-dom";
 import { toast } from "sonner";
 import * as Y from "yjs";
-import { EditorUpdateError } from "@shared/collaboration/CloseEvents";
+import {
+  DocumentReset,
+  EditorUpdateError,
+} from "@shared/collaboration/CloseEvents";
+import { buildDocumentName } from "@shared/collaboration/documentName";
 import History from "@shared/editor/extensions/History";
 import EDITOR_VERSION from "@shared/editor/version";
 import { ProsemirrorDataHelper } from "@shared/utils/ProsemirrorDataHelper";
-import { supportsPassiveListener } from "@shared/utils/browser";
 import type { Props as EditorProps } from "~/components/Editor";
+import { useDocumentContext } from "~/components/DocumentContext";
 import Editor from "~/components/Editor";
 import type { Editor as SharedEditor } from "~/editor";
 import MultiplayerExtension from "~/editor/extensions/Multiplayer";
+import { MultiplayerUndo } from "~/editor/extensions/MultiplayerUndo";
 import env from "~/env";
 import useCurrentUser from "~/hooks/useCurrentUser";
 import useIdle from "~/hooks/useIdle";
-import useIsMounted from "~/hooks/useIsMounted";
 import usePageVisibility from "~/hooks/usePageVisibility";
 import useStores from "~/hooks/useStores";
 import type { AwarenessChangeEvent } from "~/types";
-import { IndexeddbPersistence } from "~/utils/IndexeddbPersistence";
 import Logger from "~/utils/Logger";
+import {
+  CollaborationProvider,
+  type ConnectionMessageEvent,
+  type ConnectionStatusEvent,
+} from "~/utils/multiplayer/CollaborationProvider";
+import { IndexeddbPersistence } from "~/utils/multiplayer/IndexeddbPersistence";
 import { homePath } from "~/utils/routeHelpers";
 import { sleep } from "@shared/utils/timers";
 
 type Props = EditorProps & {
   id: string;
   onSynced?: () => Promise<void>;
+  ref?: Ref<SharedEditor>;
 };
 
-export type ConnectionStatus =
-  | "connecting"
-  | "connected"
-  | "disconnected"
-  | void;
-
-type ConnectionStatusEvent = { status: ConnectionStatus };
-
-type MessageEvent = {
-  message: string;
-  event: Event & {
-    code?: number;
-  };
+type CollaborativeEditorProps = Props & {
+  /** The generation of the collaborative state to connect to. */
+  stateGeneration: number;
+  /** Called with the current generation when the server resets the state. */
+  onReset: (stateGeneration: number) => void;
 };
 
-function MultiplayerEditor(
-  { onSynced, ...props }: Props,
-  ref: ForwardedRef<SharedEditor>
-) {
+/**
+ * A collaborative editor for a document. It mounts again with a new Y.Doc
+ * when the server replaces the collaborative state of the document.
+ *
+ * @param props the editor props.
+ * @returns the editor.
+ */
+function MultiplayerEditor(props: Props) {
+  const { documents } = useStores();
+  const [stateGeneration, setStateGeneration] = useState(
+    () => documents.get(props.id)?.stateGeneration ?? 0
+  );
+
+  return (
+    <CollaborativeEditor
+      key={stateGeneration}
+      {...props}
+      stateGeneration={stateGeneration}
+      onReset={setStateGeneration}
+    />
+  );
+}
+
+function CollaborativeEditor({
+  onSynced,
+  ref,
+  stateGeneration,
+  onReset,
+  ...props
+}: CollaborativeEditorProps) {
   const documentId = props.id;
   const history = useHistory();
   const { t } = useTranslation();
   const currentUser = useCurrentUser();
   const retryCount = useRef(0);
-  const { presence, auth, ui } = useStores();
+  const { presence, auth, ui, documents } = useStores();
+  const documentContext = useDocumentContext();
   const [editorVersionBehind, setEditorVersionBehind] = useState(false);
+  const [isResetting, setResetting] = useState(false);
   const [showCursorNames, setShowCursorNames] = useState(false);
-  const [remoteProvider, setRemoteProvider] = useState<HocuspocusProvider>();
+  const [remoteProvider, setRemoteProvider] = useState<CollaborationProvider>();
   const [hasLocalPersistence, setHasLocalPersistence] = useState(true);
   const [isLocalSynced, setLocalSynced] = useState(false);
   const [isRemoteSynced, setRemoteSynced] = useState(false);
@@ -75,7 +105,6 @@ function MultiplayerEditor(
   const token = auth.collaborationToken;
   const isIdle = useIdle();
   const isVisible = usePageVisibility();
-  const isMounted = useIsMounted();
 
   // Provider initialization must be within useLayoutEffect rather than useState
   // or useMemo as both of these are ran twice in React StrictMode resulting in
@@ -86,7 +115,7 @@ function MultiplayerEditor(
     // callbacks below do not update state afterwards.
     let isActive = true;
     const debug = env.ENVIRONMENT === "development";
-    const name = `document.${documentId}`;
+    const name = buildDocumentName(documentId, stateGeneration);
     const localProvider =
       typeof indexedDB !== "undefined"
         ? new IndexeddbPersistence(name, ydoc)
@@ -96,7 +125,7 @@ function MultiplayerEditor(
       setHasLocalPersistence(false);
     }
 
-    const provider = new HocuspocusProvider({
+    const provider = new CollaborationProvider({
       parameters: {
         editorVersion: EDITOR_VERSION,
       },
@@ -104,6 +133,7 @@ function MultiplayerEditor(
       name,
       document: ydoc,
       token,
+      localProvider,
     });
 
     const syncScrollPosition = throttle(() => {
@@ -121,14 +151,19 @@ function MultiplayerEditor(
 
     window.addEventListener("click", finishObserving);
     window.addEventListener("wheel", finishObserving);
-    window.addEventListener(
-      "scroll",
-      syncScrollPosition,
-      supportsPassiveListener ? { passive: true } : false
-    );
+    window.addEventListener("scroll", syncScrollPosition, { passive: true });
 
-    provider.on("authenticationFailed", () => {
+    provider.on("authenticationFailed", ({ reason }: { reason: string }) => {
       provider.shouldConnect = false;
+
+      // These are followed by their close event, which is handled below.
+      if (
+        reason === DocumentReset.reason ||
+        reason === EditorUpdateError.reason
+      ) {
+        return;
+      }
+
       retryCount.current++;
 
       void sleep(retryCount.current * 1000 - 1000).then(() =>
@@ -167,14 +202,23 @@ function MultiplayerEditor(
     const showCursorNames = () => {
       setShowCursorNames(true);
       setTimeout(() => {
-        if (isMounted()) {
-          setShowCursorNames(false);
-        }
+        setShowCursorNames(false);
       }, 2000);
       provider.off("awarenessChange", showCursorNames);
     };
 
     provider.on("awarenessChange", showCursorNames);
+
+    const syncState = () => {
+      documentContext.setMultiplayerSyncState(
+        provider.hasPendingChanges,
+        provider.hasLocalPersistence
+      );
+    };
+
+    provider.on("syncStateChange", syncState);
+    syncState();
+
     localProvider?.whenSynced
       .then(() => {
         if (!isActive || !localProvider.synced) {
@@ -198,14 +242,47 @@ function MultiplayerEditor(
       retryCount.current = 0;
     });
 
-    provider.on("close", (ev: MessageEvent) => {
+    provider.on("close", (ev: ConnectionMessageEvent) => {
+      // The local state is not current. Load the current generation, which
+      // mounts the editor again with a new Y.Doc.
+      if ("code" in ev.event && ev.event.code === DocumentReset.code) {
+        provider.shouldConnect = false;
+
+        // Edits made to this Y.Doc are discarded, so stop editing until the
+        // new generation mounts.
+        setResetting(true);
+
+        const handleResetFailed = () => {
+          if (isActive) {
+            toast.error(
+              t("The document could not be loaded – please reload the page")
+            );
+          }
+        };
+
+        void documents
+          .fetch(documentId, { force: true })
+          .then((document) => {
+            if (!isActive) {
+              return;
+            }
+            if (document.stateGeneration === stateGeneration) {
+              handleResetFailed();
+              return;
+            }
+            onReset(document.stateGeneration);
+          })
+          .catch(handleResetFailed);
+        return;
+      }
+
       if ("code" in ev.event) {
         // Note other close code are handled internally by the library
         if (ev.event.code === EditorUpdateError.code) {
           provider.shouldConnect = false;
         }
 
-        ui.setMultiplayerStatus("disconnected", ev.event.code);
+        documentContext.setMultiplayerStatus("disconnected", ev.event.code);
 
         if (ev.event.code === EditorUpdateError.code) {
           setEditorVersionBehind(true);
@@ -214,15 +291,15 @@ function MultiplayerEditor(
     });
 
     if (debug) {
-      provider.on("close", (ev: MessageEvent) =>
+      provider.on("close", (ev: ConnectionMessageEvent) =>
         Logger.debug("collaboration", "close", ev)
       );
-      provider.on("message", (ev: MessageEvent) =>
+      provider.on("message", (ev: ConnectionMessageEvent) =>
         Logger.debug("collaboration", "incoming", {
           message: ev.message,
         })
       );
-      provider.on("outgoingMessage", (ev: MessageEvent) =>
+      provider.on("outgoingMessage", (ev: ConnectionMessageEvent) =>
         Logger.debug("collaboration", "outgoing", {
           message: ev.message,
         })
@@ -230,8 +307,8 @@ function MultiplayerEditor(
     }
 
     provider.on("status", (ev: ConnectionStatusEvent) => {
-      if (ui.multiplayerStatus !== ev.status) {
-        ui.setMultiplayerStatus(ev.status, undefined);
+      if (documentContext.multiplayerStatus !== ev.status) {
+        documentContext.setMultiplayerStatus(ev.status, undefined);
       }
     });
 
@@ -245,22 +322,37 @@ function MultiplayerEditor(
       provider?.destroy();
       void localProvider?.destroy();
       setRemoteProvider(undefined);
-      ui.setMultiplayerStatus(undefined, undefined);
+      documentContext.setMultiplayerStatus(undefined, undefined);
+      documentContext.setMultiplayerSyncState(false, true);
     };
     // `token` is intentionally omitted, it is only read when establishing the
     // connection and a refreshed token must not tear down the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [
     history,
     t,
     documentId,
     ui,
+    documentContext,
     presence,
     ydoc,
     currentUser.id,
-    isMounted,
     auth,
+    documents,
+    stateGeneration,
+    onReset,
   ]);
+
+  // Remove the local state of earlier generations, it can not be used again.
+  useEffect(() => {
+    if (typeof indexedDB === "undefined") {
+      return;
+    }
+
+    for (let generation = 0; generation < stateGeneration; generation++) {
+      indexedDB.deleteDatabase(buildDocumentName(documentId, generation));
+    }
+  }, [documentId, stateGeneration]);
 
   const user = useMemo(
     () => ({
@@ -276,8 +368,8 @@ function MultiplayerEditor(
       return props.extensions;
     }
 
-    // The Yjs undo manager (added by the Multiplayer extension below) is the
-    // sole source of undo/redo history when collaborating.
+    // The Yjs undo manager (added by MultiplayerUndo below) is the sole source
+    // of undo/redo history when collaborating.
     return [
       ...(props.extensions || []).filter(
         (extension) => extension !== History && !(extension instanceof History)
@@ -287,16 +379,16 @@ function MultiplayerEditor(
         provider: remoteProvider,
         document: ydoc,
       }),
+      MultiplayerUndo,
     ];
   }, [remoteProvider, user, ydoc, props.extensions]);
 
-  // Read through a ref so the callback runs once per sync, not per identity.
-  const onSyncedRef = useRef(onSynced);
-  onSyncedRef.current = onSynced;
+  // Run the callback once per sync, not per identity change.
+  const onSyncedEvent = useEffectEvent(() => onSynced?.());
 
   useEffect(() => {
     if ((!hasLocalPersistence || isLocalSynced) && isRemoteSynced) {
-      void onSyncedRef.current?.();
+      void onSyncedEvent();
     }
   }, [hasLocalPersistence, isLocalSynced, isRemoteSynced]);
 
@@ -368,7 +460,7 @@ function MultiplayerEditor(
       )}
       <Editor
         {...props}
-        readOnly={props.readOnly || editorVersionBehind}
+        readOnly={props.readOnly || editorVersionBehind || isResetting}
         value={undefined}
         defaultValue={undefined}
         extensions={extensions}
@@ -411,4 +503,4 @@ function hasContent(value: Props["defaultValue"]): boolean {
   return !ProsemirrorDataHelper.isEmpty(value);
 }
 
-export default forwardRef<SharedEditor, Props>(MultiplayerEditor);
+export default MultiplayerEditor;

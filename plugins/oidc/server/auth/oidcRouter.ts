@@ -1,7 +1,7 @@
 import passport from "@outlinewiki/koa-passport";
 import JWT from "jsonwebtoken";
-import type { Context, Request } from "koa";
-import type Router from "koa-router";
+import type { Request } from "koa";
+import type Router from "@koa/router";
 import { get } from "es-toolkit/compat";
 import { toError } from "@shared/utils/error";
 import { slugifyDomain } from "@shared/utils/domains";
@@ -9,15 +9,11 @@ import { parseEmail } from "@shared/utils/email";
 import { getSupportedLanguage } from "@shared/utils/language";
 import { isBase64Url } from "@shared/utils/urls";
 import accountProvisioner from "@server/commands/accountProvisioner";
-import {
-  OIDCMalformedUserInfoError,
-  AuthenticationError,
-} from "@server/errors";
+import { AuthenticationError } from "@server/errors";
 import Logger from "@server/logging/Logger";
 import passportMiddleware from "@server/middlewares/passport";
 import type { User } from "@server/models";
-import { AuthenticationProvider } from "@server/models";
-import type { AuthenticationResult } from "@server/types";
+import type { AuthenticationResult, AppContext } from "@server/types";
 import { LogoutTokenStore } from "@server/utils/LogoutTokenStore";
 import {
   StateStore,
@@ -31,7 +27,9 @@ import {
 import config from "../../plugin.json";
 import env from "../env";
 import { OIDCStrategy } from "./OIDCStrategy";
-import { createContext } from "@server/context";
+import { resolveProviderId } from "./resolveProviderId";
+import { withUser } from "@server/context";
+import { OIDCMalformedUserInfoError } from "../errors";
 
 export interface OIDCEndpoints {
   authorizationURL: string;
@@ -63,7 +61,7 @@ export function createOIDCRouter(
           callbackURL: `${env.URL}/auth/${config.id}.callback`,
           passReqToCallback: true,
           scope: env.OIDC_SCOPES,
-          // @ts-expect-error custom state store
+          // @ts-expect-error Strategy typings target Express and do not match koa-passport usage
           store: new StateStore(endpoints.pkce),
           state: true,
           pkce: endpoints.pkce ?? false,
@@ -86,7 +84,7 @@ export function createOIDCRouter(
             result?: AuthenticationResult
           ) => void
         ) {
-          const context = req.ctx;
+          const context: AppContext = req.ctx;
           try {
             // Some providers require a POST request to the userinfo endpoint, add them as exceptions here.
             const usePostMethod = [
@@ -144,47 +142,14 @@ export function createOIDCRouter(
             const team = await getTeamFromContext(context);
             const client = getClientFromOAuthState(context);
             const user =
-              context.state?.auth?.user ??
-              (await getUserFromOAuthState(context));
+              context.auth?.user ?? (await getUserFromOAuthState(context));
             const { domain } = parseEmail(email);
 
-            // Only a single OIDC provider is supported – find the existing, if any.
-            const authenticationProvider = team
-              ? ((await AuthenticationProvider.findOne({
-                  where: {
-                    name: "oidc",
-                    teamId: team.id,
-                    providerId: domain,
-                  },
-                })) ??
-                (await AuthenticationProvider.findOne({
-                  where: {
-                    name: "oidc",
-                    teamId: team.id,
-                  },
-                })))
-              : undefined;
-
-            // Derive a providerId from the OIDC location if there is no existing provider.
-            const oidcURL = new URL(endpoints.authorizationURL);
-            let providerId =
-              authenticationProvider?.providerId ?? oidcURL.hostname;
-
-            // The provider can move to a different domain, in which case the
-            // stored identifier must follow the configured location.
-            if (authenticationProvider && providerId !== oidcURL.hostname) {
-              try {
-                await authenticationProvider.update({
-                  providerId: oidcURL.hostname,
-                });
-                providerId = oidcURL.hostname;
-              } catch (error) {
-                Logger.warn(
-                  "Could not update OIDC authentication provider identifier",
-                  { providerId, hostname: oidcURL.hostname, error }
-                );
-              }
-            }
+            const providerId = await resolveProviderId(
+              team?.id,
+              new URL(endpoints.authorizationURL).hostname,
+              domain
+            );
 
             if (!domain) {
               throw OIDCMalformedUserInfoError();
@@ -193,7 +158,7 @@ export function createOIDCRouter(
             // remove the TLD and form a subdomain from the remaining
             const subdomain = slugifyDomain(domain);
 
-            // Claim name can be overriden using an env variable.
+            // Claim name can be overridden using an env variable.
             // Default is 'preferred_username' as per OIDC spec.
             // This will default to the profile.preferred_username, but will fall back to preferred_username from the id_token
             const username =
@@ -227,11 +192,7 @@ export function createOIDCRouter(
               avatarUrl = null;
             }
 
-            const ctx = createContext({
-              ip: context.ip,
-              user,
-              authType: context.state?.auth?.type,
-            });
+            const ctx = withUser(context, user);
             const result = await accountProvisioner(ctx, {
               team: {
                 teamId: team?.id,
@@ -286,7 +247,7 @@ export function createOIDCRouter(
   // ended so the provider can scope the logout and skip a confirmation prompt,
   // while `post_logout_redirect_uri` returns the user to Outline afterwards.
   // https://openid.net/specs/openid-connect-rpinitiated-1_0.html
-  router.get(`${config.id}.logout`, async (ctx: Context) => {
+  router.get(`${config.id}.logout`, async (ctx: AppContext) => {
     const idToken = await logoutTokens.consume(ctx);
 
     if (!endpoints.logoutURL) {

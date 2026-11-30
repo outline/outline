@@ -32,10 +32,12 @@ You're an expert in the following areas:
 
 - Critical – Do not create new markdown (.md) files.
 - Use early returns for readability.
+- Leave an empty line above every comment, unless the comment is the first line in a block.
 - Emphasize type safety and static analysis.
 - Follow consistent oxfmt formatting.
 - Do not replace smart quotes ("") or ('') with simple quotes ("").
 - Do not add translation strings manually; they will be extracted automatically from the codebase.
+- UI strings use US English and full grammar. Do not join two sentences with a comma.
 
 ## Dependencies and Upgrading
 
@@ -94,6 +96,10 @@ This keeps overrides scoped to the affected dependents and avoids forcing unrela
 - Do not import React unless it is used directly.
 - Use styled-components for component styling.
 - Ensure high accessibility (a11y) standards using ARIA roles and semantic HTML.
+- In components that stay mounted across navigation (layout, sidebar, command bar), do not use `useLocation`. Use `useLocationSelector` to select only the value you need, or read `history.location` in effects and handlers.
+- Give stable props to memoized and `observer` components, especially list rows. Do not create new arrays, objects, or JSX on each render; use shared constants for empty arrays.
+- Do not read `ref.current` during render to pass it to props or context. Keep the element in state with a callback ref.
+- If the initial value of `useState` reads observables, use a lazy initializer. Otherwise the expression runs, and subscribes, on every render.
 
 ## MobX State Management
 
@@ -102,6 +108,11 @@ This keeps overrides scoped to the affected dependents and avoids forcing unrela
 - Use `observable`, `action`, and `computed` decorators appropriately.
 - Prefer computed values over manual calculations in render.
 - Keep business logic in stores, not components.
+- Do not read an observable during render only for an effect or a per-item check. Use `useComputed` to derive a narrow value (e.g. `isActive`) so only affected components re-render.
+- Use `observable.map` rather than a set when observers check membership by key. `ObservableSet.has()` tracks the whole set, so any change re-renders every observer.
+- Store lookups called for each row of a list must not scan a computed list such as `orderedData`, as this subscribes the component to every item in the store.
+- A context value provided near the app root must not change on navigation. Expose frequently changing store values as getters read on access, not values read during render.
+- For client model/store fetch deduplication, use `CoalescedFetch` or `KeyedCoalescedFetch` instead of an `isFetching` early return. A forced call during a request must await a follow-up request after it settles, even if it fails; unforced callers must await the in-flight result.
 
 ## Database & ORM
 
@@ -116,6 +127,14 @@ yarn sequelize migration:create --name=add-field-to-table
 - Use transactions for multi-table operations.
 - Add appropriate indexes for query performance.
 - Always handle database errors gracefully.
+- When independent Sequelize filters constrain the same field, intersect them with `Op.and` instead of overwriting operators. Test combined caller filters return only records satisfying every condition.
+- When updating Sequelize array or JSON attributes, replace the value instead of mutating it in place; reload the model in tests to verify persistence rather than trusting its in-memory state.
+- Schedule optional background work that depends on a transaction from `afterCommit`, and use non-fatal scheduling so a queue failure does not fail the committed operation.
+- When changing persisted task input fields, keep readers compatible with queued inputs or migrate them before removing old fields.
+- For row locks used only for non-key updates or soft deletes, use `LOCK.NO_KEY_UPDATE` and set `lock.of` to the target model when includes or scopes add joins. Verify with separate transactions that foreign-key inserts and locks on unrelated joined rows do not block the operation, while competing writers to the target still wait for commit.
+- When serializing migrations, poll `LockHelper.tryAcquire` in short transactions and roll back unsuccessful attempts before waiting. A blocking advisory-lock statement holds a snapshot that can stall `CREATE INDEX CONCURRENTLY` in the lock holder. Verify simultaneous startup checks let concurrent index migrations finish.
+- In import task completion and failure handlers, reload the import under a row lock in the transaction before changing its state. Preserve `Processed` and `Import.terminalStates` outcomes, and never mark a completed task errored. Test cancellation committed while a task runs and late failure callbacks, then reload the import and task to verify their states.
+- When parallelizing requests inside a retryable import task, await all started operations with `Promise.allSettled` before propagating a failure, or cancel and drain them. Test one failed request alongside an unfinished request; the task must not reject while work from that attempt can overlap its retry.
 
 ## API Design
 
@@ -125,6 +144,8 @@ yarn sequelize migration:create --name=add-field-to-table
 - Validate request data using the validation middleware and schemas
 - Use presenters to format API responses.
 - Keep API routes thin, use model methods for business logic, or commands if logic spans multiple models.
+- After loading a document or collection from a slug-accepting parameter, use the loaded model's `id` for subsequent queries and writes. Test slug input succeeds and persisted foreign keys and response IDs contain the canonical UUID.
+- MCP tools that call commands directly must preserve REST cross-field validation before any mutation. For document edits, reject nonempty `findText` in default or explicit replace mode, require nonempty text for append/prepend, and require nonempty `findText` plus defined text for patch while allowing empty replacement text for deletion. Test invalid combinations leave title, content, and revision unchanged.
 
 ## Authentication & Authorization
 
@@ -133,12 +154,22 @@ yarn sequelize migration:create --name=add-field-to-table
 - Use cancan-style ability checks.
 - Use authenticated middleware for protected routes.
 - Always verify user permissions before data access.
+- When linking accounts by provider email, use exact case-insensitive equality within the workspace.
+- Set account email and passkey management routes to `AuthenticationType.APP`; API-key authentication must not change login credentials or authenticators.
+- For passkey registration and sign-in verification, consume the stored challenge atomically with Redis `GETDEL` before verification; do not read it and delete only after success. Verify that a failed attempt consumes the challenge and concurrent attempts cannot both retrieve it.
 
 ## Real-time Collaboration
 
 - WebSocket connections for real-time updates.
 - Use Y.js for collaborative editing.
 - Handle connection state changes gracefully.
+- In editor mouse handlers, normalize targets with `getEventTargetElement` before calling element methods. Verify Firefox Text node targets retain the interaction, and detached text nodes or missing targets are handled safely.
+- When replacing document content on the server, normalize with `withTrailingNode` and update existing collaborative state with `DocumentHelper.applyToState`. Read state under a row lock held through the save to serialize with first-editor initialization. Reload and decode persisted state to verify the replacement and trailing paragraph, including concurrent initialization.
+- For bulk deletions that drive authorization or WebSocket processing, load affected models in the transaction and delete each with request context so downstream processors receive the expected per-item events.
+- Do not persist viewer-specific unfurls in shared document mentions; only store unfurls that map to a stable mention type.
+- When persisting pasted attachment URLs, use `signedUrlToAttachmentUrl` to convert this instance’s signed URLs to stable attachment redirects. Cover HTML, Markdown, and single-URL pastes, including pasting over selected text; document nodes and link marks must not retain expiring local URLs, and external URLs must remain unchanged.
+- Editor plugins that repair the document (assigning missing IDs, fixing invalid structure) must use `RepairPlugin` from `shared/editor/plugins/RepairPlugin.ts`. Other plugins that change the document in `appendTransaction` must only respond to local changes, guard with `isLocalDocChange` from `shared/editor/lib/multiplayer.ts`. Otherwise every connected client writes the change in response to remote edits and is attributed as an editor.
+- When changing block-node Markdown serializers, write a leading blank line separately from the block opener so list indentation and blockquote prefixes apply to the opener. Verify parse/serialize/parse structural equality inside lists and blockquotes, including after empty paragraphs; Markdown patch edits must preserve untouched nested blocks.
 
 ## Documentation
 
@@ -168,6 +199,7 @@ yarn test:shared   # All shared code tests
 ```
 
 - Write unit tests for utilities and business logic in a collocated .test.ts file.
+- Server tests share a module registry between files. A server test that uses `vi.mock` or `vi.resetModules` must start with `// @vitest-isolate true` so it runs isolated.
 - Do not create new test directories
 - Mock external dependencies appropriately in **mocks** folder.
 - Aim for high code coverage but focus on critical paths.
@@ -187,6 +219,7 @@ yarn test:shared   # All shared code tests
 - Log errors with appropriate context.
 - Return user-friendly error messages.
 - Never expose sensitive information in errors.
+- For subscription-controlled emails, reload the recipient and check the subscription in the template's `beforeSend`, returning false when unsubscribed or missing. Caller-only checks can miss other senders such as SSO. Test the template's send path directly and assert the mailer is not called for an unsubscribed recipient.
 
 ## Performance
 
@@ -194,8 +227,11 @@ yarn test:shared   # All shared code tests
 - Implement pagination for large lists.
 - Use database indexes effectively.
 - Cache expensive computations.
+- Use `Redis.ephemeralClient` for request-path caches, rate limits, and locks, including lock extension and release.
 - Monitor performance with appropriate tools.
 - Lazy load routes and components where appropriate.
+- For archive exports, stream attachments with `AttachmentHelper.addToArchive` and pass the client disconnect signal. Recheck cancellation after asynchronous stream acquisition, destroy abandoned streams, and forward input errors to the archive. Test cancellation during acquisition destroys the stream; HTML images selected for inlining still use bounded buffering.
+- Keep Markdown token transforms linear with output arrays or stack passes instead of repeated `splice` calls or full-stream scans per item. Verify nested and surrounding content is preserved and check scaling with large tables and checklists.
 
 ## Security
 
@@ -205,4 +241,7 @@ yarn test:shared   # All shared code tests
 - Use rateLimiter middleware for sensitive endpoints.
 - Follow OWASP guidelines.
 - Never store sensitive data in plain text.
+- When changing log sanitization, sanitize error-report extras as a whole object so top-level credential keys are filtered too, matching sensitive names regardless of case, underscores, or hyphens. Sanitize each value's `toJSON` result without calling that result's root `toJSON` again. Test nested credentials and serializers returning themselves or shallow copies for filtering without recursion failures.
 - Use environment variables for secrets.
+- When reading untrusted response bodies or import archives, enforce limits while consuming data rather than truncating after buffering. For ZIP imports, set `ZipHelper` entry-count and aggregate read-byte limits as well as per-entry limits. Verify oversized responses and archives whose individually valid entries exceed the aggregate limit stop reading.
+- For API import attachments, do not treat `isExternalUrl` as proof a URL is downloadable; it also accepts unresolved relative paths. Require an absolute URL with a hostname or supported base64 data before creating an attachment or queuing a download. Test missing archive-relative paths remain unchanged while remote and base64 attachments are queued.

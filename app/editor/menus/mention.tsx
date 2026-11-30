@@ -1,22 +1,26 @@
 import { isEmail } from "class-validator";
 import type { TFunction } from "i18next";
 import {
+  AlignImageRightIcon,
   CollectionIcon,
   DocumentIcon,
+  EmailIcon,
   NewDocumentIcon,
   PlusIcon,
 } from "outline-icons";
+import type { EditorState } from "prosemirror-state";
 import { v4 as uuidv4 } from "uuid";
 import Icon from "@shared/components/Icon";
 import type { MenuItem } from "@shared/editor/types";
-import { MentionType } from "@shared/types";
+import { MentionDisplay, MentionType } from "@shared/types";
 import {
   CollectionsSection,
   DocumentsSection,
   GroupSection,
   MentionUserSection,
 } from "~/actions/sections";
-import { Avatar, AvatarSize, GroupAvatar } from "~/components/Avatar";
+import { Avatar, AvatarSize } from "~/components/Avatar";
+import { ResolvedGroupIcon } from "~/components/Icons/GroupIcon";
 import DocumentBreadcrumb from "~/components/DocumentBreadcrumb";
 import Flex from "~/components/Flex";
 import type Collection from "~/models/Collection";
@@ -88,15 +92,7 @@ export function groupMentionItem(
 ): MentionMenuItem {
   return {
     name: "mention",
-    icon: (
-      <Flex
-        align="center"
-        justify="center"
-        style={{ width: 24, height: 24, marginRight: 4 }}
-      >
-        <GroupAvatar group={group} size={AvatarSize.Small} />
-      </Flex>
-    ),
+    icon: <ResolvedGroupIcon group={group} />,
     title: group.name,
     subtitle: t("{{ count }} members", {
       count: group.memberCount,
@@ -135,7 +131,7 @@ export function collectionMentionItem(
     ) : (
       <CollectionIcon />
     ),
-    title: collection.name,
+    title: collection.displayName,
     section: CollectionsSection,
     appendSpace: true,
     attrs: {
@@ -143,7 +139,7 @@ export function collectionMentionItem(
       type: MentionType.Collection,
       modelId: collection.id,
       actorId,
-      label: collection.name,
+      label: collection.displayName,
     },
   };
 }
@@ -244,6 +240,44 @@ export function createDocumentMentionItems(
         label: title,
         nested: true,
       },
+    },
+  ];
+}
+
+/**
+ * Builds the menu items that switch a mention between inline and card display.
+ *
+ * @param t The translation function.
+ * @param getPos Returns the current position of the mention, or undefined if it
+ * no longer exists.
+ * @returns the menu items.
+ */
+export function mentionDisplayItems(
+  t: TFunction,
+  getPos: () => number | undefined
+): MenuItem[] {
+  const isCard = (state: EditorState) => {
+    const pos = getPos();
+    return (
+      pos !== undefined &&
+      state.doc.nodeAt(pos)?.attrs.display === MentionDisplay.Card
+    );
+  };
+
+  return [
+    {
+      name: "mentionDisplay",
+      label: t("Display as mention"),
+      attrs: () => ({ display: MentionDisplay.Inline, pos: getPos() ?? null }),
+      active: (state) => !isCard(state),
+      icon: <EmailIcon />,
+    },
+    {
+      name: "mentionDisplay",
+      label: t("Display as card"),
+      attrs: () => ({ display: MentionDisplay.Card, pos: getPos() ?? null }),
+      active: isCard,
+      icon: <AlignImageRightIcon />,
     },
   ];
 }

@@ -106,15 +106,47 @@ export const GroupMembersTable = observer(function GroupMembersTable({
           header: t("Last active"),
           accessor: (user) => user.lastActiveAt,
           component: (user) => (
-            <HStack spacing={4} wrap>
+            <HStack spacing={4}>
               {user.lastActiveAt ? (
                 <Time dateTime={user.lastActiveAt} addSuffix />
               ) : (
-                <Text type="tertiary">{t("Never signed in")}</Text>
+                <Text type="tertiary" ellipsis>
+                  {t("Never signed in")}
+                </Text>
               )}
               {user.isInvited && <Badge>{t("Invited")}</Badge>}
             </HStack>
           ),
+          width: "1fr",
+          minWidth: 190,
+        },
+        {
+          type: "data",
+          id: "addedAt",
+          header: t("Added"),
+          sortable: false,
+          accessor: (user) =>
+            groupUsers.membership(group.id, user.id)?.createdAt ?? "",
+          component: (user) => {
+            const membership = groupUsers.membership(group.id, user.id);
+            if (!membership?.createdAt) {
+              return null;
+            }
+            return (
+              <Time
+                dateTime={membership.createdAt}
+                tooltipDetail={
+                  membership.createdBy && !group.isExternallyManaged
+                    ? t("Added by {{ userName }}", {
+                        userName: membership.createdBy.name,
+                      })
+                    : undefined
+                }
+                addSuffix
+                shorten
+              />
+            );
+          },
           width: "1fr",
         },
         {

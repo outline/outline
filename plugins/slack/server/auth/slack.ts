@@ -1,6 +1,6 @@
 import passport from "@outlinewiki/koa-passport";
 import type { Request } from "koa";
-import Router from "koa-router";
+import Router from "@koa/router";
 import type { Profile } from "passport";
 import { Strategy as SlackStrategy } from "passport-slack-oauth2";
 import { toError } from "@shared/utils/error";
@@ -19,7 +19,7 @@ import {
 } from "@server/models";
 import { authorize } from "@server/policies";
 import { sequelize } from "@server/storage/database";
-import type { APIContext, AuthenticationResult } from "@server/types";
+import type { Context, AuthenticationResult, AppContext } from "@server/types";
 import { verifyOAuthStateNonce } from "@server/utils/oauth";
 import {
   getClientFromOAuthState,
@@ -37,7 +37,7 @@ import {
   SlackUtils,
   SlackOAuthNonceCookie,
 } from "plugins/slack/shared/SlackUtils";
-import { createContext } from "@server/context";
+import { withUser } from "@server/context";
 
 type SlackProfile = Profile & {
   team: {
@@ -72,7 +72,7 @@ if (env.SLACK_CLIENT_ID && env.SLACK_CLIENT_SECRET) {
       clientSecret: env.SLACK_CLIENT_SECRET,
       callbackURL: SlackUtils.callbackUrl(),
       passReqToCallback: true,
-      // @ts-expect-error StateStore
+      // @ts-expect-error Strategy typings target Express and do not match koa-passport usage
       store: new StateStore(),
       scope: scopes,
     },
@@ -88,20 +88,16 @@ if (env.SLACK_CLIENT_ID && env.SLACK_CLIENT_SECRET) {
         result?: AuthenticationResult
       ) => void
     ) {
-      const context = req.ctx;
+      const context: AppContext = req.ctx;
       try {
         const team = await getTeamFromContext(context);
         const client = getClientFromOAuthState(context);
         const user =
-          context.state?.auth?.user ?? (await getUserFromOAuthState(context));
+          context.auth?.user ?? (await getUserFromOAuthState(context));
 
         const { domain } = parseEmail(profile.user.email);
 
-        const ctx = createContext({
-          ip: context.ip,
-          user,
-          authType: context.state?.auth?.type,
-        });
+        const ctx = withUser(context, user);
         const result = await accountProvisioner(ctx, {
           team: {
             teamId: team?.id,
@@ -156,9 +152,9 @@ if (env.SLACK_CLIENT_ID && env.SLACK_CLIENT_SECRET) {
         }),
       getErrorPath: () => SlackUtils.errorUrl("unauthenticated"),
     }),
-    async (ctx: APIContext<T.SlackPostReq>) => {
+    async (ctx: Context<T.SlackPostReq>) => {
       const { code, error, state } = ctx.input.query;
-      const { user } = ctx.state.auth;
+      const { user } = ctx.auth;
 
       if (error) {
         ctx.redirect(SlackUtils.errorUrl(error));

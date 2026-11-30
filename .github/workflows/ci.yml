@@ -20,6 +20,10 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
+      # Blacksmith runners are only available to the outline organization, and are
+      # not used for pull requests from forks. They are reserved for the test jobs
+      # that set the wall time of a CI run.
+      runner: ${{ (github.repository_owner == 'outline' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
       code: ${{ steps.filter.outputs.code }}
       config: ${{ steps.filter.outputs.config }}
       server: ${{ steps.filter.outputs.server }}
@@ -39,8 +43,8 @@ jobs:
               - '!shared/i18n/locales/**'
             config:
               - '.github/**'
-              - 'vite.config.ts'
-              - 'vitest.config.ts'
+              - 'vite.config.mts'
+              - 'vitest.config.mts'
             server:
               - 'server/**'
               - 'shared/**'
@@ -83,7 +87,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/install
-      - run: yarn tsc
+      # No tsc build cache persists between runs, so skip writing one.
+      - run: yarn tsc --incremental false
 
   audit:
     needs: changes
@@ -92,12 +97,21 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/install
-      - run: yarn npm audit --severity high --recursive --environment production
+      # Pass when the audit service is unreachable, but still fail on vulnerabilities.
+      - run: |
+          set +e
+          yarn npm audit --severity high --recursive --environment production 2>&1 | tee audit.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ] && grep -qE "RequestError|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|Response Code: 5[0-9]{2}" audit.log; then
+            echo "::warning::yarn npm audit could not reach the audit service, skipping."
+            exit 0
+          fi
+          exit "$status"
 
   test:
     needs: changes
     if: ${{ needs.changes.outputs.app == 'true' || needs.changes.outputs.config == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.changes.outputs.runner }}
     strategy:
       matrix:
         test-group: [app, shared]
@@ -109,32 +123,25 @@ jobs:
   test-server:
     needs: changes
     if: ${{ needs.changes.outputs.server == 'true' || needs.changes.outputs.config == 'true' }}
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:14.2
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: outline_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
+    runs-on: ${{ needs.changes.outputs.runner }}
     strategy:
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
 
     steps:
       - uses: actions/checkout@v5
+      # The runner image ships with PostgreSQL preinstalled, starting it is much
+      # faster than pulling and initializing a service container.
+      - name: Start PostgreSQL
+        run: |
+          sudo systemctl start postgresql.service
+          until pg_isready -h localhost; do sleep 1; done
+          sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'password';"
+          sudo -u postgres createdb outline_test
       - uses: ./.github/actions/install
       - run: yarn sequelize db:migrate
       - name: Run server tests
-        run: yarn test:server --maxWorkers=2 --shard=${{ matrix.shard }}/4
+        run: yarn test:server --maxWorkers=4 --shard=${{ matrix.shard }}/6
 
   bundle-size:
     needs: changes
@@ -146,8 +153,10 @@ jobs:
       - name: Set environment to production
         run: echo "NODE_ENV=production" >> "$GITHUB_ENV"
       - run: yarn vite:build
+      # RelativeCI is an external service, an outage should not block merging.
       - name: Send bundle stats to RelativeCI
         if: ${{ env.RELATIVE_CI_KEY != '' }}
+        continue-on-error: true
         env:
           RELATIVE_CI_KEY: ${{ secrets.RELATIVE_CI_KEY }}
         uses: relative-ci/agent-action@38328454d6a23942175eba485fca4fbb807b1f03 # v2

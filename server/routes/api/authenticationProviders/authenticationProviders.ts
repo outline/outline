@@ -1,6 +1,7 @@
-import Router from "koa-router";
+import Router from "@koa/router";
 import { UserRole } from "@shared/types";
 import env from "@server/env";
+import { InvalidRequestError } from "@server/errors";
 import auth from "@server/middlewares/authentication";
 import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
@@ -12,7 +13,8 @@ import {
   presentAuthenticationProvider,
   presentPolicies,
 } from "@server/presenters";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
+import { AuthenticationType } from "@server/types";
 import * as T from "./schema";
 
 const router = new Router();
@@ -21,9 +23,9 @@ router.post(
   "authenticationProviders.info",
   auth({ role: UserRole.Admin }),
   validate(T.AuthenticationProvidersInfoSchema),
-  async (ctx: APIContext<T.AuthenticationProvidersInfoReq>) => {
+  async (ctx: Context<T.AuthenticationProvidersInfoReq>) => {
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
 
     const authenticationProvider = await AuthenticationProvider.findByPk(id);
     authorize(user, "read", authenticationProvider);
@@ -37,20 +39,39 @@ router.post(
 
 router.post(
   "authenticationProviders.update",
-  auth({ role: UserRole.Admin }),
+  auth({ role: UserRole.Admin, type: AuthenticationType.APP }),
   validate(T.AuthenticationProvidersUpdateSchema),
   transaction(),
-  async (ctx: APIContext<T.AuthenticationProvidersUpdateReq>) => {
-    const { transaction } = ctx.state;
+  async (ctx: Context<T.AuthenticationProvidersUpdateReq>) => {
+    const { transaction } = ctx;
     const { id, isEnabled, settings } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
 
     const authenticationProvider = await AuthenticationProvider.findByPk(id, {
       transaction,
-      lock: transaction.LOCK.UPDATE,
+      lock: transaction.LOCK.NO_KEY_UPDATE,
     });
 
     authorize(user, "update", authenticationProvider);
+
+    if (
+      settings?.groupSyncEnabled === true &&
+      !authenticationProvider.settings?.groupSyncEnabled
+    ) {
+      authorize(user, "externalGroupSync", user.team);
+
+      const groupSyncProvider = PluginManager.getGroupSyncProvider(
+        authenticationProvider.name
+      );
+      if (!groupSyncProvider) {
+        throw InvalidRequestError(
+          "Group sync is not available for this provider"
+        );
+      }
+      if (groupSyncProvider.startGroupSync) {
+        throw InvalidRequestError("Set up group sync with admin consent");
+      }
+    }
 
     if (isEnabled !== undefined) {
       const enabled = !!isEnabled;
@@ -79,14 +100,51 @@ router.post(
 );
 
 router.post(
-  "authenticationProviders.delete",
+  "authenticationProviders.startGroupSync",
   auth({ role: UserRole.Admin }),
+  validate(T.AuthenticationProvidersStartGroupSyncSchema),
+  async (ctx: Context<T.AuthenticationProvidersStartGroupSyncReq>) => {
+    const { user } = ctx.auth;
+    const authenticationProvider = await AuthenticationProvider.findByPk(
+      ctx.input.body.id
+    );
+    authorize(user, "update", authenticationProvider);
+    authorize(user, "externalGroupSync", user.team);
+
+    const groupSyncProvider = PluginManager.getGroupSyncProvider(
+      authenticationProvider.name
+    );
+    if (!authenticationProvider.enabled || !authenticationProvider.providerId) {
+      throw InvalidRequestError(
+        "Authentication provider must be connected first"
+      );
+    }
+    if (!groupSyncProvider?.startGroupSync) {
+      throw InvalidRequestError(
+        "Group sync setup is not available for this provider"
+      );
+    }
+
+    ctx.body = {
+      data: {
+        url: await groupSyncProvider.startGroupSync(
+          authenticationProvider,
+          user
+        ),
+      },
+    };
+  }
+);
+
+router.post(
+  "authenticationProviders.delete",
+  auth({ role: UserRole.Admin, type: AuthenticationType.APP }),
   validate(T.AuthenticationProvidersDeleteSchema),
   transaction(),
-  async (ctx: APIContext<T.AuthenticationProvidersDeleteReq>) => {
-    const { transaction } = ctx.state;
+  async (ctx: Context<T.AuthenticationProvidersDeleteReq>) => {
+    const { transaction } = ctx;
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
 
     const authenticationProvider = await AuthenticationProvider.findByPk(id, {
       transaction,
@@ -116,8 +174,8 @@ router.post(
 router.post(
   "authenticationProviders.list",
   auth({ role: UserRole.Admin }),
-  async (ctx: APIContext) => {
-    const { user } = ctx.state.auth;
+  async (ctx: Context) => {
+    const { user } = ctx.auth;
     authorize(user, "read", user.team);
 
     const teamAuthenticationProviders = (await user.team.$get(
@@ -142,6 +200,7 @@ router.post(
           isConnected: false,
           groupSyncSupported: !!groupSyncProvider,
           groupSyncUsesClaim: groupSyncProvider?.useGroupClaim ?? false,
+          groupSyncRequiresSetup: !!groupSyncProvider?.startGroupSync,
           ...(row ? presentAuthenticationProvider(row) : {}),
         };
       })

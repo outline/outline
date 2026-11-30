@@ -1,6 +1,14 @@
 import { isArray, sortBy } from "es-toolkit/compat";
 import { action, makeObservable, observable, runInAction } from "mobx";
 import type { IObservableArray } from "mobx";
+import type {
+  IntegrationService,
+  IntegrationSettings,
+  IntegrationType,
+  MentionType,
+  PlanFeature,
+} from "@shared/types";
+import type Integration from "~/models/Integration";
 import type Team from "~/models/Team";
 import type User from "~/models/User";
 import type { LazyComponent } from "~/components/LazyLoad";
@@ -15,6 +23,8 @@ export enum Hook {
   Settings = "settings",
   Imports = "imports",
   Icon = "icon",
+  MentionProvider = "mentionProvider",
+  InstanceUrl = "instanceUrl",
 }
 
 /**
@@ -34,6 +44,10 @@ type PluginValueMap = {
     description?: string;
     /** Whether the plugin is enabled in the current context. */
     enabled?: (team: Team, user: User) => boolean;
+    /** The plan feature needed for this page. Without it, an upsell page shows instead. */
+    entitlement?: PlanFeature;
+    /** Whether the page is only an upsell, removed when a real page needs the same entitlement. */
+    placeholder?: boolean;
   };
   [Hook.Imports]: {
     /** The title of the import. */
@@ -46,6 +60,25 @@ type PluginValueMap = {
     action: React.ReactElement;
   };
   [Hook.Icon]: React.ElementType;
+  [Hook.MentionProvider]: {
+    /** The integration service that this provider handles. */
+    service: IntegrationService;
+    /** Whether the URL belongs to the integration. */
+    isMentionable: (url: URL, integration: Integration) => boolean;
+    /** The mention type of the URL, or undefined if it cannot be mentioned. */
+    mentionType: (
+      url: URL,
+      integration: Integration
+    ) => MentionType | undefined;
+  };
+  [Hook.InstanceUrl]: {
+    /** The integration service that this resolver is used for. */
+    service: IntegrationService;
+    /** Returns the URL of the instance that the integration is configured with. */
+    url: (
+      settings: IntegrationSettings<IntegrationType.Embed>
+    ) => string | undefined;
+  };
 };
 
 export type Plugin<T extends Hook> = {

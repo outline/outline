@@ -1,11 +1,11 @@
-import Router from "koa-router";
-import type { WhereOptions } from "sequelize";
+import Router from "@koa/router";
+import type { Transaction, WhereOptions } from "sequelize";
 import { randomUUID } from "node:crypto";
 import { AttachmentPreset } from "@shared/types";
 import { bytesToHumanReadable, getFileNameFromUrl } from "@shared/utils/files";
 import env from "@server/env";
 import { AttachmentValidation } from "@shared/validations";
-import { createContext } from "@server/context";
+import { withTransaction } from "@server/context";
 import {
   AuthorizationError,
   InvalidRequestError,
@@ -15,7 +15,8 @@ import auth from "@server/middlewares/authentication";
 import { rateLimiter } from "@server/middlewares/rateLimiter";
 import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
-import { Attachment, Document } from "@server/models";
+import type { User } from "@server/models";
+import { Attachment, Document, Template } from "@server/models";
 import AttachmentHelper from "@server/models/helpers/AttachmentHelper";
 import { authorize } from "@server/policies";
 import { presentAttachment, presentPolicies } from "@server/presenters";
@@ -24,21 +25,52 @@ import pagination from "@server/routes/api/middlewares/pagination";
 import { sequelize } from "@server/storage/database";
 import FileStorage from "@server/storage/files";
 import BaseStorage from "@server/storage/files/BaseStorage";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import { assertIn } from "@server/validation";
 import * as T from "./schema";
 
 const router = new Router();
 
+/**
+ * Authorizes an action on the document or template that an attachment belongs to.
+ *
+ * @param user The user to authorize.
+ * @param action The action to authorize.
+ * @param documentId The ID of the document or template.
+ * @param transaction An optional transaction to load the model in.
+ * @throws AuthorizationError if the user cannot perform the action.
+ */
+async function authorizeParent(
+  user: User,
+  action: "read" | "update",
+  documentId: string,
+  transaction?: Transaction
+) {
+  const document = await Document.findByPk(documentId, {
+    userId: user.id,
+    transaction,
+  });
+  if (document) {
+    authorize(user, action, document);
+    return;
+  }
+
+  const template = await Template.findByPk(documentId, {
+    userId: user.id,
+    transaction,
+  });
+  authorize(user, action, template);
+}
+
 router.post(
   "attachments.list",
   auth(),
   pagination(),
   validate(T.AttachmentsListSchema),
-  async (ctx: APIContext<T.AttachmentsListReq>) => {
+  async (ctx: Context<T.AttachmentsListReq>) => {
     const { documentId, userId } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
 
     const where: WhereOptions<Attachment> = {
       teamId: user.teamId,
@@ -53,10 +85,7 @@ router.post(
 
     // If a specific document is passed then add to filters
     if (documentId) {
-      const document = await Document.findByPk(documentId, {
-        userId: user.id,
-      });
-      authorize(user, "read", document);
+      await authorizeParent(user, "read", documentId);
       where.documentId = documentId;
     }
 
@@ -86,17 +115,13 @@ router.post(
   auth(),
   validate(T.AttachmentsCreateSchema),
   transaction(),
-  async (ctx: APIContext<T.AttachmentCreateReq>) => {
+  async (ctx: Context<T.AttachmentCreateReq>) => {
     const { id, name, documentId, contentType, size, preset } = ctx.input.body;
-    const { auth, transaction } = ctx.state;
+    const { auth, transaction } = ctx;
     const { user } = auth;
 
     if (documentId) {
-      const document = await Document.findByPk(documentId, {
-        userId: user.id,
-        transaction,
-      });
-      authorize(user, "update", document);
+      await authorizeParent(user, "update", documentId, transaction);
     }
 
     // All user types can upload an avatar so no additional authorization is needed.
@@ -203,9 +228,9 @@ router.post(
   rateLimiter(RateLimiterStrategy.TwentyFivePerMinute),
   auth(),
   validate(T.AttachmentsCreateFromUrlSchema),
-  async (ctx: APIContext<T.AttachmentCreateFromUrlReq>) => {
+  async (ctx: Context<T.AttachmentCreateFromUrlReq>) => {
     const { id, url, documentId, preset } = ctx.input.body;
-    const { user, type } = ctx.state.auth;
+    const { user } = ctx.auth;
 
     if (preset !== AttachmentPreset.DocumentAttachment || !documentId) {
       throw ValidationError(
@@ -213,10 +238,7 @@ router.post(
       );
     }
 
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
-    });
-    authorize(user, "update", document);
+    await authorizeParent(user, "update", documentId);
 
     const name = getFileNameFromUrl(url) ?? "file";
     const modelId = id ?? randomUUID();
@@ -230,25 +252,17 @@ router.post(
     // Does not use transaction middleware, as attachment must be persisted
     // before the job is scheduled.
     const attachment = await sequelize.transaction(async (transaction) =>
-      Attachment.createWithCtx(
-        createContext({
-          authType: type,
-          user,
-          ip: ctx.ip,
-          transaction,
-        }),
-        {
-          id: modelId,
-          key,
-          acl,
-          size: 0,
-          expiresAt: AttachmentHelper.presetToExpiry(preset),
-          contentType: "application/octet-stream",
-          documentId,
-          teamId: user.teamId,
-          userId: user.id,
-        }
-      )
+      Attachment.createWithCtx(withTransaction(ctx, transaction), {
+        id: modelId,
+        key,
+        acl,
+        size: 0,
+        expiresAt: AttachmentHelper.presetToExpiry(preset),
+        contentType: "application/octet-stream",
+        documentId,
+        teamId: user.teamId,
+        userId: user.id,
+      })
     );
 
     const job = await new UploadAttachmentFromUrlTask().schedule({
@@ -258,6 +272,9 @@ router.post(
 
     const response = await job.finished();
     if ("error" in response) {
+      await sequelize.transaction(async (transaction) =>
+        attachment.destroyWithCtx(withTransaction(ctx, transaction))
+      );
       throw InvalidRequestError(response.error);
     }
 
@@ -274,10 +291,10 @@ router.post(
   auth(),
   validate(T.AttachmentDeleteSchema),
   transaction(),
-  async (ctx: APIContext<T.AttachmentDeleteReq>) => {
+  async (ctx: Context<T.AttachmentDeleteReq>) => {
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
     const attachment = await Attachment.findByPk(id, {
       rejectOnEmpty: true,
       lock: transaction.LOCK.UPDATE,
@@ -285,11 +302,7 @@ router.post(
     });
 
     if (attachment.documentId) {
-      const document = await Document.findByPk(attachment.documentId, {
-        userId: user.id,
-        transaction,
-      });
-      authorize(user, "update", document);
+      await authorizeParent(user, "update", attachment.documentId, transaction);
     }
 
     authorize(user, "delete", attachment);
@@ -302,11 +315,11 @@ router.post(
 );
 
 const handleAttachmentsRedirect = async (
-  ctx: APIContext<T.AttachmentsRedirectReq>
+  ctx: Context<T.AttachmentsRedirectReq>
 ) => {
   const id = (ctx.input.body.id ?? ctx.input.query.id) as string;
 
-  const user = ctx.state.auth?.user;
+  const user = ctx.auth?.user;
   const attachment = await Attachment.findByPk(id, {
     rejectOnEmpty: true,
   });
@@ -320,14 +333,7 @@ const handleAttachmentsRedirect = async (
     throw AuthorizationError();
   }
 
-  await attachment.update(
-    {
-      lastAccessedAt: new Date(),
-    },
-    {
-      silent: true,
-    }
-  );
+  await attachment.updateAccessedAt();
 
   if (attachment.isStoredInPublicBucket) {
     ctx.set("Cache-Control", `max-age=604800, immutable`);
@@ -335,7 +341,7 @@ const handleAttachmentsRedirect = async (
   } else {
     ctx.set(
       "Cache-Control",
-      `max-age=${BaseStorage.defaultSignedUrlExpires}, immutable`
+      `max-age=${BaseStorage.getSignedUrlMinimumLifetime()}, immutable`
     );
     ctx.redirect(await attachment.signedUrl);
   }

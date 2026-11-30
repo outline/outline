@@ -5,7 +5,7 @@ import { BackIcon } from "outline-icons";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { CollectionPermission } from "@shared/types";
+import { CollectionPermission, UserRole } from "@shared/types";
 import type Collection from "~/models/Collection";
 import Group from "~/models/Group";
 import User from "~/models/User";
@@ -21,6 +21,7 @@ import usePrevious from "~/hooks/usePrevious";
 import useShareDataLoader from "~/hooks/useShareDataLoader";
 import useStores from "~/hooks/useStores";
 import type { Permission } from "~/types";
+import { OwnerSelectValue } from "~/types";
 import { collectionPath, urlify } from "~/utils/routeHelpers";
 import { Wrapper, presence } from "../components";
 import { CopyLinkButton } from "../components/CopyLinkButton";
@@ -54,14 +55,37 @@ function SharePopover({
   const loading = externalLoading ?? internalLoading;
   const { t } = useTranslation();
   const can = usePolicy(collection);
+  const teamCan = usePolicy(team);
+  const inviteRole = teamCan.addGuest ? UserRole.Guest : team.defaultUserRole;
   const [query, setQuery] = React.useState("");
   const [picker, showPicker, hidePicker] = useBoolean();
   const [hasRendered, setHasRendered] = React.useState(visible);
   const [pendingIds, setPendingIds] = React.useState<string[]>([]);
   const [invitedInSession, setInvitedInSession] = React.useState<string[]>([]);
-  const [permission, setPermission] = React.useState<CollectionPermission>(
-    collection.permission ?? CollectionPermission.Read
-  );
+  const [permission, setPermission] = React.useState<
+    CollectionPermission | typeof OwnerSelectValue
+  >(collection.permission ?? CollectionPermission.Read);
+
+  // Only existing members and admins can be invited as owners, not groups.
+  const canInviteOwners =
+    !!can.manageOwners &&
+    pendingIds.every((id) => {
+      const pendingUser = users.get(id);
+      return (
+        !!pendingUser &&
+        (pendingUser.isAdmin || pendingUser.isMember) &&
+        !pendingUser.isSuspended
+      );
+    });
+  const invitePermission =
+    permission === OwnerSelectValue && !canInviteOwners
+      ? CollectionPermission.Admin
+      : permission;
+  const isOwnerInvite = invitePermission === OwnerSelectValue;
+  const membershipPermission =
+    invitePermission === OwnerSelectValue
+      ? CollectionPermission.Admin
+      : invitePermission;
 
   const share = shares.getByCollectionId(collection.id);
   const prevPendingIds = usePrevious(pendingIds);
@@ -207,7 +231,9 @@ function SharePopover({
                   {
                     email: idOrEmail,
                     name: idOrEmail,
-                    role: team.defaultUserRole,
+                    role: team.isTeamDomain(idOrEmail)
+                      ? team.defaultUserRole
+                      : inviteRole,
                   },
                 ]);
                 user = response[0];
@@ -220,7 +246,8 @@ function SharePopover({
                 await memberships.create({
                   collectionId: collection.id,
                   userId: user.id,
-                  permission,
+                  permission: membershipPermission,
+                  owner: isOwnerInvite || undefined,
                 });
                 return user;
               }
@@ -229,7 +256,7 @@ function SharePopover({
                 await groupMemberships.create({
                   collectionId: collection.id,
                   groupId: group.id,
-                  permission,
+                  permission: membershipPermission,
                 });
                 return group;
               }
@@ -269,6 +296,12 @@ function SharePopover({
                 count: invitedUsers.length,
               })
             );
+          } else if (invitedGroups.length === 1) {
+            toast.success(
+              t("{{ count }} people and a group added to the collection", {
+                count: invitedUsers.length,
+              })
+            );
           } else {
             toast.success(
               t(
@@ -293,9 +326,11 @@ function SharePopover({
       hidePicker,
       memberships,
       pendingIds,
-      permission,
+      membershipPermission,
+      isOwnerInvite,
       t,
-      team.defaultUserRole,
+      inviteRole,
+      team,
       users,
     ]
   );
@@ -315,8 +350,16 @@ function SharePopover({
           label: t("Manage"),
           value: CollectionPermission.Admin,
         },
+        ...(canInviteOwners
+          ? [
+              {
+                label: t("Owner"),
+                value: OwnerSelectValue,
+              },
+            ]
+          : []),
       ] as Permission[],
-    [t]
+    [t, canInviteOwners]
   );
 
   if (!hasRendered) {
@@ -346,10 +389,12 @@ function SharePopover({
     pendingIds.length ? (
       <PermissionAction
         key="invite"
-        permission={permission}
+        permission={invitePermission}
         permissions={permissions}
         action={inviteAction}
-        onChange={(value: CollectionPermission) => setPermission(value)}
+        onChange={(value: CollectionPermission | typeof OwnerSelectValue) =>
+          setPermission(value)
+        }
       />
     ) : null
   ) : (
@@ -362,7 +407,7 @@ function SharePopover({
 
   return (
     <Wrapper ref={wrapperRef} tabIndex={-1}>
-      {can.update && (
+      {can.manageUsers && (
         <SearchInput
           ref={searchInputRef}
           onChange={handleQuery}

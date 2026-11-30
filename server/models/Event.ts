@@ -18,7 +18,8 @@ import {
   Length,
 } from "sequelize-typescript";
 import { globalEventQueue } from "../queues";
-import type { APIContext } from "../types";
+import { afterCommit } from "../storage/transaction";
+import type { Context } from "../types";
 import { AuthenticationType } from "../types";
 import { normalizeIp } from "../utils/ip";
 import Collection from "./Collection";
@@ -26,7 +27,7 @@ import Document from "./Document";
 import Team from "./Team";
 import User from "./User";
 import IdModel from "./base/IdModel";
-import type { Context } from "koa";
+import type { AppContext } from "@server/types";
 
 @Table({ tableName: "events", modelName: "event", updatedAt: false })
 class Event extends IdModel<
@@ -82,16 +83,10 @@ class Event extends IdModel<
     model: Event,
     options: SaveOptions<InferAttributes<Event>>
   ) {
-    if (options.transaction) {
-      // 'findOrCreate' creates a new transaction always, and the transaction from the middleware is set as its parent.
-      // We want to use the parent transaction, otherwise the 'afterCommit' hook will never fire in this case.
-      // See: https://github.com/sequelize/sequelize/issues/17452
-      (options.transaction.parent || options.transaction).afterCommit(
-        () => void globalEventQueue().add(model)
-      );
-      return;
-    }
-    void globalEventQueue().add(model);
+    await afterCommit(
+      options.transaction,
+      () => void globalEventQueue().add(model)
+    );
   }
 
   // associations
@@ -166,13 +161,13 @@ class Event extends IdModel<
    * @returns A promise resolving to the new event
    */
   static createFromContext(
-    ctx: Context | APIContext,
+    ctx: AppContext | Context,
     attributes: Omit<Partial<Event>, "ip" | "teamId" | "actorId"> = {},
     defaultAttributes: Pick<Partial<Event>, "ip" | "teamId" | "actorId"> = {},
     options?: CreateOptions<InferAttributes<Event>>
   ) {
-    const user = ctx.state.auth?.user;
-    const authType = ctx.state.auth?.type;
+    const user = ctx.auth?.user;
+    const authType = ctx.auth?.type;
 
     return this.create(
       {
@@ -183,7 +178,7 @@ class Event extends IdModel<
         authType,
       },
       {
-        transaction: ctx.state.transaction,
+        transaction: ctx.transaction,
         ...options,
       }
     );

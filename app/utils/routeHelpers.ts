@@ -1,8 +1,15 @@
 import queryString from "query-string";
+import {
+  settingsPath,
+  sharedModelPath as sharedModelPathBase,
+} from "@shared/utils/routeHelpers";
 import type Collection from "~/models/Collection";
 import type Comment from "~/models/Comment";
 import type Document from "~/models/Document";
 import env from "~/env";
+import Desktop from "~/utils/Desktop";
+
+export { settingsPath };
 
 /**
  * Returns the path to the home screen.
@@ -68,16 +75,6 @@ export function debugPath(): string {
  */
 export function debugChangesetsPath(): string {
   return "/debug/changesets";
-}
-
-/**
- * Returns the path to a settings screen.
- *
- * @param args optional path segments appended to the settings path.
- * @returns the settings path.
- */
-export function settingsPath(...args: string[]): string {
-  return "/settings" + (args.length > 0 ? `/${args.join("/")}` : "");
 }
 
 /**
@@ -186,7 +183,7 @@ export function updateDocumentPath(oldUrl: string, document: Document): string {
   // Update url to match the current one
   return oldUrl.replace(
     new RegExp("/doc/([0-9a-zA-Z-_~]*-[a-zA-z0-9]{10,15})"),
-    document.url
+    document.path
   );
 }
 
@@ -298,11 +295,7 @@ export function searchPath({
  * @returns the path to the shared model.
  */
 export function sharedModelPath(shareId: string, modelPath?: string) {
-  if (shareId === env.ROOT_SHARE_ID) {
-    return modelPath ? modelPath : "/";
-  }
-
-  return modelPath ? `/s/${shareId}${modelPath}` : `/s/${shareId}`;
+  return sharedModelPathBase(shareId, modelPath, env.ROOT_SHARE_ID);
 }
 
 /**
@@ -320,14 +313,14 @@ export function urlify(
 }
 
 /**
- * Converts a path to a desktop app URL using the outline:// protocol.
+ * Converts a path to a desktop app URL using the desktop app's custom protocol.
  *
  * @param path The path to convert.
  * @param origin Optional origin to use instead of `window.location.origin`.
  * @returns The desktop app URL.
  */
 export function desktopify(path: string, origin?: string): string {
-  return urlify(path, origin).replace(/^https?:\/\//, "outline://");
+  return urlify(path, origin).replace(/^https?:\/\//, `${Desktop.protocol}://`);
 }
 
 /** Route matcher for a collection slug. */

@@ -1,4 +1,4 @@
-import Router from "koa-router";
+import Router from "@koa/router";
 import { isEmpty, isNil, isNull, isUndefined } from "es-toolkit/compat";
 import type { WhereOptions } from "sequelize";
 import { Op } from "sequelize";
@@ -14,7 +14,7 @@ import NotificationSettingsHelper from "@server/models/helpers/NotificationSetti
 import { authorize } from "@server/policies";
 import { presentPolicies } from "@server/presenters";
 import presentNotification from "@server/presenters/notification";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import { safeEqual } from "@server/utils/crypto";
 import pagination from "../middlewares/pagination";
 import * as T from "./schema";
@@ -25,10 +25,14 @@ const pixel = Buffer.from(
   "base64"
 );
 
-const handleUnsubscribe = async (
-  ctx: APIContext<T.NotificationsUnsubscribeReq>
-) => {
-  const { transaction } = ctx.state;
+/**
+ * Turns off the event type for the user in the request, if the token is valid.
+ *
+ * @param ctx The request context.
+ * @returns The updated user, or undefined if the token is not valid.
+ */
+const unsubscribe = async (ctx: Context<T.NotificationsUnsubscribeReq>) => {
+  const { transaction } = ctx;
   const eventType = (ctx.input.body.eventType ??
     ctx.input.query.eventType) as NotificationEventType;
   const userId = (ctx.input.body.userId ?? ctx.input.query.userId) as string;
@@ -40,26 +44,25 @@ const handleUnsubscribe = async (
   );
 
   if (!safeEqual(unsubscribeToken, token)) {
-    ctx.redirect(`${env.URL}?notice=invalid-auth`);
     return;
   }
 
   const user = await User.scope("withTeam").findByPk(userId, {
     rejectOnEmpty: true,
-    lock: transaction.LOCK.UPDATE,
+    lock: { level: transaction.LOCK.NO_KEY_UPDATE, of: User },
     transaction,
   });
 
   user.setNotificationEventType(eventType, false);
   await user.save({ transaction });
-  ctx.redirect(`${user.team.url}/settings/notifications?success`);
+  return user;
 };
 
 router.get(
   "notifications.unsubscribe",
   validate(T.NotificationsUnsubscribeSchema),
   transaction(),
-  async (ctx: APIContext<T.NotificationsUnsubscribeReq>) => {
+  async (ctx: Context<T.NotificationsUnsubscribeReq>) => {
     const { follow } = ctx.input.query;
 
     // The link in the email does not include the follow query param, this
@@ -68,15 +71,31 @@ router.get(
       return ctx.redirectOnClient(ctx.request.href + "&follow=true");
     }
 
-    return handleUnsubscribe(ctx);
+    const user = await unsubscribe(ctx);
+    if (!user) {
+      ctx.redirect(`${env.URL}?notice=invalid-auth`);
+      return;
+    }
+
+    ctx.redirect(`${user.team.url}/settings/notifications?success`);
   }
 );
 
+// Supports RFC 8058 one-click unsubscribe from the List-Unsubscribe header.
 router.post(
   "notifications.unsubscribe",
   validate(T.NotificationsUnsubscribeSchema),
   transaction(),
-  handleUnsubscribe
+  async (ctx: Context<T.NotificationsUnsubscribeReq>) => {
+    const user = await unsubscribe(ctx);
+    if (!user) {
+      throw AuthenticationError("Invalid unsubscribe token");
+    }
+
+    ctx.body = {
+      success: true,
+    };
+  }
 );
 
 router.post(
@@ -84,9 +103,9 @@ router.post(
   auth(),
   pagination(),
   validate(T.NotificationsListSchema),
-  async (ctx: APIContext<T.NotificationsListReq>) => {
+  async (ctx: Context<T.NotificationsListReq>) => {
     const { eventType, archived } = ctx.input.body;
-    const user = ctx.state.auth.user;
+    const user = ctx.auth.user;
     let where: WhereOptions<Notification> = {
       teamId: user.teamId,
       userId: user.id,
@@ -113,10 +132,10 @@ router.post(
         offset: ctx.state.pagination.offset,
         limit: ctx.state.pagination.limit,
       }),
-      Notification.count({
+      Notification.unscoped().count({
         where,
       }),
-      Notification.count({
+      Notification.unscoped().count({
         where: {
           ...where,
           viewedAt: {
@@ -144,9 +163,9 @@ router.get(
   "notifications.pixel",
   validate(T.NotificationsPixelSchema),
   transaction(),
-  async (ctx: APIContext<T.NotificationsPixelReq>) => {
+  async (ctx: Context<T.NotificationsPixelReq>) => {
     const { id, token } = ctx.input.query;
-    const { transaction } = ctx.state;
+    const { transaction } = ctx;
 
     const notification = await Notification.unscoped().findByPk(id, {
       lock: transaction.LOCK.UPDATE,
@@ -184,10 +203,10 @@ router.post(
   auth(),
   validate(T.NotificationsUpdateSchema),
   transaction(),
-  async (ctx: APIContext<T.NotificationsUpdateReq>) => {
+  async (ctx: Context<T.NotificationsUpdateReq>) => {
     const { id, viewedAt, archivedAt } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const notification = await Notification.findByPk(id, {
       lock: {
@@ -199,12 +218,7 @@ router.post(
     });
     authorize(user, "update", notification);
 
-    if (!isUndefined(viewedAt)) {
-      notification.viewedAt = viewedAt;
-    }
-    if (!isUndefined(archivedAt)) {
-      notification.archivedAt = archivedAt;
-    }
+    notification.fill({ viewedAt, archivedAt });
     await notification.saveWithCtx(ctx);
 
     ctx.body = {
@@ -219,10 +233,10 @@ router.post(
   auth(),
   validate(T.NotificationsUpdateAllSchema),
   transaction(),
-  async (ctx: APIContext<T.NotificationsUpdateAllReq>) => {
+  async (ctx: Context<T.NotificationsUpdateAllReq>) => {
     const { viewedAt, archivedAt } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const values: Partial<Notification> = {};
     let where: WhereOptions<Notification> = {

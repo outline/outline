@@ -20,6 +20,7 @@ import {
 } from "outline-icons";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import type { PlanFeature } from "@shared/types";
 import { integrationSettingsPath } from "@shared/utils/routeHelpers";
 import { createLazyComponent as lazy } from "~/components/LazyLoad";
 import { Hook, PluginManager } from "~/utils/PluginManager";
@@ -30,13 +31,13 @@ import useCurrentUser from "./useCurrentUser";
 import usePolicy from "./usePolicy";
 import useStores from "./useStores";
 
+const AI = lazy(() => import("~/scenes/Settings/AI"));
 const ApiKeys = lazy(() => import("~/scenes/Settings/ApiKeys"));
 const Applications = lazy(() => import("~/scenes/Settings/Applications"));
 const APIAndAccess = lazy(() => import("~/scenes/Settings/APIAndAccess"));
 const Authentication = lazy(() => import("~/scenes/Settings/Authentication"));
 const Details = lazy(() => import("~/scenes/Settings/Details"));
 const Export = lazy(() => import("~/scenes/Settings/Export"));
-const Features = lazy(() => import("~/scenes/Settings/Features"));
 const Groups = lazy(() => import("~/scenes/Settings/Groups"));
 const Import = lazy(() => import("~/scenes/Settings/Import"));
 const Integrations = lazy(() => import("~/scenes/Settings/Integrations"));
@@ -64,6 +65,12 @@ export type ConfigItem = {
   enabled: boolean;
   group: string;
   pluginId?: string;
+  /** The plan feature needed for this page. Without it, an upsell page shows instead. */
+  entitlement?: PlanFeature;
+  /** Whether the page is only an upsell, removed when a real page needs the same entitlement. */
+  placeholder?: boolean;
+  /** Whether the team does not have the entitlement for this page. */
+  locked?: boolean;
 };
 
 const useSettingsConfig = () => {
@@ -74,7 +81,7 @@ const useSettingsConfig = () => {
   const { t } = useTranslation();
 
   useEffect(() => {
-    void integrations.fetchAll();
+    void integrations.fetchAllIfNeeded();
   }, [integrations]);
 
   const config = useComputed(() => {
@@ -114,44 +121,17 @@ const useSettingsConfig = () => {
         preload: APIAndAccess.preload,
         enabled: true,
         group: t("Account"),
-        icon: PadlockIcon,
+        icon: CodeIcon,
       },
       // Workspace
       {
-        name: t("Details"),
+        name: t("General"),
         path: settingsPath("details"),
         component: Details.Component,
         preload: Details.preload,
         enabled: can.update,
         group: t("Workspace"),
         icon: TeamIcon,
-      },
-      {
-        name: t("Authentication"),
-        path: settingsPath("authentication"),
-        component: Authentication.Component,
-        preload: Authentication.preload,
-        enabled: can.update,
-        group: t("Workspace"),
-        icon: PadlockIcon,
-      },
-      {
-        name: t("Security"),
-        path: settingsPath("security"),
-        component: Security.Component,
-        preload: Security.preload,
-        enabled: can.update,
-        group: t("Workspace"),
-        icon: ShieldIcon,
-      },
-      {
-        name: t("AI"),
-        path: settingsPath("features"),
-        component: Features.Component,
-        preload: Features.preload,
-        enabled: can.update,
-        group: t("Workspace"),
-        icon: SparklesIcon,
       },
       {
         name: t("Users"),
@@ -172,6 +152,24 @@ const useSettingsConfig = () => {
         icon: GroupIcon,
       },
       {
+        name: t("Authentication"),
+        path: settingsPath("authentication"),
+        component: Authentication.Component,
+        preload: Authentication.preload,
+        enabled: can.update,
+        group: t("Workspace"),
+        icon: PadlockIcon,
+      },
+      {
+        name: t("Security"),
+        path: settingsPath("security"),
+        component: Security.Component,
+        preload: Security.preload,
+        enabled: can.update,
+        group: t("Workspace"),
+        icon: ShieldIcon,
+      },
+      {
         name: t("Templates"),
         path: settingsPath("templates"),
         component: Templates.Component,
@@ -190,25 +188,16 @@ const useSettingsConfig = () => {
         icon: SmileyIcon,
       },
       {
-        name: t("API Keys"),
-        path: settingsPath("api-keys"),
-        component: ApiKeys.Component,
-        preload: ApiKeys.preload,
-        enabled: can.listApiKeys,
+        name: t("AI"),
+        path: settingsPath("ai"),
+        component: AI.Component,
+        preload: AI.preload,
+        enabled: can.update,
         group: t("Workspace"),
-        icon: CodeIcon,
+        icon: SparklesIcon,
       },
       {
-        name: t("Applications"),
-        path: settingsPath("applications"),
-        component: Applications.Component,
-        preload: Applications.preload,
-        enabled: can.listOAuthClients,
-        group: t("Workspace"),
-        icon: InternetIcon,
-      },
-      {
-        name: t("Shared Links"),
+        name: t("Public links"),
         path: settingsPath("shares"),
         component: Shares.Component,
         preload: Shares.preload,
@@ -256,6 +245,25 @@ const useSettingsConfig = () => {
         group: t("Integrations"),
         icon: PlusIcon,
       },
+      // Developer
+      {
+        name: t("API keys"),
+        path: settingsPath("api-keys"),
+        component: ApiKeys.Component,
+        preload: ApiKeys.preload,
+        enabled: can.listApiKeys,
+        group: t("Developer"),
+        icon: CodeIcon,
+      },
+      {
+        name: t("Applications"),
+        path: settingsPath("applications"),
+        component: Applications.Component,
+        preload: Applications.preload,
+        enabled: can.listOAuthClients,
+        group: t("Developer"),
+        icon: InternetIcon,
+      },
     ];
 
     // Plugins
@@ -279,10 +287,36 @@ const useSettingsConfig = () => {
           ? plugin.value.enabled(team, user)
           : can.update,
         icon: plugin.value.icon,
+        entitlement: plugin.value.entitlement,
+        placeholder: plugin.value.placeholder,
       } as ConfigItem);
     });
 
-    return items;
+    return items
+      .filter(
+        (item) =>
+          !item.placeholder ||
+          !items.some(
+            (other) =>
+              !other.placeholder && other.entitlement === item.entitlement
+          )
+      )
+      .map((item): ConfigItem => {
+        if (!item.entitlement) {
+          return item;
+        }
+
+        const locked = !team.hasEntitlement(item.entitlement);
+        if (item.placeholder && !locked) {
+          return { ...item, enabled: false };
+        }
+
+        return {
+          ...item,
+          locked,
+          preload: locked && !item.placeholder ? undefined : item.preload,
+        };
+      });
   }, [t, can.createApiKey, can.update, can.createImport, can.createExport]);
 
   return config.filter((item) => item.enabled);

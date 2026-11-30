@@ -1,5 +1,5 @@
 import { DocumentIcon } from "outline-icons";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "@shared/components/Icon";
 import { TextHelper } from "@shared/utils/TextHelper";
@@ -24,7 +24,8 @@ type Props = {
  * they are published and organizes them into appropriate sections.
  *
  * Collection-specific templates are displayed first, followed by workspace templates
- * with a separator in between (if both types exist).
+ * in a group with a separator in between. Workspace templates are not grouped
+ * when there are no collection-specific templates.
  *
  * @returns An array of Action objects representing templates that can be applied
  * to the current document. Returns an empty array if no callback is provided.
@@ -38,13 +39,16 @@ export function useTemplateMenuActions({
   const { t } = useTranslation();
   const document = documents.get(documentId);
 
+  useEffect(() => {
+    if (onSelectTemplate) {
+      void templatesStore.fetchAllIfNeeded();
+    }
+  }, [onSelectTemplate, templatesStore]);
+
   const templateToAction = useCallback(
     (template: Template): Action =>
       createAction({
-        name: TextHelper.replaceTemplateVariables(
-          template.titleWithDefault,
-          user
-        ),
+        name: TextHelper.replaceTemplateVariables(template.displayTitle, user),
         section: DocumentsSection,
         icon: template.icon ? (
           <Icon
@@ -85,6 +89,10 @@ export function useTemplateMenuActions({
       !workspaceTemplatesActions.length
     ) {
       return [];
+    }
+
+    if (!collectionTemplatesActions.length) {
+      return workspaceTemplatesActions;
     }
 
     return [

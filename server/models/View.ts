@@ -3,7 +3,7 @@ import type {
   InferAttributes,
   InferCreationAttributes,
 } from "sequelize";
-import { Op } from "sequelize";
+import { Op, QueryTypes } from "sequelize";
 import {
   BelongsTo,
   Column,
@@ -13,7 +13,8 @@ import {
   DataType,
   Scopes,
 } from "sequelize-typescript";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
+import { QueryHelper } from "@server/storage/QueryHelper";
 import Document from "./Document";
 import Event from "./Event";
 import User from "./User";
@@ -61,7 +62,7 @@ class View extends IdModel<
   documentId: string;
 
   static async incrementOrCreate(
-    ctx: APIContext,
+    ctx: Context,
     where: {
       userId: string;
       documentId: string;
@@ -100,13 +101,20 @@ class View extends IdModel<
 
   static async findByDocument(
     documentId: string,
-    { includeSuspended }: { includeSuspended?: boolean }
+    {
+      includeSuspended,
+      offset,
+      limit,
+    }: { includeSuspended?: boolean; offset?: number; limit?: number }
   ) {
     return this.findAll({
       where: {
         documentId,
       },
-      order: [["updatedAt", "DESC"]],
+      order: [
+        ["updatedAt", "DESC"],
+        ["id", "ASC"],
+      ],
       include: [
         {
           model: User,
@@ -116,7 +124,81 @@ class View extends IdModel<
             : { where: { suspendedAt: { [Op.is]: null } } }),
         },
       ],
+      offset,
+      limit,
     });
+  }
+
+  /**
+   * Find the ids of the views of a user, for documents that the user can
+   * still access, in the requested order.
+   *
+   * @param user the user that owns the views.
+   * @param options the sort, direction and pagination of the results.
+   * @returns a promise that resolves to the view ids.
+   */
+  static async findAccessibleIds(
+    user: User,
+    {
+      sort,
+      direction,
+      offset,
+      limit,
+    }: {
+      sort: "updatedAt" | "createdAt";
+      direction: string;
+      offset: number;
+      limit: number;
+    }
+  ): Promise<string[]> {
+    const accessible = QueryHelper.whereToSql<Document>(
+      Document,
+      {
+        [Op.and]: [
+          await Document.accessibleWhere(user),
+          {
+            [Op.or]: [
+              { publishedAt: { [Op.ne]: null } },
+              { createdById: user.id },
+              Document.membershipWhere(user.id),
+            ],
+          },
+        ],
+      },
+      "documents"
+    );
+    const column = sort === "createdAt" ? "createdAt" : "updatedAt";
+    const order = direction === "ASC" ? "ASC" : "DESC";
+
+    // The OFFSET 0 in the lateral subquery stops the planner from turning it
+    // into a join, so that it reads views in index order and stops at the limit.
+    const rows = await this.sequelize!.query<{ id: string }>(
+      `
+      SELECT views.id
+      FROM views
+      CROSS JOIN LATERAL (
+        SELECT 1
+        FROM documents
+        WHERE documents.id = views."documentId"
+          AND documents."deletedAt" IS NULL
+          AND ${accessible}
+        OFFSET 0
+      ) AS accessible
+      WHERE views."userId" = :userId
+      ORDER BY views."${column}" ${order}
+      LIMIT :limit OFFSET :offset
+      `,
+      {
+        replacements: {
+          userId: user.id,
+          limit,
+          offset,
+        },
+        type: QueryTypes.SELECT,
+      }
+    );
+
+    return rows.map((row) => row.id);
   }
 
   static async touch(documentId: string, userId: string, isEditing: boolean) {

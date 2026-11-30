@@ -6,10 +6,14 @@ import type {
   DocumentEvent,
   CommentEvent,
   CollectionUserEvent,
+  CollectionOwnerEvent,
   DocumentUserEvent,
+  DocumentOwnerEvent,
   DocumentGroupEvent,
   CommentReactionEvent,
+  GroupUserEvent,
 } from "@server/types";
+import CollectionAddOwnerNotificationsTask from "../tasks/CollectionAddOwnerNotificationsTask";
 import CollectionAddUserNotificationsTask from "../tasks/CollectionAddUserNotificationsTask";
 import CollectionCreatedNotificationsTask from "../tasks/CollectionCreatedNotificationsTask";
 import CommentCreatedNotificationsTask from "../tasks/CommentCreatedNotificationsTask";
@@ -19,8 +23,10 @@ import ReactionCreatedNotificationsTask from "../tasks/ReactionCreatedNotificati
 import ReactionRemovedNotificationsTask from "../tasks/ReactionRemovedNotificationsTask";
 import DocumentAccessRequestNotificationsTask from "../tasks/DocumentAccessRequestNotificationsTask";
 import DocumentAddGroupNotificationsTask from "../tasks/DocumentAddGroupNotificationsTask";
+import DocumentAddOwnerNotificationsTask from "../tasks/DocumentAddOwnerNotificationsTask";
 import DocumentAddUserNotificationsTask from "../tasks/DocumentAddUserNotificationsTask";
 import DocumentPublishedNotificationsTask from "../tasks/DocumentPublishedNotificationsTask";
+import GroupUserNotificationsTask from "../tasks/GroupUserNotificationsTask";
 import RevisionCreatedNotificationsTask from "../tasks/RevisionCreatedNotificationsTask";
 import ShareSubscriptionNotificationsTask from "../tasks/ShareSubscriptionNotificationsTask";
 import BaseProcessor from "./BaseProcessor";
@@ -29,11 +35,15 @@ export default class NotificationsProcessor extends BaseProcessor {
   static applicableEvents: Event["name"][] = [
     "documents.publish",
     "documents.add_user",
+    "documents.add_owner",
     "documents.add_group",
     "access_requests.create",
     "revisions.create",
     "collections.create",
     "collections.add_user",
+    "collections.add_owner",
+    "groups.add_user",
+    "groups.remove_user",
     "comments.create",
     "comments.update",
     "comments.add_reaction",
@@ -46,6 +56,8 @@ export default class NotificationsProcessor extends BaseProcessor {
         return this.documentPublished(event);
       case "documents.add_user":
         return this.documentAddUser(event);
+      case "documents.add_owner":
+        return this.documentAddOwner(event);
       case "documents.add_group":
         return this.documentAddGroup(event);
       case "access_requests.create":
@@ -56,6 +68,11 @@ export default class NotificationsProcessor extends BaseProcessor {
         return this.collectionCreated(event);
       case "collections.add_user":
         return this.collectionAddUser(event);
+      case "collections.add_owner":
+        return this.collectionAddOwner(event);
+      case "groups.add_user":
+      case "groups.remove_user":
+        return this.groupUserChanged(event);
       case "comments.create":
         return this.commentCreated(event);
       case "comments.update":
@@ -84,6 +101,13 @@ export default class NotificationsProcessor extends BaseProcessor {
     await new DocumentAddUserNotificationsTask().schedule(event);
   }
 
+  async documentAddOwner(event: DocumentOwnerEvent) {
+    if (event.userId === event.actorId) {
+      return;
+    }
+    await new DocumentAddOwnerNotificationsTask().schedule(event);
+  }
+
   async documentAddGroup(event: DocumentGroupEvent) {
     if (!event.data.isNew) {
       return;
@@ -96,16 +120,15 @@ export default class NotificationsProcessor extends BaseProcessor {
   }
 
   async revisionCreated(event: RevisionEvent) {
-    await new RevisionCreatedNotificationsTask().schedule(event);
-    await new ShareSubscriptionNotificationsTask().schedule(event);
+    await Promise.all([
+      new RevisionCreatedNotificationsTask().schedule(event),
+      new ShareSubscriptionNotificationsTask().schedule(event),
+    ]);
   }
 
   async collectionCreated(event: CollectionEvent) {
     // never send notifications when batch importing
-    if (
-      !!event.changes?.attributes.apiImportId ||
-      !!event.changes?.attributes.importId
-    ) {
+    if (event.changes?.attributes.apiImportId) {
       return;
     }
 
@@ -118,6 +141,22 @@ export default class NotificationsProcessor extends BaseProcessor {
     }
 
     await new CollectionAddUserNotificationsTask().schedule(event);
+  }
+
+  async collectionAddOwner(event: CollectionOwnerEvent) {
+    if (event.userId === event.actorId) {
+      return;
+    }
+
+    await new CollectionAddOwnerNotificationsTask().schedule(event);
+  }
+
+  async groupUserChanged(event: GroupUserEvent) {
+    if (event.userId === event.actorId) {
+      return;
+    }
+
+    await new GroupUserNotificationsTask().schedule(event);
   }
 
   async commentCreated(event: CommentEvent) {

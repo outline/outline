@@ -1,10 +1,12 @@
-import type { Context, Next } from "koa";
+import { OAuthError } from "@node-oauth/oauth2-server";
+import type { Next } from "koa";
 import {
   ValidationError as SequelizeValidationError,
   EmptyResultError as SequelizeEmptyResultError,
 } from "sequelize";
 import { errToString } from "@shared/utils/error";
 import Logger from "@server/logging/Logger";
+import type { AppContext } from "@server/types";
 
 interface OAuthErrorBody {
   error: string;
@@ -33,7 +35,10 @@ function statusCodeFromError(err: unknown): number {
  * our standard error format.
  */
 export default function oauthErrorHandler() {
-  return async function oauthErrorHandlerMiddleware(ctx: Context, next: Next) {
+  return async function oauthErrorHandlerMiddleware(
+    ctx: AppContext,
+    next: Next
+  ) {
     try {
       await next();
     } catch (err) {
@@ -56,9 +61,23 @@ export default function oauthErrorHandler() {
         status = statusCodeFromError(err);
         // Map common HTTP status codes to OAuth error types
         let errorType = "server_error";
-        if (status === 400) {
+        if (err instanceof OAuthError && status < 500) {
+          // Keep the library's error code, as clients act on it.
+          errorType = err.name;
+        } else if (
+          err instanceof Error &&
+          "id" in err &&
+          err.id === "invalid_redirect_uri"
+        ) {
+          errorType = "invalid_redirect_uri";
+        } else if (status === 400) {
           errorType = "invalid_request";
-        } else if (status === 401) {
+        } else if (
+          status === 401 ||
+          (err instanceof Error &&
+            "id" in err &&
+            err.id === "invalid_client_metadata")
+        ) {
           errorType = "invalid_client";
         }
 

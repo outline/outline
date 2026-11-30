@@ -1,6 +1,5 @@
-import { isEqual } from "es-toolkit/compat";
 import type { Pointer } from "./pointer";
-import { hasOwn, objectType } from "./util";
+import { hasOwn, isJSONEqual, objectType } from "./util";
 
 /**
  * All diff* functions should return a list of operations, often empty.
@@ -180,6 +179,9 @@ function isArrayRemove(
   return array_operation.op === "remove";
 }
 
+/** Maximum number of memo cells diffArrays may allocate. */
+const MAX_ARRAY_DIFF_CELLS = 1_000_000;
+
 interface DynamicAlternative {
   /** Previous i coordinate (-1 means no previous) */
   prevI: number;
@@ -236,6 +238,7 @@ function buildOperations(
  * resulting in an array of 'remove' operations.
  *
  * @returns a list of add/remove/replace operations.
+ * @throws if the changed ranges are too large to diff in bounded memory.
  */
 export function diffArrays<T>(
   input: T[],
@@ -255,7 +258,7 @@ export function diffArrays<T>(
   while (
     start < input_length &&
     start < output_length &&
-    isEqual(input[start], output[start])
+    isJSONEqual(input[start], output[start])
   ) {
     start++;
   }
@@ -264,7 +267,7 @@ export function diffArrays<T>(
   let input_end = input_length;
   let output_end = output_length;
   while (input_end > start && output_end > start) {
-    if (isEqual(input[input_end - 1], output[output_end - 1])) {
+    if (isJSONEqual(input[input_end - 1], output[output_end - 1])) {
       input_end--;
       output_end--;
     } else {
@@ -275,6 +278,13 @@ export function diffArrays<T>(
   // Calculate the size of the subproblem
   const subInput = input_end - start;
   const subOutput = output_end - start;
+
+  // The memo below holds one object per cell, so cap it to bound memory.
+  if ((subInput + 1) * (subOutput + 1) > MAX_ARRAY_DIFF_CELLS) {
+    throw new Error(
+      `Array diff exceeds max complexity: ${subInput} x ${subOutput} changed items`
+    );
+  }
 
   // oxlint-disable-next-line unicorn/no-new-array
   const memo: Array<Array<DynamicAlternative>> = new Array(subInput + 1);
@@ -310,7 +320,7 @@ export function diffArrays<T>(
           cost: memo[i][j - 1].cost + 1,
         };
       } else {
-        if (isEqual(input[inputIdx], output[outputIdx])) {
+        if (isJSONEqual(input[inputIdx], output[outputIdx])) {
           memoized = memo[i - 1][j - 1];
         } else {
           const remove_prev = memo[i - 1][j];

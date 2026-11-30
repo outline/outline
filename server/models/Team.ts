@@ -1,8 +1,12 @@
 import crypto from "node:crypto";
 import { URL } from "node:url";
-import { subMinutes } from "date-fns";
+import { addDays, subMinutes } from "date-fns";
 import type { InferAttributes, InferCreationAttributes } from "sequelize";
-import { type FindOptions, type SaveOptions } from "sequelize";
+import {
+  type FindOptions,
+  type SaveOptions,
+  type Transaction,
+} from "sequelize";
 import { Op } from "sequelize";
 import {
   Column,
@@ -24,15 +28,17 @@ import {
   BeforeCreate,
   IsNumeric,
 } from "sequelize-typescript";
+import slugify from "slugify";
 import { isEmail } from "validator";
 import { TeamPreferenceDefaults } from "@shared/constants";
-import type { TeamPreferences } from "@shared/types";
-import { TeamPreference, UserRole } from "@shared/types";
+import type { Plan, TeamPreferences } from "@shared/types";
+import { PlanFeature, TeamPreference, UserRole } from "@shared/types";
 import {
   getBaseDomain,
   parseDomain,
   RESERVED_SUBDOMAINS,
 } from "@shared/utils/domains";
+import { PlanHelper } from "@shared/utils/PlanHelper";
 import { attachmentRedirectRegex } from "@shared/utils/ProsemirrorHelper";
 import { parseEmail } from "@shared/utils/email";
 import { TeamValidation } from "@shared/validations";
@@ -62,6 +68,10 @@ export enum TeamFlag {
 }
 
 const avatarRedirectPattern = new RegExp(attachmentRedirectRegex.source, "i");
+
+const maxSubdomainLength = env.isCloudHosted
+  ? TeamValidation.maxSubdomainLength
+  : TeamValidation.maxSubdomainSelfHostedLength;
 
 @Scopes(() => ({
   withDomains: {
@@ -102,14 +112,8 @@ class Team extends ParanoidModel<
   @Unique
   @Length({
     min: TeamValidation.minSubdomainLength,
-    max: env.isCloudHosted
-      ? TeamValidation.maxSubdomainLength
-      : TeamValidation.maxSubdomainSelfHostedLength,
-    msg: `subdomain must be between ${TeamValidation.minSubdomainLength} and ${
-      env.isCloudHosted
-        ? TeamValidation.maxSubdomainLength
-        : TeamValidation.maxSubdomainSelfHostedLength
-    } characters`,
+    max: maxSubdomainLength,
+    msg: `subdomain must be between ${TeamValidation.minSubdomainLength} and ${maxSubdomainLength} characters`,
   })
   @Is({
     args: [/^[a-z\d-]+$/, "i"],
@@ -264,6 +268,37 @@ class Team extends ParanoidModel<
   }
 
   /**
+   * Returns the plan that the team is on.
+   */
+  get plan(): Plan {
+    return PlanHelper.defaultPlan;
+  }
+
+  /**
+   * Returns the features that the team is entitled to use.
+   */
+  get entitlements(): PlanFeature[] {
+    return PlanHelper.getFeatures(this.plan);
+  }
+
+  /**
+   * Returns the expiry for a share created now, if the team has a default.
+   */
+  get defaultShareExpiresAt(): Date | undefined {
+    const days = this.getPreference(TeamPreference.DefaultShareExpiryDays);
+
+    if (
+      typeof days !== "number" ||
+      days === 0 ||
+      !this.entitlements.includes(PlanFeature.AdvancedSecurity)
+    ) {
+      return undefined;
+    }
+
+    return addDays(new Date(), days);
+  }
+
+  /**
    * Returns whether the team has email login enabled. For self-hosted installs
    * this also considers whether SMTP connection details have been configured.
    *
@@ -274,10 +309,9 @@ class Team extends ParanoidModel<
   }
 
   get url() {
-    const url = new URL(env.URL);
-
     // custom domain
     if (this.domain) {
+      const url = new URL(env.URL);
       return `${url.protocol}//${this.domain}${url.port ? `:${url.port}` : ""}`;
     }
 
@@ -285,6 +319,7 @@ class Team extends ParanoidModel<
       return env.URL;
     }
 
+    const url = new URL(env.URL);
     url.host = `${this.subdomain}.${getBaseDomain()}`;
     return url.href.replace(/\/$/, "");
   }
@@ -425,7 +460,7 @@ class Team extends ParanoidModel<
   };
 
   public collectionIds = async (paranoid = true) => {
-    const models = await Collection.findAll({
+    const models = await Collection.unsafeFindAll({
       attributes: ["id"],
       where: {
         teamId: this.id,
@@ -460,6 +495,29 @@ class Team extends ParanoidModel<
     return (
       allowedDomains.length === 0 ||
       allowedDomains.map((d: TeamDomain) => d.name).includes(domain)
+    );
+  };
+
+  /**
+   * Find whether the passed domain or email matches one of the team's domains.
+   * Unlike isDomainAllowed, this returns false if no domains are set.
+   *
+   * @param domainOrEmail The domain or email to check.
+   * @param options Options such as the transaction to query with.
+   * @returns True if the domain matches a team domain.
+   */
+  public isTeamDomain = async function (
+    this: Team,
+    domainOrEmail: string,
+    options?: { transaction?: Transaction | null }
+  ): Promise<boolean> {
+    const allowedDomains = (await this.$get("allowedDomains", options)) || [];
+    const domain = isEmail(domainOrEmail)
+      ? parseEmail(domainOrEmail).domain
+      : domainOrEmail.toLowerCase();
+
+    return allowedDomains.some(
+      (d: TeamDomain) => d.name.toLowerCase() === domain
     );
   };
 
@@ -520,15 +578,15 @@ class Team extends ParanoidModel<
   static async savePreviousSubdomain(model: Team) {
     const previousSubdomain = model.previous("subdomain");
     if (previousSubdomain && previousSubdomain !== model.subdomain) {
-      model.previousSubdomains = model.previousSubdomains || [];
+      const previousSubdomains = model.previousSubdomains || [];
 
-      if (!model.previousSubdomains.includes(previousSubdomain)) {
-        // Add the previous subdomain to the list of previous subdomains
-        // upto a maximum of 3 previous subdomains
-        model.previousSubdomains.push(previousSubdomain);
-        if (model.previousSubdomains.length > 3) {
-          model.previousSubdomains.shift();
-        }
+      if (!previousSubdomains.includes(previousSubdomain)) {
+        // Assign a new array, Sequelize does not detect in-place mutation.
+        // Keep up to a maximum of 3 previous subdomains.
+        model.previousSubdomains = [
+          ...previousSubdomains,
+          previousSubdomain,
+        ].slice(-3);
       }
     }
 
@@ -596,6 +654,52 @@ class Team extends ParanoidModel<
         },
       })) || (await this.findByPreviousSubdomain(subdomain))
     );
+  }
+
+  /**
+   * Find a subdomain that is not yet in use, derived from the requested value.
+   * A trailing top-level domain is removed and the remainder is slugified,
+   * a numeric suffix is appended until a free subdomain is found. The result
+   * is truncated to fit the maximum subdomain length.
+   *
+   * @param requested - The preferred subdomain or team name.
+   * @param options - Additional find options to pass to the query.
+   * @returns An available subdomain.
+   */
+  static async findAvailableSubdomain(
+    requested: string,
+    options?: FindOptions<Team>
+  ) {
+    // strip a trailing top-level domain so "acme.com" becomes "acme"
+    const withoutTld = requested.replace(/\s*\.[a-z]{2,}\s*$/i, "");
+
+    // filter subdomain to only valid characters
+    // if there are less than the minimum length, use a default subdomain
+    const normalized = slugify(withoutTld, { lower: true, strict: true });
+    const base =
+      normalized.length < 3 || RESERVED_SUBDOMAINS.includes(normalized)
+        ? "team"
+        : normalized;
+
+    const withSuffix = (suffix: string) =>
+      `${base.slice(0, maxSubdomainLength - suffix.length).replace(/-+$/, "")}${suffix}`;
+
+    let subdomain = withSuffix("");
+    let append = 0;
+
+    for (;;) {
+      const existing = await this.findOne({
+        ...options,
+        where: { subdomain },
+        paranoid: false,
+      });
+
+      if (!existing) {
+        return subdomain;
+      }
+
+      subdomain = withSuffix(String(++append));
+    }
   }
 
   /**

@@ -4,7 +4,7 @@ import { PlusIcon, SmileyIcon } from "outline-icons";
 import type * as React from "react";
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useHistory, useLocation } from "react-router-dom";
+import { useHistory } from "react-router-dom";
 import { toast } from "sonner";
 import { Action } from "~/components/Actions";
 import Button from "~/components/Button";
@@ -14,7 +14,6 @@ import InputSearch from "~/components/InputSearch";
 import Scene from "~/components/Scene";
 import Text from "~/components/Text";
 import { createEmoji } from "~/actions/definitions/emojis";
-import useActionContext from "~/hooks/useActionContext";
 import useCurrentTeam from "~/hooks/useCurrentTeam";
 import usePolicy from "~/hooks/usePolicy";
 import useQuery from "~/hooks/useQuery";
@@ -25,10 +24,8 @@ import { StickyFilters } from "./components/StickyFilters";
 import type EmojisStore from "~/stores/EmojiStore";
 
 function Emojis() {
-  const location = useLocation();
   const history = useHistory();
   const team = useCurrentTeam();
-  const context = useActionContext();
   const { emojis } = useStores();
   const { t } = useTranslation();
   const params = useQuery();
@@ -73,11 +70,11 @@ function Emojis() {
       }
 
       history.replace({
-        pathname: location.pathname,
+        pathname: history.location.pathname,
         search: params.toString(),
       });
     },
-    [params, history, location.pathname]
+    [params, history]
   );
 
   const handleSearch = useCallback(
@@ -113,7 +110,6 @@ function Emojis() {
                 data-event-category="emoji"
                 data-event-action="create"
                 action={createEmoji}
-                context={context}
                 icon={<PlusIcon />}
               >
                 {t("New emoji")}…

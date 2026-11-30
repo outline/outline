@@ -1,23 +1,103 @@
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
-import { TextEditMode, type ProsemirrorData } from "@shared/types";
+import { yDocToProsemirrorJSON } from "y-prosemirror";
+import {
+  TextEditMode,
+  MentionType,
+  type ProsemirrorData,
+  type ProsemirrorMark,
+} from "@shared/types";
 import { APIUpdateExtension } from "@server/collaboration/APIUpdateExtension";
-import { Event } from "@server/models";
-import { parser } from "@server/editor";
+import { Document, Event } from "@server/models";
+import { parser, schema } from "@server/editor";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
-import { buildDocument, buildUser } from "@server/test/factories";
-import { withAPIContext } from "@server/test/support";
+import {
+  buildCollection,
+  buildDocument,
+  buildUser,
+} from "@server/test/factories";
+import { withContext } from "@server/test/support";
 import documentUpdater from "./documentUpdater";
 
 describe("documentUpdater", () => {
+  it.each(Object.values(TextEditMode))(
+    "should attribute new mentions and preserve existing actors in %s mode",
+    async (editMode) => {
+      const user = await buildUser();
+      const originalActor = await buildUser({ teamId: user.teamId });
+      const mentionId = randomUUID();
+      const originalMention = `@[Original](mention://${mentionId}/user/${originalActor.id})`;
+      const initialDoc = ProsemirrorHelper.assignMentionActors(
+        parser.parse(`${originalMention} replace me`),
+        originalActor.id
+      );
+      let document = await buildDocument({
+        teamId: user.teamId,
+        content: initialDoc.toJSON(),
+        state: Buffer.from(
+          Y.encodeStateAsUpdate(ProsemirrorHelper.toYDoc(initialDoc.toJSON()))
+        ),
+      });
+      const newMention = `@[Writer](mention://user/${user.id})`;
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          document,
+          text:
+            editMode === TextEditMode.Replace
+              ? `${originalMention} ${newMention}`
+              : newMention,
+          editMode,
+          findText: editMode === TextEditMode.Patch ? "replace me" : undefined,
+        })
+      );
+
+      document = await Document.findByPk(document.id, {
+        includeState: true,
+        rejectOnEmpty: true,
+      });
+      expect(
+        DocumentHelper.parseMentions(document, { type: MentionType.User })
+      ).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: mentionId, actorId: originalActor.id }),
+          expect.objectContaining({ modelId: user.id, actorId: user.id }),
+        ])
+      );
+      if (!document.state) {
+        throw new Error("Expected collaborative state to be persisted");
+      }
+      const ydoc = new Y.Doc();
+      Y.applyUpdate(ydoc, document.state);
+      expect(yDocToProsemirrorJSON(ydoc, "default")).toEqual(document.content);
+    }
+  );
+
+  it("should leave retained mentions without attribution unchanged", async () => {
+    const user = await buildUser();
+    const mention = `@[Writer](mention://${randomUUID()}/user/${user.id})`;
+    let document = await buildDocument({
+      teamId: user.teamId,
+      content: parser.parse(mention).toJSON(),
+    });
+    const originalMentions = DocumentHelper.parseMentions(document);
+
+    document = await withContext(user, (ctx) =>
+      documentUpdater(ctx, { document, text: `${mention} updated` })
+    );
+
+    await document.reload();
+    expect(DocumentHelper.parseMentions(document)).toEqual(originalMentions);
+  });
+
   it("should change lastModifiedById", async () => {
     const user = await buildUser();
     let document = await buildDocument({
       teamId: user.teamId,
     });
 
-    document = await withAPIContext(user, (ctx) =>
+    document = await withContext(user, (ctx) =>
       documentUpdater(ctx, {
         text: "Changed",
         document,
@@ -40,7 +120,7 @@ describe("documentUpdater", () => {
       userId: creator.id,
     });
 
-    document = await withAPIContext(user, (ctx) =>
+    document = await withContext(user, (ctx) =>
       documentUpdater(ctx, {
         text: "Changed",
         publish: true,
@@ -58,7 +138,7 @@ describe("documentUpdater", () => {
       teamId: user.teamId,
     });
 
-    document = await withAPIContext(user, (ctx) =>
+    document = await withContext(user, (ctx) =>
       documentUpdater(ctx, {
         title: document.title,
         document,
@@ -84,7 +164,7 @@ describe("documentUpdater", () => {
     document.state = Buffer.from(Y.encodeStateAsUpdate(ydoc));
     await document.save();
 
-    document = await withAPIContext(user, (ctx) =>
+    document = await withContext(user, (ctx) =>
       documentUpdater(ctx, {
         text: "Changed content",
         document,
@@ -105,7 +185,7 @@ describe("documentUpdater", () => {
       teamId: user.teamId,
     });
 
-    document = await withAPIContext(user, (ctx) =>
+    document = await withContext(user, (ctx) =>
       documentUpdater(ctx, {
         title: "New Title",
         document,
@@ -116,6 +196,37 @@ describe("documentUpdater", () => {
     notifyUpdateSpy.mockRestore();
   });
 
+  it("should keep the loaded collection when the title changes", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const { id } = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+      collectionId: collection.id,
+    });
+    const document = await Document.findByPk(id, {
+      userId: user.id,
+      rejectOnEmpty: true,
+    });
+    const loadedCollection = document.collection;
+
+    const result = await withContext(user, (ctx) =>
+      documentUpdater(ctx, {
+        title: "New Title",
+        document,
+      })
+    );
+
+    expect(result).toBe(document);
+    expect(result.collection).toBe(loadedCollection);
+    expect(result.collection?.documentStructure?.[0].title).toEqual(
+      "New Title"
+    );
+  });
+
   describe("replace", () => {
     it("should update document content when changing text", async () => {
       const user = await buildUser();
@@ -123,7 +234,7 @@ describe("documentUpdater", () => {
         teamId: user.teamId,
       });
 
-      document = await withAPIContext(user, (ctx) =>
+      document = await withContext(user, (ctx) =>
         documentUpdater(ctx, {
           text: "Changed",
           document,
@@ -156,7 +267,7 @@ describe("documentUpdater", () => {
         text: "Initial",
       });
 
-      document = await withAPIContext(user, (ctx) =>
+      document = await withContext(user, (ctx) =>
         documentUpdater(ctx, {
           text: "Appended",
           document,
@@ -183,7 +294,7 @@ describe("documentUpdater", () => {
         text: "**Bold**",
       });
 
-      document = await withAPIContext(user, (ctx) =>
+      document = await withContext(user, (ctx) =>
         documentUpdater(ctx, {
           text: "Appended",
           document,
@@ -235,7 +346,7 @@ describe("documentUpdater", () => {
       };
       await document.save();
 
-      document = await withAPIContext(user, (ctx) =>
+      document = await withContext(user, (ctx) =>
         documentUpdater(ctx, {
           text: "Appended",
           document,
@@ -271,7 +382,7 @@ describe("documentUpdater", () => {
         text: "Initial",
       });
 
-      document = await withAPIContext(user, (ctx) =>
+      document = await withContext(user, (ctx) =>
         documentUpdater(ctx, {
           text: "\n\nAppended",
           document,
@@ -304,7 +415,7 @@ describe("documentUpdater", () => {
         text: "Existing",
       });
 
-      document = await withAPIContext(user, (ctx) =>
+      document = await withContext(user, (ctx) =>
         documentUpdater(ctx, {
           text: "Prepended",
           document,
@@ -331,7 +442,7 @@ describe("documentUpdater", () => {
         text: "**Bold**",
       });
 
-      document = await withAPIContext(user, (ctx) =>
+      document = await withContext(user, (ctx) =>
         documentUpdater(ctx, {
           text: "Prepended",
           document,
@@ -367,7 +478,7 @@ describe("documentUpdater", () => {
         text: "Existing",
       });
 
-      document = await withAPIContext(user, (ctx) =>
+      document = await withContext(user, (ctx) =>
         documentUpdater(ctx, {
           text: "Prepended\n\n",
           document,
@@ -393,6 +504,22 @@ describe("documentUpdater", () => {
   });
 
   describe("patch", () => {
+    const listItem = (text: string, marks?: ProsemirrorMark[]) => ({
+      type: "list_item",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text, ...(marks && { marks }) }],
+        },
+      ],
+    });
+
+    /** The serialized markdown line of a document that contains the needle. */
+    const lineContaining = async (doc: Document, needle: string) =>
+      (await DocumentHelper.toMarkdown(doc, { includeTitle: false }))
+        .split("\n")
+        .find((line) => line.includes(needle))!;
+
     it("should patch specific text in document content", async () => {
       const user = await buildUser();
       let document = await buildDocument({
@@ -461,7 +588,7 @@ describe("documentUpdater", () => {
       });
 
       await expect(
-        withAPIContext(user, (ctx) =>
+        withContext(user, (ctx) =>
           documentUpdater(ctx, {
             text: "replacement",
             findText: "nonexistent text",
@@ -591,7 +718,7 @@ describe("documentUpdater", () => {
         text: "- First item\n- Second item\n- Third item",
       });
 
-      document = await withAPIContext(user, (ctx) =>
+      document = await withContext(user, (ctx) =>
         documentUpdater(ctx, {
           text: "* Updated item",
           findText: "* Second item",
@@ -599,11 +726,6 @@ describe("documentUpdater", () => {
           editMode: TextEditMode.Patch,
         })
       );
-
-      const listItem = (text: string) => ({
-        type: "list_item",
-        content: [{ type: "paragraph", content: [{ type: "text", text }] }],
-      });
 
       expect(document.content).toMatchObject({
         type: "doc",
@@ -616,8 +738,498 @@ describe("documentUpdater", () => {
               listItem("Third item"),
             ],
           },
+          { type: "paragraph" },
         ],
       });
+    });
+
+    it("should keep a notice nested in its list item when patching another item", async () => {
+      const user = await buildUser();
+      let document = await buildDocument({
+        teamId: user.teamId,
+        text: "1. Alpha one.\n2. Bravo two:\n\n   :::info\n   A note inside item two.\n   :::\n3. Charlie three.",
+      });
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: "Amber",
+          findText: "Alpha",
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      expect(document.content).toMatchObject({
+        type: "doc",
+        content: [
+          {
+            type: "ordered_list",
+            content: [
+              listItem("Amber one."),
+              {
+                type: "list_item",
+                content: [
+                  {
+                    type: "paragraph",
+                    content: [{ type: "text", text: "Bravo two:" }],
+                  },
+                  {
+                    type: "container_notice",
+                    content: [
+                      {
+                        type: "paragraph",
+                        content: [
+                          { type: "text", text: "A note inside item two." },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+              listItem("Charlie three."),
+            ],
+          },
+          { type: "paragraph" },
+        ],
+      });
+    });
+
+    it("should append new blocks after a table when patching the last row", async () => {
+      const user = await buildUser();
+      let document = await buildDocument({
+        teamId: user.teamId,
+        text: "## Sizes\n\n| Quantity | Value |\n|---|---|\n| alpha | 1 |\n| beta | 2 |\n| gamma | 3 |\n",
+      });
+
+      const lastRow = await lineContaining(document, "gamma");
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: `${lastRow}\n\n## New\n\nbody text`,
+          findText: lastRow,
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      const content = document.content as ProsemirrorData;
+      expect(content.content?.map((n) => n.type)).toEqual([
+        "heading",
+        "table",
+        "heading",
+        "paragraph",
+      ]);
+      expect(content.content?.[1].content).toHaveLength(4);
+      expect(document.text).toContain("gamma");
+      expect(document.text).toContain("## New");
+      expect(document.text).toContain("body text");
+    });
+
+    it("should not drop later rows when patching a middle table row with new blocks", async () => {
+      const user = await buildUser();
+      let document = await buildDocument({
+        teamId: user.teamId,
+        text: "| Quantity | Value |\n|---|---|\n| alpha | 1 |\n| beta | 2 |\n| gamma | 3 |\n",
+      });
+
+      const middleRow = await lineContaining(document, "beta");
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: `${middleRow}\n\n## New`,
+          findText: middleRow,
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      expect(document.text).toContain("beta");
+      expect(document.text).toContain("## New");
+      expect(document.text).toContain("gamma");
+    });
+
+    it("should keep list items when the replacement uses a different bullet marker", async () => {
+      const user = await buildUser();
+      let document = await buildDocument({
+        teamId: user.teamId,
+        text: "* alpha\n* beta\n* gamma",
+      });
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: "- beta EDITED",
+          findText: "* beta",
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      expect(document.content).toMatchObject({
+        type: "doc",
+        content: [
+          {
+            type: "bullet_list",
+            content: [
+              listItem("alpha"),
+              listItem("beta EDITED"),
+              listItem("gamma"),
+            ],
+          },
+          { type: "paragraph" },
+        ],
+      });
+    });
+
+    it("should keep later blockquote paragraphs when one is replaced with plain text", async () => {
+      const user = await buildUser();
+      let document = await buildDocument({
+        teamId: user.teamId,
+        text: "> alpha\n>\n> beta\n>\n> gamma\n\n## Notes",
+      });
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: "beta EDITED",
+          findText: "> beta",
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      expect(document.text).toContain("alpha");
+      expect(document.text).toContain("beta EDITED");
+      expect(document.text).toContain("gamma");
+      expect(document.text).toContain("## Notes");
+    });
+
+    it("should preserve comment marks on earlier rows when appending a row", async () => {
+      const user = await buildUser();
+      const commentId = randomUUID();
+      let document = await buildDocument({
+        teamId: user.teamId,
+        text: "| A | B |\n|---|---|\n| one | 1 |\n| two | 2 |",
+      });
+
+      // Attach a comment mark to the first body row cell text
+      const content = document.content as ProsemirrorData;
+      const table = content.content![0];
+      const firstRow = table.content![1];
+      const cellPara = firstRow.content![0].content![0];
+      cellPara.content![0].marks = [
+        { type: "comment", attrs: { id: commentId, userId: user.id } },
+      ];
+      document.content = content;
+      document.changed("content", true);
+      await document.save();
+
+      const lastRow = await lineContaining(document, "two");
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: `${lastRow}\n${lastRow.replace("two", "three").replace("2", "3")}`,
+          findText: lastRow,
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      const result = document.content as ProsemirrorData;
+      const resultTable = result.content![0];
+      expect(resultTable.type).toBe("table");
+      expect(resultTable.content).toHaveLength(4);
+      const resultCellPara = resultTable.content![1].content![0].content![0];
+      expect(resultCellPara.content![0].marks).toMatchObject([
+        { type: "comment", attrs: { id: commentId, userId: user.id } },
+      ]);
+      expect(document.text).toContain("three");
+    });
+
+    it("should preserve comment marks on both neighbours when editing a middle item and adding another", async () => {
+      const user = await buildUser();
+      const commentId = randomUUID();
+      const commentMark = {
+        type: "comment",
+        attrs: { id: commentId, userId: user.id },
+      };
+      let document = await buildDocument({
+        teamId: user.teamId,
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "bullet_list",
+              content: [
+                listItem("alpha", [commentMark]),
+                listItem("beta"),
+                listItem("gamma", [commentMark]),
+              ],
+            },
+          ],
+        },
+      });
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: "* beta EDITED\n* delta",
+          findText: "* beta",
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      expect(document.content).toMatchObject({
+        type: "doc",
+        content: [
+          {
+            type: "bullet_list",
+            content: [
+              listItem("alpha", [commentMark]),
+              listItem("beta EDITED"),
+              listItem("delta"),
+              listItem("gamma", [commentMark]),
+            ],
+          },
+          { type: "paragraph" },
+        ],
+      });
+    });
+
+    it("should preserve comment marks on later items when removing an earlier item", async () => {
+      const user = await buildUser();
+      const commentId = randomUUID();
+      const commentMark = {
+        type: "comment",
+        attrs: { id: commentId, userId: user.id },
+      };
+      let document = await buildDocument({
+        teamId: user.teamId,
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "bullet_list",
+              content: [
+                listItem("alpha"),
+                listItem("beta"),
+                listItem("gamma", [commentMark]),
+              ],
+            },
+          ],
+        },
+      });
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: "",
+          findText: "* alpha\n",
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      expect(document.content).toMatchObject({
+        type: "doc",
+        content: [
+          {
+            type: "bullet_list",
+            content: [listItem("beta"), listItem("gamma", [commentMark])],
+          },
+          { type: "paragraph" },
+        ],
+      });
+    });
+
+    it("should replace a whole list with a paragraph", async () => {
+      const user = await buildUser();
+      let document = await buildDocument({
+        teamId: user.teamId,
+        text: "# Title\n\n* only item\n\nafter",
+      });
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: "plain text now",
+          findText: "* only item",
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      const content = document.content as ProsemirrorData;
+      expect(content.content?.map((n) => n.type)).toEqual([
+        "heading",
+        "paragraph",
+        "paragraph",
+      ]);
+      expect(document.text).toContain("plain text now");
+      expect(document.text).not.toContain("only item");
+      expect(document.text).toContain("after");
+    });
+
+    it("should keep all items when a bullet item is changed to an ordered item", async () => {
+      const user = await buildUser();
+      let document = await buildDocument({
+        teamId: user.teamId,
+        text: "* alpha\n* beta\n* gamma",
+      });
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: "1. beta EDITED",
+          findText: "* beta",
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      const content = document.content as ProsemirrorData;
+      expect(content.content?.map((n) => n.type)).toEqual([
+        "bullet_list",
+        "ordered_list",
+        "bullet_list",
+        "paragraph",
+      ]);
+      expect(document.text).toContain("alpha");
+      expect(document.text).toContain("beta EDITED");
+      expect(document.text).toContain("gamma");
+    });
+
+    it("should keep one ordered list when the replacement uses a different delimiter", async () => {
+      const user = await buildUser();
+      let document = await buildDocument({
+        teamId: user.teamId,
+        text: "1. one\n2. two\n3. three",
+      });
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: "2) two EDITED",
+          findText: "2. two",
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      expect(document.content).toMatchObject({
+        type: "doc",
+        content: [
+          {
+            type: "ordered_list",
+            attrs: { order: 1 },
+            content: [
+              listItem("one"),
+              listItem("two EDITED"),
+              listItem("three"),
+            ],
+          },
+          { type: "paragraph" },
+        ],
+      });
+    });
+
+    it("should not join adjacent ordered lists with different list styles", async () => {
+      const user = await buildUser();
+      let document = await buildDocument({
+        teamId: user.teamId,
+        text: "a. alpha",
+      });
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: "a. alpha\n1) numeric",
+          findText: "a. alpha",
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      expect(document.content).toMatchObject({
+        type: "doc",
+        content: [
+          {
+            type: "ordered_list",
+            attrs: { listStyle: "lower-alpha" },
+            content: [listItem("alpha")],
+          },
+          {
+            type: "ordered_list",
+            attrs: { listStyle: "number" },
+            content: [listItem("numeric")],
+          },
+          { type: "paragraph" },
+        ],
+      });
+    });
+
+    it("should keep nested items when a nested bullet marker changes", async () => {
+      const user = await buildUser();
+      let document = await buildDocument({
+        teamId: user.teamId,
+        text: "* alpha\n  * one\n  * two\n  * three\n* beta",
+      });
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: "  - two EDITED",
+          findText: "  * two",
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      expect(document.content).toMatchObject({
+        type: "doc",
+        content: [
+          {
+            type: "bullet_list",
+            content: [
+              {
+                type: "list_item",
+                content: [
+                  { type: "paragraph" },
+                  {
+                    type: "bullet_list",
+                    content: [
+                      listItem("one"),
+                      listItem("two EDITED"),
+                      listItem("three"),
+                    ],
+                  },
+                ],
+              },
+              listItem("beta"),
+            ],
+          },
+          { type: "paragraph" },
+        ],
+      });
+    });
+
+    it("should append a new section after a blockquote that ends the document", async () => {
+      const user = await buildUser();
+      let document = await buildDocument({
+        teamId: user.teamId,
+        text: "> alpha\n>\n> beta",
+      });
+
+      document = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          text: "> beta\n\n## New\n\nbody",
+          findText: "> beta",
+          document,
+          editMode: TextEditMode.Patch,
+        })
+      );
+
+      const content = document.content as ProsemirrorData;
+      expect(content.content?.map((n) => n.type)).toEqual([
+        "blockquote",
+        "heading",
+        "paragraph",
+      ]);
+      expect(content.content?.[0].content).toHaveLength(2);
+      expect(document.text).toContain("## New");
+      expect(document.text).toContain("body");
     });
 
     it("should preserve comment marks on untouched blocks when patching", async () => {
@@ -1580,6 +2192,65 @@ describe("documentUpdater", () => {
       });
     });
 
+    it("should insert replacement text verbatim inside a code block", async () => {
+      const user = await buildUser();
+      const document = await buildDocument({
+        teamId: user.teamId,
+        text: "```bash\nfirst line\necho start\n  echo indented\nlast line\n```",
+      });
+
+      const result = DocumentHelper.applyMarkdownToDocument(
+        document,
+        "echo `date`\n  echo indented",
+        TextEditMode.Patch,
+        "echo start\n  echo indented"
+      );
+      const content = result.content!.content!;
+
+      expect(content).toHaveLength(2);
+      expect(content[1].type).toBe("paragraph");
+      expect(content[0]).toMatchObject({
+        type: "code_block",
+        content: [
+          {
+            type: "text",
+            text: "first line\necho `date`\n  echo indented\nlast line",
+          },
+        ],
+      });
+      expect(content[0].content![0].marks).toBeUndefined();
+      expect(() => schema.nodeFromJSON(result.content!).check()).not.toThrow();
+    });
+
+    it("should not apply marks when patching a single line in a code block", async () => {
+      const user = await buildUser();
+      const document = await buildDocument({
+        teamId: user.teamId,
+        text: "```python\nclass A:\n    def init(self):\n        pass\n```",
+      });
+
+      const result = DocumentHelper.applyMarkdownToDocument(
+        document,
+        "def __init__(self):",
+        TextEditMode.Patch,
+        "def init(self):"
+      );
+      const content = result.content!.content!;
+
+      expect(content).toHaveLength(2);
+      expect(content[1].type).toBe("paragraph");
+      expect(content[0]).toMatchObject({
+        type: "code_block",
+        content: [
+          {
+            type: "text",
+            text: "class A:\n    def __init__(self):\n        pass",
+          },
+        ],
+      });
+      expect(content[0].content![0].marks).toBeUndefined();
+    });
+
     it("should preserve ordered list container attrs when patching an item", async () => {
       const user = await buildUser();
       let document = await buildDocument({
@@ -1717,5 +2388,106 @@ describe("documentUpdater", () => {
       expect(result.text).toContain("[clickme](https://example.com)");
       expect(result.text).toContain("other");
     });
+  });
+
+  describe("block ids", () => {
+    const paragraph = (text: string) => ({
+      type: "paragraph",
+      content: [{ type: "text", text }],
+    });
+    const listId = randomUUID();
+    const toggleId = randomUUID();
+    const content: ProsemirrorData = {
+      type: "doc",
+      content: [
+        {
+          type: "checkbox_list",
+          attrs: { id: listId },
+          content: ["one", "two"].map((text) => ({
+            type: "checkbox_item",
+            attrs: { checked: false },
+            content: [paragraph(text)],
+          })),
+        },
+        {
+          type: "container_toggle",
+          attrs: { id: toggleId },
+          content: [paragraph("Title"), paragraph("Body")],
+        },
+      ],
+    };
+
+    const blockIds = (document: Document) =>
+      (document.content?.content ?? [])
+        .filter((node) => node.type !== "paragraph")
+        .map((node) => node.attrs?.id);
+
+    it("assigns ids and a trailing paragraph to markdown written through the API", async () => {
+      const user = await buildUser();
+      const document = await buildDocument({ teamId: user.teamId });
+
+      const result = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          document,
+          text: "- [ ] one\n\n+++ Title\nBody\n+++",
+        })
+      );
+
+      const [checklist, toggle] = blockIds(result);
+      expect(checklist).toEqual(expect.any(String));
+      expect(toggle).toEqual(expect.any(String));
+      expect(result.content?.content?.at(-1)?.type).toBe("paragraph");
+      expect(result.text.trim().endsWith("+++")).toBe(true);
+    });
+
+    it.each([
+      ["checkbox list", "two", "three"],
+      ["toggle block", "Body", "Changed body"],
+    ])("keeps the id of a patched %s", async (_name, findText, replacement) => {
+      const user = await buildUser();
+      const document = await buildDocument({
+        teamId: user.teamId,
+        content,
+      });
+
+      const result = await withContext(user, (ctx) =>
+        documentUpdater(ctx, {
+          document,
+          text: replacement,
+          editMode: TextEditMode.Patch,
+          findText,
+        })
+      );
+
+      expect(result.text).toContain(replacement);
+      expect(blockIds(result)).toEqual([listId, toggleId]);
+    });
+  });
+
+  it("does not save text over state of a later generation", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+    });
+    const loaded = await Document.findByPk(document.id, {
+      includeState: true,
+      rejectOnEmpty: true,
+    });
+    await Document.unscoped().update(
+      { stateGeneration: 1 },
+      { where: { id: document.id }, hooks: false, silent: true }
+    );
+
+    await expect(
+      withContext(user, (ctx) =>
+        documentUpdater(ctx, { document: loaded, text: "Stale edit" })
+      )
+    ).rejects.toThrow("Document was modified during the update");
+
+    const reloaded = await Document.findByPk(document.id, {
+      rejectOnEmpty: true,
+    });
+    expect(reloaded.text).toEqual(document.text);
   });
 });

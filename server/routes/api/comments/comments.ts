@@ -1,11 +1,8 @@
-import Router from "koa-router";
+import Router from "@koa/router";
 import type { Next } from "koa";
 import { difference } from "es-toolkit/compat";
-import type { FindOptions, WhereOptions } from "sequelize";
-import { Op } from "sequelize";
 import { v4 as uuidv4 } from "uuid";
 import {
-  CommentStatusFilter,
   MentionType,
   IconType,
   CommentingAccess,
@@ -31,7 +28,8 @@ import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import { TextHelper } from "@server/models/helpers/TextHelper";
 import { authorize } from "@server/policies";
 import { presentComment, presentPolicies } from "@server/presenters";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
+import { toHookContext } from "@server/context";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import { getTeamFromContext } from "@server/utils/passport";
 import pagination from "../middlewares/pagination";
@@ -40,11 +38,17 @@ import * as T from "./schema";
 const router = new Router();
 
 /** Preserves authenticated comment access unless a public share is supplied. */
-async function commentAccess(ctx: APIContext, next: Next) {
-  if (ctx.request.body?.shareId) {
+async function commentAccess(ctx: Context, next: Next) {
+  const { body } = ctx.request;
+  if (
+    typeof body === "object" &&
+    body !== null &&
+    "shareId" in body &&
+    body.shareId
+  ) {
     return next();
   }
-  if (!ctx.state.auth.user) {
+  if (!ctx.auth.user) {
     throw AuthenticationError("Authentication required");
   }
   return commentingEnabled()(ctx, next);
@@ -63,7 +67,7 @@ async function commentAccess(ctx: APIContext, next: Next) {
  *   commenting is disabled for the team.
  */
 async function loadShareForPublicComments(
-  ctx: APIContext,
+  ctx: Context,
   shareId: string,
   documentId: string
 ): Promise<Share> {
@@ -92,7 +96,7 @@ router.post(
   commentAccess,
   validate(T.CommentsCreateSchema),
   transaction(),
-  async (ctx: APIContext<T.CommentsCreateReq>) => {
+  async (ctx: Context<T.CommentsCreateReq>) => {
     const {
       id,
       documentId,
@@ -106,8 +110,8 @@ router.post(
       guestEmail,
       isPublic,
     } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
     const anchored = !!(anchorText || anchorNodeId);
 
     let share: Share | undefined;
@@ -138,14 +142,16 @@ router.post(
         where: { id: documentId },
         attributes: ["id"],
         transaction,
-        lock: transaction.LOCK.UPDATE,
+        lock: transaction.LOCK.NO_KEY_UPDATE,
       });
     }
 
     const document = await Document.findByPk(documentId, {
       userId: shareId ? undefined : user?.id,
       transaction,
+      // The content and state are only needed when applying a comment mark
       includeState: anchored,
+      includeContent: anchored,
       rejectOnEmpty: !!shareId,
     });
     if (!shareId) {
@@ -210,7 +216,7 @@ router.post(
       // as updated by adding a comment.
       await document.update(
         { state: updated.state, content: updated.content },
-        { ...ctx.context, transaction, silent: true }
+        { ...toHookContext(ctx), transaction, silent: true }
       );
     }
 
@@ -228,7 +234,7 @@ router.post(
       throw ValidationError("Parent comment must belong to the same document");
     }
     if (parentComment?.parentCommentId) {
-      throw ValidationError("Replies must target the root comment");
+      throw ValidationError("Cannot reply to a reply");
     }
 
     // A guest reply is always public. A member reply follows the parent's
@@ -312,15 +318,17 @@ router.post(
   auth(),
   commentingEnabled(),
   validate(T.CommentsInfoSchema),
-  async (ctx: APIContext<T.CommentsInfoReq>) => {
+  async (ctx: Context<T.CommentsInfoReq>) => {
     const { id, includeAnchorText } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
 
     const comment = await Comment.findByPk(id, {
       rejectOnEmpty: true,
     });
     const document = await Document.findByPk(comment.documentId, {
       userId: user.id,
+      // The body is only needed to resolve the anchor text.
+      includeContent: !!includeAnchorText,
     });
     comment.document = document;
 
@@ -340,7 +348,7 @@ router.post(
   commentAccess,
   pagination(),
   validate(T.CommentsListSchema),
-  async (ctx: APIContext<T.CommentsListReq>) => {
+  async (ctx: Context<T.CommentsListReq>) => {
     const {
       sort,
       direction,
@@ -351,55 +359,27 @@ router.post(
       includeAnchorText,
       shareId,
     } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const statusQuery = [];
-
-    if (statusFilter?.includes(CommentStatusFilter.Resolved)) {
-      statusQuery.push({ resolvedById: { [Op.not]: null } });
-    }
-    if (statusFilter?.includes(CommentStatusFilter.Unresolved)) {
-      statusQuery.push({ resolvedById: null });
-    }
-
-    const where: WhereOptions<Comment> = {
-      [Op.and]: [],
-    };
-    if (documentId) {
-      // @ts-expect-error ignore
-      where[Op.and].push({ documentId });
-    }
-    if (parentCommentId) {
-      // @ts-expect-error ignore
-      where[Op.and].push({ parentCommentId });
-    }
-    if (statusQuery.length) {
-      // @ts-expect-error ignore
-      where[Op.and].push({ [Op.or]: statusQuery });
-    }
-
-    const params: FindOptions<Comment> = {
-      where,
-      order: [[sort, direction]],
-      offset: ctx.state.pagination.offset,
-      limit: ctx.state.pagination.limit,
-    };
+    const { user } = ctx.auth;
 
     if (shareId) {
       if (!documentId) {
         throw ValidationError("documentId is required for public comments");
       }
       await loadShareForPublicComments(ctx, shareId, documentId);
-      // @ts-expect-error Sequelize symbol-based where shape
-      where[Op.and].push({ isPublic: true });
-      const document = await Document.findByPk(documentId, {
+      const sharedDocument = await Document.findByPk(documentId, {
         includeContent: !!includeAnchorText,
         rejectOnEmpty: true,
       });
-      const [comments, total] = await Promise.all([
-        Comment.findAll(params),
-        Comment.count({ where }),
-      ]);
-      comments.forEach((comment) => (comment.document = document));
+      const { comments, total } = await Comment.findAllWithCtx(ctx, {
+        document: sharedDocument,
+        parentCommentId,
+        statusFilter,
+        isPublic: true,
+        sort,
+        direction,
+        offset: ctx.state.pagination.offset,
+        limit: ctx.state.pagination.limit,
+      });
       ctx.body = {
         pagination: { ...ctx.state.pagination, total },
         data: comments.map((comment) =>
@@ -412,68 +392,35 @@ router.post(
     if (!user) {
       throw AuthenticationError("Authentication is required");
     }
+    authorize(user, "listComments", user.team);
 
-    let comments, total;
+    let document: Document | null = null;
+    let collection: Collection | null = null;
     if (documentId) {
-      const document = await Document.findByPk(documentId, {
+      document = await Document.findByPk(documentId, {
         userId: user.id,
         // The body is only needed to resolve anchor text for each comment.
         includeContent: !!includeAnchorText,
       });
       authorize(user, "read", document);
-      [comments, total] = await Promise.all([
-        Comment.findAll(params),
-        Comment.count({ where }),
-      ]);
-      comments.forEach((comment) => (comment.document = document));
     } else if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
+      collection = await Collection.findByPk(collectionId, {
         userId: user.id,
       });
-      authorize(user, "read", collection);
-      const include = [
-        {
-          model: Document,
-          required: true,
-          where: {
-            teamId: user.teamId,
-            collectionId,
-          },
-        },
-      ];
-      [comments, total] = await Promise.all([
-        Comment.findAll({
-          include,
-          ...params,
-        }),
-        Comment.count({
-          include,
-          where,
-        }),
-      ]);
-    } else {
-      const accessibleCollectionIds = await user.collectionIds();
-      const include = [
-        {
-          model: Document,
-          required: true,
-          where: {
-            teamId: user.teamId,
-            collectionId: { [Op.in]: accessibleCollectionIds },
-          },
-        },
-      ];
-      [comments, total] = await Promise.all([
-        Comment.findAll({
-          include,
-          ...params,
-        }),
-        Comment.count({
-          include,
-          where,
-        }),
-      ]);
+      authorize(user, "readDocument", collection);
     }
+
+    const { comments, total } = await Comment.findAllWithCtx(ctx, {
+      document,
+      collectionId: collection?.id,
+      parentCommentId,
+      statusFilter,
+      includeDocuments: includeAnchorText,
+      sort,
+      direction,
+      offset: ctx.state.pagination.offset,
+      limit: ctx.state.pagination.limit,
+    });
 
     ctx.body = {
       pagination: { ...ctx.state.pagination, total },
@@ -491,27 +438,39 @@ router.post(
   commentingEnabled(),
   validate(T.CommentsUpdateSchema),
   transaction(),
-  async (ctx: APIContext<T.CommentsUpdateReq>) => {
-    const { id, data } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+  async (ctx: Context<T.CommentsUpdateReq>) => {
+    const { id } = ctx.input.body;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const comment = await Comment.findByPk(id, {
       transaction,
       rejectOnEmpty: true,
       lock: {
-        level: transaction.LOCK.UPDATE,
+        level: transaction.LOCK.NO_KEY_UPDATE,
         of: Comment,
       },
     });
     const document = await Document.findByPk(comment.documentId, {
       userId: user.id,
       transaction,
+      includeContent: false,
     });
     comment.document = document;
 
     authorize(user, "update", comment);
     authorize(user, "comment", document);
+
+    const text = ctx.input.body.text
+      ? await TextHelper.replaceImagesWithAttachments(
+          ctx,
+          ctx.input.body.text,
+          user
+        )
+      : undefined;
+    const data = text
+      ? commentParser.parse(text).toJSON()
+      : ctx.input.body.data;
 
     let newMentionIds: string[] = [];
 
@@ -557,21 +516,22 @@ router.post(
   commentingEnabled(),
   validate(T.CommentsDeleteSchema),
   transaction(),
-  async (ctx: APIContext<T.CommentsDeleteReq>) => {
+  async (ctx: Context<T.CommentsDeleteReq>) => {
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const comment = await Comment.findByPk(id, {
       transaction,
       rejectOnEmpty: true,
       lock: {
-        level: transaction.LOCK.UPDATE,
+        level: transaction.LOCK.NO_KEY_UPDATE,
         of: Comment,
       },
     });
     const document = await Document.findByPk(comment.documentId, {
       userId: user.id,
+      includeContent: false,
     });
     comment.document = document;
 
@@ -592,21 +552,22 @@ router.post(
   commentingEnabled(),
   validate(T.CommentsResolveSchema),
   transaction(),
-  async (ctx: APIContext<T.CommentsResolveReq>) => {
+  async (ctx: Context<T.CommentsResolveReq>) => {
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const comment = await Comment.findByPk(id, {
       transaction,
       rejectOnEmpty: true,
       lock: {
-        level: transaction.LOCK.UPDATE,
+        level: transaction.LOCK.NO_KEY_UPDATE,
         of: Comment,
       },
     });
     const document = await Document.findByPk(comment.documentId, {
       userId: user.id,
+      includeContent: false,
     });
     comment.document = document;
 
@@ -629,21 +590,22 @@ router.post(
   commentingEnabled(),
   validate(T.CommentsUnresolveSchema),
   transaction(),
-  async (ctx: APIContext<T.CommentsUnresolveReq>) => {
+  async (ctx: Context<T.CommentsUnresolveReq>) => {
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const comment = await Comment.findByPk(id, {
       transaction,
       rejectOnEmpty: true,
       lock: {
-        level: transaction.LOCK.UPDATE,
+        level: transaction.LOCK.NO_KEY_UPDATE,
         of: Comment,
       },
     });
     const document = await Document.findByPk(comment.documentId, {
       userId: user.id,
+      includeContent: false,
     });
     comment.document = document;
 
@@ -667,22 +629,23 @@ router.post(
   commentingEnabled(),
   validate(T.CommentsReactionSchema),
   transaction(),
-  async (ctx: APIContext<T.CommentsReactionReq>) => {
+  async (ctx: Context<T.CommentsReactionReq>) => {
     const { id, emoji } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const comment = await Comment.findByPk(id, {
       transaction,
       rejectOnEmpty: true,
       lock: {
-        level: transaction.LOCK.UPDATE,
+        level: transaction.LOCK.NO_KEY_UPDATE,
         of: Comment,
       },
     });
     const document = await Document.findByPk(comment.documentId, {
       userId: user.id,
       transaction,
+      includeContent: false,
     });
     comment.document = document;
 
@@ -723,22 +686,23 @@ router.post(
   commentingEnabled(),
   validate(T.CommentsReactionSchema),
   transaction(),
-  async (ctx: APIContext<T.CommentsReactionReq>) => {
+  async (ctx: Context<T.CommentsReactionReq>) => {
     const { id, emoji } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const comment = await Comment.findByPk(id, {
       transaction,
       rejectOnEmpty: true,
       lock: {
-        level: transaction.LOCK.UPDATE,
+        level: transaction.LOCK.NO_KEY_UPDATE,
         of: Comment,
       },
     });
     const document = await Document.findByPk(comment.documentId, {
       userId: user.id,
       transaction,
+      includeContent: false,
     });
     comment.document = document;
 
@@ -751,7 +715,7 @@ router.post(
     });
     authorize(user, "delete", reaction);
 
-    await reaction.destroy(ctx.context);
+    await reaction.destroy(toHookContext(ctx));
 
     ctx.body = {
       success: true,

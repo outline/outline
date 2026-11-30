@@ -6,19 +6,22 @@ import {
 } from "@simplewebauthn/server";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import type { AuthenticatorTransportFuture } from "@simplewebauthn/server";
-import Router from "koa-router";
+import Router from "@koa/router";
 import { randomBytes } from "node:crypto";
 import { toError } from "@shared/utils/error";
 import { User, UserPasskey, Team } from "@server/models";
 import auth from "@server/middlewares/authentication";
+import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
 import env from "@server/env";
 import { AuthorizationError, ValidationError } from "@server/errors";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
+import { AuthenticationType } from "@server/types";
 import Logger from "@server/logging/Logger";
 import Redis from "@server/storage/redis";
+import ValidateSSOAccessTask from "@server/queues/tasks/ValidateSSOAccessTask";
 import { signIn } from "@server/utils/authentication";
-import { generatePasskeyName } from "@shared/utils/passkeys";
+import { generatePasskeyName, PasskeyBrand } from "@shared/utils/passkeys";
 import * as T from "./schema";
 import { Client } from "@shared/types";
 import { Minute } from "@shared/utils/time";
@@ -29,16 +32,16 @@ const rpName = env.APP_NAME;
 const CHALLENGE_EXPIRY_MS = Minute.ms * 5;
 
 // Helper to get RP ID (domain) - for simplicity, we can use the hostname but strip port.
-const getRpID = (ctx: APIContext) => ctx.request.hostname;
+const getRpID = (ctx: Context) => ctx.request.hostname;
 
 /**
  * Helper to get the expected origin for WebAuthn.
  * Properly handles non-standard ports by checking X-Forwarded-Port header.
  *
- * @param ctx - the API context.
+ * @param ctx - the context.
  * @returns the expected origin (protocol://host:port).
  */
-export const getExpectedOrigin = (ctx: APIContext): string => {
+export const getExpectedOrigin = (ctx: Context): string => {
   const protocol = ctx.protocol;
   const hostname = ctx.request.hostname;
 
@@ -89,11 +92,24 @@ const getRegistrationChallengeKey = (userId: string): string =>
 const getAuthenticationChallengeKey = (challengeId: string): string =>
   `passkey:auth-challenge:${challengeId}`;
 
+/**
+ * Returns true if a user may only register one passkey from the authenticator
+ * with the given AAGUID. The Chromium Touch ID authenticator, which is also used
+ * by the desktop app, reports the same AAGUID on every device, so it is excluded.
+ *
+ * @param aaguid - the authenticator AAGUID from the registration response.
+ * @returns true if a second passkey from the authenticator should be rejected.
+ */
+export const isUniqueAuthenticator = (aaguid: string | undefined): boolean =>
+  !!aaguid &&
+  aaguid !== "00000000-0000-0000-0000-000000000000" &&
+  aaguid !== PasskeyBrand.ChromiumBrowser;
+
 router.post(
   "passkeys.generateRegistrationOptions",
-  auth(),
-  async (ctx: APIContext) => {
-    const { user } = ctx.state.auth;
+  auth({ type: AuthenticationType.APP }),
+  async (ctx: Context) => {
+    const { user } = ctx.auth;
     authorize(user, "createUserPasskey", user.team);
 
     // Fetch existing passkeys to exclude them from registration
@@ -130,15 +146,16 @@ router.post(
 
 router.post(
   "passkeys.verifyRegistration",
-  auth(),
+  auth({ type: AuthenticationType.APP }),
   validate(T.PasskeysVerifyRegistrationSchema),
-  async (ctx: APIContext<T.PasskeysVerifyRegistrationReq>) => {
-    const { user } = ctx.state.auth;
+  transaction(),
+  async (ctx: Context<T.PasskeysVerifyRegistrationReq>) => {
+    const { user } = ctx.auth;
     const body = ctx.input.body;
     authorize(user, "createUserPasskey", user.team);
 
-    // Retrieve challenge from Redis
-    const expectedChallenge = await Redis.defaultClient.get(
+    // Consume the challenge atomically so it can only be used once
+    const expectedChallenge = await Redis.defaultClient.getdel(
       getRegistrationChallengeKey(user.id)
     );
 
@@ -166,7 +183,6 @@ router.post(
     }
 
     const { verified, registrationInfo } = verification;
-    const ZERO_AAGUID = "00000000-0000-0000-0000-000000000000";
 
     if (verified && registrationInfo) {
       const { credential, aaguid } = registrationInfo;
@@ -197,7 +213,7 @@ router.post(
         });
       } else {
         // Check if user already has a passkey from the same authenticator
-        if (aaguid && aaguid !== ZERO_AAGUID) {
+        if (isUniqueAuthenticator(aaguid)) {
           const duplicateDevice = await UserPasskey.findOne({
             where: { userId: user.id, aaguid },
           });
@@ -219,8 +235,6 @@ router.post(
         });
       }
 
-      // Delete challenge from Redis
-      await Redis.defaultClient.del(getRegistrationChallengeKey(user.id));
       ctx.body = { data: { verified: true } };
     } else {
       throw ValidationError("Verification failed");
@@ -249,14 +263,14 @@ export const getPasskeyLoginRedirect = (
  * ceremony and returns the authenticated session via the outline:// deep link,
  * mirroring the existing SSO desktop flow.
  */
-router.get("passkey", (ctx: APIContext) => {
+router.get("passkey", (ctx: Context) => {
   ctx.redirect(getPasskeyLoginRedirect(ctx.query.client));
 });
 
 router.post(
   "passkeys.generateAuthenticationOptions",
   validate(T.PasskeysGenerateAuthenticationOptionsSchema),
-  async (ctx: APIContext<T.PasskeysGenerateAuthenticationOptionsReq>) => {
+  async (ctx: Context<T.PasskeysGenerateAuthenticationOptionsReq>) => {
     const options = await generateAuthenticationOptions({
       rpID: getRpID(ctx),
       userVerification: "preferred",
@@ -278,12 +292,12 @@ router.post(
 router.post(
   "passkeys.verifyAuthentication",
   validate(T.PasskeysVerifyAuthenticationSchema),
-  async (ctx: APIContext<T.PasskeysVerifyAuthenticationReq>) => {
+  async (ctx: Context<T.PasskeysVerifyAuthenticationReq>) => {
     const body = ctx.input.body;
     const { challengeId, client = Client.Web } = body;
 
-    // Retrieve challenge from Redis
-    const expectedChallenge = await Redis.defaultClient.get(
+    // Consume the challenge atomically so it can only be used once
+    const expectedChallenge = await Redis.defaultClient.getdel(
       getAuthenticationChallengeKey(challengeId)
     );
 
@@ -348,13 +362,9 @@ router.post(
     const { verified, authenticationInfo } = verification;
 
     if (verified && authenticationInfo) {
-      // Update counter
       passkey.counter = authenticationInfo.newCounter;
       passkey.lastActiveAt = new Date();
       await passkey.save({ silent: true });
-
-      // Delete challenge from Redis
-      await Redis.defaultClient.del(getAuthenticationChallengeKey(challengeId));
 
       // Use the signIn utility which handles all sign-in logic
       await signIn(ctx, "passkeys", {
@@ -364,6 +374,15 @@ router.post(
         isNewTeam: false,
         client,
       });
+
+      // Revoke the session if the user also has SSO and lost access there.
+      await new ValidateSSOAccessTask()
+        .schedule({ userId: user.id })
+        .catch((err) => {
+          Logger.warn("passkeys: Failed to schedule SSO validation", {
+            error: toError(err).message,
+          });
+        });
     } else {
       throw ValidationError("Verification failed");
     }

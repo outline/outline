@@ -1,7 +1,7 @@
 import { Hour } from "@shared/utils/time";
 import type Collection from "@server/models/Collection";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import presentUser from "./user";
 
 type Options = {
@@ -18,7 +18,7 @@ type Options = {
 };
 
 export default async function presentCollection(
-  ctx: APIContext | undefined,
+  ctx: Context | undefined,
   collection: Collection,
   options: Options = {}
 ) {
@@ -64,8 +64,11 @@ export default async function presentCollection(
     res.commenting = collection.commenting;
     res.templateManagement = collection.templateManagement;
     res.permission = collection.permission;
+    res.ownerId = collection.ownerId;
+    res.ownerIds = collection.ownerIds ?? [];
     res.deletedAt = collection.deletedAt;
     res.archivedAt = collection.archivedAt;
+    res.deprecatedReason = collection.deprecatedReason;
     res.archivedBy =
       collection.archivedBy && presentUser(collection.archivedBy);
     res.sourceMetadata = collection.sourceMetadata

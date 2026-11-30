@@ -91,12 +91,15 @@ export class CacheHelper {
     let lock;
     const lockKey = `lock:${key}`;
     try {
-      try {
-        lock = await MutexLock.acquire(lockKey, lockTimeout, {
-          retry: MutexLock.cacheRetrySettings,
-        });
-      } catch (err) {
-        Logger.error(`Could not acquire lock for ${key}`, toError(err));
+      // Skip the lock when Redis is unavailable, as it would only add latency.
+      if (Redis.ephemeralClient.status === "ready") {
+        try {
+          lock = await MutexLock.acquire(lockKey, lockTimeout, {
+            retry: MutexLock.cacheRetrySettings,
+          });
+        } catch (err) {
+          Logger.error(`Could not acquire lock for ${key}`, toError(err));
+        }
       }
       cache = await this.getData<T>(key);
       if (cache !== undefined) {
@@ -139,13 +142,13 @@ export class CacheHelper {
    */
   public static async getData<T>(key: string): Promise<T | undefined> {
     try {
-      const data = await Redis.defaultClient.get(key);
+      const data = await Redis.ephemeralClient.get(key);
       if (data !== null) {
         return JSON.parse(data);
       }
     } catch (err) {
       // just log it, response can still be obtained using the fetch call
-      Logger.error(
+      Logger.warn(
         `Could not fetch cached response against ${key}`,
         toError(err)
       );
@@ -162,7 +165,7 @@ export class CacheHelper {
    */
   public static async setData<T>(key: string, data: T, expiry?: number) {
     try {
-      await Redis.defaultClient.set(
+      await Redis.ephemeralClient.set(
         key,
         JSON.stringify(data),
         "EX",
@@ -170,7 +173,7 @@ export class CacheHelper {
       );
     } catch (err) {
       // just log it, can skip caching and directly return response
-      Logger.error(`Could not cache response against ${key}`, toError(err));
+      Logger.warn(`Could not cache response against ${key}`, toError(err));
     }
   }
 
@@ -181,12 +184,9 @@ export class CacheHelper {
    */
   public static async removeData(key: string) {
     try {
-      await Redis.defaultClient.del(key);
+      await Redis.ephemeralClient.del(key);
     } catch (err) {
-      Logger.error(
-        `Could not remove cached entry against ${key}`,
-        toError(err)
-      );
+      Logger.warn(`Could not remove cached entry against ${key}`, toError(err));
     }
   }
 
@@ -194,7 +194,8 @@ export class CacheHelper {
    * Clears all cache data with the given prefix. Keys are discovered with an
    * incremental SCAN rather than KEYS and each batch is removed with UNLINK
    * as the scan progresses, so neither discovery nor deletion blocks the
-   * Redis event loop and matched keys are never buffered in full.
+   * Redis event loop and matched keys are never buffered in full. This uses
+   * the default client, which waits for Redis, as it runs in the background.
    *
    * @param prefix Prefix to clear cache data
    */

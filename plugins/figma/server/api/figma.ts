@@ -1,9 +1,9 @@
 import { toError } from "@shared/utils/error";
 import auth from "@server/middlewares/authentication";
-import Router from "koa-router";
+import Router from "@koa/router";
 import * as T from "./schema";
 import apexAuthRedirect from "@server/middlewares/apexAuthRedirect";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import validate from "@server/middlewares/validate";
 import {
   FigmaOAuthNonceCookie,
@@ -14,6 +14,7 @@ import Logger from "@server/logging/Logger";
 import { IntegrationService, IntegrationType } from "@shared/types";
 import { ValidationError } from "@server/errors";
 import { Integration, IntegrationAuthentication } from "@server/models";
+import { afterCommit } from "@server/storage/transaction";
 import { verifyOAuthStateNonce } from "@server/utils/oauth";
 import { addSeconds } from "date-fns";
 import { Figma } from "../figma";
@@ -35,7 +36,7 @@ router.get(
     getErrorPath: () => FigmaUtils.errorUrl("unauthenticated"),
   }),
   transaction(),
-  async (ctx: APIContext<T.FigmaCallbackReq>) => {
+  async (ctx: Context<T.FigmaCallbackReq>) => {
     const { code, error, state } = ctx.input.query;
 
     // Check error after any sub-domain redirection. Otherwise, the user will be redirected to the root domain.
@@ -51,8 +52,8 @@ router.get(
 
     verifyOAuthStateNonce(ctx, FigmaOAuthNonceCookie, parsedState.nonce);
 
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     try {
       // validation middleware ensures that code is non-null at this point.
@@ -94,12 +95,13 @@ router.get(
         { transaction }
       );
 
-      transaction.afterCommit(async () => {
-        await new UploadIntegrationLogoTask().schedule({
+      await afterCommit(transaction, () =>
+        new UploadIntegrationLogoTask().schedule({
           integrationId: integration.id,
           logoUrl: figmaAccount.img_url,
-        });
-      });
+          settingsPath: ["figma", "account", "avatarUrl"],
+        })
+      );
 
       ctx.redirect(FigmaUtils.successUrl());
     } catch (err) {

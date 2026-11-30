@@ -9,10 +9,12 @@ import { ellipsis } from "@shared/styles";
 import type Document from "~/models/Document";
 import type Revision from "~/models/Revision";
 import DocumentBreadcrumb from "~/components/DocumentBreadcrumb";
+import OwnersLabel from "~/components/OwnersLabel";
 import DocumentTasks from "~/components/DocumentTasks";
 import Flex from "~/components/Flex";
 import { MetaButton, Separator, metaStyles } from "~/components/HeaderMeta";
 import Time from "~/components/Time";
+import useClickIntent from "~/hooks/useClickIntent";
 import useCurrentUser from "~/hooks/useCurrentUser";
 import useStores from "~/hooks/useStores";
 
@@ -27,6 +29,8 @@ type Props = {
   showLastViewed?: boolean;
   /** Show the number of documents nested under this one. */
   showParentDocuments?: boolean;
+  /** The ids of the owners to show, nothing is shown when empty. */
+  ownerIds?: string[];
   /** The document to display meta information for. */
   document: Document;
   /** A revision of the document, when displaying meta for a point in history. */
@@ -37,6 +41,8 @@ type Props = {
   to?: LocationDescriptor;
   /** Called when the meta content is clicked, renders it as a button. Takes precedence over `to`. */
   onClick?: () => void;
+  /** Called when the user is likely to click the meta content, used to preload. */
+  onClickIntent?: () => void;
 };
 
 const DocumentMeta: React.FC<Props> = ({
@@ -44,15 +50,22 @@ const DocumentMeta: React.FC<Props> = ({
   showCollection,
   showLastViewed,
   showParentDocuments,
+  ownerIds,
   document,
   revision,
   children,
   replace,
   to,
   onClick,
+  onClickIntent,
   ...rest
 }: Props) => {
   const { t } = useTranslation();
+  const {
+    ref: intentRef,
+    handleMouseEnter,
+    handleMouseLeave,
+  } = useClickIntent(onClickIntent, { predict: !!onClickIntent });
   const { collections } = useStores();
   const user = useCurrentUser();
   const {
@@ -194,9 +207,22 @@ const DocumentMeta: React.FC<Props> = ({
   return (
     <Container align="center" $rtl={document.dir === "rtl"} {...rest} dir="ltr">
       {onClick ? (
-        <MetaButton onClick={onClick}>{content}</MetaButton>
+        <MetaButton
+          ref={intentRef}
+          onClick={onClick}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+        >
+          {content}
+        </MetaButton>
       ) : to ? (
-        <Link to={to} replace={replace}>
+        <Link
+          ref={intentRef}
+          to={to}
+          replace={replace}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+        >
           {content}
         </Link>
       ) : (
@@ -209,6 +235,12 @@ const DocumentMeta: React.FC<Props> = ({
             <DocumentBreadcrumb document={document} maxDepth={1} onlyText />
           </Strong>
         </span>
+      )}
+      {ownerIds && ownerIds.length > 0 && !revision && (
+        <Owners>
+          <Separator />
+          <OwnersLabel ownerIds={ownerIds} />
+        </Owners>
       )}
       {showParentDocuments && nestedDocumentsCount > 0 && (
         <span>
@@ -237,6 +269,10 @@ const Strong = styled.strong`
 
 const Container = styled(Flex)<{ $rtl?: boolean }>`
   ${metaStyles}
+`;
+
+const Owners = styled.span`
+  ${ellipsis()}
 `;
 
 const Viewed = styled.span`

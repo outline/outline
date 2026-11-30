@@ -18,6 +18,10 @@ type Props = {
 };
 
 export default class DuplicateCollectionDocumentsTask extends BaseTask<Props> {
+  protected jobId({ collectionId }: Props) {
+    return `duplicate-collection:${collectionId}`;
+  }
+
   async perform(props: Props) {
     const [collection, original, actor] = await Promise.all([
       Collection.findByPk(props.collectionId),
@@ -29,27 +33,30 @@ export default class DuplicateCollectionDocumentsTask extends BaseTask<Props> {
       return;
     }
 
-    const rootDocuments = await Document.findAll({
-      where: {
-        teamId: original.teamId,
-        collectionId: original.id,
-        parentDocumentId: {
-          [Op.is]: null,
+    const rootDocuments = await Document.findAllWithCtx(
+      createContext({ user: actor }),
+      {
+        includeViews: false,
+        where: {
+          collectionId: original.id,
+          parentDocumentId: {
+            [Op.is]: null,
+          },
+          archivedAt: {
+            [Op.is]: null,
+          },
         },
-        archivedAt: {
-          [Op.is]: null,
-        },
-      },
-    });
+      }
+    );
 
     if (!rootDocuments.length) {
       return;
     }
 
-    const structure = await original.getCachedDocumentStructure();
+    const structure = await original.structureFor(actor);
     const sorted = DocumentHelper.sortDocumentsByStructure(
       rootDocuments,
-      structure ?? []
+      structure
     ).reverse(); // we have to reverse since the root documents will be added in reverse order
 
     return sequelize.transaction(async (transaction) => {

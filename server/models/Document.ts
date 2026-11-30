@@ -1,4 +1,3 @@
-/* oxlint-disable lines-between-class-members */
 import { compact, isNil, uniq } from "es-toolkit/compat";
 import type {
   Identifier,
@@ -7,6 +6,7 @@ import type {
   NonNullFindOptions,
   SaveOptions,
   ScopeOptions,
+  CountOptions,
   FindOptions,
   ProjectionAlias,
   WhereOptions,
@@ -40,11 +40,12 @@ import {
   BelongsToMany,
   Unique,
   AfterUpdate,
+  BeforeDestroy,
   IsFloat,
 } from "sequelize-typescript";
 import isUUID from "validator/lib/isUUID";
+import { DocumentPermission } from "@shared/types";
 import type {
-  DocumentPermission,
   DocumentPreference,
   DocumentPreferences,
   ImportableIntegrationService,
@@ -53,13 +54,16 @@ import type {
   SourceMetadata,
 } from "@shared/types";
 import { DocumentPreferenceDefaults } from "@shared/constants";
+import { withTrailingNode } from "@shared/editor/lib/trailingNode";
+import { toError } from "@shared/utils/error";
 import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
 import { UrlHelper } from "@shared/utils/UrlHelper";
-import slugify from "@shared/utils/slugify";
-import { DocumentValidation } from "@shared/validations";
+import slugify from "@server/utils/slugify";
+import { DeprecationValidation, DocumentValidation } from "@shared/validations";
 import { InvalidRequestError, ValidationError } from "@server/errors";
-import { CacheHelper } from "@server/utils/CacheHelper";
-import { RedisPrefixHelper } from "@server/utils/RedisPrefixHelper";
+import Logger from "@server/logging/Logger";
+import { QueryHelper } from "@server/storage/QueryHelper";
+import { afterCommit } from "@server/storage/transaction";
 import { generateUrlId } from "@server/utils/url";
 import Collection from "./Collection";
 import Comment from "./Comment";
@@ -68,8 +72,10 @@ import Group from "./Group";
 import GroupMembership from "./GroupMembership";
 import GroupUser from "./GroupUser";
 import Import from "./Import";
+import Pin from "./Pin";
 import Relationship from "./Relationship";
 import Revision from "./Revision";
+import Share from "./Share";
 import Star from "./Star";
 import Team from "./Team";
 import User from "./User";
@@ -78,9 +84,15 @@ import View from "./View";
 import ArchivableModel from "./base/ArchivableModel";
 import { CounterCache } from "./decorators/CounterCache";
 import { DocumentHelper } from "./helpers/DocumentHelper";
+import {
+  ownerChanges,
+  resolveOwnerIds as resolveRequestedOwnerIds,
+  validateOwnerIds,
+} from "./helpers/owners";
 import IsHexColor from "./validators/IsHexColor";
 import Length from "./validators/Length";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
+import { toHookContext, type HookContextFields } from "@server/context";
 import { APIUpdateExtension } from "@server/collaboration/APIUpdateExtension";
 import { SkipChangeset } from "./decorators/Changeset";
 import type { EventOverrideOptions, HookContext } from "./base/Model";
@@ -96,6 +108,15 @@ const stateIfContentEmpty: ProjectionAlias = [
     `CASE WHEN document.content IS NULL THEN document.state ELSE NULL END`
   ),
   "state",
+];
+
+// The markdown text column is only needed to deserialize documents that have
+// neither content nor state.
+const textIfContentAndStateEmpty: ProjectionAlias = [
+  Sequelize.literal(
+    `CASE WHEN document.content IS NULL AND document.state IS NULL THEN document.text ELSE NULL END`
+  ),
+  "text",
 ];
 
 type AdditionalFindOptions = {
@@ -114,15 +135,19 @@ type AdditionalFindOptions = {
   rejectOnEmpty?: boolean | Error;
 };
 
-/** Sequelize types the query generator as unknown; this narrows to the single
- * method used to build a raw SQL filter fragment. */
-interface QueryGeneratorWithWhere {
-  getWhereConditions(
-    where: WhereOptions<Document>,
-    tableName: string,
-    factory: typeof Document
-  ): string;
-}
+// Documents that are visible by default: published, not a template, and not
+// created as part of a trial.
+const publishedWhere: WhereOptions<Document> = {
+  publishedAt: {
+    [Op.ne]: null,
+  },
+  sourceMetadata: {
+    trial: {
+      [Op.is]: null,
+    },
+  },
+  template: false,
+};
 
 @DefaultScope(() => ({
   include: [
@@ -137,27 +162,26 @@ interface QueryGeneratorWithWhere {
       paranoid: false,
     },
   ],
-  where: {
-    publishedAt: {
-      [Op.ne]: null,
-    },
-    sourceMetadata: {
-      trial: {
-        [Op.is]: null,
-      },
-    },
-    template: false,
-  },
+  where: publishedWhere,
   attributes: {
     exclude: ["state"],
     include: [stateIfContentEmpty],
   },
 }))
 @Scopes(() => ({
+  published: {
+    where: publishedWhere,
+  },
   withoutState: {
     attributes: {
       exclude: ["state"],
       include: [stateIfContentEmpty],
+    },
+  },
+  withoutStateOrText: {
+    attributes: {
+      exclude: ["state", "text"],
+      include: [stateIfContentEmpty, textIfContentAndStateEmpty],
     },
   },
   withoutContent: {
@@ -303,9 +327,6 @@ class Document extends ArchivableModel<
   InferAttributes<Document>,
   Partial<InferCreationAttributes<Document>>
 > {
-  /** Seconds for which a user's document membership IDs are cached. */
-  static membershipDocumentIdsCacheTTL = 10;
-
   @SimpleLength({
     min: 10,
     max: 10,
@@ -329,6 +350,11 @@ class Document extends ArchivableModel<
   @Column(DataType.STRING)
   @SkipChangeset
   summary: string;
+
+  /** The reason this document is archived or deleted. */
+  @Length({ max: DeprecationValidation.maxReasonLength })
+  @Column(DataType.TEXT)
+  deprecatedReason: string | null;
 
   @Column(DataType.ARRAY(DataType.STRING))
   previousTitles: string[];
@@ -385,9 +411,10 @@ class Document extends ArchivableModel<
   text: string;
 
   /** The likely language of the content, in ISO 639-1 format. */
+  @AllowNull
   @Length({ max: 2, msg: "language must be an ISO 639-1 code" })
   @Column(DataType.STRING(2))
-  language: string;
+  language: string | null;
 
   /**
    * The content of the document as JSON, this is a snapshot at the last time the state was saved.
@@ -407,6 +434,15 @@ class Document extends ArchivableModel<
   @Column(DataType.BLOB)
   @SkipChangeset
   state?: Uint8Array | null;
+
+  /**
+   * The generation of the collaborative state. It increments each time the
+   * state is replaced with a new state that has no edit history.
+   */
+  @Default(0)
+  @Column(DataType.INTEGER)
+  @SkipChangeset
+  stateGeneration: number;
 
   /** Whether this document is part of onboarding. */
   @Default(false)
@@ -434,6 +470,11 @@ class Document extends ArchivableModel<
   /** An array of user IDs that have edited this document. */
   @Column(DataType.ARRAY(DataType.UUID))
   collaboratorIds: string[];
+
+  /** An array of user IDs that are responsible for this document. */
+  @Default([])
+  @Column(DataType.ARRAY(DataType.UUID))
+  ownerIds: string[];
 
   // getters
 
@@ -466,7 +507,7 @@ class Document extends ArchivableModel<
    * @returns Redis key for collaborators
    */
   static getCollaboratorKey(documentId: string) {
-    return `collaborators:${documentId}`;
+    return `collaborators:v2:${documentId}`;
   }
 
   static getPath({ title, urlId }: { title: string; urlId: string }) {
@@ -514,7 +555,13 @@ class Document extends ArchivableModel<
     }
 
     await collection.updateDocument(model, { transaction });
-    model.collection = collection;
+
+    // Keep a loaded collection so that its membership data stays available.
+    if (model.collection?.id === collection.id) {
+      model.collection.documentStructure = collection.documentStructure;
+    } else {
+      model.collection = collection;
+    }
   }
 
   @AfterCreate
@@ -614,7 +661,7 @@ class Document extends ArchivableModel<
   @AfterUpdate
   static async publishTitleChangeEvent(
     model: Document,
-    ctx: APIContext["context"]
+    ctx: HookContextFields
   ) {
     if (model.changed("title")) {
       const hookContext = {
@@ -626,20 +673,53 @@ class Document extends ArchivableModel<
   }
 
   @AfterUpdate
+  static async publishOwnerEvents(model: Document, ctx: HookContextFields) {
+    if (!model.changed("ownerIds")) {
+      return;
+    }
+
+    const changes = ownerChanges(
+      model.previous("ownerIds") ?? [],
+      model.ownerIds ?? []
+    );
+
+    for (const { name, userId } of changes) {
+      const hookContext = {
+        ...ctx,
+        event: { name, userId, publish: true },
+      } as HookContext;
+      await this.insertEvent(name, model, hookContext);
+    }
+  }
+
+  @AfterUpdate
   static notifyCollaborationServer(model: Document, ctx: HookContext) {
     if (model.changed("state") && ctx.auth?.user?.id) {
       const actorId = ctx.auth.user.id;
       const notify = async () => {
-        await APIUpdateExtension.notifyUpdate(model.id, actorId);
+        try {
+          await APIUpdateExtension.notifyUpdate(model.id, actorId);
+        } catch (err) {
+          // the change is committed, so a failed notification must not fail the request
+          Logger.error("Failed to notify collaboration server", toError(err), {
+            documentId: model.id,
+          });
+        }
       };
 
-      if (ctx.transaction) {
-        const transaction = ctx.transaction.parent || ctx.transaction;
-        transaction.afterCommit(notify);
-      } else {
-        void notify();
-      }
+      void afterCommit(ctx.transaction, notify);
     }
+  }
+
+  @BeforeDestroy
+  static async deletePins(model: Document, ctx: HookContextFields) {
+    const options = {
+      ...ctx,
+      where: { documentId: model.id },
+      individualHooks: true,
+      event: { publish: true },
+    };
+    await Pin.destroy(options);
   }
 
   // associations
@@ -752,6 +832,7 @@ class Document extends ArchivableModel<
   ) {
     const document = await this.scope("withAllMemberships").findOne({
       where: { id: documentId },
+      attributes: ["id"],
       include: [
         {
           association: "memberships",
@@ -782,110 +863,97 @@ class Document extends ArchivableModel<
   }
 
   /**
-   * Returns an array of unique document IDs that the user is a member of,
-   * either via direct membership or through a group membership.
+   * Returns the condition that limits a document query to the documents the
+   * user can read. This is the list form of the document `read` policy, and
+   * every query that returns or copies documents for a user must use it.
+   * Combine the result with other conditions using `Op.and`, do not spread it.
    *
-   * The result is cached briefly, mirroring `User.collectionIds`, as it is
-   * resolved on every search request.
-   *
-   * @param userId The user ID to find document memberships for.
-   * @param options Set `skipCache` to always read through to the database.
-   * @returns A promise resolving to an array of document IDs.
+   * @param user the user that reads the documents.
+   * @param options.transaction the transaction to load collection access in.
+   * @param options.paranoid set to false to include deleted collections.
+   * @returns a promise that resolves to the where condition.
    */
-  static async membershipDocumentIds(
-    userId: string,
-    options: { skipCache?: boolean } = {}
-  ): Promise<string[]> {
-    const fetchDocumentIds = async () => {
-      const [memberships, groupMemberships] = await Promise.all([
-        UserMembership.findAll({
-          attributes: ["documentId"],
-          where: {
-            userId,
-            documentId: {
-              [Op.ne]: null,
-            },
-          },
-        }),
-        GroupMembership.findAll({
-          attributes: ["documentId"],
-          where: {
-            documentId: {
-              [Op.ne]: null,
-            },
-          },
-          include: [
-            {
-              model: Group,
-              as: "group",
-              attributes: [],
-              required: true,
-              include: [
-                {
-                  model: GroupUser,
-                  as: "groupUsers",
-                  attributes: [],
-                  required: true,
-                  where: {
-                    userId,
-                  },
-                },
-              ],
-            },
-          ],
-        }),
-      ]);
+  static async accessibleWhere(
+    user: User,
+    options: AccessibleOptions = {}
+  ): Promise<WhereOptions<AccessibleAttributes>> {
+    const { transaction, paranoid } = options;
+    const collectionIds = await Collection.accessibleIds(user, {
+      transaction,
+      paranoid,
+    });
 
-      return uniq(
-        [...memberships, ...groupMemberships]
-          .map((membership) => membership.documentId)
-          .filter((id): id is string => !isNil(id))
-      );
+    return {
+      teamId: user.teamId,
+      [Op.or]: [
+        { collectionId: collectionIds },
+        Document.membershipWhere(user.id),
+        { collectionId: { [Op.is]: null }, createdById: user.id },
+      ],
     };
-
-    if (options.skipCache) {
-      return fetchDocumentIds();
-    }
-
-    return (
-      (await CacheHelper.getDataOrSet<string[]>(
-        RedisPrefixHelper.getUserMembershipDocumentIdsKey(userId),
-        fetchDocumentIds,
-        Document.membershipDocumentIdsCacheTTL
-      )) ?? []
-    );
   }
 
   /**
-   * Invalidates the cached result of `membershipDocumentIds` so a permission
-   * change takes effect immediately rather than at the end of the cache TTL.
+   * Returns the condition that matches the documents that the user has a
+   * direct or group membership on.
    *
-   * @param userIds The users whose document memberships changed.
+   * @param userId the id of the user.
+   * @returns the where condition.
    */
-  static async invalidateMembershipDocumentIds(userIds: string[]) {
-    await Promise.all(
-      uniq(userIds).map((userId) =>
-        CacheHelper.removeData(
-          RedisPrefixHelper.getUserMembershipDocumentIdsKey(userId)
-        )
-      )
-    );
+  static membershipWhere(userId: string): WhereOptions<AccessibleAttributes> {
+    return {
+      id: { [Op.in]: Sequelize.literal(`(${membershipSubquery(userId)})`) },
+    };
   }
 
-  static withMembershipScope(
-    userId: string,
-    options?: FindOptions<Document> & { includeDrafts?: boolean }
-  ) {
+  /**
+   * Finds the documents that match the options and that the user in the
+   * context can read. The views and memberships of the user are loaded, so
+   * that policies can be presented for the documents.
+   *
+   * @param ctx the context with the user and the transaction.
+   * @param options the find options and the access options.
+   * @returns a promise that resolves to the documents.
+   */
+  static async findAllWithCtx(
+    ctx: Context,
+    options: AccessibleFindOptions = {}
+  ): Promise<Document[]> {
+    const {
+      includeDrafts,
+      includeViews = true,
+      ...findOptions
+    } = await withAccess(ctx, options);
+    const userId = ctx.auth.user.id;
+
     return this.scope([
-      options?.includeDrafts ? "withDrafts" : "defaultScope",
-      "withoutState",
-      {
-        method: ["withViews", userId],
-      },
-      {
-        method: ["withMembership", userId, options?.paranoid],
-      },
-    ]);
+      includeDrafts ? "withDrafts" : "defaultScope",
+      "withoutStateOrText",
+      ...((includeViews
+        ? [{ method: ["withViews", userId] }]
+        : []) as ScopeOptions[]),
+      { method: ["withMembership", userId, findOptions.paranoid] },
+    ]).findAll(findOptions);
+  }
+
+  /**
+   * Counts the documents that match the options and that the user in the
+   * context can read.
+   *
+   * @param ctx the context with the user and the transaction.
+   * @param options the count options and the access options.
+   * @returns a promise that resolves to the number of documents.
+   */
+  static async countWithCtx(
+    ctx: Context,
+    options: AccessibleCountOptions = {}
+  ): Promise<number> {
+    const { includeDrafts, ...countOptions } = await withAccess(ctx, options);
+
+    // Membership joins are not needed to count, and can count a row twice.
+    return (includeDrafts ? this.unscoped() : this.scope("defaultScope")).count(
+      countOptions
+    );
   }
 
   /**
@@ -910,6 +978,13 @@ class Document extends ArchivableModel<
       AdditionalFindOptions = {}
   ): Promise<Document | null> {
     if (typeof id !== "string") {
+      if (options.rejectOnEmpty) {
+        throw options.rejectOnEmpty instanceof Error
+          ? options.rejectOnEmpty
+          : new EmptyResultError(
+              `Document doesn't exist with id: ${String(id)}`
+            );
+      }
       return null;
     }
 
@@ -943,104 +1018,36 @@ class Document extends ArchivableModel<
       },
     ]);
 
+    let document: Document | null = null;
+    const match = id.match(UrlHelper.SLUG_URL_REGEX);
+
     if (isUUID(id)) {
-      const document = await scope.findOne({
+      document = await scope.findOne({
         ...rest,
         where: {
           id,
+          template: false,
         },
         rejectOnEmpty: false,
       });
-
-      if (!document && rest.rejectOnEmpty) {
-        throw rest.rejectOnEmpty instanceof Error
-          ? rest.rejectOnEmpty
-          : new EmptyResultError(`Document doesn't exist with id: ${id}`);
-      }
-
-      return document;
-    }
-
-    const match = id.match(UrlHelper.SLUG_URL_REGEX);
-    if (match) {
-      const document = await scope.findOne({
+    } else if (match) {
+      document = await scope.findOne({
         ...rest,
         where: {
           urlId: match[1],
+          template: false,
         },
         rejectOnEmpty: false,
       });
-
-      if (!document && rest.rejectOnEmpty) {
-        throw rest.rejectOnEmpty instanceof Error
-          ? rest.rejectOnEmpty
-          : new EmptyResultError(`Document doesn't exist with id: ${id}`);
-      }
-
-      return document;
     }
 
-    return null;
-  }
-
-  /**
-   * Find many documents by their id, supports filtering by user memberships when `userId`
-   * is specified in the options.
-   *
-   * @param ids An array of document ids
-   * @param options FindOptions
-   * @returns A promise resolving to the list of documents
-   */
-  static async findByIds(
-    ids: string[],
-    options: Omit<FindOptions<Document>, "where"> &
-      Omit<AdditionalFindOptions, "rejectOnEmpty"> = {}
-  ): Promise<Document[]> {
-    const { userId, includeViews = true, includeState, ...rest } = options;
-
-    const user = userId ? await User.findByPk(userId) : null;
-    const documents = await this.scope([
-      "withDrafts",
-      includeState ? "withState" : "withoutState",
-      ...((includeViews
-        ? [
-            {
-              method: ["withViews", userId],
-            },
-          ]
-        : []) as ScopeOptions[]),
-      {
-        method: ["withMembership", userId],
-      },
-    ]).findAll({
-      where: {
-        ...(user && { teamId: user.teamId }),
-        id: ids,
-      },
-      ...rest,
-    });
-
-    if (!userId) {
-      return documents;
+    if (!document && rest.rejectOnEmpty) {
+      throw rest.rejectOnEmpty instanceof Error
+        ? rest.rejectOnEmpty
+        : new EmptyResultError(`Document doesn't exist with id: ${id}`);
     }
 
-    return documents.filter((doc) => {
-      if (doc.memberships.length > 0 || doc.groupMemberships.length > 0) {
-        return true;
-      }
-
-      // A document without a collection is either an unfiled draft or lives in
-      // a collection the user cannot see – access is limited to the creator.
-      if (!doc.collection) {
-        return doc.createdById === userId;
-      }
-
-      return (
-        (!doc.collection.isPrivate && !user?.isGuest) ||
-        doc.collection.memberships.length > 0 ||
-        doc.collection.groupMemberships.length > 0
-      );
-    });
+    return document;
   }
 
   // instance methods
@@ -1097,7 +1104,7 @@ class Document extends ArchivableModel<
    *
    * @returns boolean
    */
-  get titleWithDefault(): string {
+  get displayTitle(): string {
     return this.title || "Untitled";
   }
 
@@ -1120,10 +1127,13 @@ class Document extends ArchivableModel<
       throw new Error("Revision does not belong to this document");
     }
 
-    this.content = revision.content;
+    // match the editor's normalized form so open editors do not repair it
+    const doc = withTrailingNode(DocumentHelper.toProsemirror(revision));
+    this.content = doc.toJSON();
     this.text = await DocumentHelper.toMarkdown(revision, {
       includeTitle: false,
     });
+    DocumentHelper.applyToState(this, doc);
     this.title = revision.title;
     this.icon = revision.icon;
     this.color = revision.color;
@@ -1142,22 +1152,32 @@ class Document extends ArchivableModel<
     });
 
   /**
-   * Find all of the child documents for this document
+   * Find the child documents of this document that the user in the context
+   * can read.
    *
-   * @param where Omit<WhereOptions<Document>, "parentDocumentId">
+   * @param ctx the context with the user and the transaction.
+   * @param where conditions to further filter the child documents.
    * @param options FindOptions
    * @returns A promise that resolve to a list of documents
    */
   findChildDocuments = async (
+    ctx: Context,
     where?: Omit<WhereOptions<Document>, "parentDocumentId">,
     options?: FindOptions<Document>
   ): Promise<Document[]> =>
     await (this.constructor as typeof Document).findAll({
+      transaction: ctx.transaction,
+      ...options,
       where: {
         parentDocumentId: this.id,
-        ...where,
+        [Op.and]: [
+          where ?? {},
+          await Document.accessibleWhere(ctx.auth.user, {
+            transaction: ctx.transaction,
+            paranoid: options?.paranoid,
+          }),
+        ],
       },
-      ...options,
     });
 
   /**
@@ -1172,15 +1192,11 @@ class Document extends ArchivableModel<
     where?: Omit<WhereOptions<Document>, "parentDocumentId">,
     options?: FindOptions<Document>
   ): Promise<string[]> => {
-    const model = this.constructor as typeof Document;
-    const queryGenerator = this.sequelize!.getQueryInterface()
-      .queryGenerator as QueryGeneratorWithWhere;
-
     const paranoid = options?.paranoid ?? true;
-    const whereConditions = queryGenerator.getWhereConditions(
+    const whereConditions = QueryHelper.whereToSql(
+      Document,
       { ...(paranoid ? { deletedAt: null } : {}), ...where },
-      "documents",
-      model
+      "documents"
     );
     const anchorFilter = whereConditions ? `AND (${whereConditions})` : "";
     const recursiveFilter = whereConditions ? `WHERE (${whereConditions})` : "";
@@ -1254,8 +1270,112 @@ class Document extends ArchivableModel<
     return rows.map((row) => row.id);
   };
 
+  /**
+   * Validate and assign the owners of the document, without saving. The caller
+   * must authorize the change before calling this.
+   *
+   * @param ctx the API context containing the acting user.
+   * @param ownerIds the requested owner IDs.
+   * @returns a promise that resolves once the owners are assigned.
+   * @throws ValidationError when any of the owners are not valid.
+   */
+  setOwnerIds = async (ctx: Context, ownerIds: string[]): Promise<void> => {
+    const nextOwnerIds = await resolveRequestedOwnerIds(
+      ctx,
+      this.ownerIds ?? [],
+      ownerIds,
+      DocumentValidation.maxOwners
+    );
+    if (nextOwnerIds) {
+      this.ownerIds = nextOwnerIds;
+    }
+  };
+
+  /**
+   * Add a user as an owner of the document, and give them the manage
+   * permission.
+   *
+   * @param ctx the API context containing the acting user and transaction.
+   * @param userId the ID of the user to add.
+   * @returns a promise that resolves once the owner is saved.
+   * @throws ValidationError when the user cannot be an owner.
+   */
+  addOwner = async (ctx: Context, userId: string): Promise<void> => {
+    const ownerIds = await this.lockOwnerIds(ctx);
+
+    if (!ownerIds.includes(userId)) {
+      this.ownerIds = await validateOwnerIds(
+        ctx,
+        [...ownerIds, userId],
+        ownerIds,
+        DocumentValidation.maxOwners
+      );
+      await this.saveWithCtx(ctx, { silent: true });
+    }
+
+    await this.grantOwnerAccess(ctx, [userId]);
+  };
+
+  /**
+   * Remove a user from the owners of the document. Their access to the
+   * document does not change.
+   *
+   * @param ctx the API context containing the acting user and transaction.
+   * @param userId the ID of the user to remove.
+   * @returns a promise that resolves once the owner is removed.
+   */
+  removeOwner = async (ctx: Context, userId: string): Promise<void> => {
+    if (!this.ownerIds?.includes(userId)) {
+      return;
+    }
+
+    const ownerIds = await this.lockOwnerIds(ctx);
+    if (!ownerIds.includes(userId)) {
+      return;
+    }
+
+    this.ownerIds = ownerIds.filter((id) => id !== userId);
+    await this.saveWithCtx(ctx, { silent: true });
+  };
+
+  /**
+   * Give users the manage permission on the document, used when they are made
+   * owners.
+   *
+   * @param ctx the API context containing the acting user and transaction.
+   * @param userIds the IDs of the owners.
+   * @returns a promise that resolves once the memberships are saved.
+   */
+  grantOwnerAccess = async (ctx: Context, userIds: string[]): Promise<void> => {
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
+
+    for (const userId of userIds) {
+      const membership = await UserMembership.findOneForUpdate(
+        { userId, documentId: this.id },
+        { transaction }
+      );
+
+      if (!membership) {
+        await UserMembership.createWithCtx(ctx, {
+          userId,
+          documentId: this.id,
+          permission: DocumentPermission.Admin,
+          createdById: user.id,
+        });
+        continue;
+      }
+
+      membership.permission = DocumentPermission.Admin;
+      membership.sourceId = null;
+      if (membership.changed()) {
+        await membership.save(toHookContext(ctx));
+      }
+    }
+  };
+
   publish = async (
-    ctx: APIContext,
+    ctx: Context,
     {
       index = 0,
       collectionId,
@@ -1270,8 +1390,8 @@ class Document extends ArchivableModel<
       data?: Record<string, unknown>;
     }
   ): Promise<this> => {
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     this.lastModifiedById = user.id;
     this.updatedBy = user;
@@ -1288,6 +1408,17 @@ class Document extends ArchivableModel<
 
     if (!this.collectionId) {
       this.collectionId = collectionId;
+    }
+
+    // A parent outside the destination collection is stale, so publish at the root.
+    if (this.parentDocumentId && this.collectionId) {
+      const parentDocument = await Document.unscoped().findByPk(
+        this.parentDocumentId,
+        { attributes: ["collectionId"], transaction }
+      );
+      if (parentDocument?.collectionId !== this.collectionId) {
+        this.parentDocumentId = null;
+      }
     }
 
     if (this.collectionId) {
@@ -1351,19 +1482,19 @@ class Document extends ArchivableModel<
   /**
    * Unpublishes a published document, converting it back to a draft.
    *
-   * @param ctx the API context.
+   * @param ctx the context.
    * @param options.detach whether to detach the document from the containing collection.
    * @returns updated document.
    * @throws if the document has child documents.
    */
-  unpublishWithCtx = async (ctx: APIContext, options: { detach: boolean }) => {
+  unpublishWithCtx = async (ctx: Context, options: { detach: boolean }) => {
     // If the document is already a draft then calling unpublish should act like save
     if (!this.publishedAt) {
       return this.save();
     }
 
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const childDocumentIds = await this.findAllChildDocumentIds(
       { archivedAt: { [Op.eq]: null } },
@@ -1400,15 +1531,34 @@ class Document extends ArchivableModel<
 
     if (options.detach) {
       this.collectionId = null;
+      this.parentDocumentId = null;
     }
 
-    return this.saveWithCtx(ctx, undefined, { name: "unpublish" });
+    // Withdrawing the document also disables its public share links.
+    const shares = await Share.findAll({
+      where: {
+        documentId: this.id,
+        published: true,
+        revokedAt: { [Op.is]: null },
+      },
+      transaction,
+    });
+    for (const share of shares) {
+      await share.updateWithCtx(ctx, { published: false });
+    }
+
+    // Drafts are excluded from the default scope, so the title cannot be read
+    // from the document association when listing this event.
+    return this.saveWithCtx(ctx, undefined, {
+      name: "unpublish",
+      data: { title: this.title },
+    });
   };
 
   // Moves a document from being visible to the team within a collection
   // to the archived area, where it can be subsequently restored.
-  archiveWithCtx = async (ctx: APIContext) => {
-    const { transaction } = ctx.state;
+  archiveWithCtx = async (ctx: Context) => {
+    const { transaction } = ctx;
     const collection = this.collectionId
       ? await Collection.findByPk(this.collectionId, {
           includeDocumentStructure: true,
@@ -1430,10 +1580,10 @@ class Document extends ArchivableModel<
 
   // Restore an archived document back to being visible to the team
   restoreTo = async (
-    ctx: APIContext,
+    ctx: Context,
     { collectionId }: { collectionId: string }
   ) => {
-    const { transaction } = ctx.state;
+    const { transaction } = ctx;
     const collection = collectionId
       ? await Collection.findByPk(collectionId, {
           includeDocumentStructure: true,
@@ -1442,8 +1592,8 @@ class Document extends ArchivableModel<
         })
       : undefined;
 
-    // check to see if the documents parent hasn't been archived also
-    // If it has then restore the document to the collection root.
+    // If the parent is not an active, published document in the destination
+    // collection then restore the document to the collection root.
     if (this.parentDocumentId) {
       const parent = await (this.constructor as typeof Document).findOne({
         where: {
@@ -1451,7 +1601,11 @@ class Document extends ArchivableModel<
         },
         transaction,
       });
-      if (parent?.isDraft || !parent?.isActive) {
+      if (
+        parent?.isDraft ||
+        !parent?.isActive ||
+        parent.collectionId !== collectionId
+      ) {
         this.parentDocumentId = null;
       }
     }
@@ -1465,6 +1619,8 @@ class Document extends ArchivableModel<
 
     if (this.deletedAt) {
       await this.restore({ transaction });
+      this.deprecatedReason = null;
+      this.changed("deprecatedReason", true);
       this.collectionId = collectionId;
       await this.saveWithCtx(ctx, undefined, { name: "restore" });
     }
@@ -1482,11 +1638,11 @@ class Document extends ArchivableModel<
 
   // Delete a document, archived or otherwise.
   destroyWithCtx = async (
-    ctx: APIContext,
+    ctx: Context,
     eventOpts?: EventOverrideOptions
   ): Promise<void> => {
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
     let deleted = false;
 
     if (this.collectionId) {
@@ -1504,12 +1660,18 @@ class Document extends ArchivableModel<
     }
 
     if (!deleted) {
-      await this.destroy(ctx.context);
+      await this.destroy(toHookContext(ctx));
     }
 
     this.lastModifiedById = user.id;
     this.updatedBy = user;
-    await this.saveWithCtx(ctx, undefined, { name: "delete", ...eventOpts });
+    // Deleted documents are excluded from the default scope, so the title
+    // cannot be read from the document association when listing this event.
+    await this.saveWithCtx(ctx, undefined, {
+      name: "delete",
+      data: { title: this.title },
+      ...eventOpts,
+    });
   };
 
   getTimestamp = () => Math.round(new Date(this.updatedAt).getTime() / 1000);
@@ -1540,51 +1702,89 @@ class Document extends ArchivableModel<
   toNavigationNode = async (
     options?: FindOptions<Document> & { includeArchived?: boolean }
   ): Promise<NavigationNode> => {
+    const root = this.toShallowNavigationNode();
+
     // Checking if the record is new is a performance optimization – new docs cannot have children
-    const childDocuments = this.isNewRecord
-      ? []
-      : await (this.constructor as typeof Document).unscoped().findAll({
-          where: options?.includeArchived
-            ? {
-                teamId: this.teamId,
-                parentDocumentId: this.id,
-                publishedAt: {
-                  [Op.ne]: null,
-                },
-              }
-            : {
-                teamId: this.teamId,
-                parentDocumentId: this.id,
-                publishedAt: {
-                  [Op.ne]: null,
-                },
-                archivedAt: {
-                  [Op.is]: null,
-                },
-              },
+    if (this.isNewRecord) {
+      return root;
+    }
+
+    // Load the subtree one level at a time, selecting only the columns that
+    // the navigation node needs.
+    const visited = new Set([this.id]);
+    let parents = new Map([[this.id, root]]);
+
+    while (parents.size > 0) {
+      const childDocuments = await (this.constructor as typeof Document)
+        .unscoped()
+        .findAll({
+          attributes: [
+            "id",
+            "title",
+            "urlId",
+            "icon",
+            "color",
+            "parentDocumentId",
+          ],
+          where: {
+            teamId: this.teamId,
+            parentDocumentId: Array.from(parents.keys()),
+            publishedAt: {
+              [Op.ne]: null,
+            },
+            ...(options?.includeArchived
+              ? {}
+              : {
+                  archivedAt: {
+                    [Op.is]: null,
+                  },
+                }),
+          },
           transaction: options?.transaction,
         });
 
-    const children = await Promise.all(
-      childDocuments.map((child) => child.toNavigationNode(options))
-    );
+      const nextParents = new Map<string, NavigationNode>();
 
-    return {
-      id: this.id,
-      title: this.title,
-      url: this.url,
-      icon: isNil(this.icon) ? undefined : this.icon,
-      color: isNil(this.color) ? undefined : this.color,
-      children,
-    };
+      for (const child of childDocuments) {
+        if (visited.has(child.id) || !child.parentDocumentId) {
+          continue;
+        }
+        visited.add(child.id);
+
+        const node = child.toShallowNavigationNode();
+        parents.get(child.parentDocumentId)?.children.push(node);
+        nextParents.set(child.id, node);
+      }
+
+      parents = nextParents;
+    }
+
+    return root;
   };
 
+  /**
+   * Returns a NavigationNode for this document without loading its children.
+   *
+   * @param children the child nodes to include.
+   * @returns the NavigationNode.
+   */
+  toShallowNavigationNode = (
+    children: NavigationNode[] = []
+  ): NavigationNode => ({
+    id: this.id,
+    title: this.title,
+    url: this.url,
+    icon: isNil(this.icon) ? undefined : this.icon,
+    color: isNil(this.color) ? undefined : this.color,
+    children,
+  });
+
   private restoreArchivedWithChildren = async (
-    ctx: APIContext,
+    ctx: Context,
     { collectionId }: { collectionId: string }
   ) => {
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const restoreChildren = async (parentDocumentId: string) => {
       const childDocuments = await (
@@ -1598,6 +1798,8 @@ class Document extends ArchivableModel<
       for (const child of childDocuments) {
         await restoreChildren(child.id);
         child.archivedAt = null;
+        child.deprecatedReason = null;
+        child.changed("deprecatedReason", true);
         child.lastModifiedById = user.id;
         child.updatedBy = user;
         child.collectionId = collectionId;
@@ -1607,15 +1809,17 @@ class Document extends ArchivableModel<
 
     await restoreChildren(this.id);
     this.archivedAt = null;
+    this.deprecatedReason = null;
+    this.changed("deprecatedReason", true);
     this.lastModifiedById = user.id;
     this.updatedBy = user;
     this.collectionId = collectionId;
     return this.saveWithCtx(ctx, undefined, { name: "unarchive" });
   };
 
-  private archiveWithChildren = async (ctx: APIContext) => {
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+  private archiveWithChildren = async (ctx: Context) => {
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
     const archivedAt = new Date();
 
     // Helper to archive all child documents for a document
@@ -1643,6 +1847,103 @@ class Document extends ArchivableModel<
     this.updatedBy = user;
     return this.saveWithCtx(ctx, undefined, { name: "archive" });
   };
+
+  /**
+   * Lock the document row and load its current owners, so that concurrent
+   * owner changes are not lost.
+   *
+   * @param ctx the API context containing the transaction.
+   * @returns the current owner IDs.
+   */
+  private async lockOwnerIds(ctx: Context): Promise<string[]> {
+    const { transaction } = ctx;
+    const locked = await Document.unscoped().findOne({
+      where: { id: this.id },
+      attributes: ["id", "ownerIds"],
+      transaction,
+      lock: transaction?.LOCK.NO_KEY_UPDATE,
+      paranoid: false,
+      rejectOnEmpty: true,
+    });
+    const ownerIds = locked.ownerIds ?? [];
+
+    // The change is compared with the locked owners, not the loaded owners.
+    this.set("ownerIds", ownerIds, { raw: true });
+    return ownerIds;
+  }
+}
+
+/** The columns that the access condition uses, shared by documents and templates. */
+type AccessibleAttributes = Pick<
+  Document,
+  "id" | "teamId" | "collectionId" | "createdById"
+>;
+
+type AccessibleFindOptions = FindOptions<Document> & {
+  /** Set to true to include drafts. */
+  includeDrafts?: boolean;
+  /** Set to false to not load the views of the user (default: true). */
+  includeViews?: boolean;
+};
+type AccessibleCountOptions = Omit<CountOptions<Document>, "group"> & {
+  /** Set to true to include drafts. */
+  includeDrafts?: boolean;
+};
+
+interface AccessibleOptions {
+  /** The transaction to load collection access in. */
+  transaction?: Transaction;
+  /** Set to false to include deleted collections. */
+  paranoid?: boolean;
+}
+
+/**
+ * Adds the access condition for the user in the context to query options.
+ *
+ * @param ctx the context with the user and the transaction.
+ * @param options the query options.
+ * @returns a promise that resolves to the options with the access condition.
+ */
+async function withAccess<
+  T extends {
+    where?: WhereOptions<Document>;
+    paranoid?: boolean;
+    transaction?: Transaction | null;
+  },
+>(ctx: Context, options: T): Promise<T> {
+  const transaction = options.transaction ?? ctx.transaction;
+  const accessibleWhere = await Document.accessibleWhere(ctx.auth.user, {
+    transaction: transaction ?? undefined,
+    paranoid: options.paranoid,
+  });
+
+  return {
+    ...options,
+    transaction,
+    where: { [Op.and]: [options.where ?? {}, accessibleWhere] },
+  };
+}
+
+/**
+ * Returns SQL that selects the ids of the documents that the user has a direct
+ * or group membership on.
+ *
+ * @param userId the id of the user.
+ * @returns the SQL subquery, without parentheses.
+ * @throws ValidationError if the id is not a UUID.
+ */
+function membershipSubquery(userId: string): string {
+  // The id is put in the SQL because a literal cannot use query replacements.
+  if (!isUUID(userId)) {
+    throw ValidationError("Invalid user id");
+  }
+
+  return `SELECT up."documentId" FROM user_permissions up WHERE up."userId" = '${userId}' AND up."documentId" IS NOT NULL
+    UNION ALL
+    SELECT gp."documentId" FROM group_permissions gp
+    INNER JOIN groups g ON g.id = gp."groupId" AND g."deletedAt" IS NULL
+    INNER JOIN group_users gu ON gu."groupId" = gp."groupId" AND gu."userId" = '${userId}'
+    WHERE gp."documentId" IS NOT NULL AND gp."deletedAt" IS NULL`;
 }
 
 export default Document;

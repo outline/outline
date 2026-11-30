@@ -11,10 +11,11 @@ import {
   tableNodeTypes,
   toggleHeader,
   addColumn,
-  deleteRow,
-  deleteColumn,
   deleteTable,
+  moveTableColumn,
   mergeCells,
+  removeColumn,
+  removeRow,
   splitCell,
   TableMap,
   type TableRect,
@@ -26,7 +27,14 @@ import { parseDate } from "../../utils/date";
 import { isIPv4Address, parseIPv4 } from "../../utils/ip";
 import { chainTransactions } from "../lib/chainTransactions";
 import {
+  getFilteredTableRows,
+  openTableFilterMenu,
+  remapTableColumnFilters,
+} from "../plugins/TableFilterPlugin";
+import {
   getAllSelectedColumns,
+  canMergeCells,
+  getAllSelectedRows,
   getCellsInColumn,
   getCellsInRow,
   getCellsInSelectedColumns,
@@ -61,11 +69,29 @@ function restoreColumnSelection(
 ): void {
   const table = tr.doc.nodeAt(tableStart - 1);
   if (table) {
-    const map = TableMap.get(table);
-    const pos = map.positionAt(0, columnIndex, table);
-    const $pos = tr.doc.resolve(tableStart + pos);
-    tr.setSelection(ColumnSelection.colSelection($pos, $pos, columnIndex));
+    const $pos = tr.doc.resolve(tableStart + TableMap.get(table).map[0]);
+    tr.setSelection(ColumnSelection.fromIndex($pos, columnIndex));
   }
+}
+
+/**
+ * Add a column to a table, moving the column filters after it.
+ *
+ * @param tr The transaction to update.
+ * @param rect The table rect.
+ * @param position The index to insert the column at.
+ * @returns The transaction.
+ */
+function addColumnWithFilters(
+  tr: Transaction,
+  rect: TableRect,
+  position: number
+): Transaction {
+  return remapTableColumnFilters(
+    addColumn(tr, rect, position),
+    rect.tableStart - 1,
+    (column) => (column >= position ? column + 1 : column)
+  );
 }
 
 /**
@@ -112,10 +138,18 @@ export function createTable({
   /** The widths of each column in the table. */
   colWidth: number;
 }): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
     if (dispatch) {
       const offset = state.tr.selection.anchor + 1;
-      const nodes = createTableInner(state, rowsCount, colsCount, colWidth);
+      const { $from } = state.selection;
+
+      // Fit the columns to the block, which is narrower in a notice or list.
+      const block = $from.depth > 0 ? view?.nodeDOM($from.before()) : null;
+      const width =
+        block instanceof HTMLElement && block.clientWidth
+          ? Math.min(colWidth, Math.floor(block.clientWidth / colsCount))
+          : colWidth;
+      const nodes = createTableInner(state, rowsCount, colsCount, width);
       const tr = state.tr.replaceSelectionWith(nodes).scrollIntoView();
       const resolvedPos = tr.doc.resolve(offset);
       tr.setSelection(TextSelection.near(resolvedPos));
@@ -568,6 +602,84 @@ export function addRowBefore({ index }: { index?: number }): Command {
 }
 
 /**
+ * A command that deletes the selected rows. Rows that are only part of the
+ * selection because a merged cell spans into them are kept, and the merged
+ * cell is shortened instead.
+ *
+ * @returns The command
+ */
+export function deleteRows(): Command {
+  return (state, dispatch) => {
+    if (!isInTable(state)) {
+      return false;
+    }
+
+    const rect = selectedRect(state);
+
+    // A selection across rows that a filter hides does not delete them, as the
+    // reader cannot see them.
+    const filtered = getFilteredTableRows(state, rect.tableStart - 1);
+    const rows = getAllSelectedRows(state).filter((row) => !filtered.has(row));
+    if (!rows.length || rows.length >= rect.map.height) {
+      return false;
+    }
+
+    if (dispatch) {
+      const { tr } = state;
+      for (const row of rows.reverse()) {
+        const table = tr.doc.nodeAt(rect.tableStart - 1);
+        if (!table) {
+          return false;
+        }
+        removeRow(tr, { ...rect, table, map: TableMap.get(table) }, row);
+      }
+      dispatch(tr);
+    }
+    return true;
+  };
+}
+
+/**
+ * A command that deletes the selected columns. Columns that are only part of
+ * the selection because a merged cell spans into them are kept, and the
+ * merged cell is narrowed instead.
+ *
+ * @returns The command
+ */
+export function deleteColumns(): Command {
+  return (state, dispatch) => {
+    if (!isInTable(state)) {
+      return false;
+    }
+
+    const rect = selectedRect(state);
+    const columns = getAllSelectedColumns(state);
+    if (columns.length >= rect.map.width) {
+      return false;
+    }
+
+    if (dispatch) {
+      const { tr } = state;
+      for (const column of columns.reverse()) {
+        const table = tr.doc.nodeAt(rect.tableStart - 1);
+        if (!table) {
+          return false;
+        }
+        removeColumn(tr, { ...rect, table, map: TableMap.get(table) }, column);
+      }
+      remapTableColumnFilters(tr, rect.tableStart - 1, (column) => {
+        if (columns.includes(column)) {
+          return undefined;
+        }
+        return column - columns.filter((removed) => removed < column).length;
+      });
+      dispatch(tr);
+    }
+    return true;
+  };
+}
+
+/**
  * A command that deletes the current selected row, if any.
  *
  * @returns The command
@@ -578,7 +690,7 @@ export function deleteRowSelection(): Command {
       state.selection instanceof CellSelection &&
       state.selection.isRowSelection()
     ) {
-      return deleteRow(state, dispatch);
+      return deleteRows()(state, dispatch);
     }
     return false;
   };
@@ -595,7 +707,7 @@ export function deleteColSelection(): Command {
       state.selection instanceof CellSelection &&
       state.selection.isColSelection()
     ) {
-      return deleteColumn(state, dispatch);
+      return deleteColumns()(state, dispatch);
     }
     return false;
   };
@@ -624,7 +736,7 @@ export function addColumnBefore({ index }: { index?: number }): Command {
 
     chainTransactions(
       headerSpecialCase ? toggleHeader("column") : undefined,
-      (s, d) => !!d?.(addColumn(s.tr, rect, position)),
+      (s, d) => !!d?.(addColumnWithFilters(s.tr, rect, position)),
       headerSpecialCase ? toggleHeader("column") : undefined,
       setCursorInCell(rect.tableStart, 0, position)
     )(state, dispatch);
@@ -679,7 +791,7 @@ export function addColumnAfter({ index }: { index?: number }): Command {
     const position = index !== undefined ? index + 1 : rect.right;
 
     chainTransactions(
-      (s, d) => !!d?.(addColumn(s.tr, rect, position)),
+      (s, d) => !!d?.(addColumnWithFilters(s.tr, rect, position)),
       setCursorInCell(rect.tableStart, 0, position)
     )(state, dispatch);
 
@@ -815,9 +927,8 @@ export function setRowAttr({
       });
 
       // Preserve the original row selection after aligning.
-      const pos = rect.map.positionAt(index, 0, rect.table);
-      const $pos = tr.doc.resolve(rect.tableStart + pos);
-      tr.setSelection(RowSelection.rowSelection($pos, $pos, index));
+      const $pos = tr.doc.resolve(rect.tableStart + rect.map.map[0]);
+      tr.setSelection(RowSelection.fromIndex($pos, index));
 
       dispatch(tr);
     }
@@ -853,6 +964,77 @@ export function setTableAttr(attrs: { layout: TableLayout | null }): Command {
 }
 
 /**
+ * A command that moves a column of the table, keeping the column filters on
+ * the columns they apply to.
+ *
+ * @param from The index of the column to move.
+ * @param to The index to move the column to.
+ * @returns The command
+ */
+export function moveColumn({
+  from,
+  to,
+}: {
+  from: number;
+  to: number;
+}): Command {
+  return (state, dispatch) => {
+    if (!isInTable(state)) {
+      return false;
+    }
+
+    const rect = selectedRect(state);
+    const order = Array.from({ length: rect.map.width }, (_, index) => index);
+    order.splice(to, 0, ...order.splice(from, 1));
+
+    return moveTableColumn({ from, to })(
+      state,
+      dispatch
+        ? (tr) =>
+            dispatch(
+              remapTableColumnFilters(tr, rect.tableStart - 1, (column) =>
+                order.indexOf(column)
+              )
+            )
+        : undefined
+    );
+  };
+}
+
+/**
+ * A command that opens the filter menu for a column of the table.
+ *
+ * @param index The index of the column.
+ * @returns The command
+ */
+export function openTableFilter({ index }: { index: number }): Command {
+  return (state, dispatch) => {
+    if (!isInTable(state)) {
+      return false;
+    }
+
+    if (dispatch) {
+      const rect = selectedRect(state);
+      if (index < 0 || index >= rect.map.width) {
+        return false;
+      }
+
+      // Collapse the column selection so that its toolbar closes.
+      const $cell = state.doc.resolve(
+        rect.tableStart + rect.map.map[index] + 1
+      );
+      dispatch(
+        openTableFilterMenu(state.tr.setSelection(TextSelection.near($cell)), {
+          pos: rect.tableStart - 1,
+          column: index,
+        })
+      );
+    }
+    return true;
+  };
+}
+
+/**
  * Select a row in the table.
  *
  * @param index The index of the row to select.
@@ -864,36 +1046,19 @@ export function selectRow(index: number, expand = false): Command {
   return (state: EditorState, dispatch): boolean => {
     if (dispatch) {
       const rect = selectedRect(state);
-      const pos = rect.map.positionAt(index, 0, rect.table);
-      const $pos = state.doc.resolve(rect.tableStart + pos);
+      const $pos = state.doc.resolve(rect.tableStart + rect.map.map[0]);
       const { selection } = state;
-      const expandFrom =
-        expand && selection instanceof CellSelection ? selection : undefined;
 
-      if (expandFrom) {
-        // Keep the anchor where the selection started so that the rows between
-        // it and the clicked row are all included.
-        const anchorIndex =
-          expandFrom instanceof RowSelection
-            ? expandFrom.anchorIndex
-            : rect.map.findCell(expandFrom.$anchorCell.pos - rect.tableStart)
-                .top;
-
-        dispatch(
-          state.tr.setSelection(
-            RowSelection.rowSelection(
-              expandFrom.$anchorCell,
-              $pos,
-              anchorIndex,
-              index
-            )
-          )
-        );
-        return true;
-      }
+      // Keep the anchor where the selection started so that the rows between
+      // it and the clicked row are all included.
+      const anchorIndex = !(expand && selection instanceof CellSelection)
+        ? index
+        : selection instanceof RowSelection
+          ? selection.anchorIndex
+          : rect.map.findCell(selection.$anchorCell.pos - rect.tableStart).top;
 
       dispatch(
-        state.tr.setSelection(RowSelection.rowSelection($pos, $pos, index))
+        state.tr.setSelection(RowSelection.fromIndex($pos, anchorIndex, index))
       );
       return true;
     }
@@ -913,36 +1078,21 @@ export function selectColumn(index: number, expand = false): Command {
   return (state, dispatch): boolean => {
     if (dispatch) {
       const rect = selectedRect(state);
-      const pos = rect.map.positionAt(0, index, rect.table);
-      const $pos = state.doc.resolve(rect.tableStart + pos);
+      const $pos = state.doc.resolve(rect.tableStart + rect.map.map[0]);
       const { selection } = state;
-      const expandFrom =
-        expand && selection instanceof CellSelection ? selection : undefined;
 
-      if (expandFrom) {
-        // Keep the anchor where the selection started so that the columns
-        // between it and the clicked column are all included.
-        const anchorIndex =
-          expandFrom instanceof ColumnSelection
-            ? expandFrom.anchorIndex
-            : rect.map.findCell(expandFrom.$anchorCell.pos - rect.tableStart)
-                .left;
-
-        dispatch(
-          state.tr.setSelection(
-            ColumnSelection.colSelection(
-              expandFrom.$anchorCell,
-              $pos,
-              anchorIndex,
-              index
-            )
-          )
-        );
-        return true;
-      }
+      // Keep the anchor where the selection started so that the columns
+      // between it and the clicked column are all included.
+      const anchorIndex = !(expand && selection instanceof CellSelection)
+        ? index
+        : selection instanceof ColumnSelection
+          ? selection.anchorIndex
+          : rect.map.findCell(selection.$anchorCell.pos - rect.tableStart).left;
 
       dispatch(
-        state.tr.setSelection(ColumnSelection.colSelection($pos, $pos, index))
+        state.tr.setSelection(
+          ColumnSelection.fromIndex($pos, anchorIndex, index)
+        )
       );
       return true;
     }
@@ -1175,12 +1325,64 @@ function addRowWithAlignment(
 }
 
 /**
- * A command that merges selected cells and collapses the selection.
+ * A command that merges selected cells and collapses the selection. Content
+ * that is repeated across the selected cells is only kept once.
  *
  * @returns The command
  */
 export function mergeCellsAndCollapse(): Command {
-  return chainTransactions(mergeCells, collapseSelection());
+  return (state, dispatch) => {
+    if (!canMergeCells(state)) {
+      return false;
+    }
+    return chainTransactions(
+      clearDuplicateCells(),
+      mergeCells,
+      collapseSelection()
+    )(state, dispatch);
+  };
+}
+
+/**
+ * A command that empties every selected cell whose content matches an earlier
+ * selected cell.
+ *
+ * @returns The command
+ */
+function clearDuplicateCells(): Command {
+  return (state, dispatch) => {
+    const { selection } = state;
+    if (!(selection instanceof CellSelection)) {
+      return false;
+    }
+
+    const emptyCell = tableNodeTypes(state.schema).cell.createAndFill();
+    if (!emptyCell) {
+      return false;
+    }
+
+    const { tr } = state;
+    const seen: Node[] = [];
+    selection.forEachCell((cell, pos) => {
+      if (cell.content.eq(emptyCell.content)) {
+        return;
+      }
+      if (!seen.some((other) => other.content.eq(cell.content))) {
+        seen.push(cell);
+        return;
+      }
+      tr.replace(
+        tr.mapping.map(pos + 1),
+        tr.mapping.map(pos + cell.nodeSize - 1),
+        new Slice(emptyCell.content, 0, 0)
+      );
+    });
+
+    if (tr.docChanged) {
+      dispatch?.(tr);
+    }
+    return true;
+  };
 }
 
 const updateCellBackground = (
@@ -1300,9 +1502,8 @@ export function toggleRowBackground({
       // Instead, we want to preserve the original row selection so that the color
       // picker can be prevented from closing.
       const rect = selectedRect(state);
-      const pos = rect.map.positionAt(rowIndex, 0, rect.table);
-      const $pos = tr.doc.resolve(rect.tableStart + pos);
-      tr.setSelection(RowSelection.rowSelection($pos, $pos, rowIndex));
+      const $pos = tr.doc.resolve(rect.tableStart + rect.map.map[0]);
+      tr.setSelection(RowSelection.fromIndex($pos, rowIndex));
 
       dispatch(tr);
     }

@@ -1,9 +1,10 @@
+import { difference } from "es-toolkit";
 import type { DocumentPreferences, TextEditMode } from "@shared/types";
-import { DocumentConflictError } from "@server/errors";
-import { Event, Document } from "@server/models";
+import { DocumentConflictError, ValidationError } from "@server/errors";
+import { Document } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import { TextHelper } from "@server/models/helpers/TextHelper";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 
 type Props = {
   /** The existing document */
@@ -16,8 +17,6 @@ type Props = {
   color?: string | null;
   /** The new text content */
   text?: string;
-  /** Whether the editing session is complete */
-  done?: boolean;
   /** The version of the client editor that was used */
   editorVersion?: string;
   /** The ID of the template that was used */
@@ -38,6 +37,10 @@ type Props = {
   publish?: boolean;
   /** The ID of the collection to publish the document to */
   collectionId?: string | null;
+  /** The reason the document is archived or deleted. */
+  deprecatedReason?: string | null;
+  /** The IDs of the users that own the document */
+  ownerIds?: string[];
 };
 
 /**
@@ -48,7 +51,7 @@ type Props = {
  * @returns Document The updated document
  */
 export default async function documentUpdater(
-  ctx: APIContext,
+  ctx: Context,
   {
     document,
     title,
@@ -65,39 +68,33 @@ export default async function documentUpdater(
     lastRevision,
     publish,
     collectionId,
-    done,
+    deprecatedReason,
+    ownerIds,
   }: Props
 ): Promise<Document> {
-  const { user } = ctx.state.auth;
-  const { transaction } = ctx.state;
+  const { user } = ctx.auth;
+  const { transaction } = ctx;
   const cId = collectionId || document.collectionId;
+  const previousOwnerIds = document.ownerIds ?? [];
 
-  if (title !== undefined) {
-    document.title = title.trim();
+  if (ownerIds) {
+    await document.setOwnerIds(ctx, ownerIds);
   }
-  if (icon !== undefined) {
-    document.icon = icon;
-  }
-  if (color !== undefined) {
-    document.color = color;
-  }
-  if (editorVersion) {
-    document.editorVersion = editorVersion;
-  }
-  if (templateId) {
-    document.templateId = templateId;
-  }
-  if (fullWidth !== undefined) {
-    document.fullWidth = fullWidth;
-  }
+
+  document.fill({
+    title: title?.trim(),
+    icon,
+    color,
+    editorVersion: editorVersion || undefined,
+    templateId: templateId || undefined,
+    fullWidth,
+    insightsEnabled,
+  });
   if (preferences) {
     document.preferences = {
       ...document.preferences,
       ...preferences,
     };
-  }
-  if (insightsEnabled !== undefined) {
-    document.insightsEnabled = insightsEnabled;
   }
   if (text !== undefined) {
     document = DocumentHelper.applyMarkdownToDocument(
@@ -106,61 +103,87 @@ export default async function documentUpdater(
         base64Only: true,
       }),
       editMode,
-      findText
+      findText,
+      user.id
     );
   }
 
   // Serialize concurrent updates to the same document by taking a row-level
   // lock before writing. The wait is already bounded by the transaction's
-  // statement_timeout. When lastRevision is provided it becomes part of the
+  // lock_timeout. When lastRevision is provided it becomes part of the
   // predicate, so a document modified since that revision matches no row.
   if (transaction) {
     const locked = await Document.unscoped().findOne({
-      attributes: ["id"],
+      attributes: ["id", "stateGeneration"],
       where: {
         id: document.id,
         ...(lastRevision !== undefined && { revisionCount: lastRevision }),
       },
       transaction,
-      lock: transaction.LOCK.UPDATE,
+      lock: transaction.LOCK.NO_KEY_UPDATE,
       paranoid: false,
     });
 
     if (!locked && lastRevision !== undefined) {
       throw DocumentConflictError();
     }
+
+    // The text was applied to state read before the lock, which must not be
+    // saved over state of a later generation.
+    if (
+      locked &&
+      text !== undefined &&
+      locked.stateGeneration !== document.stateGeneration
+    ) {
+      throw DocumentConflictError("Document was modified during the update");
+    }
+  }
+
+  if (deprecatedReason !== undefined) {
+    // Reload under the lock so a concurrent restore cannot leave a stale note.
+    await document.reload({ transaction, paranoid: false });
+    if (document.isActive) {
+      throw ValidationError("The document must be archived or deleted");
+    }
+    document.deprecatedReason = deprecatedReason?.trim() || null;
+    // Keep the archive attribution and time shown in the banner unchanged.
+    if (document.changed("deprecatedReason")) {
+      await document.saveWithCtx(ctx, { silent: true });
+    }
+    return document;
   }
 
   const changed = document.changed();
-  const eventData = done !== undefined ? { done } : undefined;
-
-  const event = {
-    name: "documents.update",
-    documentId: document.id,
-    collectionId: cId,
-    data: eventData,
-  };
+  const { collection } = document;
 
   if (publish && cId) {
     if (!document.collectionId) {
       document.collectionId = cId;
     }
-    await document.publish(ctx, { collectionId: cId, data: eventData });
+    await document.publish(ctx, { collectionId: cId });
   } else if (changed) {
     document.lastModifiedById = user.id;
     document.updatedBy = user;
-    await document.saveWithCtx(ctx, undefined, { data: eventData });
-  } else if (done) {
-    await Event.schedule({
-      ...event,
-      actorId: user.id,
-      teamId: document.teamId,
+    await document.saveWithCtx(ctx);
+  }
+
+  if (document.ownerIds !== previousOwnerIds) {
+    await document.grantOwnerAccess(
+      ctx,
+      difference(document.ownerIds, previousOwnerIds)
+    );
+  }
+
+  // Publishing can move the document to another collection, and the save
+  // hooks can attach a collection that has no membership data. Reload in
+  // those cases so that policies stay accurate.
+  if (publish || document.collection !== collection) {
+    return await Document.findByPk(document.id, {
+      userId: user.id,
+      rejectOnEmpty: true,
+      transaction,
     });
   }
 
-  return await Document.findByPk(document.id, {
-    userId: user.id,
-    rejectOnEmpty: true,
-    transaction,
-  });
+  return document;
 }
