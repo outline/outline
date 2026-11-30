@@ -182,7 +182,20 @@ export default class S3Storage extends BaseStorage {
         Body: body,
       },
     });
-    await upload.done();
+    try {
+      await upload.done();
+    } catch (err) {
+      // The SDK error stack has only SDK frames, so wrap it to name the S3
+      // operation and keep the caller stack.
+      const error = toError(err);
+      const status = this.getHttpStatusCode(error);
+      throw Object.assign(
+        new Error(
+          `S3 upload failed: ${error.name}${status ? ` (HTTP ${status})` : ""}`
+        ),
+        { cause: error }
+      );
+    }
 
     const endpoint = this.getPublicEndpoint(true);
     return `${endpoint}/${key}`;
