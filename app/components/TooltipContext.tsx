@@ -1,4 +1,4 @@
-import * as TooltipPrimitive from "@radix-ui/react-tooltip";
+import * as TooltipPrimitive from "radix-ui/tooltip";
 import * as React from "react";
 
 export const TooltipContext = React.createContext<boolean>(false);

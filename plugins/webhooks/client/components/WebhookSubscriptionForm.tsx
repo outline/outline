@@ -1,4 +1,4 @@
-import * as Collapsible from "@radix-ui/react-collapsible";
+import * as Collapsible from "radix-ui/collapsible";
 import { filter, includes, isEqual } from "es-toolkit/compat";
 import { DisclosureIcon } from "outline-icons";
 import { useEffect, useRef } from "react";

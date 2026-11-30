@@ -1,4 +1,4 @@
-import * as RadixCollapsible from "@radix-ui/react-collapsible";
+import * as RadixCollapsible from "radix-ui/collapsible";
 import { ExpandedIcon } from "outline-icons";
 import { transparentize } from "polished";
 import * as React from "react";

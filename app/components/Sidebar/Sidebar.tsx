@@ -24,7 +24,7 @@ import ResizeBorder from "./components/ResizeBorder";
 import SidebarButton from "./components/SidebarButton";
 import ToggleButton from "./components/ToggleButton";
 import { useTranslation } from "react-i18next";
-import { useDirection } from "@radix-ui/react-direction";
+import { useDirection } from "radix-ui/direction";
 
 const ANIMATION_MS = 250;
 
