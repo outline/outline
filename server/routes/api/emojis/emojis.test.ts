@@ -179,6 +179,34 @@ describe("#emojis.update", () => {
     expect(await Attachment.findByPk(emoji.attachmentId)).not.toBeNull();
   });
 
+  it.each([
+    ["a non-image", { contentType: "application/pdf" }],
+    ["an oversized", { size: 100_000_000 }],
+  ])("should not allow using %s attachment", async (_, overrides) => {
+    const user = await buildUser();
+    const emoji = await buildEmoji({
+      teamId: user.teamId,
+      createdById: user.id,
+    });
+    const attachment = await buildAttachment({
+      teamId: user.teamId,
+      userId: user.id,
+      documentId: null,
+      ...overrides,
+    });
+
+    const res = await server.post("/api/emojis.update", user, {
+      body: {
+        id: emoji.id,
+        attachmentId: attachment.id,
+      },
+    });
+
+    expect(res.status).toEqual(400);
+    const unchanged = await Emoji.findByPk(emoji.id);
+    expect(unchanged!.attachmentId).toEqual(emoji.attachmentId);
+  });
+
   it("should not allow using another emoji's attachment", async () => {
     const user = await buildUser();
     const emoji = await buildEmoji({
@@ -270,6 +298,29 @@ describe("#emojis.create", () => {
       teamId: user.teamId,
       userId: user.id,
       documentId: document.id,
+    });
+
+    const res = await server.post("/api/emojis.create", user, {
+      body: {
+        name: "party",
+        attachmentId: attachment.id,
+      },
+    });
+
+    expect(res.status).toEqual(400);
+    expect(await Emoji.count({ where: { teamId: user.teamId } })).toEqual(0);
+  });
+
+  it.each([
+    ["a non-image", { contentType: "application/pdf" }],
+    ["an oversized", { size: 100_000_000 }],
+  ])("should not allow using %s attachment", async (_, overrides) => {
+    const user = await buildUser();
+    const attachment = await buildAttachment({
+      teamId: user.teamId,
+      userId: user.id,
+      documentId: null,
+      ...overrides,
     });
 
     const res = await server.post("/api/emojis.create", user, {

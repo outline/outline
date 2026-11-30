@@ -17,6 +17,9 @@ import { getTeamFromContext } from "@server/utils/passport";
 import { QueryHelper } from "@server/storage/QueryHelper";
 import { loadPublicShare } from "@server/commands/shareLoader";
 import { AuthorizationError, ValidationError } from "@server/errors";
+import { assertIn } from "@server/validation";
+import { AttachmentValidation } from "@shared/validations";
+import { bytesToHumanReadable } from "@shared/utils/files";
 
 const router = new Router();
 
@@ -181,9 +184,7 @@ router.post(
     });
     authorize(user, "read", attachment);
 
-    if (attachment.documentId) {
-      throw ValidationError("Attachment cannot be used as an emoji");
-    }
+    assertEmojiAttachment(attachment);
 
     const emoji = await Emoji.createWithCtx(ctx, {
       name,
@@ -225,9 +226,7 @@ router.post(
     });
     authorize(user, "read", attachment);
 
-    if (attachment.documentId) {
-      throw ValidationError("Attachment cannot be used as an emoji");
-    }
+    assertEmojiAttachment(attachment);
 
     // Capture old attachment before reassigning so we can clean it up.
     const oldAttachmentId = emoji.attachmentId;
@@ -280,5 +279,29 @@ router.post(
     };
   }
 );
+
+/**
+ * Throws if the attachment cannot be used as a custom emoji.
+ *
+ * @param attachment the attachment to check.
+ * @throws {ValidationError} if the attachment is not a standalone, small image.
+ */
+function assertEmojiAttachment(attachment: Attachment) {
+  if (attachment.documentId) {
+    throw ValidationError("Attachment cannot be used as an emoji");
+  }
+  assertIn(
+    attachment.contentType,
+    AttachmentValidation.emojiContentTypes,
+    "Emoji must be a PNG, WebP, GIF, or JPEG image"
+  );
+  if (Number(attachment.size) > AttachmentValidation.emojiMaxFileSize) {
+    throw ValidationError(
+      `Emoji is too large – the maximum size is ${bytesToHumanReadable(
+        AttachmentValidation.emojiMaxFileSize
+      )}`
+    );
+  }
+}
 
 export default router;
