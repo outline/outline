@@ -299,6 +299,31 @@ describe("#batch", () => {
     expect(body.data[0].error).toEqual("request_timeout");
   });
 
+  it("should hide the details of an unexpected error", async () => {
+    vi.spyOn(DocumentModel, "findByPk").mockRejectedValueOnce(
+      new Error("secret internals")
+    );
+
+    const res = await server.post("/api/batch", user, {
+      body: {
+        requests: [
+          {
+            method: "documents.update",
+            body: { id: documentOne.id, title: "Updated" },
+          },
+        ],
+      },
+    });
+    const body = await res.json();
+    vi.restoreAllMocks();
+
+    expect(res.status).toEqual(200);
+    expect(body.data[0].ok).toBe(false);
+    expect(body.data[0].status).toEqual(500);
+    expect(body.data[0].error).toEqual("internal_error");
+    expect(body.data[0].message).not.toContain("secret internals");
+  });
+
   it("should surface per-request validation errors", async () => {
     const res = await server.post("/api/batch", user, {
       body: {
