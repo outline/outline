@@ -34,11 +34,6 @@ import type {
 import { client } from "~/utils/ApiClient";
 import { extname, toDropzoneAccept, uploadFile } from "~/utils/files";
 
-type FetchPageParams = PaginationParams & {
-  template?: boolean;
-  collectionId?: string;
-};
-
 export type SearchParams = {
   query?: string;
   offset?: number;
@@ -405,12 +400,6 @@ export default class DocumentsStore extends Store<Document> {
       this.addPolicies(res.policies);
     });
   };
-
-  fetchNamedPage = async (
-    request = "list",
-    options: FetchPageParams | undefined
-  ): Promise<Document[]> =>
-    this.fetchPaginated(`/documents.${request}`, options);
 
   fetchArchived = this.listFetch("/documents.archived");
 

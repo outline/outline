@@ -1,5 +1,5 @@
-import { isPlainObject, uniq } from "es-toolkit";
-import { action, computed, makeObservable, observable } from "mobx";
+import { isPlainObject } from "es-toolkit";
+import { action, makeObservable, observable } from "mobx";
 import { Pagination } from "@shared/constants";
 import { toError } from "@shared/utils/error";
 import { KeyedCoalescedFetch } from "~/models/base/CoalescedFetch";
@@ -24,8 +24,7 @@ export interface QueryPage {
 
 /**
  * The state of one query, identified by its endpoint and params, shared by
- * every component that reads it. A list query has one page per offset, a
- * query for a single model has one page with one ID.
+ * every component that reads it.
  */
 export class Query {
   @observable
@@ -45,9 +44,6 @@ export class Query {
   /** Whether the last page was seen, set even while other pages are pending. */
   hasEnd = false;
 
-  /** Fetched IDs keyed by page offset, so pages that resolve out of order stay ordered. */
-  pages = observable.map<number, string[]>({}, { deep: false });
-
   constructor() {
     makeObservable(this);
   }
@@ -60,16 +56,6 @@ export class Query {
   /** Whether the query has succeeded or failed at least once. */
   get isSettled(): boolean {
     return this.status !== QueryStatus.Loading;
-  }
-
-  /** IDs of the fetched models, in the order the server returned them. */
-  @computed
-  get ids(): string[] {
-    return uniq(
-      Array.from(this.pages.entries())
-        .sort(([a], [b]) => a - b)
-        .flatMap(([, ids]) => ids)
-    );
   }
 }
 
@@ -185,7 +171,6 @@ export class Queries {
 
     const offset = params?.offset ?? 0;
     const limit = params?.limit ?? Pagination.defaultLimit;
-    query.pages.set(offset, ids);
     query.pending--;
     query.status = QueryStatus.Loaded;
     query.error = undefined;

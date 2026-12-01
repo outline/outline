@@ -1,14 +1,13 @@
 import invariant from "invariant";
 import { isEmpty, orderBy, sortBy } from "es-toolkit/compat";
 import { action, computed, makeObservable, override, runInAction } from "mobx";
-import type { Filter } from "@shared/helpers/FilterHelper";
 import {
   CollectionPermission,
   type FileOperationFormat,
   SubscriptionType,
 } from "@shared/types";
 import Collection from "~/models/Collection";
-import type { PaginationParams, Properties } from "~/types";
+import type { Properties } from "~/types";
 import { client } from "~/utils/ApiClient";
 import IndexedStore from "./base/IndexedStore";
 import type RootStore from "./RootStore";
@@ -171,12 +170,6 @@ export default class CollectionsStore extends IndexedStore<Collection> {
 
     return result;
   }
-
-  fetchNamedPage = async (
-    request = "list",
-    options: (PaginationParams & { filters?: Filter[] }) | undefined
-  ): Promise<Collection[]> =>
-    this.fetchPaginated(`/collections.${request}`, options);
 
   fetchArchived = this.listFetch("/collections.list", {
     filters: [{ field: "archivedAt", operator: "isNotNull" }],

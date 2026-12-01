@@ -21,7 +21,7 @@ describe("Queries", () => {
     );
   });
 
-  it("should keep server order when pages resolve out of order", () => {
+  it("should complete only when every page has resolved", () => {
     const queries = new Queries();
     const page = (offset: number) => ({ offset, limit: 2 });
 
@@ -32,11 +32,9 @@ describe("Queries", () => {
     queries.resolve("/x.list", page(4), { ids: ["e"], total: 5 });
 
     const query = queries.get("/x.list");
-    expect(query?.ids).toEqual(["a", "b", "e"]);
     expect(query?.isComplete).toBe(false);
 
     queries.resolve("/x.list", page(2), { ids: ["c", "d"], total: 5 });
-    expect(query?.ids).toEqual(["a", "b", "c", "d", "e"]);
     expect(query?.isComplete).toBe(true);
   });
 
@@ -84,7 +82,6 @@ describe("Queries", () => {
     const query = queries.get("/x.list");
     expect(query?.status).toBe(QueryStatus.Loaded);
     expect(query?.error?.message).toBe("Offline");
-    expect(query?.ids).toEqual(["a"]);
   });
 });
 
@@ -110,7 +107,6 @@ describe("Store list queries", () => {
     await stores.collections.fetchAllIfNeeded();
 
     expect(stores.collections.listQuery()?.isComplete).toBe(true);
-    expect(stores.collections.listQuery()?.ids).toEqual(["active"]);
   });
 
   it("should merge concurrent fetches of a model and report its status", async () => {
