@@ -135,6 +135,26 @@ describe("Store list queries", () => {
     expect(stores.collections.fetchStatus(id)).toBe(QueryStatus.Error);
   });
 
+  it("should fetch all pages once, joining concurrent calls", async () => {
+    const response = {
+      data: [{ id: "active", name: "Active" }],
+      pagination: { offset: 0, limit: 25, total: 1 },
+    };
+    post.mockResolvedValueOnce(response).mockResolvedValueOnce(response);
+
+    await Promise.all([
+      stores.collections.fetchAllIfNeeded(),
+      stores.collections.fetchAllIfNeeded(),
+    ]);
+    stores.collections.add({ id: "added", name: "Added" });
+    await stores.collections.fetchAllIfNeeded();
+    expect(post).toHaveBeenCalledTimes(1);
+
+    stores.collections.clear();
+    await stores.collections.fetchAllIfNeeded();
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
   it("should record a failed request as settled", async () => {
     post.mockRejectedValueOnce(new Error("Failed"));
     await expect(stores.collections.fetchPage()).rejects.toThrow("Failed");

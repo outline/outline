@@ -79,6 +79,9 @@ interface RelatedStore {
   add(item: PartialExcept<Model, "id">): unknown;
 }
 
+/** The query key used for `fetchAllIfNeeded`, as `fetchPage` may use any endpoint. */
+const FETCH_ALL = "fetchAll";
+
 export default abstract class Store<T extends Model> {
   @observable
   data: Map<string, T> = new Map();
@@ -144,7 +147,6 @@ export default abstract class Store<T extends Model> {
   @action
   clear() {
     this.data.clear();
-    this.fetchAllResults.clear();
     this.queries.clear();
     void this.persistence?.clear();
   }
@@ -264,13 +266,9 @@ export default abstract class Store<T extends Model> {
       const newModel: T = new ModelClass(item, this);
       this.data.set(newModel.id, newModel);
       this.persistence?.persist(newModel.id);
-      this.fetchAllResults.clear();
       return newModel;
     }
 
-    if (!this.data.has(item.id)) {
-      this.fetchAllResults.clear();
-    }
     this.data.set(item.id, item);
     this.persistence?.persist(item.id);
     return item;
@@ -330,7 +328,6 @@ export default abstract class Store<T extends Model> {
     }
 
     LifecycleManager.executeHooks(model.constructor, "afterRemove", model);
-    this.fetchAllResults.clear();
 
     // Persists the soft-deleted model, or removes the persisted record if the
     // model was hard-deleted from the store.
@@ -577,23 +574,28 @@ export default abstract class Store<T extends Model> {
       );
     }
 
-    this.fetchAllResults.set(JSON.stringify(params), results);
     return results;
   };
 
   /**
    * Fetches every page of the list endpoint unless the same params were
-   * fetched before and no model has been added to or removed from the store
-   * since. Use for reference lists that are loaded on mount.
+   * fetched completely before, and joins a call with the same params that is
+   * in flight. Websocket events keep the fetched models current after that.
+   * Use for reference lists that are loaded on mount.
    *
    * @param params the request parameters.
-   * @returns all fetched items.
+   * @returns a promise that resolves when every page is in the store.
    */
-  fetchAllIfNeeded = async (
-    params: FetchPageParams = {}
-  ): Promise<PaginatedResponse<T>> =>
-    this.fetchAllResults.get(JSON.stringify(params)) ??
-    (await this.fetchAll(params));
+  fetchAllIfNeeded = async (params: FetchPageParams = {}): Promise<void> => {
+    if (this.queries.get(FETCH_ALL, params)?.isComplete) {
+      return;
+    }
+
+    await this.queries.run(FETCH_ALL, params, async () => {
+      const results = await this.fetchAll(params);
+      return { ids: results.map((item) => item.id), total: results.length };
+    });
+  };
 
   /**
    * Gets the load state of a single model. A model in the store counts as
@@ -748,7 +750,4 @@ export default abstract class Store<T extends Model> {
       });
     }
   }
-
-  /** Results of `fetchAll` calls keyed by their params, see `fetchAllIfNeeded`. */
-  private fetchAllResults = new Map<string, PaginatedResponse<T>>();
 }
