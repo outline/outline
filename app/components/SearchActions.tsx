@@ -16,7 +16,6 @@ import {
 } from "~/components/CommandBar/useSearchIndex";
 import useCommandBarActions from "~/hooks/useCommandBarActions";
 import useStores from "~/hooks/useStores";
-import { QueryStatus } from "~/stores/base/Queries";
 
 const cacheTTL = Minute.ms * 5;
 const serverSearchDelay = 350;
@@ -29,12 +28,7 @@ function SearchActions() {
   const searchCache = React.useRef<Map<string, number>>(new Map());
 
   React.useEffect(() => {
-    const query = searches.listQuery({ source: "app" });
-    if (query?.status !== QueryStatus.Loaded && !query?.isFetching) {
-      void searches.fetchPage({
-        source: "app",
-      });
-    }
+    void searches.fetchPageIfNeeded({ source: "app" });
   }, [searches]);
 
   const { searchQuery } = useKBar((state) => ({

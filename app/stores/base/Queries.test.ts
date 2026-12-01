@@ -172,6 +172,20 @@ describe("Store list queries", () => {
     });
   });
 
+  it("should fetch a first page only when it is not loaded or in flight", async () => {
+    post.mockResolvedValueOnce({
+      data: [{ id: "first", name: "First" }],
+      pagination: { offset: 0, limit: 25, total: 1 },
+    });
+
+    await Promise.all([
+      stores.collections.fetchPageIfNeeded(),
+      stores.collections.fetchPageIfNeeded(),
+    ]);
+    await stores.collections.fetchPageIfNeeded();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it("should record a failed request as settled", async () => {
     post.mockRejectedValueOnce(new Error("Failed"));
     await expect(stores.collections.fetchPage()).rejects.toThrow("Failed");

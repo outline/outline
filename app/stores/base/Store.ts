@@ -595,6 +595,22 @@ export default abstract class Store<T extends Model> {
   };
 
   /**
+   * Fetches the first page of the list unless the same params loaded before
+   * or a request for them is in flight. Use for lists that are loaded on
+   * mount and need only one page.
+   *
+   * @param params the request parameters.
+   * @returns a promise that resolves when the page is in the store.
+   */
+  fetchPageIfNeeded = async (params: FetchPageParams = {}): Promise<void> => {
+    const query = this.fetchPage.query?.(params);
+    if (query?.status === QueryStatus.Loaded || query?.isFetching) {
+      return;
+    }
+    await this.fetchPage(params);
+  };
+
+  /**
    * Gets the load state of a single model. A model in the store counts as
    * loaded, so this also covers models added by list requests and websockets.
    *

@@ -53,13 +53,11 @@ export class Query {
   }
 
   /** Whether a request of the query is in flight. */
-  @computed
   get isFetching(): boolean {
     return this.pending > 0;
   }
 
   /** Whether the query has succeeded or failed at least once. */
-  @computed
   get isSettled(): boolean {
     return this.status !== QueryStatus.Loading;
   }

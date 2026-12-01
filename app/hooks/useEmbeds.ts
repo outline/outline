@@ -4,7 +4,6 @@ import { toError } from "@shared/utils/error";
 import embeds from "@shared/editor/embeds";
 import { IntegrationType, TeamPreference } from "@shared/types";
 import type Integration from "~/models/Integration";
-import { QueryStatus } from "~/stores/base/Queries";
 import Logger from "~/utils/Logger";
 import { Hook, PluginManager } from "~/utils/PluginManager";
 import useCurrentTeam from "./useCurrentTeam";
@@ -21,23 +20,12 @@ export default function useEmbeds(loadIfMissing = false) {
   const team = useCurrentTeam({ rejectOnEmpty: false });
 
   useEffect(() => {
-    async function fetchEmbedIntegrations() {
-      try {
-        await integrations.fetchAll({
-          type: IntegrationType.Embed,
-        });
-      } catch (err) {
-        Logger.error("Failed to fetch embed integrations", toError(err));
-      }
-    }
-
-    const query = integrations.listQuery({ type: IntegrationType.Embed });
-    if (
-      loadIfMissing &&
-      query?.status !== QueryStatus.Loaded &&
-      !query?.isFetching
-    ) {
-      void fetchEmbedIntegrations();
+    if (loadIfMissing) {
+      integrations
+        .fetchAllIfNeeded({ type: IntegrationType.Embed })
+        .catch((err) =>
+          Logger.error("Failed to fetch embed integrations", toError(err))
+        );
     }
   }, [integrations, loadIfMissing]);
 
