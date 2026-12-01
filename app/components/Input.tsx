@@ -222,6 +222,13 @@ function Input(
     }
   }, [props.value]);
 
+  // Uncontrolled inputs, such as react-hook-form fields, get their value through the ref.
+  React.useEffect(() => {
+    if (internalRef.current) {
+      setCharCount(internalRef.current.value.length);
+    }
+  }, []);
+
   const handleBlur = (ev: React.SyntheticEvent) => {
     setFocused(false);
 
