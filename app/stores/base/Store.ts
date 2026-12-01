@@ -32,7 +32,7 @@ import { client } from "~/utils/ApiClient";
 import { AuthorizationError, NotFoundError } from "~/utils/errors";
 import ParanoidModel from "~/models/base/ParanoidModel";
 import { toError } from "@shared/utils/error";
-import { Queries, type Query } from "./Queries";
+import { Queries, QueryStatus, type Query } from "./Queries";
 import StorePersistence from "./StorePersistence";
 
 // A concrete model constructor along with the static members of Model.
@@ -495,17 +495,17 @@ export default abstract class Store<T extends Model> {
       return item;
     }
 
-    return this.fetches.run(
-      id,
+    const endpoint = `/${this.apiEndpoint}.info`;
+    return this.fetchModel(
+      endpoint,
+      { id },
       async () => {
         runInAction(() => {
           this.isFetching = true;
         });
 
         try {
-          const res = await client.post(`/${this.apiEndpoint}.info`, {
-            id,
-          });
+          const res = await client.post(endpoint, { id });
 
           return runInAction(() => {
             invariant(res?.data, "Data should be available");
@@ -599,6 +599,20 @@ export default abstract class Store<T extends Model> {
     (await this.fetchAll(params));
 
   /**
+   * Gets the load state of a single model. A model in the store counts as
+   * loaded, so this also covers models added by list requests and websockets.
+   *
+   * @param id the ID of the model.
+   * @returns the status, or undefined if the model was never requested.
+   */
+  fetchStatus(id: string): QueryStatus | undefined {
+    if (this.get(id)) {
+      return QueryStatus.Loaded;
+    }
+    return this.queries.get(`/${this.apiEndpoint}.info`, { id })?.status;
+  }
+
+  /**
    * Gets the state of a request to this store's list endpoint.
    *
    * @param params the request parameters, pagination params are ignored.
@@ -648,6 +662,36 @@ export default abstract class Store<T extends Model> {
         typeof model.urlId === "string" &&
         id.endsWith(model.urlId)
     );
+  }
+
+  /**
+   * Requests a single model through the query registry, so concurrent
+   * requests merge and readers can see a request in flight or a failure. The
+   * query state is removed on success, as the model in the store is enough.
+   *
+   * @param endpoint the API endpoint.
+   * @param params the request parameters.
+   * @param request the function that performs the request and adds the model.
+   * @param force whether the result must start after this call.
+   * @returns the fetched model.
+   */
+  protected async fetchModel(
+    endpoint: string,
+    params: FetchPageParams,
+    request: () => Promise<T>,
+    force = false
+  ): Promise<T> {
+    const { ids } = await this.queries.run(
+      endpoint,
+      params,
+      async () => ({ ids: [(await request()).id] }),
+      force
+    );
+    this.queries.prune(endpoint, params);
+
+    const model = this.data.get(ids[0]);
+    invariant(model, "Fetched model should be in the store");
+    return model;
   }
 
   /**
@@ -711,9 +755,6 @@ export default abstract class Store<T extends Model> {
       });
     }
   }
-
-  /** Requests by `fetch` that are in flight, keyed by model id. */
-  protected fetches = new KeyedCoalescedFetch<T>();
 
   /** Results of `fetchAll` calls keyed by their params, see `fetchAllIfNeeded`. */
   private fetchAllResults = new Map<string, PaginatedResponse<T>>();

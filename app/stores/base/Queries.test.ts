@@ -91,6 +91,7 @@ describe("Queries", () => {
 describe("Store list queries", () => {
   beforeEach(() => {
     stores.collections.clear();
+    post.mockClear();
   });
 
   it("should not mark the unfiltered list loaded after a filtered request", async () => {
@@ -110,6 +111,28 @@ describe("Store list queries", () => {
 
     expect(stores.collections.listQuery()?.isComplete).toBe(true);
     expect(stores.collections.listQuery()?.ids).toEqual(["active"]);
+  });
+
+  it("should merge concurrent fetches of a model and report its status", async () => {
+    const id = "6e8e6c2a-7d8b-4f5e-9a2d-3b4c5d6e7f80";
+    post.mockResolvedValueOnce({ data: { id, name: "Fetched" } });
+
+    const first = stores.collections.fetch(id);
+    const joined = stores.collections.fetch(id);
+    expect(stores.collections.fetchStatus(id)).toBe(QueryStatus.Loading);
+
+    const [model, joinedModel] = await Promise.all([first, joined]);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(joinedModel).toBe(model);
+    expect(stores.collections.fetchStatus(id)).toBe(QueryStatus.Loaded);
+  });
+
+  it("should report a failed model fetch", async () => {
+    const id = "7f9f7d3b-8e9c-4a6f-8b3e-4c5d6e7f8091";
+    post.mockRejectedValueOnce(new Error("Failed"));
+
+    await expect(stores.collections.fetch(id)).rejects.toThrow("Failed");
+    expect(stores.collections.fetchStatus(id)).toBe(QueryStatus.Error);
   });
 
   it("should record a failed request as settled", async () => {
