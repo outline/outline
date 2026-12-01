@@ -81,22 +81,40 @@ function Header({ left, title, actions, hasSidebar, className, ref }: Props) {
     });
   }, []);
 
+  const [wrapper, setWrapper] = React.useState<HTMLDivElement | null>(null);
+  const [breadcrumbs, setBreadcrumbs] = React.useState<Element | null>(null);
   const setBreadcrumbRef = React.useCallback(
     (node: HTMLDivElement | null) => {
       if (node?.firstElementChild) {
         breadcrumbsMeasureRef(node.firstElementChild as HTMLDivElement);
       }
+      setBreadcrumbs(node?.firstElementChild ?? null);
     },
     [breadcrumbsMeasureRef]
   );
 
-  const breadcrumbMakesCompact = breadcrumbsSize.width > size.width / 3;
-  const isCompact = size.width < 1000 || breadcrumbMakesCompact;
+  // useMeasure reports sizes after the first paint, measure before it so that
+  // the actions do not switch between compact and full on mount.
+  const [initialSize, setInitialSize] = React.useState({
+    width: 0,
+    breadcrumbs: 0,
+  });
+  React.useLayoutEffect(() => {
+    setInitialSize({
+      width: wrapper?.getBoundingClientRect().width ?? 0,
+      breadcrumbs: breadcrumbs?.getBoundingClientRect().width ?? 0,
+    });
+  }, [wrapper, breadcrumbs]);
+  const width = size.width || initialSize.width;
+  const breadcrumbsWidth = breadcrumbsSize.width || initialSize.breadcrumbs;
+
+  const breadcrumbMakesCompact = breadcrumbsWidth > width / 3;
+  const isCompact = width < 1000 || breadcrumbMakesCompact;
 
   return (
     <TooltipProvider>
       <Wrapper
-        ref={mergeRefs([ref, internalMeasureRef])}
+        ref={mergeRefs<HTMLDivElement>([ref, internalMeasureRef, setWrapper])}
         align="center"
         shrink={false}
         className={className}

@@ -73,12 +73,14 @@ export const CollectionMeta = observer(function CollectionMeta_({
           </Tooltip>
         </>
       )}
-      {documentCount !== undefined && (
-        <span>
-          <Separator />
-          {t("{{ count }} document", { count: documentCount })}
-        </span>
-      )}
+      {/* Reserve the space while the count loads, so the line does not grow. */}
+      <DocumentCount
+        $hidden={documentCount === undefined}
+        aria-hidden={documentCount === undefined}
+      >
+        <Separator />
+        {t("{{ count }} document", { count: documentCount ?? 0 })}
+      </DocumentCount>
       {collection.ownerIds.length > 0 && (
         <span>
           <Separator />
@@ -88,6 +90,11 @@ export const CollectionMeta = observer(function CollectionMeta_({
     </Meta>
   );
 });
+
+const DocumentCount = styled.span<{ $hidden: boolean }>`
+  font-variant-numeric: tabular-nums;
+  visibility: ${(props) => (props.$hidden ? "hidden" : "visible")};
+`;
 
 const IconLabel = styled(Flex)`
   gap: 2px;
