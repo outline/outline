@@ -178,12 +178,9 @@ export default class CollectionsStore extends IndexedStore<Collection> {
   ): Promise<Collection[]> =>
     this.fetchPaginated(`/collections.${request}`, options);
 
-  @action
-  fetchArchived = async (options?: PaginationParams): Promise<Collection[]> =>
-    this.fetchNamedPage("list", {
-      ...options,
-      filters: [{ field: "archivedAt", operator: "isNotNull" }],
-    });
+  fetchArchived = this.listFetch("/collections.list", {
+    filters: [{ field: "archivedAt", operator: "isNotNull" }],
+  });
 
   get(id: string = ""): Collection | undefined {
     return this.getByIdOrUrlId(id);

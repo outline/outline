@@ -412,72 +412,39 @@ export default class DocumentsStore extends Store<Document> {
   ): Promise<Document[]> =>
     this.fetchPaginated(`/documents.${request}`, options);
 
-  @action
-  fetchArchived = async (options?: PaginationParams): Promise<Document[]> =>
-    this.fetchNamedPage("archived", options);
+  fetchArchived = this.listFetch("/documents.archived");
 
-  @action
-  fetchDeleted = async (
-    options?: PaginationParams & { filters?: Filter[] }
-  ): Promise<Document[]> => this.fetchNamedPage("deleted", options);
+  fetchDeleted = this.listFetch("/documents.deleted");
 
-  @action
-  fetchRecentlyUpdated = async (
-    options?: PaginationParams
-  ): Promise<Document[]> => this.fetchNamedPage("list", options);
+  fetchRecentlyUpdated = this.listFetch("/documents.list");
 
-  @action
-  fetchAlphabetical = async (options?: PaginationParams): Promise<Document[]> =>
-    this.fetchNamedPage("list", {
-      sort: "title",
-      direction: "ASC",
-      ...options,
-    });
+  fetchAlphabetical = this.listFetch("/documents.list", {
+    sort: "title",
+    direction: "ASC",
+  });
 
-  @action
-  fetchLeastRecentlyUpdated = async (
-    options?: PaginationParams
-  ): Promise<Document[]> =>
-    this.fetchNamedPage("list", {
-      sort: "updatedAt",
-      direction: "ASC",
-      ...options,
-    });
+  fetchLeastRecentlyUpdated = this.listFetch("/documents.list", {
+    sort: "updatedAt",
+    direction: "ASC",
+  });
 
-  @action
-  fetchRecentlyPublished = async (
-    options?: PaginationParams
-  ): Promise<Document[]> =>
-    this.fetchNamedPage("list", {
-      sort: "publishedAt",
-      direction: "DESC",
-      ...options,
-    });
+  fetchRecentlyPublished = this.listFetch("/documents.list", {
+    sort: "publishedAt",
+    direction: "DESC",
+  });
 
-  @action
-  fetchRecentlyViewed = async (
-    options?: PaginationParams
-  ): Promise<Document[]> => this.fetchNamedPage("viewed", options);
+  fetchRecentlyViewed = this.listFetch("/documents.viewed");
 
-  @action
-  fetchPopular = async (options?: PaginationParams): Promise<Document[]> =>
-    this.fetchNamedPage("list", {
-      sort: "popularityScore",
-      direction: "DESC",
-      ...options,
-    });
+  fetchPopular = this.listFetch("/documents.list", {
+    sort: "popularityScore",
+    direction: "DESC",
+  });
 
-  @action
-  fetchStarred = (options?: PaginationParams): Promise<Document[]> =>
-    this.fetchNamedPage("starred", options);
+  fetchStarred = this.listFetch("/documents.starred");
 
-  @action
-  fetchDrafts = (options: PaginationParams = {}): Promise<Document[]> =>
-    this.fetchNamedPage("drafts", { limit: 100, ...options });
+  fetchDrafts = this.listFetch("/documents.drafts", { limit: 100 });
 
-  @action
-  fetchOwned = (options?: PaginationParams): Promise<Document[]> =>
-    this.fetchNamedPage("list", options);
+  fetchOwned = this.listFetch("/documents.list");
 
   @action
   searchTitles = async (options?: SearchParams): Promise<SearchResult[]> => {

@@ -155,6 +155,23 @@ describe("Store list queries", () => {
     expect(post).toHaveBeenCalledTimes(2);
   });
 
+  it("should track each named list fetch as its own query", async () => {
+    post.mockResolvedValueOnce({
+      data: [{ id: "8a0a8e4c-9fad-4b7a-9c4f-5d6e7f8091a2", title: "Recent" }],
+      pagination: { offset: 0, limit: 25, total: 1 },
+    });
+    await stores.documents.fetchRecentlyUpdated({ limit: 25, offset: 0 });
+
+    expect(stores.documents.fetchRecentlyUpdated.query?.()?.status).toBe(
+      QueryStatus.Loaded
+    );
+    expect(stores.documents.fetchPopular.query?.()).toBeUndefined();
+    expect(post).toHaveBeenCalledWith("/documents.list", {
+      limit: 25,
+      offset: 0,
+    });
+  });
+
   it("should record a failed request as settled", async () => {
     post.mockRejectedValueOnce(new Error("Failed"));
     await expect(stores.collections.fetchPage()).rejects.toThrow("Failed");

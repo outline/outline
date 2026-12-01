@@ -71,6 +71,13 @@ export type PaginatedResponse<T> = T[] & {
 // oxlint-disable-next-line no-explicit-any
 export type FetchPageParams = PaginationParams & Record<string, any>;
 
+/** A function that fetches a page of a list, and may expose its query state. */
+export interface FetchPage<T> {
+  (params?: FetchPageParams): Promise<PaginatedResponse<T>>;
+  /** Gets the state of the query for the given params, when it is tracked. */
+  query?: (params?: FetchPageParams) => Query | undefined;
+}
+
 /**
  * A store that related models found in an API response can be added to.
  */
@@ -527,15 +534,16 @@ export default abstract class Store<T extends Model> {
 
   // Not annotated: subclasses replace this field, and MobX makes an annotated
   // field non-writable. The state changes run in runInAction already.
-  fetchPage = async (
-    params?: FetchPageParams
-  ): Promise<PaginatedResponse<T>> => {
-    if (!this.actions.includes(RPCAction.List)) {
-      throw new Error(`Cannot list ${this.modelName}`);
-    }
+  fetchPage: FetchPage<T> = Object.assign(
+    async (params?: FetchPageParams): Promise<PaginatedResponse<T>> => {
+      if (!this.actions.includes(RPCAction.List)) {
+        throw new Error(`Cannot list ${this.modelName}`);
+      }
 
-    return this.fetchPaginated(`/${this.apiEndpoint}.list`, params);
-  };
+      return this.fetchPaginated(`/${this.apiEndpoint}.list`, params);
+    },
+    { query: (params?: FetchPageParams) => this.listQuery(params) }
+  );
 
   /**
    * Fetches every page of the list endpoint.
@@ -660,6 +668,28 @@ export default abstract class Store<T extends Model> {
         "urlId" in model &&
         typeof model.urlId === "string" &&
         id.endsWith(model.urlId)
+    );
+  }
+
+  /**
+   * Creates a function that fetches pages of a list endpoint with default
+   * params, and exposes the state of its query.
+   *
+   * @param endpoint the API endpoint.
+   * @param defaults the params that each call's params are merged over.
+   * @returns the fetch function.
+   */
+  protected listFetch(
+    endpoint: string,
+    defaults: FetchPageParams = {}
+  ): FetchPage<T> {
+    return Object.assign(
+      (params?: FetchPageParams) =>
+        this.fetchPaginated(endpoint, { ...defaults, ...params }),
+      {
+        query: (params?: FetchPageParams) =>
+          this.queries.get(endpoint, { ...defaults, ...params }),
+      }
     );
   }
 

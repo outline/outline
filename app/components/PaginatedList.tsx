@@ -9,6 +9,8 @@ import PlaceholderList from "~/components/List/Placeholder";
 import { Waypoint } from "~/components/Waypoint";
 import useCurrentUser from "~/hooks/useCurrentUser";
 import usePrevious from "~/hooks/usePrevious";
+import { QueryStatus } from "~/stores/base/Queries";
+import type { FetchPage } from "~/stores/base/Store";
 import { dateToHeading } from "~/utils/date";
 
 /**
@@ -42,10 +44,11 @@ interface Props<
    * Function to fetch paginated data. Should return a promise resolving to an array of items
    * @param options Pagination and other query options
    */
-  fetch?: (
+  fetch?: ((
     // oxlint-disable-next-line no-explicit-any
     options: Record<string, any> | undefined
-  ) => Promise<unknown[] | undefined> | undefined;
+  ) => Promise<unknown[] | undefined> | undefined) &
+    Pick<FetchPage<unknown>, "query">;
 
   /** Additional options to pass to the fetch function */
   // oxlint-disable-next-line no-explicit-any
@@ -283,10 +286,14 @@ const PaginatedList = <T extends PaginatedItem>({
     });
   }, [items, renderCount, isDuplicate]);
 
-  const showLoading =
-    isFetching &&
-    !isFetchingMore &&
-    (!items?.length || (fetchCounter <= 1 && isFetchingInitial));
+  // When the store tracks this query, wait until it has loaded once, so that
+  // items fetched by other requests are not shown as this list.
+  const queryStatus = fetch?.query?.(options)?.status;
+  const showLoading = fetch?.query
+    ? !queryStatus || queryStatus === QueryStatus.Loading
+    : isFetching &&
+      !isFetchingMore &&
+      (!items?.length || (fetchCounter <= 1 && isFetchingInitial));
 
   if (showLoading) {
     return (
