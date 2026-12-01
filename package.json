@@ -219,7 +219,7 @@
     "resolve-path": "^1.4.0",
     "sanitize-filename": "^1.6.5",
     "scroll-into-view-if-needed": "^3.2.1",
-    "semver": "^7.8.1",
+    "semver": "^7.8.6",
     "sequelize": "^6.37.8",
     "sequelize-cli": "^6.6.5",
     "sequelize-strict-attributes": "^1.0.2",
