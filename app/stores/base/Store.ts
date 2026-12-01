@@ -31,6 +31,8 @@ import type { PaginationParams, PartialExcept, Properties } from "~/types";
 import { client } from "~/utils/ApiClient";
 import { AuthorizationError, NotFoundError } from "~/utils/errors";
 import ParanoidModel from "~/models/base/ParanoidModel";
+import { toError } from "@shared/utils/error";
+import { Queries, type Query } from "./Queries";
 import StorePersistence from "./StorePersistence";
 
 // A concrete model constructor along with the static members of Model.
@@ -90,6 +92,9 @@ export default abstract class Store<T extends Model> {
   @observable
   isLoaded = false;
 
+  /** Load state and result IDs of each request, keyed by endpoint and params. */
+  queries = new Queries();
+
   /** Calls to `Model.loadRelations` that are in flight, keyed by model id. */
   relationFetches = new KeyedCoalescedFetch<unknown>();
 
@@ -143,6 +148,7 @@ export default abstract class Store<T extends Model> {
   clear() {
     this.data.clear();
     this.fetchAllResults.clear();
+    this.queries.clear();
     void this.persistence?.clear();
   }
 
@@ -592,6 +598,16 @@ export default abstract class Store<T extends Model> {
     this.fetchAllResults.get(JSON.stringify(params)) ??
     (await this.fetchAll(params));
 
+  /**
+   * Gets the state of a request to this store's list endpoint.
+   *
+   * @param params the request parameters, pagination params are ignored.
+   * @returns the query state, or undefined if it was never requested.
+   */
+  listQuery(params?: FetchPageParams): Query | undefined {
+    return this.queries.get(`/${this.apiEndpoint}.list`, params);
+  }
+
   @computed
   get orderedData(): T[] {
     return orderBy(Array.from(this.data.values()), "createdAt", "desc");
@@ -652,6 +668,7 @@ export default abstract class Store<T extends Model> {
   ): Promise<PaginatedResponse<T>> {
     runInAction(() => {
       this.isFetching = true;
+      this.queries.start(endpoint, params);
     });
 
     try {
@@ -677,10 +694,17 @@ export default abstract class Store<T extends Model> {
         if (!params?.filters) {
           this.isLoaded = true;
         }
+        this.queries.resolve(endpoint, params, {
+          ids: response.map((item) => item.id),
+          total: res.pagination?.total,
+        });
       });
 
       response[PAGINATION_SYMBOL] = res.pagination;
       return response;
+    } catch (err) {
+      this.queries.reject(endpoint, params, toError(err));
+      throw err;
     } finally {
       runInAction(() => {
         this.isFetching = false;

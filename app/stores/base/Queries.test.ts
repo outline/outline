@@ -1,0 +1,123 @@
+import stores from "~/stores";
+import { client } from "~/utils/ApiClient";
+import { Queries, QueryStatus } from "./Queries";
+
+const post = vi.mocked(client.post);
+
+describe("Queries", () => {
+  it("should build equal keys for equal params, ignoring pagination", () => {
+    expect(
+      Queries.key("/documents.list", { sort: "title", direction: "ASC" })
+    ).toEqual(
+      Queries.key("/documents.list", {
+        direction: "ASC",
+        sort: "title",
+        offset: 25,
+        limit: 10,
+      })
+    );
+    expect(Queries.key("/documents.list", { sort: "title" })).not.toEqual(
+      Queries.key("/documents.viewed", { sort: "title" })
+    );
+  });
+
+  it("should keep server order when pages resolve out of order", () => {
+    const queries = new Queries();
+    const page = (offset: number) => ({ offset, limit: 2 });
+
+    queries.start("/x.list", page(0));
+    queries.resolve("/x.list", page(0), { ids: ["a", "b"], total: 5 });
+    queries.start("/x.list", page(2));
+    queries.start("/x.list", page(4));
+    queries.resolve("/x.list", page(4), { ids: ["e"], total: 5 });
+
+    const query = queries.get("/x.list");
+    expect(query?.ids).toEqual(["a", "b", "e"]);
+    expect(query?.isComplete).toBe(false);
+
+    queries.resolve("/x.list", page(2), { ids: ["c", "d"], total: 5 });
+    expect(query?.ids).toEqual(["a", "b", "c", "d", "e"]);
+    expect(query?.isComplete).toBe(true);
+  });
+
+  it("should merge concurrent runs and run again when forced", async () => {
+    const queries = new Queries();
+    const fetch = vi.fn(() => Promise.resolve({ ids: ["a"] }));
+
+    const first = queries.run("/x.info", { id: "a" }, fetch);
+    const joined = queries.run("/x.info", { id: "a" }, fetch);
+    expect(queries.get("/x.info", { id: "a" })?.isFetching).toBe(true);
+    await Promise.all([first, joined]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    const second = queries.run("/x.info", { id: "a" }, fetch);
+    const forced = queries.run("/x.info", { id: "a" }, fetch, true);
+    await Promise.all([second, forced]);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(queries.get("/x.info", { id: "a" })?.status).toBe(
+      QueryStatus.Loaded
+    );
+  });
+
+  it("should record a failed run and rethrow", async () => {
+    const queries = new Queries();
+
+    await expect(
+      queries.run("/x.info", { id: "a" }, () =>
+        Promise.reject(new Error("Not found"))
+      )
+    ).rejects.toThrow("Not found");
+
+    const query = queries.get("/x.info", { id: "a" });
+    expect(query?.status).toBe(QueryStatus.Error);
+    expect(query?.isFetching).toBe(false);
+  });
+
+  it("should stay loaded when a later refresh fails", () => {
+    const queries = new Queries();
+
+    queries.start("/x.list");
+    queries.resolve("/x.list", undefined, { ids: ["a"] });
+    queries.start("/x.list");
+    queries.reject("/x.list", undefined, new Error("Offline"));
+
+    const query = queries.get("/x.list");
+    expect(query?.status).toBe(QueryStatus.Loaded);
+    expect(query?.error?.message).toBe("Offline");
+    expect(query?.ids).toEqual(["a"]);
+  });
+});
+
+describe("Store list queries", () => {
+  beforeEach(() => {
+    stores.collections.clear();
+  });
+
+  it("should not mark the unfiltered list loaded after a filtered request", async () => {
+    post.mockResolvedValueOnce({
+      data: [{ id: "archived", name: "Archived", archivedAt: "2026-01-01" }],
+      pagination: { offset: 0, limit: 25, total: 1 },
+    });
+    await stores.collections.fetchArchived();
+
+    expect(stores.collections.listQuery()).toBeUndefined();
+
+    post.mockResolvedValueOnce({
+      data: [{ id: "active", name: "Active" }],
+      pagination: { offset: 0, limit: 25, total: 1 },
+    });
+    await stores.collections.fetchAllIfNeeded();
+
+    expect(stores.collections.listQuery()?.isComplete).toBe(true);
+    expect(stores.collections.listQuery()?.ids).toEqual(["active"]);
+  });
+
+  it("should record a failed request as settled", async () => {
+    post.mockRejectedValueOnce(new Error("Failed"));
+    await expect(stores.collections.fetchPage()).rejects.toThrow("Failed");
+
+    const query = stores.collections.listQuery();
+    expect(query?.status).toBe(QueryStatus.Error);
+    expect(query?.isFetching).toBe(false);
+  });
+});
