@@ -3,10 +3,11 @@ import { omit } from "es-toolkit/compat";
 import type { NavigationNode } from "@shared/types";
 import env from "@server/env";
 import type { Collection, FileOperation, User } from "@server/models";
-import { Attachment, Document } from "@server/models";
+import { Attachment, Document, Team } from "@server/models";
 import AttachmentHelper from "@server/models/helpers/AttachmentHelper";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
+import { can } from "@server/policies";
 import { presentAttachment, presentCollection } from "@server/presenters";
 import { sequelizeReadOnly } from "@server/storage/database";
 import type { CollectionJSONExport, JSONExportMetadata } from "@server/types";
@@ -22,6 +23,8 @@ export default class ExportJSONTask extends ExportTask {
     user: User
   ) {
     const usedFilenames = new Set<string>();
+    const team = await Team.findByPk(user.teamId, { rejectOnEmpty: true });
+    const includeEmails = !!can(user, "readEmail", team);
 
     return ZipHelper.toTmpFile(async (zip) => {
       // serial to avoid overloading, slow and steady wins the race
@@ -38,6 +41,7 @@ export default class ExportJSONTask extends ExportTask {
           collection,
           user,
           fileOperation.options?.includeAttachments ?? true,
+          includeEmails,
           filename
         );
       }
@@ -75,6 +79,7 @@ export default class ExportJSONTask extends ExportTask {
     collection: Collection,
     user: User,
     includeAttachments: boolean,
+    includeEmails: boolean,
     filename: string
   ) {
     const structure = await collection.structureFor(user);
@@ -150,7 +155,7 @@ export default class ExportJSONTask extends ExportTask {
           data: await DocumentHelper.toJSON(document),
           createdById: document.createdById,
           createdByName: document.createdBy.name,
-          createdByEmail: document.createdBy.email,
+          createdByEmail: includeEmails ? document.createdBy.email : null,
           createdAt: document.createdAt.toISOString(),
           updatedAt: document.updatedAt.toISOString(),
           publishedAt: document.publishedAt
