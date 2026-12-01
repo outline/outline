@@ -18,8 +18,6 @@ interface FormData {
   clientSecret: string;
 }
 
-const isNotBlank = (value: string) => !!value.trim();
-
 /**
  * Dialog that collects the details of a Gitea instance and its OAuth
  * application, then starts the OAuth flow.
@@ -28,7 +26,6 @@ export function GiteaConnectDialog() {
   const { t } = useTranslation();
   const { dialogs } = useStores();
   const { register, handleSubmit, formState } = useForm<FormData>({
-    mode: "all",
     defaultValues: { url: "", clientId: "", clientSecret: "" },
   });
   const redirectUri = GiteaUtils.callbackUrl();
@@ -74,7 +71,7 @@ export function GiteaConnectDialog() {
         <Input
           label={t("Gitea URL")}
           placeholder="https://gitea.example.com"
-          {...register("url", { validate: isNotBlank })}
+          {...register("url")}
           pattern="https://.*"
           title={t("URL must start with https")}
           required
@@ -83,21 +80,18 @@ export function GiteaConnectDialog() {
         <Input
           label={t("Client ID")}
           placeholder={t("OAuth application ID")}
-          {...register("clientId", { validate: isNotBlank })}
+          {...register("clientId")}
           required
         />
         <Input
           label={t("Client secret")}
           placeholder={t("OAuth application secret")}
-          {...register("clientSecret", { validate: isNotBlank })}
+          {...register("clientSecret")}
           type="password"
           required
         />
         <Flex justify="flex-end">
-          <Button
-            type="submit"
-            disabled={formState.isSubmitting || !formState.isValid}
-          >
+          <Button type="submit" disabled={formState.isSubmitting}>
             {formState.isSubmitting ? `${t("Connecting")}…` : t("Connect")}
           </Button>
         </Flex>

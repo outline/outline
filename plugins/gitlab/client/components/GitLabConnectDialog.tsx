@@ -20,8 +20,6 @@ interface FormData {
   clientSecret: string;
 }
 
-const isNotBlank = (value: string) => !!value.trim();
-
 /**
  * Dialog that presents the user with options to connect to GitLab Cloud
  * or a self-managed GitLab instance.
@@ -32,8 +30,7 @@ function GitLabConnectDialog() {
   const [showCustomForm, setShowCustomForm] = React.useState(
     !env.GITLAB_CLIENT_ID
   );
-  const { register, handleSubmit, formState } = useForm<FormData>({
-    mode: "all",
+  const { register, handleSubmit } = useForm<FormData>({
     defaultValues: { url: "", clientId: "", clientSecret: "" },
   });
   const [saving, setSaving] = React.useState(false);
@@ -83,7 +80,7 @@ function GitLabConnectDialog() {
           <Input
             label={t("GitLab URL")}
             placeholder="https://gitlab.example.com"
-            {...register("url", { validate: isNotBlank })}
+            {...register("url")}
             pattern="https://.*"
             title={t("URL must start with https")}
             required
@@ -92,13 +89,13 @@ function GitLabConnectDialog() {
           <Input
             label={t("Client ID")}
             placeholder={t("OAuth application ID")}
-            {...register("clientId", { validate: isNotBlank })}
+            {...register("clientId")}
             required
           />
           <Input
             label={t("Client secret")}
             placeholder={t("OAuth application secret")}
-            {...register("clientSecret", { validate: isNotBlank })}
+            {...register("clientSecret")}
             type="password"
             required
           />
@@ -112,7 +109,7 @@ function GitLabConnectDialog() {
                 {t("Back")}
               </Button>
             )}
-            <Button type="submit" disabled={saving || !formState.isValid}>
+            <Button type="submit" disabled={saving}>
               {saving ? `${t("Connecting")}…` : t("Connect")}
             </Button>
           </Flex>
