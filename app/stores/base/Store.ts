@@ -89,9 +89,6 @@ export default abstract class Store<T extends Model> {
   @observable
   isSaving = false;
 
-  @observable
-  isLoaded = false;
-
   /** Load state and result IDs of each request, keyed by endpoint and params. */
   queries = new Queries();
 
@@ -734,10 +731,6 @@ export default abstract class Store<T extends Model> {
           ? res.data
           : res.data[this.responseKey];
         response = items.map(this.add);
-        // A filtered list is a subset, so it does not mean the store is loaded.
-        if (!params?.filters) {
-          this.isLoaded = true;
-        }
         this.queries.resolve(endpoint, params, {
           ids: response.map((item) => item.id),
           total: res.pagination?.total,
