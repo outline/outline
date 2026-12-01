@@ -18,7 +18,6 @@ import { useDocumentMenuAction } from "~/hooks/useDocumentMenuAction";
 import { useLocationSidebarContext } from "~/hooks/useLocationSidebarContext";
 import usePolicy from "~/hooks/usePolicy";
 import useStores from "~/hooks/useStores";
-import { QueryStatus } from "~/stores/base/Queries";
 import { archivePath, trashPath } from "~/utils/routeHelpers";
 import { createInternalLinkAction } from "~/actions";
 import { ActiveDocumentSection } from "~/actions/sections";
@@ -195,10 +194,7 @@ function DocumentBreadcrumb({
   }, [t, document, collection, can.readDocument, sidebarContext, path, depth]);
 
   // Wait for the collection that loadRelations requests, unless it failed.
-  const collectionStatus = document.collectionId
-    ? collections.fetchStatus(document.collectionId)
-    : QueryStatus.Loaded;
-  if (!collectionStatus || collectionStatus === QueryStatus.Loading) {
+  if (document.collectionId && !collections.isSettled(document.collectionId)) {
     return null;
   }
 

@@ -119,12 +119,12 @@ describe("Store list queries", () => {
 
     const first = stores.collections.fetch(id);
     const joined = stores.collections.fetch(id);
-    expect(stores.collections.fetchStatus(id)).toBe(QueryStatus.Loading);
+    expect(stores.collections.isSettled(id)).toBe(false);
 
     const [model, joinedModel] = await Promise.all([first, joined]);
     expect(post).toHaveBeenCalledTimes(1);
     expect(joinedModel).toBe(model);
-    expect(stores.collections.fetchStatus(id)).toBe(QueryStatus.Loaded);
+    expect(stores.collections.isSettled(id)).toBe(true);
   });
 
   it("should report a failed model fetch", async () => {
@@ -132,7 +132,7 @@ describe("Store list queries", () => {
     post.mockRejectedValueOnce(new Error("Failed"));
 
     await expect(stores.collections.fetch(id)).rejects.toThrow("Failed");
-    expect(stores.collections.fetchStatus(id)).toBe(QueryStatus.Error);
+    expect(stores.collections.isSettled(id)).toBe(true);
   });
 
   it("should fetch all pages once, joining concurrent calls", async () => {

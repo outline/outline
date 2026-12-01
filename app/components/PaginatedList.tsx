@@ -9,7 +9,6 @@ import PlaceholderList from "~/components/List/Placeholder";
 import { Waypoint } from "~/components/Waypoint";
 import useCurrentUser from "~/hooks/useCurrentUser";
 import usePrevious from "~/hooks/usePrevious";
-import { QueryStatus } from "~/stores/base/Queries";
 import type { FetchPage } from "~/stores/base/Store";
 import { dateToHeading } from "~/utils/date";
 
@@ -288,9 +287,8 @@ const PaginatedList = <T extends PaginatedItem>({
 
   // When the store tracks this query, wait until it has loaded once, so that
   // items fetched by other requests are not shown as this list.
-  const queryStatus = fetch?.query?.(options)?.status;
   const showLoading = fetch?.query
-    ? !queryStatus || queryStatus === QueryStatus.Loading
+    ? !fetch.query(options)?.isSettled
     : isFetching &&
       !isFetchingMore &&
       (!items?.length || (fetchCounter <= 1 && isFetchingInitial));

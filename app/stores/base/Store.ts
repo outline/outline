@@ -611,17 +611,17 @@ export default abstract class Store<T extends Model> {
   };
 
   /**
-   * Gets the load state of a single model. A model in the store counts as
-   * loaded, so this also covers models added by list requests and websockets.
+   * Whether a single model is in the store, or its fetch failed. A model added
+   * by a list request or a websocket event also counts.
    *
    * @param id the ID of the model.
-   * @returns the status, or undefined if the model was never requested.
+   * @returns true if the model is loaded or its fetch failed.
    */
-  fetchStatus(id: string): QueryStatus | undefined {
-    if (this.get(id)) {
-      return QueryStatus.Loaded;
-    }
-    return this.queries.get(`/${this.apiEndpoint}.info`, { id })?.status;
+  isSettled(id: string): boolean {
+    return (
+      !!this.get(id) ||
+      !!this.queries.get(`/${this.apiEndpoint}.info`, { id })?.isSettled
+    );
   }
 
   /**
