@@ -5,7 +5,8 @@ const ButtonLarge = styled(Button)`
   height: 40px;
 
   ${Inner} {
-    padding: 4px 16px;
+    padding: 0 16px;
+    min-height: 40px;
   }
 `;
 
