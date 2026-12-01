@@ -7874,6 +7874,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"argparse@npm:^3.0.3":
+  version: 3.0.4
+  resolution: "argparse@npm:3.0.4"
+  checksum: 10c0/845346e39e677b46f8558cece7c8dad1f7045f8b86af33356d8565b26a16940bf770a14a51d6da40ce76554a141e0e95b514d055d1da17a2f1b42df7d523fa0f
+  languageName: node
+  linkType: hard
+
 "argparse@npm:~1.0.3, argparse@npm:~1.0.9":
   version: 1.0.10
   resolution: "argparse@npm:1.0.10"
@@ -9932,6 +9939,13 @@ __metadata:
   version: 7.0.1
   resolution: "entities@npm:7.0.1"
   checksum: 10c0/b4fb9937bb47ecb00aaaceb9db9cdd1cc0b0fb649c0e843d05cf5dbbd2e9d2df8f98721d8b1b286445689c72af7b54a7242fc2d63ef7c9739037a8c73363e7ca
+  languageName: node
+  linkType: hard
+
+"entities@npm:^8.1.0":
+  version: 8.1.0
+  resolution: "entities@npm:8.1.0"
+  checksum: 10c0/da0bf22912c19d2a4707783e1b905d3f6a977e93e0655a8d2c526455eb3996f668f9f2e4c2a07af8d6927d232c41b6e929a7044df0236c7bf6e9c38e070e3719
   languageName: node
   linkType: hard
 
@@ -13099,7 +13113,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"linkify-it@npm:6.1.0":
+"linkify-it@npm:6.1.0, linkify-it@npm:^6.1.0":
   version: 6.1.0
   resolution: "linkify-it@npm:6.1.0"
   dependencies:
@@ -13458,7 +13472,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"markdown-it@npm:^14.0.0, markdown-it@npm:^14.3.3":
+"markdown-it@npm:>=14 <=15":
+  version: 15.0.3
+  resolution: "markdown-it@npm:15.0.3"
+  dependencies:
+    argparse: "npm:^3.0.3"
+    entities: "npm:^8.1.0"
+    linkify-it: "npm:^6.1.0"
+    mdurl: "npm:^2.1.0"
+    punycode.js: "npm:^2.3.1"
+    uc.micro: "npm:^3.0.0"
+  bin:
+    markdown-it: bin/markdown-it.mjs
+  checksum: 10c0/49e23f7c3b66bceaf4f411854db971eb103db16bdff5643861d5effd2f9b41b64fdeb1d9c43052d3cc7506df4f32ee58d6d5b21631a9abbe53de3c0e30480fd2
+  languageName: node
+  linkType: hard
+
+"markdown-it@npm:^14.3.3":
   version: 14.3.3
   resolution: "markdown-it@npm:14.3.3"
   dependencies:
@@ -13502,6 +13532,13 @@ __metadata:
   version: 2.0.0
   resolution: "mdurl@npm:2.0.0"
   checksum: 10c0/633db522272f75ce4788440669137c77540d74a83e9015666a9557a152c02e245b192edc20bc90ae953bbab727503994a53b236b4d9c99bdaee594d0e7dd2ce0
+  languageName: node
+  linkType: hard
+
+"mdurl@npm:^2.1.0":
+  version: 2.1.0
+  resolution: "mdurl@npm:2.1.0"
+  checksum: 10c0/aed11a75b791d596c7104fa6a3d84680e87cd2bfdb32ecfe512e795481d40a64b21d627b325ffd58aadcd15faf7498ac06130b8f198ebec437aceeead24bd1b1
   languageName: node
   linkType: hard
 
@@ -14605,7 +14642,7 @@ __metadata:
     prosemirror-history: "npm:^1.5.1"
     prosemirror-inputrules: "npm:^1.7.0"
     prosemirror-keymap: "npm:^1.2.3"
-    prosemirror-markdown: "npm:^1.13.9"
+    prosemirror-markdown: "npm:^1.14.0"
     prosemirror-model: "npm:^1.25.13"
     prosemirror-schema-list: "npm:^1.6.0"
     prosemirror-state: "npm:^1.4.4"
@@ -15796,14 +15833,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prosemirror-markdown@npm:^1.13.9":
-  version: 1.13.9
-  resolution: "prosemirror-markdown@npm:1.13.9"
+"prosemirror-markdown@npm:^1.14.0":
+  version: 1.14.0
+  resolution: "prosemirror-markdown@npm:1.14.0"
   dependencies:
-    "@types/markdown-it": "npm:^14.0.0"
-    markdown-it: "npm:^14.0.0"
+    markdown-it: "npm:>=14 <=15"
     prosemirror-model: "npm:^1.25.0"
-  checksum: 10c0/9a06c9db1eb79e2c256edede0f4c88686120aaa2767cd8a34bdcf0c8be4c240291f8b51a7092fa75913d4fd9774f602db10e78c7aeda73184391ed4858bbea60
+  checksum: 10c0/956bee55df4415ad04e491e0a61f3d0185aea5be01def569dbf7e9784cfc9c9ec402a11245ac298bd7d015ba73a024a4d259e7ee393b00e328ba525666f8e8c1
   languageName: node
   linkType: hard
 
