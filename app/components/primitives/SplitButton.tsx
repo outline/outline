@@ -1,4 +1,4 @@
-import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
+import * as DropdownMenuPrimitive from "radix-ui/dropdown-menu";
 import { CheckmarkIcon, ExpandedIcon } from "outline-icons";
 import { transparentize } from "polished";
 import * as React from "react";

@@ -1,4 +1,4 @@
-import * as InputSelectPrimitive from "@radix-ui/react-select";
+import * as InputSelectPrimitive from "radix-ui/select";
 import * as React from "react";
 import styled from "styled-components";
 import Text from "@shared/components/Text";

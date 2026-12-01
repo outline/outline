@@ -11,7 +11,7 @@ import useStores from "~/hooks/useStores";
 import useWindowScrollbarWidth from "~/hooks/useWindowScrollbarWidth";
 import { useResizeHandle } from "~/hooks/useResizeHandle";
 import { sidebarAppearDuration } from "~/styles/animations";
-import { useDirection } from "@radix-ui/react-direction";
+import { useDirection } from "radix-ui/direction";
 
 interface Props extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;

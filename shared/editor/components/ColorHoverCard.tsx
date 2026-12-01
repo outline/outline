@@ -1,4 +1,4 @@
-import * as PopoverPrimitive from "@radix-ui/react-popover";
+import * as PopoverPrimitive from "radix-ui/popover";
 import type { ReactNode } from "react";
 import styled from "styled-components";
 import { depths, s, borderRadius } from "../../styles";
