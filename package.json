@@ -205,7 +205,7 @@
     "react-colorful": "^5.8.1",
     "react-day-picker": "^10.0.2",
     "react-dom": "^19.3.1",
-    "react-dropzone": "^20.1.4",
+    "react-dropzone": "^20.2.1",
     "react-hook-form": "^7.85.0",
     "react-i18next": "^12.3.1",
     "react-merge-refs": "^3.0.2",
