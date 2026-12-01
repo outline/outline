@@ -169,7 +169,8 @@ export default function useDocumentSidebar() {
     wasOpenRef.current = isOpen;
   }, [isOpen, setSidebar]);
 
-  React.useEffect(
+  // A layout effect, so that it runs before the setup of a replacement instance.
+  React.useLayoutEffect(
     () => () => {
       setSidebar(null);
     },
