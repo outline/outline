@@ -76,7 +76,7 @@ function Starred() {
               <SidebarLink
                 onClick={next}
                 label={`${t("Show more")}…`}
-                disabled={stars.isFetching}
+                disabled={stars.listQuery()?.isFetching}
                 depth={0}
               />
             )}

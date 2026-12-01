@@ -94,9 +94,6 @@ export default abstract class Store<T extends Model> {
   data: Map<string, T> = new Map();
 
   @observable
-  isFetching = false;
-
-  @observable
   isSaving = false;
 
   /** Load state and result IDs of each request, keyed by endpoint and params. */
@@ -501,10 +498,6 @@ export default abstract class Store<T extends Model> {
       endpoint,
       { id },
       async () => {
-        runInAction(() => {
-          this.isFetching = true;
-        });
-
         try {
           const res = await client.post(endpoint, { id });
 
@@ -522,10 +515,6 @@ export default abstract class Store<T extends Model> {
           }
 
           throw err;
-        } finally {
-          runInAction(() => {
-            this.isFetching = false;
-          });
         }
       },
       Boolean(options.force)
@@ -739,10 +728,7 @@ export default abstract class Store<T extends Model> {
     params?: FetchPageParams,
     related: RelatedStore[] = []
   ): Promise<PaginatedResponse<T>> {
-    runInAction(() => {
-      this.isFetching = true;
-      this.queries.start(endpoint, params);
-    });
+    this.queries.start(endpoint, params);
 
     try {
       const res = await client.post(endpoint, params);
@@ -774,10 +760,6 @@ export default abstract class Store<T extends Model> {
     } catch (err) {
       this.queries.reject(endpoint, params, toError(err));
       throw err;
-    } finally {
-      runInAction(() => {
-        this.isFetching = false;
-      });
     }
   }
 }
