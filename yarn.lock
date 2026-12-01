@@ -14659,7 +14659,7 @@ __metadata:
     react-day-picker: "npm:^10.0.2"
     react-dom: "npm:^19.3.1"
     react-dropzone: "npm:^20.2.1"
-    react-hook-form: "npm:^7.85.0"
+    react-hook-form: "npm:^7.92.0"
     react-i18next: "npm:^12.3.1"
     react-merge-refs: "npm:^3.0.2"
     react-remove-scroll: "npm:^2.7.2"
@@ -16162,12 +16162,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-hook-form@npm:^7.85.0":
-  version: 7.85.0
-  resolution: "react-hook-form@npm:7.85.0"
+"react-hook-form@npm:^7.92.0":
+  version: 7.92.0
+  resolution: "react-hook-form@npm:7.92.0"
   peerDependencies:
+    "@types/react": "*"
     react: ^16.8.0 || ^17 || ^18 || ^19
-  checksum: 10c0/53e81f4116129efa8e08c620cd334f74541174a82f3e4ce7a8839193c69a561b9bed070b4a46f24654c4860c474ddbb504d2ad402297708c8c2b80f1f6116d59
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/afed3d373c8f61bf019d82e92ff13dd41d39027b5c70332268f79a8bdcbea476798ffa9b4081df832dd6993e995092b2bc0788d24e51df173720ec57478a1631
   languageName: node
   linkType: hard
 
