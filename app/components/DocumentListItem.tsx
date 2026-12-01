@@ -152,6 +152,13 @@ function DocumentListItem(props: Props) {
     }
   }, [isInteractive]);
 
+  // Remounting the link during a tap makes iOS treat the tap as a hover.
+  const handlePointerEnter = (event: React.PointerEvent<HTMLAnchorElement>) => {
+    if (event.pointerType === "mouse") {
+      setIsInteractive(true);
+    }
+  };
+
   const handleFocusCapture = (event: React.FocusEvent<HTMLAnchorElement>) => {
     if (!isInteractive && event.target === event.currentTarget) {
       restoreFocus.current = true;
@@ -179,7 +186,7 @@ function DocumentListItem(props: Props) {
       {...rovingTabIndex}
       onClick={handleLinkClick}
       onMouseDown={handleLinkMouseDown}
-      onPointerEnter={() => setIsInteractive(true)}
+      onPointerEnter={handlePointerEnter}
       onFocusCapture={handleFocusCapture}
     >
       <Flex gap={4} auto>
