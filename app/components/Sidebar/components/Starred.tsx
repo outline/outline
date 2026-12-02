@@ -8,7 +8,6 @@ import type Star from "~/models/Star";
 import DelayedMount from "~/components/DelayedMount";
 import Flex from "~/components/Flex";
 import usePaginatedRequest from "~/hooks/usePaginatedRequest";
-import { useListQuery } from "~/hooks/useListQuery";
 import useStores from "~/hooks/useStores";
 import {
   useDropToCreateStar,
@@ -30,7 +29,7 @@ function Starred() {
   const { loading, next, end, error, page } = usePaginatedRequest<Star>(
     stars.fetchPage
   );
-  const { isFetching } = useListQuery(stars.fetchPage);
+  const { isFetching } = stars.listQuery();
   const [reorderStarProps, dropToReorder] = useDropToReorderStar();
   const [createStarProps, dropToStarRef] = useDropToCreateStar();
   const [sectionStarProps, dropToSectionRef] = useDropToCreateStar();

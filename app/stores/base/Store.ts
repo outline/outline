@@ -75,7 +75,7 @@ export type FetchPageParams = PaginationParams & Record<string, any>;
 export interface FetchPage<T> {
   (params?: FetchPageParams): Promise<PaginatedResponse<T>>;
   /** Gets the state of the query for the given params, when it is tracked. */
-  query?: (params?: FetchPageParams) => Query | undefined;
+  query?: (params?: FetchPageParams) => Query;
 }
 
 /**
@@ -96,7 +96,7 @@ export default abstract class Store<T extends Model> {
   @observable
   isSaving = false;
 
-  /** Load state and result IDs of each request, keyed by endpoint and params. */
+  /** Load state of each request, keyed by endpoint and params. */
   queries = new Queries();
 
   /** Calls to `Model.loadRelations` that are in flight, keyed by model id. */
@@ -584,7 +584,7 @@ export default abstract class Store<T extends Model> {
    * @returns a promise that resolves when every page is in the store.
    */
   fetchAllIfNeeded = async (params: FetchPageParams = {}): Promise<void> => {
-    if (this.queries.get(FETCH_ALL, params)?.isComplete) {
+    if (this.queries.get(FETCH_ALL, params).isComplete) {
       return;
     }
 
@@ -620,7 +620,7 @@ export default abstract class Store<T extends Model> {
   isSettled(id: string): boolean {
     return (
       !!this.get(id) ||
-      !!this.queries.get(`/${this.apiEndpoint}.info`, { id })?.isSettled
+      this.queries.get(`/${this.apiEndpoint}.info`, { id }).isSettled
     );
   }
 
@@ -628,9 +628,9 @@ export default abstract class Store<T extends Model> {
    * Gets the state of a request to this store's list endpoint.
    *
    * @param params the request parameters, pagination params are ignored.
-   * @returns the query state, or undefined if it was never requested.
+   * @returns the query state, in the loading state if it was never requested.
    */
-  listQuery(params?: FetchPageParams): Query | undefined {
+  listQuery(params?: FetchPageParams): Query {
     return this.queries.get(`/${this.apiEndpoint}.list`, params);
   }
 

@@ -98,7 +98,7 @@ describe("Store list queries", () => {
     });
     await stores.collections.fetchArchived();
 
-    expect(stores.collections.listQuery()).toBeUndefined();
+    expect(stores.collections.listQuery().isSettled).toBe(false);
 
     post.mockResolvedValueOnce({
       data: [{ id: "active", name: "Active" }],
@@ -106,7 +106,7 @@ describe("Store list queries", () => {
     });
     await stores.collections.fetchAllIfNeeded();
 
-    expect(stores.collections.listQuery()?.isComplete).toBe(true);
+    expect(stores.collections.listQuery().isComplete).toBe(true);
   });
 
   it("should merge concurrent fetches of a model and report its status", async () => {
@@ -158,10 +158,10 @@ describe("Store list queries", () => {
     });
     await stores.documents.fetchRecentlyUpdated({ limit: 25, offset: 0 });
 
-    expect(stores.documents.fetchRecentlyUpdated.query?.()?.status).toBe(
+    expect(stores.documents.fetchRecentlyUpdated.query?.().status).toBe(
       QueryStatus.Loaded
     );
-    expect(stores.documents.fetchPopular.query?.()).toBeUndefined();
+    expect(stores.documents.fetchPopular.query?.().isSettled).toBe(false);
     expect(post).toHaveBeenCalledWith("/documents.list", {
       limit: 25,
       offset: 0,

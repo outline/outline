@@ -529,9 +529,9 @@ class UiStore {
 
     return (
       !auth.user ||
-      (!!(allCollections?.isComplete || allCollections?.error) &&
-        !!stars.listQuery()?.isSettled &&
-        !!userMemberships.listQuery()?.isSettled)
+      ((allCollections.isComplete || !!allCollections.error) &&
+        stars.listQuery().isSettled &&
+        userMemberships.listQuery().isSettled)
     );
   }
 

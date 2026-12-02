@@ -9,7 +9,6 @@ import { InputSelect } from "~/components/InputSelect";
 import TeamLogo from "~/components/TeamLogo";
 import useCurrentTeam from "~/hooks/useCurrentTeam";
 import usePolicy from "~/hooks/usePolicy";
-import { useListQuery } from "~/hooks/useListQuery";
 import useRequest from "~/hooks/useRequest";
 import useStores from "~/hooks/useStores";
 
@@ -26,10 +25,9 @@ const SelectLocation = ({ defaultCollectionId, onSelect }: Props) => {
   const { collections, policies } = useStores();
   const can = usePolicy(team);
 
-  const { isComplete } = useListQuery(collections.fetchPage);
   const { loading, error } = useRequest(
     collections.fetchAllIfNeeded,
-    !isComplete
+    !collections.listQuery().isComplete
   );
 
   const workspaceOption: Option | null = can.createTemplate

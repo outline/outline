@@ -60,7 +60,7 @@ export class Query {
 }
 
 /**
- * Tracks the load state and result IDs of each request made by a store, keyed
+ * Tracks the load state of each request made by a store, keyed
  * by endpoint and params without pagination, and merges concurrent requests
  * for the same key.
  */
@@ -93,10 +93,10 @@ export class Queries {
    *
    * @param endpoint the API endpoint.
    * @param params the request parameters.
-   * @returns the query state, or undefined if it was never requested.
+   * @returns the query state, in the loading state if it was never requested.
    */
-  get(endpoint: string, params?: FetchPageParams): Query | undefined {
-    return this.queries.get(Queries.key(endpoint, params));
+  get(endpoint: string, params?: FetchPageParams): Query {
+    return this.queries.get(Queries.key(endpoint, params)) ?? unrequested;
   }
 
   /**
@@ -237,3 +237,6 @@ export class Queries {
 
   private requests = new KeyedCoalescedFetch<QueryPage>();
 }
+
+/** The state read for a query that was never requested, never written to. */
+const unrequested = new Query();
