@@ -20,6 +20,7 @@ import Placeholder from "~/components/List/Placeholder";
 import Scrollable from "~/components/Scrollable";
 import useCurrentUser from "~/hooks/useCurrentUser";
 import useMaxHeight from "~/hooks/useMaxHeight";
+import { useListQuery } from "~/hooks/useListQuery";
 import useStores from "~/hooks/useStores";
 import useThrottledCallback from "~/hooks/useThrottledCallback";
 import { GroupMembersPopover } from "./GroupMembersPopover";
@@ -66,6 +67,7 @@ export const Suggestions = observer(function Suggestions({
 }: Props) {
   const neverRenderedList = React.useRef(false);
   const { users, groups } = useStores();
+  const { isFetching } = useListQuery(users.fetchPage, { query });
   const { t } = useTranslation();
   const user = useCurrentUser();
   const containerRef = React.useRef<HTMLDivElement | null>(null);
@@ -195,11 +197,7 @@ export const Suggestions = observer(function Suggestions({
     (u) => !pendingIdSet.has(u.id)
   );
 
-  if (
-    users.listQuery({ query })?.isFetching &&
-    isEmpty &&
-    neverRenderedList.current
-  ) {
+  if (isFetching && isEmpty && neverRenderedList.current) {
     return <Placeholder />;
   }
 

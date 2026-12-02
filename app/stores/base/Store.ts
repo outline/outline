@@ -682,15 +682,18 @@ export default abstract class Store<T extends Model> {
    *
    * @param endpoint the API endpoint.
    * @param defaults the params that each call's params are merged over.
+   * @param related returns the stores that related models in the response are
+   * added to, read on each call as other stores may not exist yet.
    * @returns the fetch function.
    */
   protected listFetch(
     endpoint: string,
-    defaults: FetchPageParams = {}
+    defaults: FetchPageParams = {},
+    related: () => RelatedStore[] = () => []
   ): FetchPage<T> {
     return Object.assign(
       (params?: FetchPageParams) =>
-        this.fetchPaginated(endpoint, { ...defaults, ...params }),
+        this.fetchPaginated(endpoint, { ...defaults, ...params }, related()),
       {
         query: (params?: FetchPageParams) =>
           this.queries.get(endpoint, { ...defaults, ...params }),

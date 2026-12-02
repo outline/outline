@@ -8,6 +8,7 @@ import DelayedMount from "~/components/DelayedMount";
 import PlaceholderList from "~/components/List/Placeholder";
 import { Waypoint } from "~/components/Waypoint";
 import useCurrentUser from "~/hooks/useCurrentUser";
+import { useListQuery } from "~/hooks/useListQuery";
 import usePrevious from "~/hooks/usePrevious";
 import type { FetchPage } from "~/stores/base/Store";
 import { dateToHeading } from "~/utils/date";
@@ -136,6 +137,7 @@ const PaginatedList = <T extends PaginatedItem>({
 }: Props<T>): React.JSX.Element | null => {
   const user = useCurrentUser({ rejectOnEmpty: false });
   const { t } = useTranslation();
+  const query = useListQuery(fetch, options);
 
   const [error, setError] = React.useState<Error | undefined>();
   const [isFetchingMore, setIsFetchingMore] = React.useState(false);
@@ -288,7 +290,7 @@ const PaginatedList = <T extends PaginatedItem>({
   // When the store tracks this query, wait until it has loaded once, so that
   // items fetched by other requests are not shown as this list.
   const showLoading = fetch?.query
-    ? !fetch.query(options)?.isSettled
+    ? !query.isSettled
     : isFetching &&
       !isFetchingMore &&
       (!items?.length || (fetchCounter <= 1 && isFetchingInitial));

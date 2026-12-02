@@ -12,6 +12,7 @@ import { colorPalette } from "@shared/constants";
 import useContrastColor from "@shared/hooks/useContrastColor";
 import type { Option } from "~/components/InputSelect";
 import { InputSelect } from "~/components/InputSelect";
+import { useListQuery } from "~/hooks/useListQuery";
 import useRequest from "~/hooks/useRequest";
 import useStores from "~/hooks/useStores";
 
@@ -28,9 +29,10 @@ const DefaultCollectionInputSelect = observer(
     const { t } = useTranslation();
     const { collections } = useStores();
     const contrastColor = useContrastColor();
+    const { isComplete } = useListQuery(collections.fetchPage);
     const { loading, error } = useRequest(
       collections.fetchAllIfNeeded,
-      !collections.listQuery()?.isComplete
+      !isComplete
     );
 
     useEffect(() => {
