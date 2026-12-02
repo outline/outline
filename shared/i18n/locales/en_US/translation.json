@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "We could not read the user info supplied by your identity provider.",
   "Your account uses email sign-in. Please sign in with email to continue.": "Your account uses email sign-in. Please sign in with email to continue.",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "Authentication failed – we were unable to sign you in at this time. Please try again.",
   "Authentication failed – you do not have permission to access this workspace.": "Authentication failed – you do not have permission to access this workspace.",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.",
