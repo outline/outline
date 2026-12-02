@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "We could not read the user info supplied by your identity provider.",
   "Your account uses email sign-in. Please sign in with email to continue.": "บัญชีของคุณใช้การลงชื่อเข้าใช้ด้วยอีเมล โปรดลงชื่อเข้าใช้ด้วยอีเมลเพื่อดำเนินการต่อ",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "เพิ่งส่งลิงก์ลงชื่อเข้าใช้ทางอีเมลไป โปรดตรวจสอบกล่องจดหมายของคุณหรือลองอีกครั้งในอีกไม่กี่นาที",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} ส่งคืนข้อผิดพลาด นี่เป็นปัญหาชั่วคราวของ {{ providerName }} โปรดลองอีกครั้งในอีกไม่กี่นาที",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "Authentication failed – we were unable to sign you in at this time. Please try again.",
   "Authentication failed – you do not have permission to access this workspace.": "Authentication failed – you do not have permission to access this workspace.",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "ขออภัย ดูเหมือนว่าลิงก์ลงชื่อเข้าใช้นั้นใช้ไม่ได้แล้ว โปรดขอลิงก์ใหม่",
