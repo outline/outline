@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "Δεν ήταν δυνατή η ανάγνωση των στοιχείων χρήστη από τον πάροχο ταυτότητάς σας.",
   "Your account uses email sign-in. Please sign in with email to continue.": "Ο λογαριασμός σας χρησιμοποιεί σύνδεση με email. Συνδεθείτε με email για να συνεχίσετε.",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "Ένας σύνδεσμος σύνδεσης μέσω email στάλθηκε πρόσφατα. Ελέγξτε τα εισερχόμενά σας ή δοκιμάστε ξανά σε λίγα λεπτά.",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "Το {{ providerName }} επέστρεψε σφάλμα. Πρόκειται για προσωρινό πρόβλημα με το {{ providerName }}. Δοκιμάστε ξανά σε λίγα λεπτά.",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "Η ταυτοποίηση απέτυχε – δεν ήταν δυνατή η σύνδεσή σας αυτή τη στιγμή. Δοκιμάστε ξανά.",
   "Authentication failed – you do not have permission to access this workspace.": "Η ταυτοποίηση απέτυχε – δεν έχετε δικαίωμα πρόσβασης σε αυτόν τον χώρο εργασίας.",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "Λυπούμαστε, φαίνεται ότι αυτός ο σύνδεσμος σύνδεσης δεν είναι πλέον έγκυρος. Δοκιμάστε να ζητήσετε άλλον.",
