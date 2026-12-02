@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "Vi kunne ikke lese brukerinformasjonen levert av din identitetsleverandør.",
   "Your account uses email sign-in. Please sign in with email to continue.": "Kontoen din bruker e-postinnlogging. Logg inn med e-post for å fortsette.",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "En lenke for e-postinnlogging ble nylig sendt. Sjekk innboksen din eller prøv igjen om noen minutter.",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} returnerte en feil. Dette er et midlertidig problem med {{ providerName }}. Prøv igjen om noen minutter.",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "Autentisering mislyktes – vi kunne ikke logge deg inn på dette tidspunktet. Vennligst prøv igjen.",
   "Authentication failed – you do not have permission to access this workspace.": "Autentisering mislyktes – du har ikke tilgang til dette arbeidsområdet.",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "Beklager, det ser ut til at innloggingslenken ikke lenger er gyldig. Prøv å be om en ny.",
