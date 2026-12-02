@@ -104,6 +104,13 @@ describe("getUserForJWT", () => {
     expect(result.user.id).toEqual(user.id);
   });
 
+  it("should reject a token with an invalid user id", async () => {
+    for (const id of [{ foo: "bar" }, "not-a-uuid", undefined]) {
+      const token = JWT.sign({ id, type: "session" }, "secret");
+      await expect(getUserForJWT(token)).rejects.toThrow("Invalid token");
+    }
+  });
+
   it("should reject a token with a wrong signature for a suspended user", async () => {
     const admin = await buildAdmin();
     const user = await buildUser({
