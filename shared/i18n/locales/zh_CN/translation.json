@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "无法获取身份提供商提供的用户信息。",
   "Your account uses email sign-in. Please sign in with email to continue.": "您的账户使用电子邮件登录。请使用电子邮件登录以继续。",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "最近已发送电子邮件登录链接。请检查收件箱，或几分钟后重试。",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} 返回了错误。这是 {{ providerName }} 的临时问题，请在几分钟后重试。",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "身份验证失败 - 我们现在无法让你登录，请重试。",
   "Authentication failed – you do not have permission to access this workspace.": "身份验证失败 - 您无权访问此工作区。",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "抱歉，该登录链接似乎已失效。请尝试请求新的链接。",
