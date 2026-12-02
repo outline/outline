@@ -44,6 +44,9 @@ export class Query {
   /** Whether the last page was seen, set even while other pages are pending. */
   hasEnd = false;
 
+  /** Offsets of pages whose last request failed. */
+  failedOffsets = new Set<number>();
+
   constructor() {
     makeObservable(this);
   }
@@ -173,7 +176,10 @@ export class Queries {
     const limit = params?.limit ?? Pagination.defaultLimit;
     query.pending--;
     query.status = QueryStatus.Loaded;
-    query.error = undefined;
+    query.failedOffsets.delete(offset);
+    if (query.failedOffsets.size === 0) {
+      query.error = undefined;
+    }
 
     if (
       ids.length < limit ||
@@ -181,7 +187,7 @@ export class Queries {
     ) {
       query.hasEnd = true;
     }
-    if (query.hasEnd && query.pending === 0) {
+    if (query.hasEnd && query.pending === 0 && query.failedOffsets.size === 0) {
       query.isComplete = true;
     }
   }
@@ -205,6 +211,7 @@ export class Queries {
     }
 
     query.pending--;
+    query.failedOffsets.add(params?.offset ?? 0);
     query.error = error;
     if (query.status === QueryStatus.Loading) {
       query.status = QueryStatus.Error;

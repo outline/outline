@@ -38,6 +38,27 @@ describe("Queries", () => {
     expect(query?.isComplete).toBe(true);
   });
 
+  it("should keep a failed page's error until that page succeeds", () => {
+    const queries = new Queries();
+    const page = (offset: number) => ({ offset, limit: 2 });
+
+    queries.start("/x.list", page(0));
+    queries.resolve("/x.list", page(0), { ids: ["a", "b"], total: 5 });
+    queries.start("/x.list", page(2));
+    queries.start("/x.list", page(4));
+    queries.reject("/x.list", page(2), new Error("failed"));
+    queries.resolve("/x.list", page(4), { ids: ["e"], total: 5 });
+
+    const result = queries.get("/x.list");
+    expect(result.isComplete).toBe(false);
+    expect(result.error?.message).toBe("failed");
+
+    queries.start("/x.list", page(2));
+    queries.resolve("/x.list", page(2), { ids: ["c", "d"], total: 5 });
+    expect(result.isComplete).toBe(true);
+    expect(result.error).toBeUndefined();
+  });
+
   it("should merge concurrent runs and run again when forced", async () => {
     const queries = new Queries();
     const fetch = vi.fn(() => Promise.resolve({ ids: ["a"] }));
