@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "我們無法讀取身分提供者提供的使用者資訊。",
   "Your account uses email sign-in. Please sign in with email to continue.": "您的帳號使用電子郵件登入。請使用電子郵件登入以繼續。",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "最近已傳送電子郵件登入連結。請查看收件匣，或幾分鐘後再試一次。",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} 傳回錯誤。這是 {{ providerName }} 的暫時性問題，請在幾分鐘後再試一次。",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "身分驗證失敗，我們目前無法讓您登入。請再試一次。",
   "Authentication failed – you do not have permission to access this workspace.": "身分驗證失敗，您沒有此工作區的存取權。",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "抱歉，該登入連結似乎已失效。請嘗試要求另一個連結。",
