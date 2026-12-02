@@ -79,7 +79,7 @@ function Message({
       if (providerName) {
         return (
           <Trans
-            defaults="Authentication failed – {{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, not with your account. Please try again in a few minutes."
+            defaults="{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes."
             values={{ providerName }}
           />
         );
