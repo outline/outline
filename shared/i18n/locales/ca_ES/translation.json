@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "No hem pogut llegir la informació d'usuari subministrada pel vostre proveïdor d'identitat.",
   "Your account uses email sign-in. Please sign in with email to continue.": "El vostre compte utilitza l'inici de sessió per correu electrònic. Inicieu la sessió amb el correu electrònic per continuar.",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "S'ha enviat recentment un enllaç d'inici de sessió per correu electrònic. Comproveu la safata d'entrada o torneu-ho a provar d'aquí a uns minuts.",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} ha retornat un error. Aquest és un problema temporal amb {{ providerName }}; torneu-ho a provar d'aquí a uns minuts.",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "L'autenticació ha fallat – no hem pogut iniciar la vostra sessió en aquest moment. Torneu-ho a provar.",
   "Authentication failed – you do not have permission to access this workspace.": "L'autenticació ha fallat – no teniu permís per accedir a aquest espai de treball.",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "Sembla que aquest enllaç d'inici de sessió ja no és vàlid. Proveu de sol·licitar-ne un altre.",
