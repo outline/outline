@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "Nie mogliśmy odczytać informacji o użytkowniku dostarczonych przez dostawcę tożsamości.",
   "Your account uses email sign-in. Please sign in with email to continue.": "Twoje konto korzysta z logowania przez e-mail. Aby kontynuować, zaloguj się przez e-mail.",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "Niedawno wysłano link do logowania przez e-mail. Sprawdź skrzynkę odbiorczą lub spróbuj ponownie za kilka minut.",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "Uwierzytelnianie nie powiodło się – w tej chwili nie mogliśmy Cię zalogować. Spróbuj ponownie.",
   "Authentication failed – you do not have permission to access this workspace.": "Uwierzytelnianie nie powiodło się — nie masz uprawnień dostępu do tego obszaru roboczego.",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "Przepraszamy, wygląda na to, że ten link do logowania nie jest już ważny. Spróbuj poprosić o nowy.",
