@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "ID 공급자가 제공한 사용자 정보를 읽을 수 없습니다.",
   "Your account uses email sign-in. Please sign in with email to continue.": "계정에서 이메일 로그인을 사용하고 있습니다. 계속하려면 이메일로 로그인하세요.",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "이메일 로그인 링크가 최근에 전송되었습니다. 받은편지함을 확인하거나 몇 분 후에 다시 시도하세요.",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "인증 실패 – 현재 로그인할 수 없습니다. 다시 시도해 주세요.",
   "Authentication failed – you do not have permission to access this workspace.": "인증 실패 – 이 워크스페이스에 액세스할 수 있는 권한이 없습니다.",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "죄송합니다. 해당 로그인 링크는 더 이상 유효하지 않은 것 같습니다. 새 링크를 요청해 보세요.",
