@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "Ми не змогли прочитати інформацію користувача, надану вашим провайдером ідентифікації.",
   "Your account uses email sign-in. Please sign in with email to continue.": "У вашому обліковому записі використовується вхід за допомогою електронної пошти. Щоб продовжити, увійдіть за допомогою електронної пошти.",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "Нещодавно було надіслано посилання для входу електронною поштою. Перевірте свою поштову скриньку або спробуйте ще раз за кілька хвилин.",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "Помилка аутентифікації – ми не змогли впустити вас цього разу. Будь ласка, спробуйте ще раз.",
   "Authentication failed – you do not have permission to access this workspace.": "Помилка аутентифікації – у вас немає дозволу на доступ до цього робочого простору.",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "Вибачте, схоже, це посилання для входу більше не дійсне. Спробуйте надіслати новий запит.",
