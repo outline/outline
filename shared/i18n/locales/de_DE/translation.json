@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "Wir konnten die Benutzerinformationen deines Identitätsanbieters nicht lesen.",
   "Your account uses email sign-in. Please sign in with email to continue.": "Ihr Konto verwendet die E-Mail-Anmeldung. Bitte melden Sie sich per E-Mail an, um fortzufahren.",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "Kürzlich wurde ein Anmeldelink per E-Mail gesendet. Bitte überprüfen Sie Ihren Posteingang oder versuchen Sie es in einigen Minuten erneut.",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} hat einen Fehler zurückgegeben. Dies ist ein vorübergehendes Problem mit {{ providerName }}. Bitte versuchen Sie es in einigen Minuten erneut.",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "Authentifizierung fehlgeschlagen – wir konnten dich zu diesem Zeitpunkt nicht anmelden. Bitte versuche es erneut.",
   "Authentication failed – you do not have permission to access this workspace.": "Authentifizierung fehlgeschlagen – Du hast keine Berechtigung, auf diesen Arbeitsbereich zuzugreifen.",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "Entschuldigung, dieser Anmeldelink ist offenbar nicht mehr gültig. Bitte fordern Sie einen neuen an.",
