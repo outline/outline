@@ -1,5 +1,6 @@
 import { subMinutes } from "date-fns";
 import JWT from "jsonwebtoken";
+import isUUID from "validator/lib/isUUID";
 import type { FindOptions } from "sequelize";
 import { Minute } from "@shared/utils/time";
 import { Team, User } from "@server/models";
@@ -61,7 +62,7 @@ export async function getUserForJWT(
     throw AuthenticationError("Expired token");
   }
 
-  const user = await User.findByPk(payload.id, {
+  const user = await User.findByPk(getUserId(payload), {
     include: [
       {
         model: Team,
@@ -151,7 +152,7 @@ export async function getUserForEmailSigninToken(
     throw AuthenticationError("Token mismatch");
   }
 
-  const user = await User.scope("withTeam").findByPk(payload.id, {
+  const user = await User.scope("withTeam").findByPk(getUserId(payload), {
     rejectOnEmpty: true,
   });
 
@@ -203,7 +204,7 @@ export async function getDetailsForEmailUpdateToken(
   }
 
   const email = payload.email;
-  const user = await User.findByPk(payload.id, {
+  const user = await User.findByPk(getUserId(payload), {
     rejectOnEmpty: true,
     ...options,
   });
@@ -215,4 +216,18 @@ export async function getDetailsForEmailUpdateToken(
   }
 
   return { user, email };
+}
+
+/**
+ * Reads the user ID from an unverified token payload.
+ *
+ * @param payload the decoded token payload.
+ * @returns the user ID.
+ * @throws AuthenticationError if the ID is not a UUID.
+ */
+function getUserId(payload: JWT.JwtPayload): string {
+  if (typeof payload.id !== "string" || !isUUID(payload.id)) {
+    throw AuthenticationError("Invalid token");
+  }
+  return payload.id;
 }
