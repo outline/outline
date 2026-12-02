@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "We kunnen de gebruikersgegevens van je identiteitsprovider niet lezen.",
   "Your account uses email sign-in. Please sign in with email to continue.": "Je account maakt gebruik van inloggen via e-mail. Log in met e-mail om door te gaan.",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "Er is onlangs een link om in te loggen via e-mail verzonden. Controleer je inbox of probeer het over een paar minuten opnieuw.",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} heeft een fout geretourneerd. Dit is een tijdelijk probleem met {{ providerName }}. Probeer het over een paar minuten opnieuw.",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "Authenticatie mislukt – we konden je op dit moment niet aanmelden. Probeer het opnieuw.",
   "Authentication failed – you do not have permission to access this workspace.": "Authenticatie mislukt - je heb geen toegang tot deze werkruimte.",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "Sorry, deze link om in te loggen is niet meer geldig. Vraag een nieuwe aan.",
