@@ -1196,7 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "Kimlik sağlayıcınız tarafından sağlanan kullanıcı bilgileri okunamadı.",
   "Your account uses email sign-in. Please sign in with email to continue.": "Hesabınız e-posta ile oturum açmayı kullanıyor. Devam etmek için lütfen e-posta ile oturum açın.",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "Kısa süre önce bir e-posta ile oturum açma bağlantısı gönderildi. Lütfen gelen kutunuzu kontrol edin veya birkaç dakika sonra tekrar deneyin.",
-  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} bir hata döndürdü. Bu, {{ providerName }} ile ilgili geçici bir sorundur; lütfen birkaç dakika sonra tekrar deneyin.",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "Kimlik doğrulama başarısız – şu anda oturumunuzu açamadık. Lütfen tekrar deneyin.",
   "Authentication failed – you do not have permission to access this workspace.": "Kimlik doğrulama başarısız – bu çalışma alanına erişim izniniz yok.",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "Üzgünüz, bu oturum açma bağlantısı artık geçerli değil gibi görünüyor. Lütfen başka bir bağlantı istemeyi deneyin.",
