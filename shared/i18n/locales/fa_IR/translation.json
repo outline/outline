@@ -1196,6 +1196,7 @@
   "We could not read the user info supplied by your identity provider.": "ما نتوانستیم اطلاعات کاربری ارائه شده توسط ارائه‌دهنده هویت شما را بخوانیم.",
   "Your account uses email sign-in. Please sign in with email to continue.": "حساب شما از ورود با ایمیل استفاده می‌کند. برای ادامه، با ایمیل وارد شوید.",
   "An email sign-in link was recently sent. Please check your inbox or try again in a few minutes.": "لینک ورود با ایمیل اخیراً ارسال شده است. لطفاً صندوق ورودی‌تان را بررسی کنید یا چند دقیقه دیگر دوباره تلاش کنید.",
+  "{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes.": "{{ providerName }} خطایی برگرداند. این یک مشکل موقتی در {{ providerName }} است؛ لطفاً چند دقیقه دیگر دوباره تلاش کنید.",
   "Authentication failed – we were unable to sign you in at this time. Please try again.": "احراز هویت ناموفق بود – در حال حاضر نتوانستیم شما را وارد کنیم. لطفاً دوباره تلاش کنید.",
   "Authentication failed – you do not have permission to access this workspace.": "احراز هویت ناموفق بود – شما اجازه دسترسی به این فضای کاری را ندارید.",
   "Sorry, it looks like that sign-in link is no longer valid. Please try requesting another.": "متأسفیم، به نظر می‌رسد آن لینک ورود دیگر معتبر نیست. لطفاً لینک دیگری درخواست کنید.",
