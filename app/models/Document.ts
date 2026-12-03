@@ -91,6 +91,8 @@ export default class Document extends ArchivableModel implements Searchable {
     createdByName?: string;
     /** The name of the file this document was imported from. */
     fileName?: string;
+    /** The id of the document this document was duplicated from. */
+    originalDocumentId?: string;
   };
 
   @computed
@@ -686,6 +688,7 @@ export default class Document extends ArchivableModel implements Searchable {
     title?: string;
     publish?: boolean;
     recursive?: boolean;
+    comments?: boolean;
     collectionId?: string | null;
     parentDocumentId?: string;
   }) => this.store.duplicate(this, options);

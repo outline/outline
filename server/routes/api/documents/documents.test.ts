@@ -8,6 +8,7 @@ import { yDocToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
 import {
   CollectionPermission,
+  CommentingAccess,
   DocumentPermission,
   ExportContentType,
   FileOperationFormat,
@@ -9953,6 +9954,23 @@ describe("#documents.duplicate", () => {
         collectionId: faker.string.uuid(),
         publish: true,
       },
+    });
+
+    expect(res.status).toEqual(403);
+  });
+
+  it("should fail with status 403 when copying comments and commenting is disabled", async () => {
+    const team = await buildTeam();
+    team.setPreference(TeamPreference.Commenting, CommentingAccess.None);
+    await team.save();
+    const user = await buildUser({ teamId: team.id });
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+
+    const res = await server.post("/api/documents.duplicate", user, {
+      body: { id: document.id, comments: true },
     });
 
     expect(res.status).toEqual(403);

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Op } from "sequelize";
-import { Collection, Document } from "@server/models";
+import { Collection, Comment, Document } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import type { DocumentReference } from "@server/models/helpers/ProsemirrorHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
@@ -21,6 +21,8 @@ type Props = {
   publish?: boolean;
   /** Whether to duplicate child documents */
   recursive?: boolean;
+  /** Whether to duplicate comments */
+  comments?: boolean;
 };
 
 type ManyProps = {
@@ -68,13 +70,22 @@ type DuplicateItem = {
  */
 export default async function documentDuplicator(
   ctx: Context,
-  { document, collection, parentDocumentId, title, publish, recursive }: Props
+  {
+    document,
+    collection,
+    parentDocumentId,
+    title,
+    publish,
+    recursive,
+    comments,
+  }: Props
 ): Promise<Document[]> {
   return duplicateRoots(ctx, {
     roots: [{ document, title, parentDocumentId }],
     collection,
     publish,
     recursive,
+    comments,
   });
 }
 
@@ -105,11 +116,13 @@ async function duplicateRoots(
     collection,
     publish,
     recursive,
+    comments,
   }: {
     roots: Root[];
     collection?: Collection | null;
     publish?: boolean;
     recursive?: boolean;
+    comments?: boolean;
   }
 ): Promise<Document[]> {
   const newDocuments: Document[] = [];
@@ -218,6 +231,17 @@ async function duplicateRoots(
             rejectOnEmpty: true,
           });
 
+    const originalComments = comments
+      ? await Comment.unscoped().findAll({
+          where: { documentId: original.id },
+          order: [["createdAt", "ASC"]],
+          transaction: ctx.transaction,
+        })
+      : [];
+    const commentIds = new Map(
+      originalComments.map((comment) => [comment.id, randomUUID()])
+    );
+
     const duplicated = await documentCreator(ctx, {
       id: item.id,
       urlId: item.urlId,
@@ -230,9 +254,10 @@ async function duplicateRoots(
       preferences: original.preferences,
       title: item.title,
       content: ProsemirrorHelper.replaceDocumentReferences(
-        ProsemirrorHelper.removeMarks(DocumentHelper.toProsemirror(original), [
-          "comment",
-        ]),
+        ProsemirrorHelper.replaceCommentReferences(
+          DocumentHelper.toProsemirror(original),
+          commentIds
+        ),
         references
       ),
       sourceMetadata: {
@@ -240,6 +265,30 @@ async function duplicateRoots(
         originalDocumentId: original.id,
       },
     });
+
+    // Created without events so that copied comments do not notify anyone.
+    for (const comment of originalComments) {
+      await Comment.create(
+        {
+          id: commentIds.get(comment.id),
+          documentId: duplicated.id,
+          parentCommentId: comment.parentCommentId
+            ? commentIds.get(comment.parentCommentId)
+            : undefined,
+          data: ProsemirrorHelper.replaceDocumentReferences(
+            comment.data,
+            references
+          ),
+          createdById: comment.createdById,
+          createdAt: comment.createdAt,
+          updatedAt: comment.updatedAt,
+          resolvedAt: comment.resolvedAt,
+          resolvedById: comment.resolvedById,
+        },
+        // Silent keeps the given updatedAt, so copies are not shown as edited.
+        { transaction: ctx.transaction, silent: true }
+      );
+    }
 
     duplicated.collection = collection ?? null;
     newDocuments.push(duplicated);

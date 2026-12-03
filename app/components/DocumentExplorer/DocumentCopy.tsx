@@ -9,6 +9,7 @@ import Button from "~/components/Button";
 import Switch from "~/components/Switch";
 import Text from "~/components/Text";
 import useCollectionTrees from "~/hooks/useCollectionTrees";
+import useCurrentTeam from "~/hooks/useCurrentTeam";
 import useStores from "~/hooks/useStores";
 import { FlexContainer, Footer } from "./Components";
 import DocumentExplorer from "./DocumentExplorer";
@@ -22,10 +23,12 @@ type Props = {
 function DocumentCopy({ document, onSubmit }: Props) {
   const { t } = useTranslation();
   const { policies } = useStores();
+  const team = useCurrentTeam();
   const collectionTrees = useCollectionTrees();
   const [publish, setPublish] = React.useState<boolean>(!!document.publishedAt);
   const [copying, setCopying] = React.useState<boolean>(false);
   const [recursive, setRecursive] = React.useState<boolean>(true);
+  const [comments, setComments] = React.useState<boolean>(false);
   const [selectedPath, selectPath] = React.useState<NavigationNode | null>(
     null
   );
@@ -51,6 +54,7 @@ function DocumentCopy({ document, onSubmit }: Props) {
       const result = await document.duplicate({
         publish,
         recursive,
+        comments: team.commentingEnabled && comments,
         title: document.title,
         collectionId: path.collectionId,
         ...(path.type === "document" ? { parentDocumentId: path.id } : {}),
@@ -93,6 +97,17 @@ function DocumentCopy({ document, onSubmit }: Props) {
               labelPosition="right"
               checked={recursive}
               onChange={setRecursive}
+            />
+          </Text>
+        )}
+        {team.commentingEnabled && (
+          <Text size="small">
+            <Switch
+              name="comments"
+              label={t("Include comments")}
+              labelPosition="right"
+              checked={comments}
+              onChange={setComments}
             />
           </Text>
         )}

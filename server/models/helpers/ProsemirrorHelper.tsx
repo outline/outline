@@ -34,6 +34,7 @@ import light from "@shared/styles/theme";
 import type {
   HeadingPrefixStyle,
   ProsemirrorData,
+  ProsemirrorMark,
   UnfurlResponse,
 } from "@shared/types";
 import { AttachmentPreset, MentionType } from "@shared/types";
@@ -420,6 +421,57 @@ export class ProsemirrorHelper extends SharedProsemirrorHelper {
     }
 
     return replaceDocumentReferencesInner(json);
+  }
+
+  /**
+   * Replaces the ids of comment marks with the ids of their replacements.
+   * Comment marks without a replacement are removed.
+   *
+   * @param doc The prosemirror document or JSON data.
+   * @param comments A map of comment ids to the ids of their replacements.
+   * @returns The document data with comment marks replaced.
+   */
+  static replaceCommentReferences(
+    doc: Node | ProsemirrorData,
+    comments: Map<string, string>
+  ): ProsemirrorData {
+    const json = "toJSON" in doc ? (doc.toJSON() as ProsemirrorData) : doc;
+
+    function replaceMarks(marks: ProsemirrorMark[]) {
+      return marks.flatMap((mark) => {
+        if (mark.type !== "comment") {
+          return [mark];
+        }
+        const id =
+          typeof mark.attrs?.id === "string"
+            ? comments.get(mark.attrs.id)
+            : undefined;
+        return id ? [{ ...mark, attrs: { ...mark.attrs, id } }] : [];
+      });
+    }
+
+    function replaceCommentReferencesInner(node: ProsemirrorData) {
+      // Node.toJSON shares attrs with the node, so replace them rather than mutate.
+      if (node.marks) {
+        const marks = replaceMarks(node.marks);
+        if (marks.length) {
+          node.marks = marks;
+        } else {
+          delete node.marks;
+        }
+      }
+      if (Array.isArray(node.attrs?.marks)) {
+        const marks = replaceMarks(node.attrs.marks as ProsemirrorMark[]);
+        node.attrs = {
+          ...node.attrs,
+          marks: marks.length ? marks : undefined,
+        };
+      }
+      node.content?.forEach(replaceCommentReferencesInner);
+      return node;
+    }
+
+    return replaceCommentReferencesInner(json);
   }
 
   /**

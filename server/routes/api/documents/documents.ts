@@ -1476,8 +1476,15 @@ router.post(
   transaction(),
   async (ctx: Context<T.DocumentsDuplicateReq>) => {
     const { transaction } = ctx;
-    const { id, title, publish, recursive, collectionId, parentDocumentId } =
-      ctx.input.body;
+    const {
+      id,
+      title,
+      publish,
+      recursive,
+      comments,
+      collectionId,
+      parentDocumentId,
+    } = ctx.input.body;
     const { user } = ctx.auth;
 
     const document = await Document.findByPk(id, {
@@ -1485,6 +1492,10 @@ router.post(
       transaction,
     });
     authorize(user, "duplicate", document);
+
+    if (comments) {
+      authorize(user, "listComments", user.team);
+    }
 
     let collection: Collection | null | undefined;
 
@@ -1534,6 +1545,7 @@ router.post(
       title,
       publish,
       recursive,
+      comments,
       parentDocumentId,
     });
 
