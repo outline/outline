@@ -195,7 +195,7 @@
     "prosemirror-state": "^1.4.4",
     "prosemirror-tables": "^1.8.5",
     "prosemirror-transform": "^1.12.5",
-    "prosemirror-view": "^1.42.9",
+    "prosemirror-view": "^1.44.0",
     "proxy-from-env": "^1.1.0",
     "query-string": "^9.5.1",
     "radix-ui": "^1.8.1",
