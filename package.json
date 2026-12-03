@@ -231,7 +231,7 @@
     "socket.io-client": "^4.8.4",
     "sonner": "^2.0.8",
     "string-replace-to-array": "^2.1.1",
-    "styled-components": "^6.6.0",
+    "styled-components": "^6.7.0",
     "tiny-cookie": "^2.5.1",
     "tmp": "^0.2.6",
     "ukkonen": "^2.2.0",
