@@ -4,6 +4,7 @@ import emojiRegex from "emoji-regex";
 import type { JSDOM } from "jsdom";
 import { chunk } from "es-toolkit/compat";
 import ukkonen from "ukkonen";
+import { version as katexVersion } from "katex";
 import { EditorState, type Plugin } from "prosemirror-state";
 import {
   DecorationSet,
@@ -114,8 +115,7 @@ class NoopResizeObserver implements ResizeObserver {
 
 // KaTeX renders math server-side during HTML export, but relies on this
 // stylesheet (loaded dynamically in the app) to position glyphs correctly.
-const katexStylesheetUrl =
-  "https://cdn.jsdelivr.net/npm/katex@0.16.45/dist/katex.min.css";
+const katexStylesheetUrl = `https://cdn.jsdelivr.net/npm/katex@${katexVersion}/dist/katex.min.css`;
 
 function isDecorationSource(value: unknown): value is DecorationSource {
   if (typeof value !== "object" || value === null) {

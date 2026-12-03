@@ -673,7 +673,10 @@ export default abstract class Store<T extends Model> {
           ? res.data
           : res.data[this.responseKey];
         response = items.map(this.add);
-        this.isLoaded = true;
+        // A filtered list is a subset, so it does not mean the store is loaded.
+        if (!params?.filters) {
+          this.isLoaded = true;
+        }
       });
 
       response[PAGINATION_SYMBOL] = res.pagination;
