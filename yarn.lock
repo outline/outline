@@ -13615,10 +13615,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"markdown-it-emoji@npm:^3.0.0":
-  version: 3.0.0
-  resolution: "markdown-it-emoji@npm:3.0.0"
-  checksum: 10c0/e2bca9cfbf0e7e652c00c91450e88017ce4b66a84c25130aa2da6c7013fc3d51ed70715565807d4607c1967ca224edbbc231523b80b0a56436efad5feb6e2666
+"markdown-it-emoji@npm:^3.1.0":
+  version: 3.1.0
+  resolution: "markdown-it-emoji@npm:3.1.0"
+  checksum: 10c0/1312a2e8e5ede378f9fb86050c2521359e54fc60c1d9c6970990e1267758027d6dc26f486b44b35e0c6657aab3a8c1ec14acf21d4c34e7dd936e596bebcffe00
   languageName: node
   linkType: hard
 
@@ -14758,7 +14758,7 @@ __metadata:
     mammoth: "npm:^1.13.0"
     markdown-it: "npm:^14.3.3"
     markdown-it-container: "npm:^3.0.0"
-    markdown-it-emoji: "npm:^3.0.0"
+    markdown-it-emoji: "npm:^3.1.0"
     mime-types: "npm:^3.0.2"
     mobx: "npm:^6.16.1"
     mobx-react: "npm:^9.2.2"
