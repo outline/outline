@@ -202,7 +202,7 @@
     "rate-limiter-flexible": "^11.6.2",
     "react": "^19.3.1",
     "react-avatar-editor": "^15.2.0",
-    "react-colorful": "^5.8.1",
+    "react-colorful": "^5.8.2",
     "react-day-picker": "^10.0.2",
     "react-dom": "^19.3.1",
     "react-dropzone": "^20.2.1",
