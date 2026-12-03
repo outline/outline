@@ -1,5 +1,5 @@
 import type { Transition } from "framer-motion";
-import { m } from "framer-motion";
+import { animate, m, useMotionValue } from "framer-motion";
 import { observer } from "mobx-react";
 import * as React from "react";
 import styled, { useTheme } from "styled-components";
@@ -30,7 +30,10 @@ const slideTransition: Transition = {
 function Aside({ children, border, className, skipInitialAnimation }: Props) {
   const theme = useTheme();
   const { ui } = useStores();
+  const sidebarRef = React.useRef<HTMLDivElement>(null);
   const positionRef = React.useRef<HTMLDivElement>(null);
+  const width = useMotionValue(skipInitialAnimation ? ui.sidebarRightWidth : 0);
+  const x = useMotionValue(0);
   const maxWidth = theme.sidebarMaxWidth;
   const minWidth = theme.sidebarResizeMinWidth;
   const windowScrollbarWidth = useWindowScrollbarWidth();
@@ -96,14 +99,36 @@ function Aside({ children, border, className, skipInitialAnimation }: Props) {
         duration: sidebarAppearDuration / 1000,
       };
 
-  // The full width is reserved at once so the content beside the sidebar reflows only once on open.
+  // Growing the width reflows the content beside the sidebar on every frame. When the editor
+  // width changes at the final sidebar width, reserve it at once and slide the panel in instead.
+  React.useLayoutEffect(() => {
+    const sidebar = sidebarRef.current;
+    if (skipInitialAnimation || !sidebar) {
+      return;
+    }
+
+    const editor = sidebar.parentElement?.querySelector(
+      '[role="main"] .ProseMirror'
+    );
+    // Measure from a closed sidebar each time, as the effect can run again after it reserved the width.
+    sidebar.style.width = "0px";
+    const before = editor?.getBoundingClientRect().width;
+    sidebar.style.width = `${ui.sidebarRightWidth}px`;
+    if (editor && editor.getBoundingClientRect().width === before) {
+      sidebar.style.width = `${width.get()}px`;
+      return;
+    }
+
+    width.jump(ui.sidebarRightWidth);
+    x.jump(direction === "rtl" ? -ui.sidebarRightWidth : ui.sidebarRightWidth);
+    const slide = animate(x, 0, slideTransition);
+    return () => slide.stop();
+    // Only decided when the sidebar opens.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const animationProps = {
-    initial: skipInitialAnimation
-      ? false
-      : {
-          width: ui.sidebarRightWidth,
-          opacity: 0.9,
-        },
+    initial: skipInitialAnimation ? false : { opacity: 0.9 },
     animate: {
       transition,
       width: ui.sidebarRightWidth,
@@ -116,31 +141,26 @@ function Aside({ children, border, className, skipInitialAnimation }: Props) {
   };
 
   // The inner element is positioned out of flow, so it must follow the same width to stay in step
-  // with the container it visually fills. It slides in with a transform, which causes no layout.
-  const positionWidth = ui.sidebarRightWidth - (windowScrollbarWidth ?? 0);
+  // with the container it visually fills.
   const positionAnimationProps = {
-    initial: skipInitialAnimation
-      ? false
-      : {
-          width: positionWidth,
-          x: direction === "rtl" ? -ui.sidebarRightWidth : ui.sidebarRightWidth,
-        },
+    initial: false,
     animate: {
-      transition: { ...transition, x: slideTransition },
-      width: positionWidth,
-      x: 0,
+      transition,
+      width: ui.sidebarRightWidth - (windowScrollbarWidth ?? 0),
     },
   };
 
   return (
     <Sidebar
+      ref={sidebarRef}
+      style={{ width }}
       {...animationProps}
       $border={border}
       className={className}
       role="complementary"
       aria-label="Aside"
     >
-      <Position ref={positionRef} {...positionAnimationProps}>
+      <Position ref={positionRef} style={{ x }} {...positionAnimationProps}>
         <ErrorBoundary>{children}</ErrorBoundary>
         <ResizeBorder
           onMouseDown={startResize}
@@ -159,6 +179,8 @@ const Position = styled(m.div)`
   top: 0;
   bottom: 0;
   max-width: 80%;
+  border-inline-start: 1px solid ${s("divider")};
+  transition: border-inline-start 100ms ease-in-out;
 `;
 
 const Sidebar = styled(m.div)<{
@@ -168,8 +190,6 @@ const Sidebar = styled(m.div)<{
   flex-shrink: 0;
   background: ${s("background")};
   max-width: 80%;
-  border-inline-start: 1px solid ${s("divider")};
-  transition: border-inline-start 100ms ease-in-out;
   z-index: ${depths.sidebar};
 
   ${breakpoint("mobile", "tablet")`
