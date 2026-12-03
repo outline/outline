@@ -2139,58 +2139,58 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@firecrawl/pdf-inspector-darwin-arm64@npm:1.26.1":
-  version: 1.26.1
-  resolution: "@firecrawl/pdf-inspector-darwin-arm64@npm:1.26.1"
+"@firecrawl/pdf-inspector-darwin-arm64@npm:1.27.1":
+  version: 1.27.1
+  resolution: "@firecrawl/pdf-inspector-darwin-arm64@npm:1.27.1"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"@firecrawl/pdf-inspector-linux-arm64-gnu@npm:1.26.1":
-  version: 1.26.1
-  resolution: "@firecrawl/pdf-inspector-linux-arm64-gnu@npm:1.26.1"
+"@firecrawl/pdf-inspector-linux-arm64-gnu@npm:1.27.1":
+  version: 1.27.1
+  resolution: "@firecrawl/pdf-inspector-linux-arm64-gnu@npm:1.27.1"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@firecrawl/pdf-inspector-linux-arm64-musl@npm:1.26.1":
-  version: 1.26.1
-  resolution: "@firecrawl/pdf-inspector-linux-arm64-musl@npm:1.26.1"
+"@firecrawl/pdf-inspector-linux-arm64-musl@npm:1.27.1":
+  version: 1.27.1
+  resolution: "@firecrawl/pdf-inspector-linux-arm64-musl@npm:1.27.1"
   conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
 
-"@firecrawl/pdf-inspector-linux-x64-gnu@npm:1.26.1":
-  version: 1.26.1
-  resolution: "@firecrawl/pdf-inspector-linux-x64-gnu@npm:1.26.1"
+"@firecrawl/pdf-inspector-linux-x64-gnu@npm:1.27.1":
+  version: 1.27.1
+  resolution: "@firecrawl/pdf-inspector-linux-x64-gnu@npm:1.27.1"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@firecrawl/pdf-inspector-linux-x64-musl@npm:1.26.1":
-  version: 1.26.1
-  resolution: "@firecrawl/pdf-inspector-linux-x64-musl@npm:1.26.1"
+"@firecrawl/pdf-inspector-linux-x64-musl@npm:1.27.1":
+  version: 1.27.1
+  resolution: "@firecrawl/pdf-inspector-linux-x64-musl@npm:1.27.1"
   conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
 
-"@firecrawl/pdf-inspector-win32-x64-msvc@npm:1.26.1":
-  version: 1.26.1
-  resolution: "@firecrawl/pdf-inspector-win32-x64-msvc@npm:1.26.1"
+"@firecrawl/pdf-inspector-win32-x64-msvc@npm:1.27.1":
+  version: 1.27.1
+  resolution: "@firecrawl/pdf-inspector-win32-x64-msvc@npm:1.27.1"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
 
-"@firecrawl/pdf-inspector@npm:^1.26.1":
-  version: 1.26.1
-  resolution: "@firecrawl/pdf-inspector@npm:1.26.1"
+"@firecrawl/pdf-inspector@npm:^1.27.1":
+  version: 1.27.1
+  resolution: "@firecrawl/pdf-inspector@npm:1.27.1"
   dependencies:
-    "@firecrawl/pdf-inspector-darwin-arm64": "npm:1.26.1"
-    "@firecrawl/pdf-inspector-linux-arm64-gnu": "npm:1.26.1"
-    "@firecrawl/pdf-inspector-linux-arm64-musl": "npm:1.26.1"
-    "@firecrawl/pdf-inspector-linux-x64-gnu": "npm:1.26.1"
-    "@firecrawl/pdf-inspector-linux-x64-musl": "npm:1.26.1"
-    "@firecrawl/pdf-inspector-win32-x64-msvc": "npm:1.26.1"
+    "@firecrawl/pdf-inspector-darwin-arm64": "npm:1.27.1"
+    "@firecrawl/pdf-inspector-linux-arm64-gnu": "npm:1.27.1"
+    "@firecrawl/pdf-inspector-linux-arm64-musl": "npm:1.27.1"
+    "@firecrawl/pdf-inspector-linux-x64-gnu": "npm:1.27.1"
+    "@firecrawl/pdf-inspector-linux-x64-musl": "npm:1.27.1"
+    "@firecrawl/pdf-inspector-win32-x64-msvc": "npm:1.27.1"
   dependenciesMeta:
     "@firecrawl/pdf-inspector-darwin-arm64":
       optional: true
@@ -2206,7 +2206,7 @@ __metadata:
       optional: true
   bin:
     pdf-inspector: bin/pdf-inspector.mjs
-  checksum: 10c0/ed592aa891f0d942847d3b425ef31a5232b11e63186caf486d905c02dbb087501aac69dbcb8c50800b4faff7b98f9ad0688ce5631ec227808d4bb0486c9b148b
+  checksum: 10c0/b8c2407ba3112ebb7b253abb7145d2a5a0d35ed3fecd6dcab995fd8fb68691d721f6d54b81100167662250539324878f0ee2e60130a9ca5a07c96feb2322e726
   languageName: node
   linkType: hard
 
@@ -14469,7 +14469,7 @@ __metadata:
     "@emotion/is-prop-valid": "npm:^1.4.0"
     "@faker-js/faker": "npm:^10.6.0"
     "@fast-csv/parse": "npm:^5.0.8"
-    "@firecrawl/pdf-inspector": "npm:^1.26.1"
+    "@firecrawl/pdf-inspector": "npm:^1.27.1"
     "@fortawesome/fontawesome-svg-core": "npm:^7.3.1"
     "@fortawesome/free-brands-svg-icons": "npm:^7.3.1"
     "@fortawesome/free-solid-svg-icons": "npm:^7.3.1"
