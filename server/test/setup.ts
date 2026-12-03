@@ -54,11 +54,10 @@ await import("@server/storage/database");
 // files with bare imports (e.g. `@server/...`), so we use Vite's
 // import.meta.glob to load them through the Vite resolver instead.
 const { PluginManager } = await import("@server/utils/PluginManager");
-const pluginModules = import.meta.glob(
+import.meta.glob(
   ["../../plugins/*/server/*.{js,ts}", "!**/*.test.*", "!**/schema.*"],
   { eager: true }
 );
-void pluginModules;
 // Mark as loaded so PluginManager.loadPlugins() (which uses require()) is a
 // no-op during tests.
 (PluginManager as unknown as { loaded: boolean }).loaded = true;
