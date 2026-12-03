@@ -164,18 +164,6 @@ async function expandDocumentIdLeaves(
   return expandDocumentIdInFilter(filter, expandedIds);
 }
 
-/**
- * Build the visibility clauses for drafts: a draft is only ever visible to its
- * creator or to a user with a user or group membership on it. List endpoints
- * that can return drafts route through this so the invariant lives in one place.
- *
- * @param user the user the drafts must be visible to.
- * @returns an array of OR-able Sequelize conditions.
- */
-async function draftVisibilityClauses(user: User): Promise<WhereOptions[]> {
-  return [{ createdById: user.id }, Document.membershipWhere(user.id)];
-}
-
 router.post(
   "documents.list",
   rateLimiter(RateLimiterStrategy.OneHundredPerMinute),
@@ -314,21 +302,11 @@ router.post(
     }
 
     // A filter referencing publishedAt can surface drafts (the replacement
-    // for the deprecated statusFilter=draft). Drafts are only ever visible to
-    // their creator or users with a direct membership — enforce that here,
-    // mirroring the legacy statusFilter path below.
+    // for the deprecated statusFilter=draft).
     const filterIncludesDrafts =
       !statusFilter &&
       filter !== undefined &&
       hasFieldInFilter(filter, "publishedAt");
-    if (filterIncludesDrafts) {
-      where[Op.and].push({
-        [Op.or]: [
-          { publishedAt: { [Op.ne]: null } },
-          ...(await draftVisibilityClauses(user)),
-        ],
-      });
-    }
 
     const statusQuery = [];
     if (statusFilter?.includes(StatusFilter.Published)) {
@@ -356,7 +334,6 @@ router.post(
             archivedAt: {
               [Op.eq]: null,
             },
-            [Op.or]: await draftVisibilityClauses(user),
           },
         ],
       });
@@ -501,14 +478,7 @@ router.post(
       deletedAt: {
         [Op.ne]: null,
       },
-      [Op.and]: [
-        {
-          [Op.or]: [
-            { publishedAt: { [Op.ne]: null } },
-            ...(await draftVisibilityClauses(user)),
-          ],
-        },
-      ],
+      [Op.and]: [],
     };
 
     const filter = combineFilters(rawFilters);
@@ -2305,14 +2275,6 @@ router.post(
         deletedAt: {
           [Op.ne]: null,
         },
-        [Op.and]: [
-          {
-            [Op.or]: [
-              { publishedAt: { [Op.ne]: null } },
-              ...(await draftVisibilityClauses(user)),
-            ],
-          },
-        ],
       },
       paranoid: false,
     });

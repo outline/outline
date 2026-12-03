@@ -80,6 +80,22 @@ describe("#stars.list", () => {
     expect(body.data.documents[0].id).toEqual(draft.id);
   });
 
+  it("should not return another user's starred draft", async () => {
+    const user = await buildUser();
+    const published = await buildDocument({ teamId: user.teamId });
+    const draft = await buildDraftDocument({
+      teamId: user.teamId,
+      collectionId: published.collectionId,
+    });
+    await buildStar({ userId: user.id, documentId: draft.id });
+
+    const res = await server.post("/api/stars.list", user);
+    const body = await res.json();
+
+    expect(res.status).toEqual(200);
+    expect(body.data.documents).toEqual([]);
+  });
+
   it("should require authentication", async () => {
     const res = await server.post("/api/stars.list");
     expect(res.status).toEqual(401);
