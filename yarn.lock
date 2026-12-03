@@ -6502,7 +6502,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/react-virtual@npm:^3.14.28, @tanstack/react-virtual@npm:^3.14.9":
+"@tanstack/react-virtual@npm:^3.14.29":
+  version: 3.14.29
+  resolution: "@tanstack/react-virtual@npm:3.14.29"
+  dependencies:
+    "@tanstack/virtual-core": "npm:3.19.14"
+  peerDependencies:
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10c0/d635fbb36771ffe19fe890145096e3c6c59b01e18d09d58cb689dc824f013d0531c48a6a4e9a86d8faa2695cf8473db5dd92500c478cfb8b145319ca5271abff
+  languageName: node
+  linkType: hard
+
+"@tanstack/react-virtual@npm:^3.14.9":
   version: 3.14.28
   resolution: "@tanstack/react-virtual@npm:3.14.28"
   dependencies:
@@ -6525,6 +6537,13 @@ __metadata:
   version: 3.19.13
   resolution: "@tanstack/virtual-core@npm:3.19.13"
   checksum: 10c0/c28d58fa76035e9fe78f8c1b69e859d37baca86a111775c9f2e041d703950f67e5bde05c67dcf5664e4d5ba7a550623020a80005cb7d96193f3566af49bc1f3f
+  languageName: node
+  linkType: hard
+
+"@tanstack/virtual-core@npm:3.19.14":
+  version: 3.19.14
+  resolution: "@tanstack/virtual-core@npm:3.19.14"
+  checksum: 10c0/b4ce5e8f990d08185c3d3a59922878dcf94aa32b4116f0e4b9567f9f4d34e7b8ea9a4a4c3c7370bfe2dc0e54eb03ee20a323edd1f3bd6d3f39b20861b4f4a580
   languageName: node
   linkType: hard
 
@@ -14499,7 +14518,7 @@ __metadata:
     "@swc/cli": "npm:^0.8.2"
     "@swc/core": "npm:^1.16.22"
     "@tanstack/react-table": "npm:^8.21.3"
-    "@tanstack/react-virtual": "npm:^3.14.28"
+    "@tanstack/react-virtual": "npm:^3.14.29"
     "@types/cookie": "npm:0.6.0"
     "@types/escape-html": "npm:^1.0.4"
     "@types/express-useragent": "npm:^1.0.5"
