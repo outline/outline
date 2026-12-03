@@ -11503,10 +11503,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"i18next-fs-backend@npm:^2.6.10":
-  version: 2.6.10
-  resolution: "i18next-fs-backend@npm:2.6.10"
-  checksum: 10c0/39282b0730c8551cf7f43c0d1f52e9b3a83a30812b72fb80993d903c81a6aba11557ce26c0fc4d1fbe1ba76857e787d4c6d53cd08de1cc1d1c0d1cb9f66a8afc
+"i18next-fs-backend@npm:^2.7.3":
+  version: 2.7.3
+  resolution: "i18next-fs-backend@npm:2.7.3"
+  checksum: 10c0/ba2ccd44a5087703555ec7bb324b1e692ee2b0644b874b3a3ec4dbcfbdf1bd8a7d222d08acc7bd286277c77d0dd2ecf409f53fc995c3ba7af51d364720004f4a
   languageName: node
   linkType: hard
 
@@ -14433,7 +14433,7 @@ __metadata:
     https-proxy-agent: "npm:^7.0.6"
     husky: "npm:^9.1.7"
     i18next: "npm:^22.5.1"
-    i18next-fs-backend: "npm:^2.6.10"
+    i18next-fs-backend: "npm:^2.7.3"
     i18next-http-backend: "npm:^4.1.2"
     i18next-parser: "npm:^9.4.0"
     invariant: "npm:^2.2.4"
