@@ -231,13 +231,19 @@ async function duplicateRoots(
             rejectOnEmpty: true,
           });
 
-    const originalComments = comments
+    const loadedComments = comments
       ? await Comment.unscoped().findAll({
           where: { documentId: original.id },
           order: [["createdAt", "ASC"]],
           transaction: ctx.transaction,
         })
       : [];
+
+    // Thread roots first, as a reply can only be created once its parent exists.
+    const originalComments = [
+      ...loadedComments.filter((comment) => !comment.parentCommentId),
+      ...loadedComments.filter((comment) => comment.parentCommentId),
+    ];
     const commentIds = new Map(
       originalComments.map((comment) => [comment.id, randomUUID()])
     );
@@ -276,9 +282,9 @@ async function duplicateRoots(
       },
     });
 
-    // Created without events so that copied comments do not notify anyone.
     for (const comment of originalComments) {
-      await Comment.create(
+      await Comment.createWithCtx(
+        ctx,
         {
           id: commentIds.get(comment.id),
           documentId: duplicated.id,
@@ -295,8 +301,10 @@ async function duplicateRoots(
           resolvedAt: comment.resolvedAt,
           resolvedById: comment.resolvedById,
         },
+        // The source stops the event from notifying anyone about the copy.
+        { data: { source: "duplicate" } },
         // Silent keeps the given updatedAt, so copies are not shown as edited.
-        { transaction: ctx.transaction, silent: true }
+        { silent: true }
       );
     }
 

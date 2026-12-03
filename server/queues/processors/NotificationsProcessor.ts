@@ -159,6 +159,14 @@ export default class NotificationsProcessor extends BaseProcessor {
   }
 
   async commentCreated(event: CommentEvent) {
+    // never send notifications for comments copied with a duplicated document
+    if (
+      event.name === "comments.create" &&
+      event.data?.source === "duplicate"
+    ) {
+      return;
+    }
+
     await new CommentCreatedNotificationsTask().schedule(event);
   }
 

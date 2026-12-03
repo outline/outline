@@ -460,6 +460,10 @@ export type CommentEvent =
       modelId: string;
       documentId: string;
       actorId: string;
+      data?: {
+        /** Set when the comment was copied from another document. */
+        source?: "duplicate";
+      };
     })
   | CommentUpdateEvent
   | (BaseEvent<Comment> & {

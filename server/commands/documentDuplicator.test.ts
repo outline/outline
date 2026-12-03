@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { MentionType } from "@shared/types";
 import { createContext } from "@server/context";
 import env from "@server/env";
-import { Comment, Document } from "@server/models";
+import { Comment, Document, Event } from "@server/models";
 import { sequelize } from "@server/storage/database";
 import {
   buildCollection,
@@ -534,6 +534,44 @@ describe("documentDuplicator", () => {
       expect(await Comment.count({ where: { documentId: original.id } })).toBe(
         2
       );
+
+      const event = await Event.findOne({
+        where: { name: "comments.create", modelId: threadCopy.id },
+      });
+      expect(event?.data).toEqual({ source: "duplicate" });
+    });
+
+    it("should copy a reply created before its thread with comments=true", async () => {
+      const user = await buildUser();
+      const original = await buildDocument({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const thread = await buildComment({
+        userId: user.id,
+        documentId: original.id,
+      });
+      await buildComment({
+        userId: user.id,
+        documentId: original.id,
+        parentCommentId: thread.id,
+        createdAt: new Date(thread.createdAt.getTime() - 1000),
+      });
+
+      const [duplicated] = await withContext(user, (ctx) =>
+        documentDuplicator(ctx, {
+          document: original,
+          collection: original.collection,
+          comments: true,
+        })
+      );
+
+      const copies = await Comment.unscoped().findAll({
+        where: { documentId: duplicated.id },
+      });
+      const threadCopy = copies.find((comment) => !comment.parentCommentId);
+      const replyCopy = copies.find((comment) => comment.parentCommentId);
+      expect(replyCopy?.parentCommentId).toEqual(threadCopy?.id);
     });
   });
 
