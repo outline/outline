@@ -175,7 +175,7 @@
     "passport-slack-oauth2": "^1.2.0",
     "patch-package": "^8.0.1",
     "pele": "1.13.0",
-    "pg": "^8.23.0",
+    "pg": "^8.23.1",
     "pg-tsquery": "^8.4.2",
     "pinyin-pro": "^3.29.5",
     "pluralize": "^8.0.0",
