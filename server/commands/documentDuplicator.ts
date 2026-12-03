@@ -254,9 +254,19 @@ async function duplicateRoots(
       preferences: original.preferences,
       title: item.title,
       content: ProsemirrorHelper.replaceDocumentReferences(
-        ProsemirrorHelper.replaceCommentReferences(
+        // Comment marks follow their copied comment, the rest are dropped.
+        ProsemirrorHelper.mapMarks(
           DocumentHelper.toProsemirror(original),
-          commentIds
+          (mark) => {
+            if (mark.type !== "comment") {
+              return mark;
+            }
+            const id =
+              typeof mark.attrs?.id === "string"
+                ? commentIds.get(mark.attrs.id)
+                : undefined;
+            return id ? { ...mark, attrs: { ...mark.attrs, id } } : undefined;
+          }
         ),
         references
       ),
