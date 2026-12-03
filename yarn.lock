@@ -10126,17 +10126,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"es-toolkit@npm:^1.53.0":
-  version: 1.53.0
-  resolution: "es-toolkit@npm:1.53.0"
+"es-toolkit@npm:^1.53.2":
+  version: 1.53.2
+  resolution: "es-toolkit@npm:1.53.2"
   dependenciesMeta:
-    "@trivago/prettier-plugin-sort-imports@4.3.0":
-      unplugged: true
-    prettier-plugin-sort-re-exports@0.0.1:
-      unplugged: true
     vitepress-plugin-sandpack@1.1.4:
       unplugged: true
-  checksum: 10c0/52e9497412326c85f89eefa2dcc3caf77bf217ca849b6cb047f147885c9c5173795ae3cbb6ba0ba6c558aaaf626da9d2dbf0f8fb589b2488e647790f943adf00
+  checksum: 10c0/5b0cad13f54e010d84fabd74dbc016a3db09cd9d3992bd97bc06fe54568af439333a61692e68494751c71fd2f453f882711cceb9c61239658a231f013882452a
   languageName: node
   linkType: hard
 
@@ -14558,7 +14554,7 @@ __metadata:
     discord-api-types: "npm:^0.38.48"
     email-providers: "npm:^2.28.0"
     emoji-regex: "npm:^10.6.0"
-    es-toolkit: "npm:^1.53.0"
+    es-toolkit: "npm:^1.53.2"
     express-useragent: "npm:^1.0.15"
     fake-indexeddb: "npm:^6.2.8"
     fast-deep-equal: "npm:^3.1.3"
