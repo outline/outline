@@ -191,7 +191,7 @@
     "prosemirror-keymap": "^1.2.3",
     "prosemirror-markdown": "^1.14.0",
     "prosemirror-model": "^1.25.13",
-    "prosemirror-schema-list": "^1.6.0",
+    "prosemirror-schema-list": "^1.6.1",
     "prosemirror-state": "^1.4.4",
     "prosemirror-tables": "^1.8.5",
     "prosemirror-transform": "^1.12.5",
