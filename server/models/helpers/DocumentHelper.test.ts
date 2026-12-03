@@ -1,3 +1,4 @@
+import { version as katexVersion } from "katex";
 import Revision from "@server/models/Revision";
 import { buildCollection, buildDocument } from "@server/test/factories";
 import { ChangesetHelper } from "@shared/editor/lib/ChangesetHelper";
@@ -254,7 +255,7 @@ describe("DocumentHelper", () => {
       });
       const result = await DocumentHelper.toHTML(document);
       expect(result).toContain('class="katex"');
-      expect(result).toContain("katex.min.css");
+      expect(result).toContain(`katex@${katexVersion}/dist/katex.min.css`);
     });
 
     it("should not include the KaTeX stylesheet without math", async () => {
