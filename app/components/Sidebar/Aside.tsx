@@ -20,6 +20,13 @@ interface Props extends React.HTMLAttributes<HTMLDivElement> {
   skipInitialAnimation?: boolean;
 }
 
+// No bounce, so the panel does not overshoot onto the content beside it.
+const slideTransition: Transition = {
+  type: "spring",
+  bounce: 0,
+  duration: sidebarAppearDuration / 1000,
+};
+
 function Aside({ children, border, className, skipInitialAnimation }: Props) {
   const theme = useTheme();
   const { ui } = useStores();
@@ -89,11 +96,12 @@ function Aside({ children, border, className, skipInitialAnimation }: Props) {
         duration: sidebarAppearDuration / 1000,
       };
 
+  // The full width is reserved at once so the content beside the sidebar reflows only once on open.
   const animationProps = {
     initial: skipInitialAnimation
       ? false
       : {
-          width: 0,
+          width: ui.sidebarRightWidth,
           opacity: 0.9,
         },
     animate: {
@@ -108,12 +116,19 @@ function Aside({ children, border, className, skipInitialAnimation }: Props) {
   };
 
   // The inner element is positioned out of flow, so it must follow the same width to stay in step
-  // with the container it visually fills.
+  // with the container it visually fills. It slides in with a transform, which causes no layout.
+  const positionWidth = ui.sidebarRightWidth - (windowScrollbarWidth ?? 0);
   const positionAnimationProps = {
-    initial: false,
+    initial: skipInitialAnimation
+      ? false
+      : {
+          width: positionWidth,
+          x: direction === "rtl" ? -ui.sidebarRightWidth : ui.sidebarRightWidth,
+        },
     animate: {
-      transition,
-      width: ui.sidebarRightWidth - (windowScrollbarWidth ?? 0),
+      transition: { ...transition, x: slideTransition },
+      width: positionWidth,
+      x: 0,
     },
   };
 
