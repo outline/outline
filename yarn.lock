@@ -2590,7 +2590,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@koa/router@npm:^15.4.0, @koa/router@npm:^15.7.0":
+"@koa/router@npm:^15.4.0":
   version: 15.7.0
   resolution: "@koa/router@npm:15.7.0"
   dependencies:
@@ -2604,6 +2604,23 @@ __metadata:
     koa:
       optional: false
   checksum: 10c0/da1f23f07684f5b39db5536cd6d4b77f7e38930786c2c0c13cf27d84ab90b6c9eea5ecf17f8f4c1b87ccc822a874f64c351b6e9b4c2e6c9324765564fce689cb
+  languageName: node
+  linkType: hard
+
+"@koa/router@npm:^15.7.1":
+  version: 15.7.1
+  resolution: "@koa/router@npm:15.7.1"
+  dependencies:
+    debug: "npm:^4.4.3"
+    http-errors: "npm:^2.0.1"
+    koa-compose: "npm:^4.1.0"
+    path-to-regexp: "npm:^8.4.2"
+  peerDependencies:
+    koa: ^2.0.0 || ^3.0.0
+  peerDependenciesMeta:
+    koa:
+      optional: false
+  checksum: 10c0/57a71a01fb19c97a5e5a4aaf9cd4080432b974287bfd664ac6890c8c8e83c6d020f9f53b13ce683d9f2a3bc1a96ee9e0f305baab2c2d5866c0a84ed5c9692430
   languageName: node
   linkType: hard
 
@@ -14332,7 +14349,7 @@ __metadata:
     "@hocuspocus/extension-throttle": "npm:1.1.3"
     "@hocuspocus/provider": "npm:1.1.3"
     "@hocuspocus/server": "npm:1.1.3"
-    "@koa/router": "npm:^15.7.0"
+    "@koa/router": "npm:^15.7.1"
     "@koa/send": "npm:^6.0.0"
     "@linear/sdk": "npm:^97.2.0"
     "@modelcontextprotocol/server": "npm:^2.4.0"
