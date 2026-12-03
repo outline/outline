@@ -11402,7 +11402,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"htmlparser2@npm:^10.1.0":
+"htmlparser2@npm:10.1.0, htmlparser2@npm:^10.1.0":
   version: 10.1.0
   resolution: "htmlparser2@npm:10.1.0"
   dependencies:
@@ -13339,19 +13339,20 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mailparser@npm:^3.15.0":
-  version: 3.15.0
-  resolution: "mailparser@npm:3.15.0"
+"mailparser@npm:^3.15.1":
+  version: 3.15.1
+  resolution: "mailparser@npm:3.15.1"
   dependencies:
     "@zone-eu/mailsplit": "npm:5.4.31"
     he: "npm:1.2.0"
     html-to-text: "npm:10.0.1"
+    htmlparser2: "npm:10.1.0"
     libmime: "npm:5.6.5"
     linkify-it: "npm:6.1.0"
-    nodemailer: "npm:10.6.1"
+    nodemailer: "npm:10.6.2"
     punycode.js: "npm:2.3.1"
     tlds: "npm:1.261.0"
-  checksum: 10c0/0979fe88806eb3417342e61ec5aaf193a7684c5eadd5bd8a2dd65d52e39ae25800a023e377f2558509d026a4f53ac351ec1a0b438540776762b9e1a10c564e76
+  checksum: 10c0/cfc063ad94bfe49b049e7f0701f99adbc97acf4135a33dd3e63cfaa8534fba4b27e537f83ef00f3a7e11d443a713a19c740ad0f63c6f5be0dc23fbdfc87e3ab9
   languageName: node
   linkType: hard
 
@@ -14075,7 +14076,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nodemailer@npm:10.6.1, nodemailer@npm:^10.6.1":
+"nodemailer@npm:10.6.2":
+  version: 10.6.2
+  resolution: "nodemailer@npm:10.6.2"
+  checksum: 10c0/10fa68112e6095e76da2591c46ee9af0011004cdd992502d4d31033973709a1049146c4257306911aafbbada52c91540c415d5cce191a8f5ebee028d6a88087d
+  languageName: node
+  linkType: hard
+
+"nodemailer@npm:^10.6.1":
   version: 10.6.1
   resolution: "nodemailer@npm:10.6.1"
   checksum: 10c0/a050116bf03e84cfd1d391ae010f8f5067c8caaab9e908bbf7e3b2de49e7d6471fa739c8a126c3ea57fa927c962c7533848d22df0641f3b7c64ec2c5f888ae92
@@ -14526,7 +14534,7 @@ __metadata:
     koa-sslify: "npm:5.0.1"
     lib0: "npm:^0.2.120"
     lint-staged: "npm:^16.4.0"
-    mailparser: "npm:^3.15.0"
+    mailparser: "npm:^3.15.1"
     mammoth: "npm:^1.13.0"
     markdown-it: "npm:^14.3.3"
     markdown-it-container: "npm:^3.0.0"
