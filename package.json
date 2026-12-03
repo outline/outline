@@ -297,7 +297,7 @@
     "@vitest/ui": "^4.1.12",
     "browserslist-to-esbuild": "^1.2.0",
     "concurrently": "^8.2.2",
-    "discord-api-types": "^0.38.60",
+    "discord-api-types": "^0.38.62",
     "fake-indexeddb": "^6.2.8",
     "husky": "^9.1.7",
     "i18next-parser": "^9.4.0",
