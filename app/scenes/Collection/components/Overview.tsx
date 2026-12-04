@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import styled from "styled-components";
 import { richExtensions } from "@shared/editor/nodes";
 import { s } from "@shared/styles";
+import { breakpoint } from "@shared/styles/breakpoint";
 import { ProsemirrorDataHelper } from "@shared/utils/ProsemirrorDataHelper";
 import { CollectionValidation } from "@shared/validations";
 import type Collection from "~/models/Collection";
@@ -89,7 +90,7 @@ function Overview({ collection, readOnly }: Props) {
       {collections.isSaving && <LoadingIndicator />}
       {(can.update || readOnly) && (
         <Suspense fallback={<Placeholder>Loading…</Placeholder>}>
-          <div>
+          <EditorWrapper>
             <Editor
               defaultValue={collection.data}
               onChange={handleSave}
@@ -103,12 +104,21 @@ function Overview({ collection, readOnly }: Props) {
               editorStyle={editorStyle}
             />
             <div ref={childRef} />
-          </div>
+          </EditorWrapper>
         </Suspense>
       )}
     </>
   );
 }
+
+// Adds to the page padding on mobile so the 32px editor gutter fits, as in documents.
+const EditorWrapper = styled.div`
+  padding: 0 16px;
+
+  ${breakpoint("tablet")`
+    padding: 0;
+  `};
+`;
 
 const Placeholder = styled(Text)`
   color: ${s("placeholder")};
