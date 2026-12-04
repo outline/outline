@@ -7,7 +7,6 @@ import {
 import { DeprecationValidation } from "@shared/validations";
 import {
   Collection,
-  Document,
   Event,
   UserMembership,
   GroupMembership,
@@ -2565,17 +2564,21 @@ describe("#collections.delete", () => {
     expect(collection.deprecatedReason).toBe("No longer needed");
   });
 
-  it("should delete published documents", async () => {
+  it("should move published documents to the trash", async () => {
     const team = await buildTeam();
     const admin = await buildAdmin({ teamId: team.id });
     const collection = await buildCollection({ teamId: team.id });
     // to ensure it isn't the last collection
-    await buildCollection({
+    const otherCollection = await buildCollection({
       teamId: admin.teamId,
       createdById: admin.id,
     });
-    // archived document should not be deleted
-    await buildDocument({
+    const document = await buildDocument({
+      teamId: team.id,
+      collectionId: collection.id,
+    });
+    const archivedDocument = await buildDocument({
+      teamId: team.id,
       collectionId: collection.id,
       archivedAt: new Date(),
     });
@@ -2584,16 +2587,26 @@ describe("#collections.delete", () => {
         id: collection.id,
       },
     });
-    const body = await res.json();
     expect(res.status).toEqual(200);
-    expect(body.success).toBe(true);
-    expect(
-      await Document.count({
-        where: {
-          collectionId: collection.id,
-        },
-      })
-    ).toEqual(1);
+    await document.reload({ paranoid: false });
+    await archivedDocument.reload({ paranoid: false });
+    expect(document.deletedAt).not.toBeNull();
+    expect(archivedDocument.deletedAt).not.toBeNull();
+
+    const deleted = await server.post("/api/documents.deleted", admin);
+    const deletedBody = await deleted.json();
+    expect(deletedBody.data.map((d: { id: string }) => d.id).sort()).toEqual(
+      [document.id, archivedDocument.id].sort()
+    );
+
+    const restore = await server.post("/api/documents.restore", admin, {
+      body: { id: archivedDocument.id, collectionId: otherCollection.id },
+    });
+    expect(restore.status).toEqual(200);
+    await archivedDocument.reload();
+    expect(archivedDocument.deletedAt).toBeNull();
+    expect(archivedDocument.archivedAt).toBeNull();
+    expect(archivedDocument.collectionId).toEqual(otherCollection.id);
   });
 
   it("allows deleting by admin collection group user", async () => {

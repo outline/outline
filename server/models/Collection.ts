@@ -435,12 +435,10 @@ class Collection extends ParanoidModel<
 
   @BeforeDestroy
   static async deleteDocuments(model: Collection, ctx: HookContextFields) {
+    // Archived documents are included so they stay restorable from the trash.
     const where = {
       teamId: model.teamId,
       collectionId: model.id,
-      archivedAt: {
-        [Op.is]: null,
-      },
     };
 
     // The bulk update below skips the Document destroy hook, so pins are removed here.
