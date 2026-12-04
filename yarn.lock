@@ -14699,7 +14699,7 @@ __metadata:
     prosemirror-state: "npm:^1.4.4"
     prosemirror-tables: "npm:^1.8.5"
     prosemirror-transform: "npm:^1.12.5"
-    prosemirror-view: "npm:^1.42.9"
+    prosemirror-view: "npm:^1.44.0"
     proxy-from-env: "npm:^1.1.0"
     query-string: "npm:^9.5.1"
     radix-ui: "npm:^1.8.1"
@@ -15934,14 +15934,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prosemirror-view@npm:^1.0.0, prosemirror-view@npm:^1.1.0, prosemirror-view@npm:^1.27.0, prosemirror-view@npm:^1.31.0, prosemirror-view@npm:^1.41.4, prosemirror-view@npm:^1.42.9":
-  version: 1.42.9
-  resolution: "prosemirror-view@npm:1.42.9"
+"prosemirror-view@npm:^1.0.0, prosemirror-view@npm:^1.1.0, prosemirror-view@npm:^1.27.0, prosemirror-view@npm:^1.31.0, prosemirror-view@npm:^1.41.4, prosemirror-view@npm:^1.44.0":
+  version: 1.44.0
+  resolution: "prosemirror-view@npm:1.44.0"
   dependencies:
     prosemirror-model: "npm:^1.25.12"
     prosemirror-state: "npm:^1.0.0"
     prosemirror-transform: "npm:^1.1.0"
-  checksum: 10c0/f01f7d9e410a912754ef9d871d9132a770da4dae5779c56693712ae598c2d9795c553c960665b2e38835a664d578adf9850739a6b456e046bb059721a244f12b
+  checksum: 10c0/ff95fdebc0fa08e7b442809b7e6440b9aa9fd405796c43ef257b35953bbd7f67bf50598be07108629072f1b745146dc4257d332ce2ae04d08866524b137abb05
   languageName: node
   linkType: hard
 
