@@ -24,6 +24,13 @@ export interface PaginatedItem {
   createdAt?: string;
 }
 
+/** Fetch functions mapped to the options of their completed first pages. */
+const completedFetches = new WeakMap<object, Set<string>>();
+
+// oxlint-disable-next-line no-explicit-any
+const getOptionsKey = (options: Record<string, any> | undefined) =>
+  JSON.stringify(options ?? {});
+
 /**
  * Props for the PaginatedList component
  * @template T Type of items in the list, must extend PaginatedItem
@@ -130,9 +137,16 @@ const PaginatedList = <T extends PaginatedItem>({
 
   const [error, setError] = React.useState<Error | undefined>();
   const [isFetchingMore, setIsFetchingMore] = React.useState(false);
-  const [isFetching, setIsFetching] = React.useState(false);
+
+  // The mount effect starts the fetch, so start in the fetching state.
+  const [isFetching, setIsFetching] = React.useState(!!fetch);
+
+  // Cached items are only in order once this list has been fetched, items that
+  // other requests put in the store would otherwise move when the page lands.
   const [isFetchingInitial, setIsFetchingInitial] = React.useState(
-    !items?.length
+    () =>
+      !items?.length ||
+      (!!fetch && !completedFetches.get(fetch)?.has(getOptionsKey(options)))
   );
   const [fetchCounter, setFetchCounter] = React.useState(0);
   const [renderCount, setRenderCount] = React.useState(Pagination.defaultLimit);
@@ -182,6 +196,11 @@ const PaginatedList = <T extends PaginatedItem>({
 
       if (offset !== 0) {
         setRenderCount((prevCount) => prevCount + limit);
+      } else {
+        completedFetches.set(
+          fetch,
+          (completedFetches.get(fetch) ?? new Set()).add(getOptionsKey(options))
+        );
       }
 
       if (results.length === 0 || results.length < limit) {

@@ -1909,18 +1909,34 @@ async function withAccess<
     where?: WhereOptions<Document>;
     paranoid?: boolean;
     transaction?: Transaction | null;
+    includeDrafts?: boolean;
   },
 >(ctx: Context, options: T): Promise<T> {
+  const { user } = ctx.auth;
   const transaction = options.transaction ?? ctx.transaction;
-  const accessibleWhere = await Document.accessibleWhere(ctx.auth.user, {
+  const accessibleWhere = await Document.accessibleWhere(user, {
     transaction: transaction ?? undefined,
     paranoid: options.paranoid,
   });
+  const conditions: WhereOptions<Document>[] = [
+    options.where ?? {},
+    accessibleWhere,
+  ];
+
+  if (options.includeDrafts) {
+    conditions.push({
+      [Op.or]: [
+        { publishedAt: { [Op.ne]: null } },
+        { createdById: user.id },
+        Document.membershipWhere(user.id),
+      ],
+    });
+  }
 
   return {
     ...options,
     transaction,
-    where: { [Op.and]: [options.where ?? {}, accessibleWhere] },
+    where: { [Op.and]: conditions },
   };
 }
 
