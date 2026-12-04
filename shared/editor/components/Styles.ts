@@ -3031,7 +3031,7 @@ th:has(> .${EditorStyleHelper.tableFilterButton}.active) {
 .${EditorStyleHelper.tableShadowRight}::after {
   content: "";
   position: absolute;
-  top: 1px;
+  top: 0;
   bottom: 0;
   left: -1em;
   width: 32px;
