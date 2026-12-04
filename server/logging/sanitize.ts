@@ -14,8 +14,8 @@ export function sanitize<T>(input: T, level = 0): T {
   if (input instanceof Error) {
     return {
       name: input.name,
-      message: input.message,
-      stack: input.stack,
+      message: filterUrls(input.message),
+      stack: input.stack && filterUrls(input.stack),
     } as unknown as T;
   }
 
@@ -23,6 +23,31 @@ export function sanitize<T>(input: T, level = 0): T {
   // as this is what appears in the log output.
   const value: unknown = hasToJSON(input) ? input.toJSON() : input;
   return sanitizeValue(value, level) as T;
+}
+
+export const SensitiveHeaderPattern =
+  /auth|cookie|token|secret|key|session|signature/i;
+
+// OAuth callback codes and state, and signed attachment URL signatures.
+const SensitiveQueryParamPattern = /^(code|state|sig)$/i;
+
+/**
+ * Replaces the values of sensitive parameters in a query string.
+ *
+ * @param query the query string, without a leading "?".
+ * @returns the filtered query string.
+ */
+export function filterQueryString(query: string): string {
+  const params = new URLSearchParams(query);
+  for (const name of Array.from(params.keys())) {
+    if (
+      SensitiveQueryParamPattern.test(name) ||
+      SensitiveHeaderPattern.test(name)
+    ) {
+      params.set(name, "[Filtered]");
+    }
+  }
+  return params.toString();
 }
 
 /**
@@ -34,6 +59,10 @@ export function sanitize<T>(input: T, level = 0): T {
  * @returns the sanitized value.
  */
 function sanitizeValue(input: unknown, level: number): unknown {
+  if (typeof input === "string") {
+    return filterUrls(input);
+  }
+
   if (typeof input !== "object" || input === null) {
     return input;
   }
@@ -89,5 +118,21 @@ function isSensitiveField(key: string): boolean {
 function hasToJSON(value: unknown): value is { toJSON: () => unknown } {
   return (
     isObject(value) && "toJSON" in value && typeof value.toJSON === "function"
+  );
+}
+
+// The query string of an absolute URL inside text, such as an error message.
+const UrlQueryPattern = /(\bhttps?:\/\/[^\s?#]*\?)([^\s#"'<>]+)/gi;
+
+/**
+ * Replaces the values of sensitive query parameters in URLs within text.
+ *
+ * @param text the text to filter.
+ * @returns the filtered text.
+ */
+function filterUrls(text: string): string {
+  return text.replace(
+    UrlQueryPattern,
+    (_match, prefix: string, query: string) => prefix + filterQueryString(query)
   );
 }
