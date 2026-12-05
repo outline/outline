@@ -30,6 +30,7 @@ import { latexToMath } from "docx/math";
 import { mix, parseToRgb } from "polished";
 import type { Mark, Node as ProsemirrorNode } from "prosemirror-model";
 import { HeadingPrefixHelper } from "@shared/editor/extensions/HeadingPrefix";
+import type { NodeAttrMark } from "@shared/editor/types";
 import { light as theme } from "@shared/styles/theme";
 import { HeadingPrefixStyle, MentionType } from "@shared/types";
 import { validateColorHex } from "@shared/utils/color";
@@ -130,49 +131,6 @@ export async function toDocx(
 export function attachmentId(src: string | undefined): string | undefined {
   return src ? parseAttachmentIds(src, true)[0] : undefined;
 }
-
-/** Node types the writer handles, used to check the schema is covered. */
-export const docxNodeTypes = [
-  "doc",
-  "paragraph",
-  "heading",
-  "blockquote",
-  "bullet_list",
-  "ordered_list",
-  "checkbox_list",
-  "list_item",
-  "checkbox_item",
-  "code_block",
-  "code_fence",
-  "math_block",
-  "container_notice",
-  "container_toggle",
-  "table",
-  "tr",
-  "th",
-  "td",
-  "hr",
-  "attachment",
-  "embed",
-  "video",
-  "text",
-  "br",
-  "emoji",
-  "mention",
-  "math_inline",
-  "image",
-];
-
-/** Mark types the writer handles; others are dropped. */
-export const docxMarkTypes = [
-  "strong",
-  "em",
-  "underline",
-  "strikethrough",
-  "code_inline",
-  "highlight",
-  "link",
-];
 
 type Block = Paragraph | Table;
 
@@ -370,7 +328,7 @@ class DocxWriter {
         return [
           this.paragraph(
             {
-              alignment: imageOnly ? AlignmentType.CENTER : undefined,
+              ...(imageOnly ? { alignment: AlignmentType.CENTER } : {}),
               children: this.inlines(node, context),
             },
             context
@@ -378,24 +336,8 @@ class DocxWriter {
         ];
       }
 
-      case "heading": {
-        const label = context.inTable
-          ? undefined
-          : this.headingLabels[this.headingIndex++];
-        return [
-          this.paragraph(
-            {
-              heading:
-                headingLevels[node.attrs.level - 1] ?? HeadingLevel.HEADING_6,
-              children: [
-                ...(label ? [new TextRun(`${label} `)] : []),
-                ...this.inlines(node, context),
-              ],
-            },
-            context
-          ),
-        ];
-      }
+      case "heading":
+        return [this.paragraph(this.headingOptions(node, context), context)];
 
       case "blockquote":
         return this.blocks(node, {
@@ -440,7 +382,7 @@ class DocxWriter {
         const notice = noticeStyles[node.attrs.style] ?? noticeStyles.info;
         return [
           this.box(
-            this.blocks(node, { color: notice.text }),
+            this.blocks(node, { inTable: context.inTable, color: notice.text }),
             notice,
             context.indent
           ),
@@ -513,6 +455,23 @@ class DocxWriter {
     }
   }
 
+  private headingOptions(
+    node: ProsemirrorNode,
+    context: BlockContext
+  ): IParagraphOptions {
+    // Headings in tables are not numbered, matching HeadingPrefixHelper.
+    const label = context.inTable
+      ? undefined
+      : this.headingLabels[this.headingIndex++];
+    return {
+      heading: headingLevels[node.attrs.level - 1] ?? HeadingLevel.HEADING_6,
+      children: [
+        ...(label ? [new TextRun(`${label} `)] : []),
+        ...this.inlines(node, context),
+      ],
+    };
+  }
+
   private list(
     node: ProsemirrorNode,
     context: BlockContext,
@@ -531,21 +490,27 @@ class DocxWriter {
     const blocks: Block[] = [];
 
     node.forEach((item) => {
-      let first = true;
-      item.forEach((child) => {
-        if (child.type.name === "paragraph" && first) {
-          first = false;
+      item.forEach((child, _offset, index) => {
+        if (index === 0) {
+          // The marker goes on the item's first line. A heading keeps its
+          // style; any other block gets a marker line of its own above it.
+          const isText =
+            child.type.name === "paragraph" || child.type.name === "heading";
           // Completed checklist items are dimmed in the editor.
-          const children = this.inlines(
-            child,
-            item.attrs.checked
-              ? { ...context, color: colors.textTertiary }
-              : context
-          );
+          const textContext = item.attrs.checked
+            ? { ...context, color: colors.textTertiary }
+            : context;
+          const options: IParagraphOptions =
+            child.type.name === "heading"
+              ? this.headingOptions(child, textContext)
+              : {
+                  children: isText ? this.inlines(child, textContext) : [],
+                };
           blocks.push(
             node.type.name === "checkbox_list"
               ? this.paragraph(
                   {
+                    ...options,
                     indent: {
                       left: LIST_INDENT_TWIPS * (level + 1),
                       hanging: LIST_INDENT_TWIPS,
@@ -557,20 +522,21 @@ class DocxWriter {
                         uncheckedState: { value: "2610" },
                       }),
                       new TextRun(" "),
-                      ...children,
+                      ...(options.children ?? []),
                     ],
                   },
                   context
                 )
               : this.paragraph(
-                  { numbering: { reference, level, instance }, children },
+                  { ...options, numbering: { reference, level, instance } },
                   context
                 )
           );
-          return;
+          if (isText) {
+            return;
+          }
         }
 
-        first = false;
         if (
           ["bullet_list", "ordered_list", "checkbox_list"].includes(
             child.type.name
@@ -635,6 +601,8 @@ class DocxWriter {
     const columnWidths = fitWidths(widths);
 
     const rows: TableRow[] = [];
+    // Rows still covered by a rowspan from an earlier row, per column.
+    const covered: number[] = [];
     node.forEach((row) => {
       const cells: TableCell[] = [];
       let column = 0;
@@ -643,9 +611,16 @@ class DocxWriter {
       row.forEach((cell) => {
         const header = cell.type.name === "th";
         const colspan: number = cell.attrs.colspan ?? 1;
+        const rowspan: number = cell.attrs.rowspan ?? 1;
+        while ((covered[column] ?? 0) > 0) {
+          column++;
+        }
         const width = columnWidths
           .slice(column, column + colspan)
           .reduce((sum, w) => sum + w, 0);
+        for (let i = column; i < column + colspan; i++) {
+          covered[i] = rowspan;
+        }
         isHeader = isHeader && header;
         column += colspan;
 
@@ -678,6 +653,9 @@ class DocxWriter {
         );
       });
 
+      for (let i = 0; i < covered.length; i++) {
+        covered[i] = Math.max(0, (covered[i] ?? 0) - 1);
+      }
       rows.push(new TableRow({ tableHeader: isHeader, children: cells }));
     });
 
@@ -806,7 +784,9 @@ class DocxWriter {
         const label = leafText(node);
         const href =
           node.attrs.type === MentionType.Document
-            ? `/doc/${node.attrs.modelId}`
+            ? `/doc/${node.attrs.modelId}${
+                node.attrs.anchorId ? `#${node.attrs.anchorId}` : ""
+              }`
             : node.attrs.type === MentionType.Collection
               ? `/collection/${node.attrs.modelId}`
               : node.attrs.type === MentionType.User ||
@@ -835,7 +815,13 @@ class DocxWriter {
         ];
       }
 
+      case "emoji":
+        return [this.text(leafText(node), node.marks, context)];
+
       default:
+        Logger.warn("Unsupported node in Word export", {
+          type: node.type.name,
+        });
         return [this.text(leafText(node), node.marks, context)];
     }
   }
@@ -894,6 +880,14 @@ class DocxWriter {
         case "link":
           href = mark.attrs.href;
           break;
+        // Comments and placeholders have no meaning outside the editor.
+        case "comment":
+        case "placeholder":
+          break;
+        default:
+          Logger.warn("Unsupported mark in Word export", {
+            type: mark.type.name,
+          });
       }
     }
 
@@ -942,7 +936,11 @@ class DocxWriter {
         : image.height);
     const scale = Math.min(1, PAGE_WIDTH_PX / width);
 
-    return new ImageRun({
+    // A link on an image is stored in its attrs, not as a mark.
+    const marks: NodeAttrMark[] = node.attrs.marks ?? [];
+    const href = marks.find((mark) => mark.type === "link")?.attrs?.href;
+    const url = typeof href === "string" ? this.resolveUrl(href) : undefined;
+    const run = new ImageRun({
       type: image.type,
       data: image.data,
       transformation: {
@@ -957,6 +955,7 @@ class DocxWriter {
           }
         : undefined,
     });
+    return url ? new ExternalHyperlink({ link: url, children: [run] }) : run;
   }
 
   private math(latex: string): ParagraphChild {

@@ -546,13 +546,19 @@ export class DocumentHelper {
     for (const attachment of attachments) {
       // BIGINT columns are returned as strings.
       const size = Number(attachment.size);
+      const remaining = maxDocxImageBytes - totalSize;
       if (
-        totalSize + size > maxDocxImageBytes ||
+        size > remaining ||
         !docxImageTypes.includes(attachment.contentType)
       ) {
         continue;
       }
-      const data = await AttachmentHelper.readBuffer(attachment);
+
+      // The stored size is from the client, so the read is capped as well.
+      const data = await AttachmentHelper.readBuffer(attachment, remaining);
+      if (data.length > remaining) {
+        continue;
+      }
       const type = ImageHelper.detectType(data)?.extension;
       const dimensions = ImageHelper.dimensions(data);
       if ((type === "png" || type === "jpg" || type === "gif") && dimensions) {

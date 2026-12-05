@@ -1,9 +1,10 @@
+import { Node } from "prosemirror-model";
 import { HeadingPrefixStyle } from "@shared/types";
 import { parser, schema } from "@server/editor";
 import Logger from "@server/logging/Logger";
 import ZipHelper from "@server/utils/ZipHelper";
 import type { DocxImage } from "./DocxWriter";
-import { docxMarkTypes, docxNodeTypes, toDocx } from "./DocxWriter";
+import { toDocx } from "./DocxWriter";
 
 const baseUrl = "https://example.outline.dev";
 const attachmentId = "2a0e4f4e-7c4f-4a43-9c4a-1f3e0b6f1a2b";
@@ -42,17 +43,99 @@ describe("toDocx", () => {
     vi.restoreAllMocks();
   });
 
-  it("should handle every node and mark in the schema", () => {
-    const ignoredMarks = ["comment", "placeholder"];
+  it("should convert every node and mark in the schema", async () => {
+    const warn = vi.spyOn(Logger, "warn");
+    const text = (value: string, marks?: object[]) => ({
+      type: "text",
+      text: value,
+      marks,
+    });
+    const paragraph = (...content: object[]) => ({
+      type: "paragraph",
+      content,
+    });
+    const doc = Node.fromJSON(schema, {
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 1 }, content: [text("Heading")] },
+        paragraph(
+          text("marks", [
+            { type: "strong" },
+            { type: "em" },
+            { type: "underline" },
+            { type: "strikethrough" },
+            { type: "highlight" },
+            { type: "link", attrs: { href: "https://example.com" } },
+            { type: "comment", attrs: { id: "c1", userId: "u1" } },
+            { type: "placeholder" },
+          ]),
+          text("code", [{ type: "code_inline" }]),
+          { type: "br" },
+          { type: "emoji", attrs: { "data-name": "smile" } },
+          {
+            type: "mention",
+            attrs: { type: "user", label: "Ann", modelId: attachmentId },
+          },
+          { type: "math_inline", content: [text("x^2")] },
+          { type: "image", attrs: { src: "https://example.com/a.png" } }
+        ),
+        { type: "blockquote", content: [paragraph(text("quote"))] },
+        {
+          type: "bullet_list",
+          content: [{ type: "list_item", content: [paragraph(text("a"))] }],
+        },
+        {
+          type: "ordered_list",
+          content: [{ type: "list_item", content: [paragraph(text("b"))] }],
+        },
+        {
+          type: "checkbox_list",
+          content: [{ type: "checkbox_item", content: [paragraph(text("c"))] }],
+        },
+        { type: "code_block", content: [text("code")] },
+        { type: "code_fence", content: [text("fence")] },
+        { type: "math_block", content: [text("E = mc^2")] },
+        { type: "container_notice", content: [paragraph(text("notice"))] },
+        {
+          type: "container_toggle",
+          content: [paragraph(text("toggle")), paragraph(text("body"))],
+        },
+        {
+          type: "table",
+          content: [
+            {
+              type: "tr",
+              content: [{ type: "th", content: [paragraph(text("h"))] }],
+            },
+            {
+              type: "tr",
+              content: [{ type: "td", content: [paragraph(text("d"))] }],
+            },
+          ],
+        },
+        { type: "hr" },
+        { type: "attachment", attrs: { href: "/a.pdf", title: "File" } },
+        { type: "embed", attrs: { href: "https://example.com/embed" } },
+        { type: "video", attrs: { src: "/v.mp4", title: "Video" } },
+      ],
+    });
 
+    // A new node or mark must be added to the fixture above, then handled.
+    const nodes = new Set([doc.type.name]);
+    const marks = new Set<string>();
+    doc.descendants((node) => {
+      nodes.add(node.type.name);
+      node.marks.forEach((mark) => marks.add(mark.type.name));
+    });
     expect(
-      Object.keys(schema.nodes).filter((name) => !docxNodeTypes.includes(name))
+      Object.keys(schema.nodes).filter((name) => !nodes.has(name))
     ).toEqual([]);
     expect(
-      Object.keys(schema.marks).filter(
-        (name) => !docxMarkTypes.includes(name) && !ignoredMarks.includes(name)
-      )
+      Object.keys(schema.marks).filter((name) => !marks.has(name))
     ).toEqual([]);
+
+    await toDocx(doc, { title: "All", baseUrl, images: new Map() });
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("should convert common blocks without warnings", async () => {
@@ -194,5 +277,175 @@ Two
 
     expect(files["word/document.xml"]).toContain("1. ");
     expect(files["word/document.xml"]).toContain("1.1 ");
+  });
+
+  it("should keep table cell alignment on paragraphs", async () => {
+    const files = await convert(`| Name |
+|:----:|
+| a    |`);
+
+    expect(files["word/document.xml"]).toContain('<w:jc w:val="center"/>');
+  });
+
+  it("should not number headings in a notice in a table", async () => {
+    const doc = Node.fromJSON(schema, {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            {
+              type: "tr",
+              content: [
+                {
+                  type: "td",
+                  content: [
+                    {
+                      type: "container_notice",
+                      content: [
+                        {
+                          type: "heading",
+                          attrs: { level: 1 },
+                          content: [{ type: "text", text: "Inside" }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const files = await readDocx(
+      await toDocx(doc, {
+        title: "Test Title",
+        baseUrl,
+        images: new Map(),
+        headingPrefix: HeadingPrefixStyle.Numeric,
+      })
+    );
+
+    expect(files["word/document.xml"]).toContain("Inside");
+    expect(files["word/document.xml"]).not.toContain("1. ");
+  });
+
+  it("should show a list marker when an item starts with another block", async () => {
+    const files = await convert(`1. ## Heading item
+2. \`\`\`
+   code item
+   \`\`\``);
+    const xml = files["word/document.xml"];
+
+    expect(xml.match(/<w:numPr>/g)).toHaveLength(2);
+    expect(xml).toMatch(/w:pStyle w:val="Heading2"\/><w:numPr>/);
+    expect(xml).toContain("code item");
+  });
+
+  it("should skip columns covered by a rowspan when sizing cells", async () => {
+    const cell = (text: string, attrs: object) => ({
+      type: "td",
+      attrs,
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+    });
+    const doc = Node.fromJSON(schema, {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            {
+              type: "tr",
+              content: [
+                cell("tall", { rowspan: 2, colwidth: [100] }),
+                cell("b", { colwidth: [300] }),
+              ],
+            },
+            { type: "tr", content: [cell("c", { colwidth: [300] })] },
+          ],
+        },
+      ],
+    });
+    const xml = (
+      await readDocx(
+        await toDocx(doc, { title: "Test Title", baseUrl, images: new Map() })
+      )
+    )["word/document.xml"];
+    const widths = [...xml.matchAll(/<w:tcW w:type="dxa" w:w="(\d+)"\/>/g)].map(
+      (match) => match[1]
+    );
+
+    // The merged cell under "tall" is added by the library.
+    expect(widths).toEqual(["1500", "4500", "1500", "4500"]);
+  });
+
+  it("should link document mentions to their anchor", async () => {
+    const doc = Node.fromJSON(schema, {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "mention",
+              attrs: {
+                type: "document",
+                label: "Doc",
+                modelId: attachmentId,
+                anchorId: "section",
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const files = await readDocx(
+      await toDocx(doc, { title: "Test Title", baseUrl, images: new Map() })
+    );
+
+    // Word joins the anchor to the relationship target with a "#".
+    expect(files["word/_rels/document.xml.rels"]).toContain(
+      `Target="${baseUrl}/doc/${attachmentId}"`
+    );
+    expect(files["word/document.xml"]).toContain('w:anchor="section"');
+  });
+
+  it("should keep links on embedded images", async () => {
+    const doc = Node.fromJSON(schema, {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "image",
+              attrs: {
+                src: `/api/attachments.redirect?id=${attachmentId}`,
+                marks: [
+                  { type: "link", attrs: { href: "https://example.com/" } },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const files = await readDocx(
+      await toDocx(doc, {
+        title: "Test Title",
+        baseUrl,
+        images: new Map([
+          [attachmentId, { data: png, type: "png", width: 1, height: 1 }],
+        ]),
+      })
+    );
+
+    expect(files["word/document.xml"]).toMatch(
+      /<w:hyperlink[^>]*>.*<w:drawing>/
+    );
+    expect(files["word/_rels/document.xml.rels"]).toContain(
+      'Target="https://example.com/"'
+    );
   });
 });

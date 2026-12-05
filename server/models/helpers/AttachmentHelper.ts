@@ -1,4 +1,5 @@
 import { Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 import { addHours } from "date-fns";
 import type { ZipFile } from "yazl";
 import { AttachmentPreset } from "@shared/types";
@@ -6,6 +7,7 @@ import { errToString, toError } from "@shared/utils/error";
 import env from "@server/env";
 import Logger from "@server/logging/Logger";
 import type Attachment from "@server/models/Attachment";
+import FileStorage from "@server/storage/files";
 import { ValidateKey } from "@server/validation";
 import { AttachmentValidation } from "@shared/validations";
 
@@ -126,11 +128,25 @@ export default class AttachmentHelper {
    * export it is part of.
    *
    * @param attachment The attachment to read
+   * @param limit Optional number of bytes to stop reading after. A result
+   *   longer than the limit means the file is larger.
    * @returns The contents of the attachment.
    */
-  static async readBuffer(attachment: Attachment): Promise<Buffer> {
+  static async readBuffer(
+    attachment: Attachment,
+    limit?: number
+  ): Promise<Buffer> {
     try {
-      return await attachment.buffer;
+      if (limit === undefined) {
+        return await attachment.buffer;
+      }
+
+      // The range end is inclusive, so this reads one byte past the limit.
+      const stream = await FileStorage.getFileStream(attachment.key, {
+        start: 0,
+        end: limit,
+      });
+      return stream ? await buffer(stream) : Buffer.from("");
     } catch (err) {
       Logger.warn(`Failed to read attachment from storage`, {
         attachmentId: attachment.id,

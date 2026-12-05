@@ -993,11 +993,13 @@ describe("#documents.export", () => {
       teamId: user.teamId,
       text: `Hello **world**\n\n![diagram](${attachment.redirectUrl})`,
     });
-    vi.spyOn(FileStorage, "getFileBuffer").mockResolvedValue(
-      Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-        "base64"
-      )
+    vi.spyOn(FileStorage, "getFileStream").mockImplementation(async () =>
+      Readable.from([
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+          "base64"
+        ),
+      ])
     );
 
     const res = await server.post("/api/documents.export", user, {
