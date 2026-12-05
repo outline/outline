@@ -546,11 +546,14 @@ export default class WebsocketsProcessor {
             id: event.data.membershipId,
           });
 
-        const [collection, memberIds] = await Promise.all([
+        const [collection, groupMemberships] = await Promise.all([
           Collection.findByPk(event.collectionId),
-          Collection.membershipUserIds(event.collectionId),
+          GroupMembership.findAll({
+            attributes: ["groupId"],
+            where: { collectionId: event.collectionId },
+          }),
         ]);
-        const memberIdSet = new Set(memberIds);
+        const groupIds = groupMemberships.map((gm) => gm.groupId);
 
         // The read policy requires preloaded memberships, and every user checked below has none.
         if (collection) {
@@ -564,12 +567,22 @@ export default class WebsocketsProcessor {
             batchLimit: 100,
           },
           async (groupUsers) => {
+            const userIds = groupUsers.map((groupUser) => groupUser.userId);
+            const [userMemberships, otherGroupUsers] = await Promise.all([
+              UserMembership.findAll({
+                attributes: ["userId"],
+                where: { collectionId: event.collectionId, userId: userIds },
+              }),
+              GroupUser.findAll({
+                attributes: ["userId"],
+                where: { groupId: groupIds, userId: userIds },
+              }),
+            ]);
+            const memberIds = new Set(
+              [...userMemberships, ...otherGroupUsers].map((m) => m.userId)
+            );
             const users = await User.findAll({
-              where: {
-                id: groupUsers
-                  .map((groupUser) => groupUser.userId)
-                  .filter((userId) => !memberIdSet.has(userId)),
-              },
+              where: { id: userIds.filter((id) => !memberIds.has(id)) },
             });
 
             for (const user of users) {
