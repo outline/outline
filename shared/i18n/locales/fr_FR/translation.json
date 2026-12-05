@@ -360,6 +360,7 @@
   "Document copied": "Document copié",
   "Couldn’t copy the document. Try again?": "Impossible de copier le document. Réessayer ?",
   "Include nested documents": "Inclure les documents imbriqués",
+  "Include comments": "Include comments",
   "Copy to <em>{{ location }}</em>": "Déplacer dans <em>{{ location }}</em>",
   "Copying": "Copie en cours",
   "Search collections & documents": "Rechercher dans les collections et documents",
