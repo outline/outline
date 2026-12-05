@@ -33,6 +33,26 @@ describe("#integrations.update", () => {
     expect(integration.events).toEqual(events);
   });
 
+  it("should not allow an admin to update another user's linked account", async () => {
+    const user = await buildUser();
+    const admin = await buildAdmin({ teamId: user.teamId });
+    const integration = await buildIntegration({
+      userId: user.id,
+      teamId: user.teamId,
+      service: IntegrationService.Figma,
+      type: IntegrationType.LinkedAccount,
+      settings: {},
+    });
+
+    const res = await server.post("/api/integrations.update", admin, {
+      body: { id: integration.id, settings: { url: "https://example.com" } },
+    });
+
+    expect(res.status).toEqual(403);
+    await integration.reload();
+    expect(integration.settings).toEqual({});
+  });
+
   it("should allow updating integration events", async () => {
     const team = await buildTeam();
     const user = await buildAdmin({ teamId: team.id });
