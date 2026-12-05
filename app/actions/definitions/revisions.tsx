@@ -219,6 +219,23 @@ export const downloadRevisionAsTextBundleActionFactory = (revisionId: string) =>
     },
   });
 
+export const downloadRevisionAsWordActionFactory = (revisionId: string) =>
+  createAction({
+    name: ({ t }) => t("Word"),
+    analyticsName: "Download revision as Word",
+    section: RevisionSection,
+    keywords: "docx word export",
+    icon: <DownloadIcon />,
+    iconInContextMenu: false,
+    visible: ({ activeDocumentId }) =>
+      !!activeDocumentId &&
+      stores.policies.abilities(activeDocumentId).download,
+    perform: async () => {
+      const revision = stores.revisions.get(revisionId);
+      await revision?.download(ExportContentType.Docx);
+    },
+  });
+
 export const printRevisionActionFactory = (revisionId: string) =>
   createAction({
     name: ({ t }) => t("Print"),
@@ -246,6 +263,7 @@ export const exportRevisionActionFactory = (revisionId: string) =>
       downloadRevisionAsMarkdownActionFactory(revisionId),
       downloadRevisionAsHTMLActionFactory(revisionId),
       downloadRevisionAsTextBundleActionFactory(revisionId),
+      downloadRevisionAsWordActionFactory(revisionId),
       downloadRevisionAsPDFActionFactory(revisionId),
       ActionSeparator,
       printRevisionActionFactory(revisionId),
