@@ -16,6 +16,11 @@ it("returns true for bullet list", () => {
   ).toBe(true);
 });
 
+it("returns true for plus and ordered lists", () => {
+  expect(isMarkdown("+ item one\n+ item two")).toBe(true);
+  expect(isMarkdown("1. first\n2. second")).toBe(true);
+});
+
 it("returns true for code fence", () => {
   expect(
     isMarkdown(`\`\`\`javascript

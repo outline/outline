@@ -155,7 +155,6 @@ export function getCellsInRow(index: number) {
     let previous;
     for (let i = 0; i < rect.map.width; i += 1) {
       const cell = rect.tableStart + rect.map.map[index * rect.map.width + i];
-      cells.push(cell);
 
       // Ensure we don't add the same cell multiple times, this can happen
       // if the row is selected and the table column has merged cells.
@@ -163,6 +162,7 @@ export function getCellsInRow(index: number) {
         continue;
       }
       previous = cell;
+      cells.push(cell);
     }
 
     return cells;

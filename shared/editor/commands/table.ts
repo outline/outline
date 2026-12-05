@@ -581,7 +581,7 @@ export function addRowBefore({ index }: { index?: number }): Command {
 
     const rect = selectedRect(state);
     const isHeaderRowEnabled = isHeaderEnabled(state, "row", rect);
-    const position = index !== undefined ? index : rect.left;
+    const position = index !== undefined ? index : rect.top;
 
     // Special case when adding row to the beginning of the table to ensure the header does not
     // move inwards.

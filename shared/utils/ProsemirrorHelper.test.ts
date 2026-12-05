@@ -263,6 +263,17 @@ describe("ProsemirrorHelper", () => {
         ProsemirrorHelper.everyNode({ type: "paragraph" }, () => true)
       ).toBe(true);
     });
+
+    it("should skip null content entries", () => {
+      const data = {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "hi" }] },
+          null,
+        ],
+      } as unknown as ProsemirrorData;
+      expect(ProsemirrorHelper.everyNode(data, () => true)).toBe(true);
+    });
   });
 
   describe("removeMarks", () => {

@@ -517,7 +517,10 @@ export class ProsemirrorHelper {
    * @returns The ProsemirrorData with absolute URLs for attachments
    */
   static attachmentsToAbsoluteUrls(data: ProsemirrorData): ProsemirrorData {
-    const regex = new RegExp("^" + attachmentRedirectRegex.source);
+    const regex = new RegExp(
+      "^" + attachmentRedirectRegex.source,
+      attachmentRedirectRegex.flags
+    );
 
     function replace(node: ProsemirrorData) {
       if (
@@ -591,9 +594,9 @@ export class ProsemirrorHelper {
       return false;
     }
 
-    return (data.content ?? []).every(
-      (node) => !!node && ProsemirrorHelper.everyNode(node, predicate)
-    );
+    return (data.content ?? [])
+      .filter(Boolean)
+      .every((node) => ProsemirrorHelper.everyNode(node, predicate));
   }
 
   /**
@@ -601,6 +604,13 @@ export class ProsemirrorHelper {
    * text of leaf nodes such as mentions. Stops at the first text found.
    */
   private static hasText(node: Node): boolean {
+    if (node.type.spec.leafText) {
+      return !!String(node.type.spec.leafText(node)).trim();
+    }
+    if (node.isText) {
+      return !!node.text?.trim();
+    }
+
     let found = false;
 
     node.descendants((child: Node) => {
