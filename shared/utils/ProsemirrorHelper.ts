@@ -517,10 +517,8 @@ export class ProsemirrorHelper {
    * @returns The ProsemirrorData with absolute URLs for attachments
    */
   static attachmentsToAbsoluteUrls(data: ProsemirrorData): ProsemirrorData {
-    const regex = new RegExp(
-      "^" + attachmentRedirectRegex.source,
-      attachmentRedirectRegex.flags
-    );
+    // No "g" flag, as test() would then keep lastIndex between nodes.
+    const regex = new RegExp("^" + attachmentRedirectRegex.source, "i");
 
     function replace(node: ProsemirrorData) {
       if (
@@ -594,9 +592,9 @@ export class ProsemirrorHelper {
       return false;
     }
 
-    return (data.content ?? [])
-      .filter(Boolean)
-      .every((node) => ProsemirrorHelper.everyNode(node, predicate));
+    return (data.content ?? []).every(
+      (node) => !!node && ProsemirrorHelper.everyNode(node, predicate)
+    );
   }
 
   /**
