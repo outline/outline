@@ -334,6 +334,6 @@
     "glob@npm:^13.0.0": "^14.0.6",
     "tar@npm:^7.5.2": "^8.0.2"
   },
-  "version": "1.13.0",
+  "version": "1.13.0.1",
   "packageManager": "yarn@4.18.0"
 }
