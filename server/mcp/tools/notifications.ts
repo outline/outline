@@ -115,7 +115,7 @@ export function notificationTools(server: McpServer, scopes: string[]) {
         description:
           "Marks one or more of the current user's notifications as read or unread, and archived or not archived. Archive a notification once the work it asks for is done.",
         annotations: {
-          destructiveHint: false,
+          destructiveHint: true,
           idempotentHint: true,
           openWorldHint: false,
           readOnlyHint: false,
