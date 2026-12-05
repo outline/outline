@@ -172,10 +172,10 @@ const ConnectionItem = observer(function ConnectionItem({
             confirmationMessage={
               isOwn
                 ? t(
-                    "Disconnecting will stop your new meeting notes from being added to documents. Are you sure?"
+                    "Disconnecting will stop creating documents from your new meeting notes. Are you sure?"
                   )
                 : t(
-                    "Disconnecting will stop new meeting notes from {{ userName }} being added to documents. Are you sure?",
+                    "Disconnecting will stop creating documents from new meeting notes by {{ userName }}. Are you sure?",
                     { userName: owner?.name }
                   )
             }
