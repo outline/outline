@@ -360,6 +360,7 @@
   "Document copied": "המסמך הועבר לארכיון",
   "Couldn’t copy the document. Try again?": "לא ניתן היה להעתיק את המסמך. לנסות שוב?",
   "Include nested documents": "כלול מסמכים מקוננים",
+  "Include comments": "כלול הערות",
   "Copy to <em>{{ location }}</em>": "העתק אל <em>{{ location }}</em>",
   "Copying": "הַעתָקָה",
   "Search collections & documents": "חיפוש אוספים ומסמכים",
