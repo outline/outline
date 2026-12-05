@@ -551,6 +551,7 @@ export default class WebsocketsProcessor {
           GroupMembership.findAll({
             attributes: ["groupId"],
             where: { collectionId: event.collectionId },
+            include: [{ association: "group", attributes: [], required: true }],
           }),
         ]);
         const groupIds = groupMemberships.map((gm) => gm.groupId);
