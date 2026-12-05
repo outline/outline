@@ -360,6 +360,7 @@
   "Document copied": "ドキュメントがコピーされました",
   "Couldn’t copy the document. Try again?": "ドキュメントをコピーできませんでした。もう一度お試しください？",
   "Include nested documents": "子ドキュメントを含める",
+  "Include comments": "コメントを含める",
   "Copy to <em>{{ location }}</em>": "<em>{{ location }}</em> にコピーする",
   "Copying": "コピー中",
   "Search collections & documents": "ドキュメントやコレクションを検索する",
