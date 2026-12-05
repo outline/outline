@@ -27,6 +27,7 @@ export enum IntegrationService {
   Gitea = "gitea",
   Linear = "linear",
   Figma = "figma",
+  Granola = "granola",
   Notion = "notion",
   Markdown = "markdown",
   Slab = "slab",
@@ -107,16 +108,15 @@ export type IntegrationSettings<T> = T extends IntegrationType.Embed
             }
           : T extends IntegrationType.LinkedAccount
             ? LinkedAccountSettings
-            :
-                | { url: string }
-                | EmbedSettings
-                | { serviceTeamId: string }
-                | {
-                    measurementId: string;
-                    instanceUrl?: string;
-                    scriptName?: string;
-                  }
-                | undefined;
+            : | { url: string }
+              | EmbedSettings
+              | { serviceTeamId: string }
+              | {
+                  measurementId: string;
+                  instanceUrl?: string;
+                  scriptName?: string;
+                }
+              | undefined;
 
 /** Environment values that the server exposes to the client. */
 export type PublicEnv = {

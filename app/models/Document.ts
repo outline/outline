@@ -93,6 +93,8 @@ export default class Document extends ArchivableModel implements Searchable {
     fileName?: string;
     /** The id of the document this document was duplicated from. */
     originalDocumentId?: string;
+    /** A link to the document in the external source. */
+    externalUrl?: string;
   };
 
   @computed

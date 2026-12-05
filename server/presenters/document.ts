@@ -152,6 +152,7 @@ async function presentDocument(
         createdByName: document.sourceMetadata.createdByName,
         fileName: document.sourceMetadata?.fileName,
         originalDocumentId: document.sourceMetadata?.originalDocumentId,
+        externalUrl: document.sourceMetadata?.externalUrl,
       };
     }
   }

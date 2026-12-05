@@ -23,7 +23,20 @@ allow(User, "read", Integration, (actor, integration) =>
   )
 );
 
-allow(User, ["update", "delete"], Integration, (actor, integration) =>
+// A linked account acts as its owner, so only the owner may change it.
+allow(User, "update", Integration, (actor, integration) =>
+  and(
+    isTeamModel(actor, integration),
+    isTeamMutable(actor),
+    !actor.isGuest,
+    !actor.isViewer,
+    integration?.type === IntegrationType.LinkedAccount
+      ? isOwner(actor, integration)
+      : actor.isAdmin
+  )
+);
+
+allow(User, "delete", Integration, (actor, integration) =>
   and(
     isTeamModel(actor, integration),
     isTeamMutable(actor),
