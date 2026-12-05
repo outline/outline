@@ -286,6 +286,18 @@ describe("ProsemirrorHelper", () => {
         env.URL + src,
       ]);
     });
+
+    it("converts uppercase attachment urls", () => {
+      const src =
+        "/api/attachments.redirect?id=ABCDEF12-3456-789A-BCDE-F0123456789A";
+      const data: ProsemirrorData = {
+        type: "doc",
+        content: [{ type: "image", attrs: { src } }],
+      };
+
+      const result = ProsemirrorHelper.attachmentsToAbsoluteUrls(data);
+      expect(result.content?.[0].attrs?.src).toEqual(env.URL + src);
+    });
   });
 
   describe("removeMarks", () => {
