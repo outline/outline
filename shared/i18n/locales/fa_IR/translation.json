@@ -360,6 +360,7 @@
   "Document copied": "فایل مورد نظر کپی شد",
   "Couldn’t copy the document. Try again?": "کپی سند انجام نشد. دوباره تلاش می‌کنید؟",
   "Include nested documents": "شامل زیرسندها",
+  "Include comments": "شامل کردن نظرات",
   "Copy to <em>{{ location }}</em>": "کپی به <em>{{ location }}</em>",
   "Copying": "Copying",
   "Search collections & documents": "جستجوی مجموعه ها و اسناد",
