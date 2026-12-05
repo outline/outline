@@ -370,6 +370,8 @@ export const DocumentsDuplicateSchema = BaseSchema.extend({
     title: z.string().optional(),
     /** Whether child documents should also be duplicated */
     recursive: z.boolean().optional(),
+    /** Whether comments should also be duplicated */
+    comments: z.boolean().optional(),
     /** Whether the new document should be published */
     publish: z.boolean().optional(),
     /** Id of the collection to which the document should be copied */

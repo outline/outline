@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Op } from "sequelize";
-import { Collection, Document } from "@server/models";
+import { Collection, Comment, Document } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import type { DocumentReference } from "@server/models/helpers/ProsemirrorHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
@@ -21,6 +21,8 @@ type Props = {
   publish?: boolean;
   /** Whether to duplicate child documents */
   recursive?: boolean;
+  /** Whether to duplicate comments */
+  comments?: boolean;
 };
 
 type ManyProps = {
@@ -68,13 +70,22 @@ type DuplicateItem = {
  */
 export default async function documentDuplicator(
   ctx: Context,
-  { document, collection, parentDocumentId, title, publish, recursive }: Props
+  {
+    document,
+    collection,
+    parentDocumentId,
+    title,
+    publish,
+    recursive,
+    comments,
+  }: Props
 ): Promise<Document[]> {
   return duplicateRoots(ctx, {
     roots: [{ document, title, parentDocumentId }],
     collection,
     publish,
     recursive,
+    comments,
   });
 }
 
@@ -105,11 +116,13 @@ async function duplicateRoots(
     collection,
     publish,
     recursive,
+    comments,
   }: {
     roots: Root[];
     collection?: Collection | null;
     publish?: boolean;
     recursive?: boolean;
+    comments?: boolean;
   }
 ): Promise<Document[]> {
   const newDocuments: Document[] = [];
@@ -218,6 +231,23 @@ async function duplicateRoots(
             rejectOnEmpty: true,
           });
 
+    const loadedComments = comments
+      ? await Comment.unscoped().findAll({
+          where: { documentId: original.id },
+          order: [["createdAt", "ASC"]],
+          transaction: ctx.transaction,
+        })
+      : [];
+
+    // Thread roots first, as a reply can only be created once its parent exists.
+    const originalComments = [
+      ...loadedComments.filter((comment) => !comment.parentCommentId),
+      ...loadedComments.filter((comment) => comment.parentCommentId),
+    ];
+    const commentIds = new Map(
+      originalComments.map((comment) => [comment.id, randomUUID()])
+    );
+
     const duplicated = await documentCreator(ctx, {
       id: item.id,
       urlId: item.urlId,
@@ -230,9 +260,20 @@ async function duplicateRoots(
       preferences: original.preferences,
       title: item.title,
       content: ProsemirrorHelper.replaceDocumentReferences(
-        ProsemirrorHelper.removeMarks(DocumentHelper.toProsemirror(original), [
-          "comment",
-        ]),
+        // Comment marks follow their copied comment, the rest are dropped.
+        ProsemirrorHelper.mapMarks(
+          DocumentHelper.toProsemirror(original),
+          (mark) => {
+            if (mark.type !== "comment") {
+              return mark;
+            }
+            const id =
+              typeof mark.attrs?.id === "string"
+                ? commentIds.get(mark.attrs.id)
+                : undefined;
+            return id ? { ...mark, attrs: { ...mark.attrs, id } } : undefined;
+          }
+        ),
         references
       ),
       sourceMetadata: {
@@ -240,6 +281,32 @@ async function duplicateRoots(
         originalDocumentId: original.id,
       },
     });
+
+    for (const comment of originalComments) {
+      await Comment.createWithCtx(
+        ctx,
+        {
+          id: commentIds.get(comment.id),
+          documentId: duplicated.id,
+          parentCommentId: comment.parentCommentId
+            ? commentIds.get(comment.parentCommentId)
+            : undefined,
+          data: ProsemirrorHelper.replaceDocumentReferences(
+            comment.data,
+            references
+          ),
+          createdById: comment.createdById,
+          createdAt: comment.createdAt,
+          updatedAt: comment.updatedAt,
+          resolvedAt: comment.resolvedAt,
+          resolvedById: comment.resolvedById,
+        },
+        // The source stops the event from notifying anyone about the copy.
+        { data: { source: "duplicate" } },
+        // Silent keeps the given updatedAt, so copies are not shown as edited.
+        { silent: true }
+      );
+    }
 
     duplicated.collection = collection ?? null;
     newDocuments.push(duplicated);

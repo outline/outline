@@ -611,6 +611,7 @@ export default class DocumentsStore extends Store<Document> {
       title?: string;
       publish?: boolean;
       recursive?: boolean;
+      comments?: boolean;
     }
   ): Promise<Document[]> => {
     const res = await client.post("/documents.duplicate", {
