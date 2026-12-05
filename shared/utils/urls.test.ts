@@ -646,6 +646,15 @@ describe("#removeUrlPathSuffix", () => {
       urlsUtils.removeUrlPathSuffix("/doc/my-doc-abc123/edit", "/edit")
     ).toBe("/doc/my-doc-abc123");
   });
+
+  it("should leave the url unchanged for an empty suffix", () => {
+    expect(
+      urlsUtils.removeUrlPathSuffix("https://example.com/doc/my-doc-abc123", "")
+    ).toBe("https://example.com/doc/my-doc-abc123");
+    expect(urlsUtils.removeUrlPathSuffix("/doc/my-doc-abc123", "")).toBe(
+      "/doc/my-doc-abc123"
+    );
+  });
 });
 
 describe("containsUrl", () => {

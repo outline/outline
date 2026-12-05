@@ -94,7 +94,7 @@ export default function toggleList(
         );
 
         dispatch?.(tr);
-        return false;
+        return true;
       }
     }
 

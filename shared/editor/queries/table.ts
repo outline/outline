@@ -143,6 +143,13 @@ export function getCellsInColumn(index: number) {
   };
 }
 
+/**
+ * Get the positions of the cells in a row, one entry per column. A merged cell
+ * is repeated for every column it spans, so callers can index by column.
+ *
+ * @param index The row index.
+ * @returns A function that returns the cell positions for the given state.
+ */
 export function getCellsInRow(index: number) {
   return (state: EditorState): number[] => {
     if (!isInTable(state)) {
@@ -152,17 +159,8 @@ export function getCellsInRow(index: number) {
     const rect = selectedRect(state);
     const cells = [];
 
-    let previous;
     for (let i = 0; i < rect.map.width; i += 1) {
-      const cell = rect.tableStart + rect.map.map[index * rect.map.width + i];
-      cells.push(cell);
-
-      // Ensure we don't add the same cell multiple times, this can happen
-      // if the row is selected and the table column has merged cells.
-      if (previous === cell) {
-        continue;
-      }
-      previous = cell;
+      cells.push(rect.tableStart + rect.map.map[index * rect.map.width + i]);
     }
 
     return cells;
