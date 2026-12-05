@@ -1,7 +1,6 @@
 import { observer } from "mobx-react";
 import { EditIcon, PlusIcon, TrashIcon } from "outline-icons";
-import { useCallback, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useCallback } from "react";
 import { useTranslation, Trans } from "react-i18next";
 import { toast } from "sonner";
 import { IntegrationService, IntegrationType } from "@shared/types";
@@ -10,7 +9,6 @@ import { Avatar, AvatarSize } from "~/components/Avatar";
 import Button from "~/components/Button";
 import Flex from "~/components/Flex";
 import Heading from "~/components/Heading";
-import Input from "~/components/Input";
 import List from "~/components/List";
 import ListItem from "~/components/List/Item";
 import NudeButton from "~/components/NudeButton";
@@ -29,6 +27,7 @@ import type { PartialExcept } from "~/types";
 import { client } from "~/utils/ApiClient";
 import type { GranolaRule } from "../shared/types";
 import GranolaIcon from "./Icon";
+import { GranolaConnectButton } from "./components/GranolaButton";
 import RuleDialog from "./components/RuleDialog";
 
 interface Connection {
@@ -92,26 +91,39 @@ function Granola() {
         </Trans>
       </Text>
 
-      {connections?.length ? (
-        <>
-          <Heading as="h2">{t("Connected")}</Heading>
-          <List>
-            {connections.map((connection) => (
-              <ConnectionItem
-                key={connection.id}
-                connection={connection}
-                onDisconnect={handleDisconnect}
-              />
-            ))}
-          </List>
-        </>
-      ) : null}
+      {connections &&
+        (connections.length ? (
+          <>
+            <Heading as="h2">
+              <Flex justify="space-between" auto>
+                {t("Connected")}
+                {!integration && (
+                  <GranolaConnectButton
+                    icon={<PlusIcon />}
+                    onConnect={refresh}
+                  />
+                )}
+              </Flex>
+            </Heading>
+            <List>
+              {connections.map((connection) => (
+                <ConnectionItem
+                  key={connection.id}
+                  connection={connection}
+                  onDisconnect={handleDisconnect}
+                />
+              ))}
+            </List>
+          </>
+        ) : (
+          <p>
+            <GranolaConnectButton icon={<GranolaIcon />} onConnect={refresh} />
+          </p>
+        ))}
 
       {integration && settings ? (
         <Rules integration={integration} rules={settings.rules} />
-      ) : (
-        <ConnectForm onConnect={refresh} />
-      )}
+      ) : null}
     </IntegrationScene>
   );
 }
@@ -169,65 +181,6 @@ const ConnectionItem = observer(function ConnectionItem({
         ) : null
       }
     />
-  );
-});
-
-interface FormData {
-  apiKey: string;
-}
-
-interface ConnectFormProps {
-  onConnect: () => Promise<unknown>;
-}
-
-const ConnectForm = observer(function ConnectForm({
-  onConnect,
-}: ConnectFormProps) {
-  const { t } = useTranslation();
-  const { integrations } = useStores();
-  const { register, handleSubmit } = useForm<FormData>({
-    defaultValues: { apiKey: "" },
-  });
-  const [saving, setSaving] = useState(false);
-
-  const handleConnect = async (data: FormData) => {
-    setSaving(true);
-    try {
-      const res = await client.post("/granola.connect", {
-        apiKey: data.apiKey.trim(),
-      });
-      integrations.add(res.data);
-      integrations.addPolicies(res.policies);
-      await onConnect();
-    } catch (err) {
-      toast.error(errToString(err));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit(handleConnect)}>
-      <Heading as="h2">{t("Connect your account")}</Heading>
-      <Text as="p" type="secondary">
-        <Trans>
-          Create a personal API key in Granola under Settings, Connectors, API
-          keys. API keys are available on the Granola Business and Enterprise
-          plans.
-        </Trans>
-      </Text>
-      <Input
-        label={t("API key")}
-        type="password"
-        placeholder="grn_…"
-        autoComplete="off"
-        {...register("apiKey")}
-        required
-      />
-      <Button type="submit" disabled={saving}>
-        {saving ? `${t("Connecting")}…` : t("Connect")}
-      </Button>
-    </form>
   );
 });
 
