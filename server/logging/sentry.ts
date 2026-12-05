@@ -2,6 +2,7 @@ import cluster from "node:cluster";
 import type * as SentryNode from "@sentry/node";
 import env from "@server/env";
 import type { AppContext } from "@server/types";
+import { filterQueryString, SensitiveHeaderPattern } from "./sanitize";
 
 // Sentry is only loaded in worker processes, as it is comparatively expensive
 // and the cluster primary only supervises the forked workers.
@@ -139,29 +140,4 @@ function loadSentry(dsn: string): typeof SentryNode {
     },
   });
   return sentry;
-}
-
-const SensitiveHeaderPattern =
-  /auth|cookie|token|secret|key|session|signature/i;
-
-// OAuth callback codes and state, and signed attachment URL signatures.
-const SensitiveQueryParamPattern = /^(code|state|sig)$/i;
-
-/**
- * Replaces the values of sensitive parameters in a query string.
- *
- * @param query the query string, without a leading "?".
- * @returns the filtered query string.
- */
-function filterQueryString(query: string): string {
-  const params = new URLSearchParams(query);
-  for (const name of Array.from(params.keys())) {
-    if (
-      SensitiveQueryParamPattern.test(name) ||
-      SensitiveHeaderPattern.test(name)
-    ) {
-      params.set(name, "[Filtered]");
-    }
-  }
-  return params.toString();
 }
