@@ -101,6 +101,14 @@ describe("#granola.webhooks", () => {
     expect(schedule).not.toHaveBeenCalled();
   });
 
+  it("accepts a test event without a note", async () => {
+    const integration = await buildIntegration(await buildUser());
+    const res = await deliver(integration.id, { event_type: "webhook.test" });
+
+    expect(res.status).toEqual(202);
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
   it("rejects an invalid signature", async () => {
     const integration = await buildIntegration(await buildUser());
     const res = await deliver(

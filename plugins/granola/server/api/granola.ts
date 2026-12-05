@@ -254,7 +254,7 @@ router.post(
       return;
     }
 
-    if (eventType === "note.generated") {
+    if (eventType === "note.generated" && noteId) {
       await new GranolaNoteTask().schedule({
         integrationId: integration.id,
         noteId,

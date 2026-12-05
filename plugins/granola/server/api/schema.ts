@@ -56,7 +56,8 @@ export const GranolaWebhookSchema = BaseSchema.extend({
   }),
   body: z.object({
     event_type: z.string(),
-    note_id: z.string(),
+    /** Missing on events that are not about a note, such as webhook.test. */
+    note_id: z.string().optional(),
   }),
 });
 
