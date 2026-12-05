@@ -55,6 +55,10 @@ export default class AuthStore extends Store<Team> {
   /* Whether a change from another tab is being applied, so it is not written back. */
   private isApplyingStorageEvent = false;
 
+  /* Whether the session is being fetched by `fetchAuth`. */
+  @observable
+  public isFetching = false;
+
   /* The ID of the user that is currently signed in. */
   @observable
   public currentUserId?: string | null = undefined;

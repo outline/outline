@@ -109,8 +109,6 @@ class UnfurlsStore extends Store<Unfurl<any>> {
     documentId?: string;
   }): Promise<Unfurl<UnfurlType> | undefined> => {
     try {
-      this.isFetching = true;
-
       const data = await client.post("/urls.unfurl", {
         url,
         documentId,
@@ -136,8 +134,6 @@ class UnfurlsStore extends Store<Unfurl<any>> {
         message: errToString(err),
       });
       return;
-    } finally {
-      this.isFetching = false;
     }
   };
 }
