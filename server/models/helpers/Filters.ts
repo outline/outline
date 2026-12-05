@@ -12,7 +12,7 @@ import {
   statusToFilter,
 } from "@shared/helpers/FilterHelper";
 import type { DateFilter, StatusFilter } from "@shared/types";
-import { UserRole } from "@shared/types";
+import { NotificationEventType, UserRole } from "@shared/types";
 import { Collection } from "@server/models";
 import type User from "@server/models/User";
 import { authorize } from "@server/policies";
@@ -528,6 +528,26 @@ export const UserFilterFields = {
 /** Wire-level schema for the `filters` parameter of the user listing surfaces. */
 export const UsersFilterListSchema =
   createFilterSchema(UserFilterFields).FilterListSchema;
+
+/** Fields that notification listing surfaces accept in their filter DSL. */
+export const NotificationFilterFields = {
+  event: {
+    kind: "string",
+    operators: ["eq", "neq", "in", "notIn"],
+    values: Object.values(NotificationEventType),
+  },
+  actorId: { kind: "uuid", operators: ["eq", "neq", "in", "notIn"] },
+  documentId: { kind: "uuid", operators: ["eq", "neq", "in", "notIn"] },
+  collectionId: { kind: "uuid", operators: ["eq", "neq", "in", "notIn"] },
+  createdAt: "date",
+  viewedAt: "date",
+  archivedAt: "date",
+} as const;
+
+/** Wire-level schema for the `filters` parameter of notification listings. */
+export const NotificationsFilterListSchema = createFilterSchema(
+  NotificationFilterFields
+).FilterListSchema;
 
 /** Deprecated `filter` values accepted by users.list. */
 export const UserStatusFilters = [
