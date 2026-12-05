@@ -360,6 +360,7 @@
   "Document copied": "Dokument byl zkopírován",
   "Couldn’t copy the document. Try again?": "Dokument se nepodařilo zkopírovat. Zkusit znovu?",
   "Include nested documents": "Zahrnout vnořené dokumenty",
+  "Include comments": "Zahrnout komentáře",
   "Copy to <em>{{ location }}</em>": "Kopírovat do <em>{{ location }}</em>",
   "Copying": "Kopírování…",
   "Search collections & documents": "Prohledat kolekce a dokumenty",
