@@ -3041,6 +3041,12 @@ th:has(> .${EditorStyleHelper.tableFilterButton}.active) {
   pointer-events: none;
 }
 
+/* also covers the column grips above the table */
+.${EditorStyleHelper.tableShadowLeft}:has(.${EditorStyleHelper.tableGripColumn})::before,
+.${EditorStyleHelper.tableShadowRight}:has(.${EditorStyleHelper.tableGripColumn})::after {
+  top: -10px;
+}
+
 .${EditorStyleHelper.tableShadowLeft}::before {
   left: -${EditorStyleHelper.padding}px;
   right: auto;
