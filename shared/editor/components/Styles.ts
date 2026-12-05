@@ -3031,7 +3031,7 @@ th:has(> .${EditorStyleHelper.tableFilterButton}.active) {
 .${EditorStyleHelper.tableShadowRight}::after {
   content: "";
   position: absolute;
-  top: 1px;
+  top: 0;
   bottom: 0;
   left: -1em;
   width: 32px;
@@ -3039,6 +3039,12 @@ th:has(> .${EditorStyleHelper.tableFilterButton}.active) {
   transition: box-shadow 250ms ease-in-out;
   border: 0px solid transparent;
   pointer-events: none;
+}
+
+/* also covers the column grips above the table */
+.${EditorStyleHelper.tableShadowLeft}:has(.${EditorStyleHelper.tableGripColumn})::before,
+.${EditorStyleHelper.tableShadowRight}:has(.${EditorStyleHelper.tableGripColumn})::after {
+  top: -10px;
 }
 
 .${EditorStyleHelper.tableShadowLeft}::before {
