@@ -1,4 +1,8 @@
-import { IntegrationService, IntegrationType } from "@shared/types";
+import {
+  IntegrationService,
+  IntegrationType,
+  TeamPreference,
+} from "@shared/types";
 import {
   Document,
   Integration,
@@ -8,6 +12,8 @@ import type { User } from "@server/models";
 import {
   buildCollection,
   buildDocument,
+  buildPersonalCollection,
+  buildTeam,
   buildUser,
 } from "@server/test/factories";
 import type { GranolaRule } from "../../shared/types";
@@ -75,6 +81,27 @@ describe("GranolaNoteTask", () => {
     expect(documents[0].sourceMetadata?.externalId).toEqual(note.id);
     expect(documents[0].sourceMetadata?.externalUrl).toEqual(note.web_url);
     expect(getNote).toHaveBeenCalledTimes(1);
+  });
+
+  it("creates a document in a personal collection", async () => {
+    const team = await buildTeam();
+    team.setPreference(TeamPreference.PersonalDocs, true);
+    await team.save();
+    const user = await buildUser({ teamId: team.id });
+    const collection = await buildPersonalCollection(user);
+    const integration = await buildIntegration(user, [
+      { folderId: null, collectionId: collection.id },
+    ]);
+    vi.spyOn(Granola, "getNote").mockResolvedValue(note);
+
+    await new GranolaNoteTask().perform({
+      integrationId: integration.id,
+      noteId: note.id,
+    });
+
+    expect(
+      await Document.count({ where: { collectionId: collection.id } })
+    ).toEqual(1);
   });
 
   it("nests the document under the document of a folder rule", async () => {

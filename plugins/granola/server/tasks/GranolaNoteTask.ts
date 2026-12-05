@@ -31,7 +31,8 @@ export default class GranolaNoteTask extends BaseTask<Props> {
       return;
     }
 
-    const user = await User.findByPk(integration.userId);
+    // Personal collections need the team to authorize.
+    const user = await User.scope("withTeam").findByPk(integration.userId);
     if (!user || user.isSuspended) {
       return;
     }

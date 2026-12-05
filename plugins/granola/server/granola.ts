@@ -78,6 +78,9 @@ export class Granola {
   /** The age in seconds after which a webhook delivery is rejected. */
   public static webhookTolerance = 5 * 60;
 
+  /** The largest Granola API response to read, in bytes. */
+  public static maxResponseSize = 5 * 1024 * 1024;
+
   /**
    * Returns the URL that Granola sends webhooks for an integration to.
    *
@@ -272,6 +275,7 @@ export class Granola {
   ): Promise<unknown> {
     const res = await fetch(`${this.baseUrl}${path}`, {
       ...init,
+      size: this.maxResponseSize,
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",

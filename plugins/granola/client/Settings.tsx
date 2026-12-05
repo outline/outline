@@ -58,9 +58,13 @@ function Granola() {
   const fetchConnections = useCallback(async () => {
     const res = await client.post<ListResponse>("/granola.list");
     res.users.forEach((item) => users.add(item));
+    // The rules come from the store, and another tab can change the connection.
+    res.data
+      .filter((item) => item.userId === user.id)
+      .forEach((item) => integrations.add(item));
     integrations.addPolicies(res.policies);
     return res.data;
-  }, [users, integrations]);
+  }, [users, integrations, user.id]);
   const { data: connections, request: refresh } = useRequest(
     fetchConnections,
     true
