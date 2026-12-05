@@ -105,8 +105,8 @@ export default async function documentCollaborativeUpdater({
       return { reset: true };
     }
 
-    // Merge the stored state, an API update may have committed after the
-    // snapshot was taken.
+    // Merge in the stored state, which can have API updates made after ydoc
+    // was copied from the collaboration room.
     if (document.state) {
       Y.applyUpdate(ydoc, document.state);
     }
@@ -128,10 +128,7 @@ export default async function documentCollaborativeUpdater({
     const pud = new Y.PermanentUserData(ydoc);
     const pudIds = Array.from(pud.clients.values());
 
-    // State over the maximum length can not be saved. Edit history can make the
-    // state much larger than the content, so replace it with new state built
-    // from the content. Large state under the maximum is replaced when the
-    // document is idle, see documentStateFlattener.
+    // Rebuild state that is over the maximum length from the content.
     let flattenedState: Buffer | undefined;
     if (state.length > DocumentValidation.maxStateLength) {
       const flattened = ProsemirrorHelper.flatten(content);
