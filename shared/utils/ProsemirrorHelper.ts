@@ -517,7 +517,8 @@ export class ProsemirrorHelper {
    * @returns The ProsemirrorData with absolute URLs for attachments
    */
   static attachmentsToAbsoluteUrls(data: ProsemirrorData): ProsemirrorData {
-    const regex = new RegExp("^" + attachmentRedirectRegex.source);
+    // No "g" flag, as test() would then keep lastIndex between nodes.
+    const regex = new RegExp("^" + attachmentRedirectRegex.source, "i");
 
     function replace(node: ProsemirrorData) {
       if (
@@ -601,6 +602,13 @@ export class ProsemirrorHelper {
    * text of leaf nodes such as mentions. Stops at the first text found.
    */
   private static hasText(node: Node): boolean {
+    if (node.type.spec.leafText) {
+      return !!String(node.type.spec.leafText(node)).trim();
+    }
+    if (node.isText) {
+      return !!node.text?.trim();
+    }
+
     let found = false;
 
     node.descendants((child: Node) => {

@@ -1,4 +1,5 @@
 import { Schema } from "prosemirror-model";
+import env from "../env";
 import type { ProsemirrorData } from "../types";
 import type { CommentMark } from "./ProsemirrorHelper";
 import { ProsemirrorHelper } from "./ProsemirrorHelper";
@@ -265,6 +266,40 @@ describe("ProsemirrorHelper", () => {
     });
   });
 
+  describe("attachmentsToAbsoluteUrls", () => {
+    it("converts every attachment url", () => {
+      const src =
+        "/api/attachments.redirect?id=12345678-1234-1234-1234-123456789012";
+      const data: ProsemirrorData = {
+        type: "doc",
+        content: [
+          { type: "image", attrs: { src } },
+          { type: "image", attrs: { src } },
+          { type: "image", attrs: { src } },
+        ],
+      };
+
+      const result = ProsemirrorHelper.attachmentsToAbsoluteUrls(data);
+      expect(result.content?.map((node) => node.attrs?.src)).toEqual([
+        env.URL + src,
+        env.URL + src,
+        env.URL + src,
+      ]);
+    });
+
+    it("converts uppercase attachment urls", () => {
+      const src =
+        "/api/attachments.redirect?id=ABCDEF12-3456-789A-BCDE-F0123456789A";
+      const data: ProsemirrorData = {
+        type: "doc",
+        content: [{ type: "image", attrs: { src } }],
+      };
+
+      const result = ProsemirrorHelper.attachmentsToAbsoluteUrls(data);
+      expect(result.content?.[0].attrs?.src).toEqual(env.URL + src);
+    });
+  });
+
   describe("removeMarks", () => {
     it("should remove specified mark types from text nodes", () => {
       const doc: ProsemirrorData = {
@@ -429,6 +464,17 @@ describe("ProsemirrorHelper", () => {
           paragraph({ type: "text", text: "Hello" }),
           table({ type: "video" })
         )
+      );
+
+      expect(result.childCount).toEqual(2);
+    });
+
+    it("keeps a titled leaf block at the end", () => {
+      const result = ProsemirrorHelper.trim(
+        doc(paragraph({ type: "text", text: "Hello" }), {
+          type: "video",
+          attrs: { title: "Clip" },
+        })
       );
 
       expect(result.childCount).toEqual(2);

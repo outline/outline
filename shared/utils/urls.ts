@@ -493,6 +493,9 @@ export function removeUrlFragment(url: string): string {
  * @returns The url with the suffix removed from the end of its pathname.
  */
 export function removeUrlPathSuffix(url: string, suffix: string): string {
+  if (!suffix) {
+    return url;
+  }
   try {
     const parsed = new URL(url);
     if (parsed.pathname.endsWith(suffix)) {

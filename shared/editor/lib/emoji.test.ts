@@ -4,6 +4,7 @@ import {
   getEmojiFromName,
   loadEmojiData,
   parseReactionShorthand,
+  snakeCase,
 } from "./emoji";
 
 beforeAll(async () => {
@@ -13,6 +14,14 @@ beforeAll(async () => {
 describe("getNameFromEmoji", () => {
   it("returns the correct shortcode", () => {
     expect(getNameFromEmoji("🤔")).toBe("thinking_face");
+  });
+});
+
+describe("snakeCase", () => {
+  it("converts kebab case to snake case for consecutive segments", () => {
+    expect(snakeCase("a-b-c")).toBe("a_b_c");
+    expect(snakeCase("thinking-face")).toBe("thinking_face");
+    expect(snakeCase("no-dash")).toBe("no_dash");
   });
 });
 
