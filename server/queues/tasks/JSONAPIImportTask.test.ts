@@ -175,6 +175,14 @@ async function buildJSONExportZip(): Promise<BuiltZip> {
                     alt: null,
                     layoutClass: null,
                     title: null,
+                    marks: [
+                      {
+                        type: "link",
+                        attrs: {
+                          href: `${SOURCE_ORIGIN}/doc/document-2-${documentTwoUrlId}`,
+                        },
+                      },
+                    ],
                   },
                 },
               ],
@@ -565,9 +573,11 @@ describe("JSONAPIImportTask", () => {
       attachmentUrl,
       UNRELATED_URL,
     ]);
-    expect(docOne.content?.content?.[10]?.content?.[0]?.attrs?.src).toBe(
-      attachmentUrl
-    );
+    const linkedImage = docOne.content?.content?.[10]?.content?.[0];
+    expect(linkedImage?.attrs?.src).toBe(attachmentUrl);
+    expect(linkedImage?.attrs?.marks).toEqual([
+      { type: "link", attrs: { href: docTwo.path } },
+    ]);
     expect(JSON.stringify(docOne.content)).not.toContain(
       zip.attachmentExternalId
     );
@@ -1027,6 +1037,67 @@ describe("rewriteAttachmentReferences", () => {
     expect(other?.marks?.[0].attrs?.href).toBe(
       "https://other.example.com/api/attachments.redirect?id=unknown"
     );
+  });
+
+  it("rewrites linked image hrefs and keeps fragments", () => {
+    const out = rewriteAttachmentReferences(
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "image",
+                attrs: {
+                  src: "/api/attachments.redirect?id=external-1",
+                  marks: [
+                    {
+                      type: "link",
+                      attrs: {
+                        href: "https://source.example.com/api/attachments.redirect?id=external-1#page=2",
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+      { "external-1": "new-1" }
+    );
+    const image = out.content?.[0].content?.[0];
+    expect(image?.attrs?.marks).toEqual([
+      {
+        type: "link",
+        attrs: { href: "/api/attachments.redirect?id=new-1#page=2" },
+      },
+    ]);
+  });
+
+  it("does not rewrite attachment urls nested in another url", () => {
+    const href =
+      "https://other.example.com/?next=/api/attachments.redirect?id=external-1";
+    const out = rewriteAttachmentReferences(
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "text",
+                text: "other",
+                marks: [{ type: "link", attrs: { href } }],
+              },
+            ],
+          },
+        ],
+      },
+      { "external-1": "new-1" }
+    );
+    expect(out.content?.[0].content?.[0].marks?.[0].attrs?.href).toBe(href);
   });
 
   it("leaves unknown references untouched", () => {

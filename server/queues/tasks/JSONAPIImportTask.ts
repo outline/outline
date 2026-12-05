@@ -12,6 +12,7 @@ import type {
   IntegrationService,
   ProsemirrorData,
   ProsemirrorDoc,
+  ProsemirrorMark,
 } from "@shared/types";
 import { AttachmentPreset } from "@shared/types";
 import attachmentCreator from "@server/commands/attachmentCreator";
@@ -41,7 +42,7 @@ type Service = IntegrationService.JSON;
 
 // The optional origin lets absolute links from the source instance become relative.
 const REDIRECT_URL_REGEX =
-  /(?:https?:\/\/[^/\s"'()]+)?\/api\/attachments\.redirect\?id=([^&"'\s)]+)/g;
+  /^(?:https?:\/\/[^/?#\s]+)?\/api\/attachments\.redirect\?id=([^&#"'\s)]+)/;
 const ATTACHMENT_NODE_TYPES = ["attachment", "image", "video"];
 
 interface DiscoveredDocument {
@@ -56,7 +57,7 @@ interface DiscoveredDocument {
  * Rewrites relative or absolute `/api/attachments.redirect?id=<externalId>`
  * references in a ProseMirror document to relative URLs that point at the
  * corresponding new attachment ids. Operates on `href` (attachment nodes and
- * link marks) and `src` (image / video nodes).
+ * link marks) and `src` (image / video nodes), including image links.
  * Also updates the `id` attribute on attachment nodes so it lines up with the
  * created Attachment row. Unknown ids are left intact so a malformed export
  * cannot crash the importer.
@@ -95,15 +96,25 @@ export function rewriteAttachmentReferences(
       if (typeof attrs.id === "string" && attachmentIdMap[attrs.id]) {
         attrs.id = attachmentIdMap[attrs.id];
       } else if (typeof href === "string") {
-        const match = /\/api\/attachments\.redirect\?id=([^&"'\s)]+)/.exec(
-          href
-        );
+        const match = REDIRECT_URL_REGEX.exec(href);
         if (match && attachmentIdMap[match[1]]) {
           attrs.id = attachmentIdMap[match[1]];
         }
       }
     } else if (node.type.name === "image" || node.type.name === "video") {
       attrs.src = rewriteUrl(attrs.src as string | undefined);
+      attrs.marks = (attrs.marks as ProsemirrorMark[] | undefined)?.map(
+        (mark) =>
+          mark.type === "link" && typeof mark.attrs?.href === "string"
+            ? {
+                ...mark,
+                attrs: {
+                  ...mark.attrs,
+                  href: rewriteUrl(mark.attrs.href) ?? null,
+                },
+              }
+            : mark
+      );
     }
 
     json.attrs = attrs;

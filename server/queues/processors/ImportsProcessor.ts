@@ -25,6 +25,7 @@ import {
   MentionType,
 } from "@shared/types";
 import { colorPalette } from "@shared/constants";
+import type { NodeAttrMark } from "@shared/editor/types";
 import { UrlHelper } from "@shared/utils/UrlHelper";
 import { errToString } from "@shared/utils/error";
 import { CollectionValidation } from "@shared/validations";
@@ -1070,6 +1071,34 @@ export default abstract class ImportsProcessor<
       return changed ? node.mark(newMarks) : node;
     };
 
+    // Image links are stored in the `marks` attribute, not as node marks.
+    const transformAttrLinkMarks = (node: Node): Node => {
+      const marks = node.attrs.marks as NodeAttrMark[] | undefined;
+      if (!Array.isArray(marks)) {
+        return node;
+      }
+      let changed = false;
+      const newMarks = marks.map((mark) => {
+        const href = mark.attrs?.href;
+        if (mark.type !== "link" || typeof href !== "string") {
+          return mark;
+        }
+        const newHref = rewriteInternalLinkHref(href);
+        if (newHref === href) {
+          return mark;
+        }
+        changed = true;
+        return { ...mark, attrs: { ...mark.attrs, href: newHref } };
+      });
+      return changed
+        ? node.type.create(
+            { ...node.attrs, marks: newMarks },
+            node.content,
+            node.marks
+          )
+        : node;
+    };
+
     const transformFragment = async (fragment: Fragment): Promise<Fragment> => {
       const nodePromises: Promise<Node>[] = [];
 
@@ -1081,7 +1110,9 @@ export default abstract class ImportsProcessor<
         } else {
           nodePromises.push(
             transformFragment(node.content).then((transformedContent) =>
-              transformLinkMarks(node.copy(transformedContent))
+              transformLinkMarks(
+                transformAttrLinkMarks(node.copy(transformedContent))
+              )
             )
           );
         }
