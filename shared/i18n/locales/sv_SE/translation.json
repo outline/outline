@@ -360,6 +360,7 @@
   "Document copied": "Dokument kopierat",
   "Couldn’t copy the document. Try again?": "Kunde inte kopiera dokumentet. Försök igen?",
   "Include nested documents": "Inkludera nästlade dokument",
+  "Include comments": "Inkludera kommentarer",
   "Copy to <em>{{ location }}</em>": "Kopiera till <em>{{ location }}</em>",
   "Copying": "Kopierar",
   "Search collections & documents": "Sök i samlingar och dokument",
