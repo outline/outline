@@ -31,8 +31,6 @@ export default class PinsStore extends IndexedStore<Pin> {
       return pin;
     }
 
-    this.isFetching = true;
-
     try {
       const res = await client.post(`/${this.apiEndpoint}.info`, {
         documentId,
@@ -48,8 +46,6 @@ export default class PinsStore extends IndexedStore<Pin> {
         return;
       }
       throw err;
-    } finally {
-      this.isFetching = false;
     }
   }
 

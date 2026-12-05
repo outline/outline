@@ -193,7 +193,8 @@ function DocumentBreadcrumb({
     ];
   }, [t, document, collection, can.readDocument, sidebarContext, path, depth]);
 
-  if (!collections.isLoaded) {
+  // Wait for the collection that loadRelations requests, unless it failed.
+  if (document.collectionId && !collections.isSettled(document.collectionId)) {
     return null;
   }
 

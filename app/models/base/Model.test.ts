@@ -396,7 +396,7 @@ describe("Model observability", () => {
   });
 
   it("makes store fields observable", () => {
-    expect(isObservableProp(stores.documents, "isFetching")).toBe(true);
+    expect(isObservableProp(stores.documents, "isSaving")).toBe(true);
     expect(isObservableProp(stores.documents, "backlinks")).toBe(true);
     expect(isObservableProp(stores.ui, "theme")).toBe(true);
     expect(isObservableProp(stores.auth, "currentUserId")).toBe(true);
