@@ -3,6 +3,7 @@ import { chunk, keyBy, truncate } from "es-toolkit/compat";
 import { Fragment, Node } from "prosemirror-model";
 import type { CreateOptions, CreationAttributes, Transaction } from "sequelize";
 import { Op, UniqueConstraintError } from "sequelize";
+import isUUID from "validator/lib/isUUID";
 import { randomUUID } from "node:crypto";
 import { randomElement } from "@shared/random";
 import type {
@@ -543,7 +544,7 @@ export default abstract class ImportsProcessor<
     // and `/collection/<slug>-<urlId>` link hrefs. `kind` records whether the
     // node materialized as a collection or a document so the rewrite picks the
     // right path builder — a root node is only a collection when there's no
-    // destination.
+    // destination. Entries are also keyed by externalId for `/doc/<id>` links.
     const urlIdMap: Record<
       string,
       { urlId: string; title: string; kind: "collection" | "document" }
@@ -575,6 +576,7 @@ export default abstract class ImportsProcessor<
               title: output.title,
               kind: isCollection ? "collection" : "document",
             };
+            urlIdMap[output.externalId] = urlIdMap[output.urlId];
           }
         }
       }
@@ -943,9 +945,10 @@ export default abstract class ImportsProcessor<
    * @param content ProseMirrorDoc that represents collection (or) document content.
    * @param attachments Array of attachment models created for the import.
    * @param idMap Map of internalId to externalId.
-   * @param urlIdMap Map of old urlId to the newly allocated urlId, title, and
-   *   materialized kind, used to rewrite `/doc/<slug>-<urlId>` and
-   *   `/collection/<slug>-<urlId>` link hrefs to the correct new path.
+   * @param urlIdMap Map of old urlId (and old id) to the newly allocated urlId,
+   *   title, and materialized kind, used to rewrite relative or absolute
+   *   `/doc/<slug>-<urlId>`, `/doc/<id>` and `/collection/<slug>-<urlId>` link
+   *   hrefs to the correct new path.
    * @param rootNodesByExternalId The import's root nodes keyed by externalId.
    * @param hasDestination Whether the import targets an existing destination —
    *   when true root-node references become document mentions/links.
@@ -1021,12 +1024,19 @@ export default abstract class ImportsProcessor<
       // chosen by the mapped node's materialized kind, not the source path, so
       // a `/collection/` link whose node became a document (destination mode)
       // rewrites to a `/doc/` path rather than a non-existent collection path.
-      const match = /^\/(?:doc|collection)\/([^/?#]+)(.*)$/.exec(href);
+      // Absolute links on any host are matched too, as only ids from this
+      // import are rewritten.
+      const match =
+        /^(?:https?:\/\/[^/?#]+)?\/(?:doc|collection)\/([^/?#]+)(.*)$/.exec(
+          href
+        );
       if (!match) {
         return href;
       }
-      const slugMatch = UrlHelper.SLUG_URL_REGEX.exec(match[1]);
-      const mapped = slugMatch ? urlIdMap[slugMatch[1]] : undefined;
+      const key = isUUID(match[1])
+        ? match[1]
+        : UrlHelper.SLUG_URL_REGEX.exec(match[1])?.[1];
+      const mapped = key ? urlIdMap[key] : undefined;
       if (!mapped) {
         return href;
       }

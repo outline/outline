@@ -39,7 +39,9 @@ import APIImportTask from "./APIImportTask";
 
 type Service = IntegrationService.JSON;
 
-const REDIRECT_URL_REGEX = /\/api\/attachments\.redirect\?id=([^&"'\s)]+)/g;
+// The optional origin lets absolute links from the source instance become relative.
+const REDIRECT_URL_REGEX =
+  /(?:https?:\/\/[^/\s"'()]+)?\/api\/attachments\.redirect\?id=([^&"'\s)]+)/g;
 const ATTACHMENT_NODE_TYPES = ["attachment", "image", "video"];
 
 interface DiscoveredDocument {
@@ -51,9 +53,10 @@ interface DiscoveredDocument {
 }
 
 /**
- * Rewrites `/api/attachments.redirect?id=<externalId>` references in a
- * ProseMirror document to point at the corresponding new attachment ids.
- * Operates on both `href` (attachment nodes) and `src` (image / video nodes).
+ * Rewrites relative or absolute `/api/attachments.redirect?id=<externalId>`
+ * references in a ProseMirror document to relative URLs that point at the
+ * corresponding new attachment ids. Operates on `href` (attachment nodes and
+ * link marks) and `src` (image / video nodes).
  * Also updates the `id` attribute on attachment nodes so it lines up with the
  * created Attachment row. Unknown ids are left intact so a malformed export
  * cannot crash the importer.
@@ -107,13 +110,25 @@ export function rewriteAttachmentReferences(
     return Node.fromJSON(schema, json);
   };
 
+  const transformLinkMarks = (node: Node): Node =>
+    node.mark(
+      node.marks.map((mark) =>
+        mark.type === schema.marks.link && mark.attrs.href
+          ? schema.marks.link.create({
+              ...mark.attrs,
+              href: rewriteUrl(mark.attrs.href as string),
+            })
+          : mark
+      )
+    );
+
   const transformFragment = (fragment: Fragment): Fragment => {
     const nodes: Node[] = [];
     fragment.forEach((node) => {
       nodes.push(
         ATTACHMENT_NODE_TYPES.includes(node.type.name)
           ? transformAttachmentNode(node)
-          : node.copy(transformFragment(node.content))
+          : transformLinkMarks(node.copy(transformFragment(node.content)))
       );
     });
     return Fragment.fromArray(nodes);
