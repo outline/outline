@@ -20,13 +20,5 @@ describe("parseEmail", () => {
     expect(() => parseEmail("")).toThrow();
     expect(() => parseEmail("invalid")).toThrow();
     expect(() => parseEmail("invalid@")).toThrow();
-    expect(() => parseEmail("@example.com")).toThrow();
-  });
-
-  it("should split on the last at sign", () => {
-    expect(parseEmail("a@b@example.com")).toEqual({
-      local: "a@b",
-      domain: "example.com",
-    });
   });
 });

@@ -5,12 +5,9 @@
  * @returns The local and domain parts of the email address, in lowercase
  */
 export function parseEmail(email: string): { local: string; domain: string } {
-  const lowered = email.toLowerCase();
-  const atIndex = lowered.lastIndexOf("@");
-  const local = atIndex === -1 ? "" : lowered.slice(0, atIndex);
-  const domain = atIndex === -1 ? "" : lowered.slice(atIndex + 1);
+  const [local, domain] = email.toLowerCase().split("@");
 
-  if (!local || !domain) {
+  if (!domain) {
     throw new Error("Invalid email address");
   }
 
