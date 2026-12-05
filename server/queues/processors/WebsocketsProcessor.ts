@@ -568,6 +568,8 @@ export default class WebsocketsProcessor {
           },
           async (groupUsers) => {
             const userIds = groupUsers.map((groupUser) => groupUser.userId);
+
+            // Users with a direct or other group membership keep access.
             const [userMemberships, otherGroupUsers] = await Promise.all([
               UserMembership.findAll({
                 attributes: ["userId"],
