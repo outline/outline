@@ -26,7 +26,7 @@ interface Props {
   documentId: string;
   /** The generation of the collaborative state that the snapshot belongs to. */
   stateGeneration: number;
-  /** Current collaborative state. */
+  /** Current collaborative state, the stored state is merged into it. */
   ydoc: Y.Doc;
   /** The collaborators and sequence associated with this snapshot. */
   collaborators: CollaboratorSnapshot;
@@ -59,35 +59,6 @@ export default async function documentCollaborativeUpdater({
   isLastConnection,
   clientVersion,
 }: Props): Promise<CollaborativeUpdateResult> {
-  const state = Y.encodeStateAsUpdate(ydoc);
-
-  // Round-trip through the schema so the stored JSON is canonical. The raw
-  // y-prosemirror output includes empty `attrs: {}` on every mark, and outputs
-  // properties in a different order - resulting in spurious "edits". The JSON
-  // round-trip additionally drops undefined-valued attrs, which are absent
-  // from previously stored content but present on `Node.toJSON` output.
-  const content = JSON.parse(
-    JSON.stringify(
-      Node.fromJSON(schema, yDocToProsemirrorJSON(ydoc, "default")).toJSON()
-    )
-  ) as ProsemirrorData;
-
-  // extract collaborators from doc user data
-  const pud = new Y.PermanentUserData(ydoc);
-  const pudIds = Array.from(pud.clients.values());
-
-  // State over the maximum length can not be saved. Edit history can make the
-  // state much larger than the content, so replace it with new state built
-  // from the content. Large state under the maximum is replaced when the
-  // document is idle, see documentStateFlattener.
-  let flattenedState: Buffer | undefined;
-  if (state.length > DocumentValidation.maxStateLength) {
-    const flattened = ProsemirrorHelper.flatten(content);
-    if (flattened.length <= DocumentValidation.maxStateLength) {
-      flattenedState = flattened;
-    }
-  }
-
   return sequelize.transaction(async (transaction) => {
     // Persistence is not bound to an HTTP request, so it must not inherit the
     // request statement timeout of the collaboration process.
@@ -97,7 +68,7 @@ export default async function documentCollaborativeUpdater({
     );
 
     // Only the columns read below are selected, the deprecated markdown text
-    // and collaborative state can each be megabytes and are not needed here.
+    // can be megabytes and is not needed here.
     const document = await Document.unscoped().findOne({
       attributes: [
         "id",
@@ -109,6 +80,7 @@ export default async function documentCollaborativeUpdater({
         "editorVersion",
         "lastModifiedById",
         "revisionCount",
+        "state",
         "stateGeneration",
         "teamId",
       ],
@@ -131,6 +103,38 @@ export default async function documentCollaborativeUpdater({
         `Not persisting ${documentId}, state generation ${stateGeneration} is not current`
       );
       return { reset: true };
+    }
+
+    // Merge in the stored state, which can have API updates made after ydoc
+    // was copied from the collaboration room.
+    if (document.state) {
+      Y.applyUpdate(ydoc, document.state);
+    }
+
+    const state = Y.encodeStateAsUpdate(ydoc);
+
+    // Round-trip through the schema so the stored JSON is canonical. The raw
+    // y-prosemirror output includes empty `attrs: {}` on every mark, and outputs
+    // properties in a different order - resulting in spurious "edits". The JSON
+    // round-trip additionally drops undefined-valued attrs, which are absent
+    // from previously stored content but present on `Node.toJSON` output.
+    const content = JSON.parse(
+      JSON.stringify(
+        Node.fromJSON(schema, yDocToProsemirrorJSON(ydoc, "default")).toJSON()
+      )
+    ) as ProsemirrorData;
+
+    // extract collaborators from doc user data
+    const pud = new Y.PermanentUserData(ydoc);
+    const pudIds = Array.from(pud.clients.values());
+
+    // Rebuild state that is over the maximum length from the content.
+    let flattenedState: Buffer | undefined;
+    if (state.length > DocumentValidation.maxStateLength) {
+      const flattened = ProsemirrorHelper.flatten(content);
+      if (flattened.length <= DocumentValidation.maxStateLength) {
+        flattenedState = flattened;
+      }
     }
 
     const isUnchanged = isEqual(document.content, content);
