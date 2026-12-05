@@ -360,6 +360,7 @@
   "Document copied": "Đã sao chép tài liệu",
   "Couldn’t copy the document. Try again?": "Không thể sao chép tài liệu. Thử lại?",
   "Include nested documents": "Bao gồm các tài liệu lồng nhau",
+  "Include comments": "Bao gồm bình luận",
   "Copy to <em>{{ location }}</em>": "Sao chép đến <em>{{ location }}</em>",
   "Copying": "Copying",
   "Search collections & documents": "Tìm kiếm bộ sưu tập và tài liệu",
