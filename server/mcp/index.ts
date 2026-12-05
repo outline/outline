@@ -5,6 +5,7 @@ import { collectionTools } from "./tools/collections";
 import { commentTools } from "./tools/comments";
 import { documentTools } from "./tools/documents";
 import { fetchTool } from "./tools/fetch";
+import { notificationTools } from "./tools/notifications";
 import { revisionTools } from "./tools/revisions";
 import { templateTools } from "./tools/templates";
 import { userTools } from "./tools/users";
@@ -95,6 +96,7 @@ export function createMcpServer(
   commentTools(server, scopes);
   documentTools(server, scopes);
   fetchTool(server, scopes);
+  notificationTools(server, scopes);
   revisionTools(server, scopes);
   templateTools(server, scopes);
   userTools(server, scopes);
