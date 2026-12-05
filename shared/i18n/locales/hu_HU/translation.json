@@ -360,6 +360,7 @@
   "Document copied": "Dokumentum átmásolva",
   "Couldn’t copy the document. Try again?": "A dokumentum másolása sikertelen volt. Újrapróbálod?",
   "Include nested documents": "Beágyazott dokumentumokkal együtt",
+  "Include comments": "Megjegyzések belefoglalása",
   "Copy to <em>{{ location }}</em>": "Másolás a {{ location }} helyre",
   "Copying": "Másolás folyamatban",
   "Search collections & documents": "Keresés a gyűteményekben és dokumentumokban",
