@@ -360,6 +360,7 @@
   "Document copied": "Bestand is gekopieerd",
   "Couldn’t copy the document. Try again?": "Het document kon niet worden gekopieerd. Opnieuw proberen?",
   "Include nested documents": "Inclusief geneste documenten",
+  "Include comments": "Opmerkingen opnemen",
   "Copy to <em>{{ location }}</em>": "Verplaatsen naar <em>{{ location }}</em>",
   "Copying": "Kopiëren",
   "Search collections & documents": "Zoeken in collecties & documenten",
