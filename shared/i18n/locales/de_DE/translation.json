@@ -360,6 +360,7 @@
   "Document copied": "Dokument kopiert",
   "Couldn’t copy the document. Try again?": "Das Dokument konnte nicht kopiert werden. Erneut versuchen?",
   "Include nested documents": "Verschachtelte Dokumente einbeziehen",
+  "Include comments": "Kommentare einfügen",
   "Copy to <em>{{ location }}</em>": "Kopieren nach <em>{{ location }}</em>",
   "Copying": "Wird kopiert",
   "Search collections & documents": "Sammlungen und Dokumente durchsuchen",
