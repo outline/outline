@@ -360,6 +360,7 @@
   "Document copied": "Το έγγραφο αντιγράφηκε",
   "Couldn’t copy the document. Try again?": "Δεν ήταν δυνατή η αντιγραφή του εγγράφου. Δοκιμή ξανά;",
   "Include nested documents": "Συμπερίληψη ένθετων εγγράφων",
+  "Include comments": "Συμπερίληψη σχολίων",
   "Copy to <em>{{ location }}</em>": "Αντιγραφή σε <em>{{ location }}</em>",
   "Copying": "Αντιγραφή",
   "Search collections & documents": "Αναζήτηση συλλογών και εγγράφων",
