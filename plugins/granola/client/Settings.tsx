@@ -14,6 +14,7 @@ import ListItem from "~/components/List/Item";
 import NudeButton from "~/components/NudeButton";
 import Text from "~/components/Text";
 import Time from "~/components/Time";
+import env from "~/env";
 import Tooltip from "~/components/Tooltip";
 import useCurrentUser from "~/hooks/useCurrentUser";
 import useRequest from "~/hooks/useRequest";
@@ -46,6 +47,7 @@ function Granola() {
   const { integrations, users } = useStores();
   const user = useCurrentUser();
   const { t } = useTranslation();
+  const appName = env.APP_NAME;
 
   const integration = integrations.find({
     type: IntegrationType.LinkedAccount,
@@ -85,9 +87,9 @@ function Granola() {
       <Heading>Granola</Heading>
       <Text as="p">
         <Trans>
-          Publish your Granola meeting notes as documents automatically. Each
-          person connects their own Granola account and chooses where their
-          notes go for each Granola folder.
+          Link your Granola account to {{ appName }} and your meeting notes will
+          show up as documents as soon as they’re ready. Everyone connects their
+          own account and chooses where their notes go.
         </Trans>
       </Text>
 
@@ -170,10 +172,10 @@ const ConnectionItem = observer(function ConnectionItem({
             confirmationMessage={
               isOwn
                 ? t(
-                    "Disconnecting will stop publishing your new Granola notes. Are you sure?"
+                    "Disconnecting will stop your new meeting notes from being added to documents. Are you sure?"
                   )
                 : t(
-                    "Disconnecting will stop publishing new Granola notes from {{ userName }}. Are you sure?",
+                    "Disconnecting will stop new meeting notes from {{ userName }} being added to documents. Are you sure?",
                     { userName: owner?.name }
                   )
             }
@@ -291,8 +293,8 @@ const Rules = observer(function Rules({ integration, rules }: RulesProps) {
       ) : (
         <Text as="p" type="secondary">
           <Trans>
-            Add a rule to choose where notes go. Notes that match no rule are
-            not published.
+            Add a rule to choose where your notes are saved. Notes that don’t
+            match a rule won’t be added.
           </Trans>
         </Text>
       )}

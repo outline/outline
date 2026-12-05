@@ -43,13 +43,13 @@ router.post(
       transaction,
     });
     if (existing) {
-      throw ValidationError("Granola is already connected");
+      throw ValidationError("Your Granola account is already connected");
     }
 
     const { protocol, hostname } = new URL(env.URL);
     if (protocol !== "https:" || hostname === "localhost") {
       throw ValidationError(
-        "Granola can only send notes to a public HTTPS address"
+        "Granola needs to reach this server over HTTPS from the internet to send notes"
       );
     }
 
@@ -65,7 +65,7 @@ router.post(
       if (err instanceof GranolaApiError) {
         throw ValidationError(
           err.status === 401
-            ? "The Granola API key is not valid"
+            ? "That API key didn’t work. Check that you copied the whole key from Granola."
             : `Granola: ${err.message}`
         );
       }
@@ -202,7 +202,7 @@ router.post(
 
     const settings = integration.settings?.granola;
     if (!settings) {
-      throw ValidationError("Granola is not connected");
+      throw ValidationError("Your Granola account isn’t connected");
     }
     integration.settings = { granola: { ...settings, rules } };
     await integration.saveWithCtx(ctx);

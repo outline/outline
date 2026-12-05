@@ -51,9 +51,9 @@ export function GranolaConnectDialog({ onConnect }: Props) {
       <Flex column gap={12}>
         <Text as="p" type="secondary">
           <Trans>
-            Create a personal API key in Granola under Settings, Connectors, API
-            keys. API keys are available on the Granola Business and Enterprise
-            plans.
+            You can create a personal API key in Granola under Settings →
+            Connectors → API keys. API keys are only available on Granola
+            Business and Enterprise plans.
           </Trans>
         </Text>
         <Input

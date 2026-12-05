@@ -124,9 +124,7 @@ function RuleDialog({ integrationId, rule, usedFolderIds, onSubmit }: Props) {
           value={folderId}
           onChange={setFolderId}
           // The default placeholder lowercases the label, which would read "granola".
-          displayValue={(option) =>
-            option?.label ?? t("Select a Granola folder")
-          }
+          displayValue={(option) => option?.label ?? t("Choose a folder")}
           disabled={loading}
         />
       </FolderSelect>
@@ -143,7 +141,7 @@ function RuleDialog({ integrationId, rule, usedFolderIds, onSubmit }: Props) {
         <Text ellipsis type="secondary">
           {location
             ? location.title || t("Untitled")
-            : t("Select a location for the notes")}
+            : t("Choose where these notes are saved")}
         </Text>
         <Button
           disabled={!folderId || !location || saving}

@@ -11,7 +11,7 @@ PluginManager.add([
       group: "Integrations",
       icon: Icon,
       description:
-        "Connect your Granola account to publish meeting notes as documents automatically.",
+        "Connect your Granola account to Outline to automatically turn your meeting notes into documents.",
       component: createLazyComponent(() => import("./Settings")),
       enabled: (_team, user) => !user.isGuest && !user.isViewer,
     },
