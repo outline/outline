@@ -360,6 +360,7 @@
   "Document copied": "文档已复制",
   "Couldn’t copy the document. Try again?": "无法复制文档。要重试吗？",
   "Include nested documents": "包含子文档",
+  "Include comments": "包含评论",
   "Copy to <em>{{ location }}</em>": "复制到 <em>{{ location }}</em>",
   "Copying": "复制中",
   "Search collections & documents": "搜索文档集和文档",
