@@ -360,6 +360,7 @@
   "Document copied": "Document copiat",
   "Couldn’t copy the document. Try again?": "No s'ha pogut copiar el document. Voleu tornar-ho a provar?",
   "Include nested documents": "Inclou documents imbricats",
+  "Include comments": "Inclou comentaris",
   "Copy to <em>{{ location }}</em>": "Copia a <em>{{ location }}</em>",
   "Copying": "Copiant",
   "Search collections & documents": "Cerca col·leccions i documents",
