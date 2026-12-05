@@ -546,26 +546,36 @@ export default class WebsocketsProcessor {
             id: event.data.membershipId,
           });
 
+        const [collection, memberIds] = await Promise.all([
+          Collection.findByPk(event.collectionId),
+          Collection.membershipUserIds(event.collectionId),
+        ]);
+        const memberIdSet = new Set(memberIds);
+
+        // The read policy requires preloaded memberships, and every user checked below has none.
+        if (collection) {
+          collection.memberships = [];
+          collection.groupMemberships = [];
+        }
+
         await GroupUser.findAllInBatches<GroupUser>(
           {
             where: { groupId: event.modelId },
             batchLimit: 100,
           },
           async (groupUsers) => {
-            for (const groupUser of groupUsers) {
-              const [collection, user] = await Promise.all([
-                Collection.findByPk(event.collectionId, {
-                  userId: groupUser.userId,
-                }),
-                User.findByPk(groupUser.userId),
-              ]);
-              if (!user) {
-                continue;
-              }
+            const users = await User.findAll({
+              where: {
+                id: groupUsers
+                  .map((groupUser) => groupUser.userId)
+                  .filter((userId) => !memberIdSet.has(userId)),
+              },
+            });
 
+            for (const user of users) {
               if (cannot(user, "read", collection)) {
                 socketio
-                  .in(`user-${groupUser.userId}`)
+                  .in(`user-${user.id}`)
                   .socketsLeave(`collection-${event.collectionId}`);
               }
             }
