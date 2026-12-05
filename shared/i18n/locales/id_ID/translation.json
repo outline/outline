@@ -360,6 +360,7 @@
   "Document copied": "Document copied",
   "Couldn’t copy the document. Try again?": "Tidak dapat menyalin dokumen. Coba lagi?",
   "Include nested documents": "Include nested documents",
+  "Include comments": "Sertakan komentar",
   "Copy to <em>{{ location }}</em>": "Copy to <em>{{ location }}</em>",
   "Copying": "Copying",
   "Search collections & documents": "Telusuri koleksi & dokumen",
