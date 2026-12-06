@@ -1823,6 +1823,7 @@
   "Unknown location": "Unknown location",
   "Rules": "Rules",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.",
+  "Rule": "Rule",
   "Meeting notes": "Meeting notes",
   "Attendees": "Attendees",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?",
