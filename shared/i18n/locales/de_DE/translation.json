@@ -1823,6 +1823,7 @@
   "Unknown location": "Unbekannter Speicherort",
   "Rules": "Regeln",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Fügen Sie eine Regel hinzu, um auszuwählen, wo Ihre Notizen gespeichert werden. Notizen, die keiner Regel entsprechen, werden nicht hinzugefügt.",
+  "Rule": "Regel",
   "Meeting notes": "Besprechungsnotizen",
   "Attendees": "Teilnehmende",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Hoppla, Sie müssen die Berechtigungen in Linear akzeptieren, um {{appName}} mit Ihrem Arbeitsbereich zu verbinden. Möchten Sie es erneut versuchen?",
