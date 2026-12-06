@@ -1,15 +1,8 @@
 import { observer } from "mobx-react";
-import {
-  ArrowIcon,
-  DocumentIcon,
-  EditIcon,
-  PlusIcon,
-  TrashIcon,
-} from "outline-icons";
+import { ArrowIcon, DocumentIcon, PlusIcon } from "outline-icons";
 import { useCallback, useMemo } from "react";
 import { useTranslation, Trans } from "react-i18next";
 import styled, { useTheme } from "styled-components";
-import { VisuallyHidden } from "radix-ui/visually-hidden";
 import { toast } from "sonner";
 import Icon from "@shared/components/Icon";
 import { ellipsis, s } from "@shared/styles";
@@ -38,7 +31,7 @@ import { ConnectedButton } from "~/scenes/Settings/components/ConnectedButton";
 import { IntegrationScene } from "~/scenes/Settings/components/IntegrationScene";
 import type { PartialExcept } from "~/types";
 import { client } from "~/utils/ApiClient";
-import { createAction } from "~/actions";
+import { ActionSeparator, createAction } from "~/actions";
 import { SettingsSection } from "~/actions/sections";
 import type { GranolaRule } from "../shared/types";
 import GranolaIcon from "./Icon";
@@ -303,7 +296,6 @@ const Rules = observer(function Rules({ integration, rules }: RulesProps) {
                       : (rule.folderName ?? rule.folderId)}
                   </Name>
                   <Arrow size={18} />
-                  <VisuallyHidden>{t("to")}</VisuallyHidden>
                   <LocationIcon>{locationIcon(rule)}</LocationIcon>
                   <Name>{locationName(rule)}</Name>
                 </Flex>
@@ -354,13 +346,12 @@ function RuleMenu({ onEdit, onDelete }: RuleMenuProps) {
       createAction({
         name: `${t("Edit")}…`,
         section: SettingsSection,
-        icon: <EditIcon />,
         perform: onEdit,
       }),
+      ActionSeparator,
       createAction({
         name: t("Delete"),
         section: SettingsSection,
-        icon: <TrashIcon />,
         dangerous: true,
         perform: onDelete,
       }),
