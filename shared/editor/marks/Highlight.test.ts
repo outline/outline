@@ -86,6 +86,10 @@ describe.runIf(typeof document !== "undefined")("highlight rendering", () => {
     );
   });
 
+  it("matches a preset in any letter case", () => {
+    expect(renderStyle("#fdea9b")).toEqual(renderStyle("#FDEA9B"));
+  });
+
   it("renders a highlight without a color as the first preset", () => {
     expect(renderStyle(null)).toEqual(renderStyle("#FDEA9B"));
   });

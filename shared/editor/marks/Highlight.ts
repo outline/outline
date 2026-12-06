@@ -95,7 +95,9 @@ export default class Highlight extends Mark {
           : null;
 
         const hex = color || Highlight.defaultColor.hex;
-        const preset = Highlight.presetColors.find((p) => p.hex === hex);
+        const preset = Highlight.presetColors.find(
+          (p) => p.hex.toLowerCase() === hex.toLowerCase()
+        );
 
         return [
           "mark",

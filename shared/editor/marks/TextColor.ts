@@ -31,16 +31,11 @@ export default class TextColor extends Mark {
           },
         },
         {
-          tag: "span[style]",
-          // A span can also have a background, which is parsed by another rule.
-          consuming: false,
-          getAttrs: (dom) => {
+          style: "color",
+          getAttrs: (value) => {
             // Any color that is not a preset is styling belonging to the source
             // document, such as black body text.
-            const style = dom.style.color;
-            const preset = style
-              ? findMatchingPreset(TextColor.presetColors, style)
-              : undefined;
+            const preset = findMatchingPreset(TextColor.presetColors, value);
             return preset ? { color: preset.hex } : false;
           },
         },
@@ -57,7 +52,9 @@ export default class TextColor extends Mark {
 
         // Presets read the theme value from a CSS variable, with the light value
         // as a fallback where the variables are not defined, such as exports.
-        const preset = TextColor.presetColors.find((p) => p.hex === color);
+        const preset = TextColor.presetColors.find(
+          (p) => p.hex.toLowerCase() === color.toLowerCase()
+        );
         return [
           "span",
           {

@@ -319,7 +319,14 @@ export class MarkdownSerializerState {
         return;
       }
 
-      let marks = node ? node.marks : [];
+      // Marks without Markdown syntax, such as text color, are dropped so they
+      // do not change how the marks around them are written.
+      let marks = node
+        ? node.marks.filter((m) => {
+            const spec = this.markSpec(m.type.name);
+            return spec.open !== "" || spec.close !== "";
+          })
+        : [];
 
       // Remove marks from `hard_break` that are the last node inside
       // that mark to prevent parser edge cases with new lines just

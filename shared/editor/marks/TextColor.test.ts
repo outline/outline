@@ -31,13 +31,20 @@ describe("text_color", () => {
     it("round trips through HTML", () => {
       const element = render("#E5484D");
       expect(element.firstElementChild?.getAttribute("style")).toEqual(
-        "color: var(--text-color-red, #B63B39);"
+        "color: var(--text-color-red, #A52A2B);"
       );
 
       const doc = DOMParser.fromSchema(schema).parse(element).toJSON();
       expect(doc.content[0].content[0].marks).toEqual([
         { type: "text_color", attrs: { color: "#E5484D" } },
       ]);
+    });
+
+    it("matches a preset in any letter case", () => {
+      const element = render("#e5484d");
+      expect(element.firstElementChild?.getAttribute("style")).toEqual(
+        "color: var(--text-color-red, #A52A2B);"
+      );
     });
 
     it("writes a color that is not a preset as is", () => {
@@ -70,6 +77,13 @@ describe.runIf(typeof document !== "undefined")("text_color parsing", () => {
     expect(
       parseMarks(`<span style="color: rgb(254, 155, 147)">text</span>`)
     ).toEqual([{ type: "text_color", attrs: { color: "#E5484D" } }]);
+  });
+
+  it("matches a pasted preset color on any element", () => {
+    expect(parseMarks(`<strong style="color: #E5484D">text</strong>`)).toEqual([
+      { type: "strong" },
+      { type: "text_color", attrs: { color: "#E5484D" } },
+    ]);
   });
 
   it("ignores a pasted color that is not a preset", () => {
