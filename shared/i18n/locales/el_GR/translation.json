@@ -1823,6 +1823,7 @@
   "Unknown location": "Άγνωστη τοποθεσία",
   "Rules": "Κανόνες",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Προσθέστε έναν κανόνα για να επιλέξετε πού αποθηκεύονται οι σημειώσεις σας. Οι σημειώσεις που δεν αντιστοιχούν σε κανόνα δεν θα προστεθούν.",
+  "Rule": "Κανόνας",
   "Meeting notes": "Σημειώσεις συσκέψεων",
   "Attendees": "Συμμετέχοντες",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Ωχ, πρέπει να αποδεχτείτε τα δικαιώματα στο Linear για να συνδέσετε το {{appName}} με τον χώρο εργασίας σας. Δοκιμάστε ξανά;",
