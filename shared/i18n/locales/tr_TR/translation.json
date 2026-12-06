@@ -1823,6 +1823,7 @@
   "Unknown location": "Bilinmeyen konum",
   "Rules": "Kurallar",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Notlarınızın nereye kaydedileceğini seçmek için bir kural ekleyin. Bir kuralla eşleşmeyen notlar eklenmeyecektir.",
+  "Rule": "Kural",
   "Meeting notes": "Toplantı notları",
   "Attendees": "Katılımcılar",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Hata, {{appName}} uygulamasını çalışma alanınıza bağlamak için Linear'daki izinleri kabul etmeniz gerekiyor. Tekrar deneyin?",
