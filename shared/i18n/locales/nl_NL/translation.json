@@ -1823,6 +1823,7 @@
   "Unknown location": "Onbekende locatie",
   "Rules": "Regels",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Voeg een regel toe om te kiezen waar je notities worden opgeslagen. Notities die niet aan een regel voldoen, worden niet toegevoegd.",
+  "Rule": "Regel",
   "Meeting notes": "Vergadernotities",
   "Attendees": "Deelnemers",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Oeps, je moet de machtigingen in Linear accepteren om {{appName}} te verbinden met je werkruimte. Opnieuw proberen?",
