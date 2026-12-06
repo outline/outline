@@ -1823,6 +1823,7 @@
   "Unknown location": "Lokasi tidak diketahui",
   "Rules": "Aturan",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Tambahkan aturan untuk memilih tempat catatan Anda disimpan. Catatan yang tidak cocok dengan aturan tidak akan ditambahkan.",
+  "Rule": "Aturan",
   "Meeting notes": "Catatan rapat",
   "Attendees": "Peserta",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?",
