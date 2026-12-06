@@ -1823,6 +1823,7 @@
   "Unknown location": "Ukjent sted",
   "Rules": "Regler",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Legg til en regel for å velge hvor notatene dine lagres. Notater som ikke samsvarer med en regel, blir ikke lagt til.",
+  "Rule": "Regel",
   "Meeting notes": "Møtenotater",
   "Attendees": "Deltakere",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Oisann, du må akseptere tillatelsene i GitHub for å koble {{appName}} til arbeidsområdet ditt. Prøv igjen?",
