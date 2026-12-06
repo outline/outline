@@ -1823,6 +1823,7 @@
   "Unknown location": "מיקום לא ידוע",
   "Rules": "כללים",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "הוסף כלל כדי לבחור היכן יישמרו ההערות שלך. הערות שאינן תואמות לכלל לא יתווספו.",
+  "Rule": "כלל",
   "Meeting notes": "הערות פגישה",
   "Attendees": "משתתפים",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "אופס, אתה צריך לקבל את ההרשאות ב-Linear כדי לחבר את {{appName}} לסביבת העבודה שלך. לנסות שוב?",
