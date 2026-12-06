@@ -1823,6 +1823,7 @@
   "Unknown location": "ไม่ทราบตำแหน่ง",
   "Rules": "กฎ",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "เพิ่มกฎเพื่อเลือกตำแหน่งที่จะบันทึกโน้ตของคุณ โน้ตที่ไม่ตรงกับกฎจะไม่ถูกเพิ่ม",
+  "Rule": "กฎ",
   "Meeting notes": "บันทึกการประชุม",
   "Attendees": "ผู้เข้าร่วม",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?",
