@@ -1823,6 +1823,7 @@
   "Unknown location": "Vị trí không xác định",
   "Rules": "Quy tắc",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Thêm quy tắc để chọn nơi lưu ghi chú của bạn. Các ghi chú không khớp với quy tắc sẽ không được thêm.",
+  "Rule": "Quy tắc",
   "Meeting notes": "Ghi chú cuộc họp",
   "Attendees": "Người tham dự",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?",
