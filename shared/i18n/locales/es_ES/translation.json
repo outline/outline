@@ -1823,6 +1823,7 @@
   "Unknown location": "Ubicación desconocida",
   "Rules": "Reglas",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Añade una regla para elegir dónde se guardan tus notas. Las notas que no coincidan con una regla no se añadirán.",
+  "Rule": "Rule",
   "Meeting notes": "Notas de la reunión",
   "Attendees": "Asistentes",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Ups, necesitas aceptar los permisos en Linear para conectar {{appName}} a tu área de trabajo. ¿Intentar de nuevo?",
