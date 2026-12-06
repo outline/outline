@@ -1823,6 +1823,7 @@
   "Unknown location": "مکان نامشخص",
   "Rules": "قوانین",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "برای انتخاب محل ذخیره یادداشت‌هایتان، یک قانون اضافه کنید. یادداشت‌هایی که با هیچ قانونی مطابقت ندارند، اضافه نمی‌شوند.",
+  "Rule": "قانون",
   "Meeting notes": "یادداشت‌های جلسه",
   "Attendees": "شرکت‌کنندگان",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "اوه! برای اتصال {{appName}} به فضای کاری خود، باید دسترسی‌های Linear را تأیید کنید. دوباره تلاش کنید؟",
