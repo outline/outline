@@ -14275,12 +14275,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"outline-icons@npm:^4.7.0":
-  version: 4.7.0
-  resolution: "outline-icons@npm:4.7.0"
+"outline-icons@npm:^4.9.0":
+  version: 4.9.0
+  resolution: "outline-icons@npm:4.9.0"
   peerDependencies:
-    react: ^17.0.0 || ^18.0.0
-  checksum: 10c0/eef091f685d785f2f22df2d5f2cf5e370c0494b7ea04dccccbc2429043376a2e8343ccd22cacc54bad6919927a415cc8a64b80455ceed5d2977856ce4037f58c
+    react: ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10c0/951e9a85b054545f9840275a5e4fcd911f4fceb03c7afe764b0815d505d428f70889c087699e566da936cb2ad67b3950cdd375f1aa3db84c7a9247a7d3093d82
   languageName: node
   linkType: hard
 
@@ -14455,7 +14455,7 @@ __metadata:
     node-fetch: "npm:2.7.0"
     nodemailer: "npm:^10.6.2"
     octokit: "npm:^5.0.5"
-    outline-icons: "npm:^4.7.0"
+    outline-icons: "npm:^4.9.0"
     oxfmt: "npm:0.80.0"
     oxlint: "npm:1.95.0"
     oxlint-tsgolint: "npm:7.0.2009"
