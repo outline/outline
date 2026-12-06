@@ -1823,6 +1823,7 @@
   "Unknown location": "Neznámé umístění",
   "Rules": "Pravidla",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Přidejte pravidlo a vyberte, kam se budou vaše poznámky ukládat. Poznámky, které neodpovídají žádnému pravidlu, nebudou přidány.",
+  "Rule": "Pravidlo",
   "Meeting notes": "Poznámky ze schůzek",
   "Attendees": "Účastníci",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Pro připojení {{appName}} musíte v Linear udělit potřebná oprávnění. Zkusit znovu?",
