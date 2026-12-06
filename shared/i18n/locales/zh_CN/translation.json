@@ -1823,6 +1823,7 @@
   "Unknown location": "未知位置",
   "Rules": "规则",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "添加规则以选择保存笔记的位置。不符合规则的笔记不会被添加。",
+  "Rule": "规则",
   "Meeting notes": "会议笔记",
   "Attendees": "参会者",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "糟糕，您需要在 Linear 中完成授权才能将 {{appName}} 连接至你的工作区。再试一次？",
