@@ -1823,6 +1823,7 @@
   "Unknown location": "不明な場所",
   "Rules": "ルール",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "メモの保存先を選択するには、ルールを追加してください。ルールに一致しないメモは追加されません。",
+  "Rule": "ルール",
   "Meeting notes": "会議メモ",
   "Attendees": "参加者",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "{{appName}} をワークスペースに接続するには、Linear で権限を許可する必要があります。もう一度試しますか？",
