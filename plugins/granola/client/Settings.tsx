@@ -1,22 +1,34 @@
 import { observer } from "mobx-react";
-import { EditIcon, PlusIcon, TrashIcon } from "outline-icons";
-import { useCallback } from "react";
+import {
+  ArrowIcon,
+  DocumentIcon,
+  EditIcon,
+  PlusIcon,
+  TrashIcon,
+} from "outline-icons";
+import { useCallback, useMemo } from "react";
 import { useTranslation, Trans } from "react-i18next";
+import styled, { useTheme } from "styled-components";
+import { VisuallyHidden } from "radix-ui/visually-hidden";
 import { toast } from "sonner";
+import Icon from "@shared/components/Icon";
+import { ellipsis, s } from "@shared/styles";
 import { IntegrationService, IntegrationType } from "@shared/types";
 import { errToString } from "@shared/utils/error";
 import { Avatar, AvatarSize } from "~/components/Avatar";
 import Button from "~/components/Button";
 import Flex from "~/components/Flex";
 import Heading from "~/components/Heading";
+import { DropdownMenu } from "~/components/Menu/DropdownMenu";
+import { OverflowMenuButton } from "~/components/Menu/OverflowMenuButton";
+import CollectionIcon from "~/components/Icons/CollectionIcon";
 import List from "~/components/List";
 import ListItem from "~/components/List/Item";
-import NudeButton from "~/components/NudeButton";
 import Text from "~/components/Text";
 import Time from "~/components/Time";
 import env from "~/env";
-import Tooltip from "~/components/Tooltip";
 import useCurrentUser from "~/hooks/useCurrentUser";
+import { useMenuAction } from "~/hooks/useMenuAction";
 import useRequest from "~/hooks/useRequest";
 import useStores from "~/hooks/useStores";
 import type Integration from "~/models/Integration";
@@ -26,6 +38,8 @@ import { ConnectedButton } from "~/scenes/Settings/components/ConnectedButton";
 import { IntegrationScene } from "~/scenes/Settings/components/IntegrationScene";
 import type { PartialExcept } from "~/types";
 import { client } from "~/utils/ApiClient";
+import { createAction } from "~/actions";
+import { SettingsSection } from "~/actions/sections";
 import type { GranolaRule } from "../shared/types";
 import GranolaIcon from "./Icon";
 import { GranolaConnectButton } from "./components/GranolaButton";
@@ -194,6 +208,7 @@ interface RulesProps {
 const Rules = observer(function Rules({ integration, rules }: RulesProps) {
   const { t } = useTranslation();
   const { collections, documents, dialogs, integrations } = useStores();
+  const theme = useTheme();
 
   const save = useCallback(
     async (next: GranolaRule[]) => {
@@ -241,6 +256,29 @@ const Rules = observer(function Rules({ integration, rules }: RulesProps) {
     rule.locationName ||
     t("Unknown location");
 
+  const locationIcon = (rule: GranolaRule) => {
+    const document = rule.documentId
+      ? documents.get(rule.documentId)
+      : undefined;
+    if (document?.icon) {
+      return (
+        <Icon
+          value={document.icon}
+          initial={document.initial}
+          color={document.color ?? undefined}
+        />
+      );
+    }
+    if (rule.documentId) {
+      return <DocumentIcon color={theme.textSecondary} />;
+    }
+
+    const collection = rule.collectionId
+      ? collections.get(rule.collectionId)
+      : undefined;
+    return collection ? <CollectionIcon collection={collection} /> : null;
+  };
+
   return (
     <>
       <Heading as="h2">
@@ -258,34 +296,27 @@ const Rules = observer(function Rules({ integration, rules }: RulesProps) {
               key={rule.folderId ?? "*"}
               small
               title={
-                rule.folderId === null
-                  ? t("All other notes")
-                  : (rule.folderName ?? rule.folderId)
-              }
-              subtitle={locationName(rule)}
-              actions={
-                <Flex gap={4}>
-                  <Tooltip content={t("Edit")}>
-                    <NudeButton
-                      aria-label={t("Edit")}
-                      onClick={() => openDialog(index)}
-                    >
-                      <EditIcon />
-                    </NudeButton>
-                  </Tooltip>
-                  <Tooltip content={t("Remove")}>
-                    <NudeButton
-                      aria-label={t("Remove")}
-                      onClick={() =>
-                        save(rules.filter((_, i) => i !== index)).catch(
-                          () => undefined
-                        )
-                      }
-                    >
-                      <TrashIcon />
-                    </NudeButton>
-                  </Tooltip>
+                <Flex align="center" gap={4}>
+                  <Name>
+                    {rule.folderId === null
+                      ? t("All other notes")
+                      : (rule.folderName ?? rule.folderId)}
+                  </Name>
+                  <Arrow size={18} />
+                  <VisuallyHidden>{t("to")}</VisuallyHidden>
+                  <LocationIcon>{locationIcon(rule)}</LocationIcon>
+                  <Name>{locationName(rule)}</Name>
                 </Flex>
+              }
+              actions={
+                <RuleMenu
+                  onEdit={() => openDialog(index)}
+                  onDelete={() =>
+                    save(rules.filter((_, i) => i !== index)).catch(
+                      () => undefined
+                    )
+                  }
+                />
               }
             />
           ))}
@@ -301,5 +332,61 @@ const Rules = observer(function Rules({ integration, rules }: RulesProps) {
     </>
   );
 });
+
+const Name = styled.span`
+  ${ellipsis()}
+  min-width: 0;
+`;
+
+interface RuleMenuProps {
+  /** Called when the user chooses to edit the rule. */
+  onEdit: () => void;
+  /** Called when the user chooses to delete the rule. */
+  onDelete: () => void;
+}
+
+function RuleMenu({ onEdit, onDelete }: RuleMenuProps) {
+  const { t } = useTranslation();
+
+  const actions = useMemo(
+    () => [
+      createAction({
+        name: `${t("Edit")}…`,
+        section: SettingsSection,
+        icon: <EditIcon />,
+        perform: onEdit,
+      }),
+      createAction({
+        name: t("Delete"),
+        section: SettingsSection,
+        icon: <TrashIcon />,
+        dangerous: true,
+        perform: onDelete,
+      }),
+    ],
+    [t, onEdit, onDelete]
+  );
+  const rootAction = useMenuAction(actions);
+
+  return (
+    <DropdownMenu action={rootAction} align="end" ariaLabel={t("Rule")}>
+      <OverflowMenuButton />
+    </DropdownMenu>
+  );
+}
+
+const LocationIcon = styled.span`
+  display: flex;
+  flex-shrink: 0;
+
+  &:empty {
+    display: none;
+  }
+`;
+
+const Arrow = styled(ArrowIcon)`
+  flex-shrink: 0;
+  color: ${s("textTertiary")};
+`;
 
 export default observer(Granola);
