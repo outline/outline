@@ -7,7 +7,6 @@ import { errToString, toError } from "@shared/utils/error";
 import env from "@server/env";
 import Logger from "@server/logging/Logger";
 import type Attachment from "@server/models/Attachment";
-import FileStorage from "@server/storage/files";
 import { ValidateKey } from "@server/validation";
 import { AttachmentValidation } from "@shared/validations";
 
@@ -142,10 +141,7 @@ export default class AttachmentHelper {
       }
 
       // The range end is inclusive, so this reads one byte past the limit.
-      const stream = await FileStorage.getFileStream(attachment.key, {
-        start: 0,
-        end: limit,
-      });
+      const stream = await attachment.getStream({ start: 0, end: limit });
       return stream ? await buffer(stream) : Buffer.from("");
     } catch (err) {
       Logger.warn(`Failed to read attachment from storage`, {
