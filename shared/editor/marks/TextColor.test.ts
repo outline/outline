@@ -18,9 +18,7 @@ describe("text_color", () => {
     const doc = schema.nodes.doc.create(null, [
       schema.nodes.paragraph.create(
         null,
-        schema.text("text", [
-          schema.marks.text_color.create({ color: "#E5484D" }),
-        ])
+        schema.text("text", [schema.marks.text_color.create({ color: "red" })])
       ),
     ]);
     expect(serializer.serialize(doc).trim()).toEqual("text");
@@ -29,34 +27,22 @@ describe("text_color", () => {
   // Shared tests run in both node and jsdom; rendering HTML requires a DOM.
   describe.runIf(typeof document !== "undefined")("html", () => {
     it("round trips through HTML", () => {
-      const element = render("#E5484D");
+      const element = render("red");
       expect(element.firstElementChild?.getAttribute("style")).toEqual(
         "color: var(--text-color-red, #A52A2B);"
       );
 
       const doc = DOMParser.fromSchema(schema).parse(element).toJSON();
       expect(doc.content[0].content[0].marks).toEqual([
-        { type: "text_color", attrs: { color: "#E5484D" } },
+        { type: "text_color", attrs: { color: "red" } },
       ]);
     });
 
-    it("matches a preset in any letter case", () => {
-      const element = render("#e5484d");
-      expect(element.firstElementChild?.getAttribute("style")).toEqual(
-        "color: var(--text-color-red, #A52A2B);"
+    it("does not write a color that is not a preset", () => {
+      expect(render("#123456").innerHTML).toEqual("<span>text</span>");
+      expect(render("red; background: url(x)").innerHTML).toEqual(
+        "<span>text</span>"
       );
-    });
-
-    it("writes a color that is not a preset as is", () => {
-      const element = render("#123456");
-      expect(element.firstElementChild?.getAttribute("style")).toEqual(
-        "color: rgb(18, 52, 86);"
-      );
-    });
-
-    it("does not write an invalid color to the style attribute", () => {
-      const element = render("red; background: url(x)");
-      expect(element.innerHTML).toEqual("<span>text</span>");
     });
   });
 });
@@ -71,18 +57,18 @@ describe.runIf(typeof document !== "undefined")("text_color parsing", () => {
   }
 
   it("matches a pasted preset color, including its theme values", () => {
-    expect(parseMarks(`<span style="color: #E5484D">text</span>`)).toEqual([
-      { type: "text_color", attrs: { color: "#E5484D" } },
+    expect(parseMarks(`<span style="color: #A52A2B">text</span>`)).toEqual([
+      { type: "text_color", attrs: { color: "red" } },
     ]);
     expect(
       parseMarks(`<span style="color: rgb(254, 155, 147)">text</span>`)
-    ).toEqual([{ type: "text_color", attrs: { color: "#E5484D" } }]);
+    ).toEqual([{ type: "text_color", attrs: { color: "red" } }]);
   });
 
   it("matches a pasted preset color on any element", () => {
-    expect(parseMarks(`<strong style="color: #E5484D">text</strong>`)).toEqual([
+    expect(parseMarks(`<strong style="color: #A52A2B">text</strong>`)).toEqual([
       { type: "strong" },
-      { type: "text_color", attrs: { color: "#E5484D" } },
+      { type: "text_color", attrs: { color: "red" } },
     ]);
   });
 
@@ -95,11 +81,11 @@ describe.runIf(typeof document !== "undefined")("text_color parsing", () => {
   it("reads a preset color and a preset background on the same span", () => {
     expect(
       parseMarks(
-        `<span style="color: #3E8EE8; background-color: #FDEA9B">text</span>`
+        `<span style="color: #0060A6; background-color: #FDEA9B">text</span>`
       )
     ).toEqual([
-      { type: "highlight", attrs: { color: "#FDEA9B" } },
-      { type: "text_color", attrs: { color: "#3E8EE8" } },
+      { type: "highlight", attrs: { color: "yellow" } },
+      { type: "text_color", attrs: { color: "blue" } },
     ]);
   });
 });

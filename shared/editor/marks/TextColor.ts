@@ -2,8 +2,8 @@ import type { MarkSpec } from "prosemirror-model";
 import Mark from "./Mark";
 import {
   findMatchingPreset,
+  findPreset,
   textColorPresets,
-  validateColorHex,
 } from "@shared/utils/color";
 
 export default class TextColor extends Mark {
@@ -26,8 +26,11 @@ export default class TextColor extends Mark {
         {
           tag: "span[data-text-color]",
           getAttrs: (dom) => {
-            const color = dom.getAttribute("data-text-color") || "";
-            return validateColorHex(color) ? { color } : false;
+            const preset = findPreset(
+              TextColor.presetColors,
+              dom.getAttribute("data-text-color") || ""
+            );
+            return preset ? { color: preset.value } : false;
           },
         },
         {
@@ -36,30 +39,28 @@ export default class TextColor extends Mark {
             // Any color that is not a preset is styling belonging to the source
             // document, such as black body text.
             const preset = findMatchingPreset(TextColor.presetColors, value);
-            return preset ? { color: preset.hex } : false;
+            return preset ? { color: preset.value } : false;
           },
         },
       ],
       toDOM: (node) => {
-        // The color is written into a style attribute, so it must be validated.
-        const color = validateColorHex(node.attrs.color ?? "")
-          ? node.attrs.color
-          : null;
+        // Only a preset is written into the style attribute.
+        const preset = findPreset(
+          TextColor.presetColors,
+          node.attrs.color ?? ""
+        );
 
-        if (!color) {
+        if (!preset) {
           return ["span", {}];
         }
 
-        // Presets read the theme value from a CSS variable, with the light value
-        // as a fallback where the variables are not defined, such as exports.
-        const preset = TextColor.presetColors.find(
-          (p) => p.hex.toLowerCase() === color.toLowerCase()
-        );
+        // The theme value is read from a CSS variable, with the light value as
+        // a fallback where the variables are not defined, such as exports.
         return [
           "span",
           {
-            "data-text-color": color,
-            style: `color: ${preset ? `var(${preset.variable}, ${preset.light})` : color}`,
+            "data-text-color": preset.value,
+            style: `color: var(${preset.variable}, ${preset.light})`,
           },
         ];
       },

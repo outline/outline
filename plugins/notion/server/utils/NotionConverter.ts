@@ -36,25 +36,21 @@ import { isArray } from "es-toolkit/compat";
 import { NoticeTypes } from "@shared/editor/nodes/Notice";
 import type { ProsemirrorData, ProsemirrorDoc } from "@shared/types";
 import { MentionType } from "@shared/types";
-import {
-  type ColorName,
-  highlightPresets,
-  textColorPresets,
-} from "@shared/utils/color";
+import type { ColorValue } from "@shared/utils/color";
 import Logger from "@server/logging/Logger";
 import type { Block } from "../../shared/types";
 
 /** Notion colors and the palette color they import as. */
-const notionColors: Record<string, ColorName> = {
-  gray: "Gray",
-  brown: "Orange",
-  orange: "Orange",
-  yellow: "Yellow",
-  green: "Green",
-  blue: "Blue",
-  purple: "Purple",
-  pink: "Pink",
-  red: "Red",
+const notionColors: Record<string, ColorValue> = {
+  gray: "gray",
+  brown: "orange",
+  orange: "orange",
+  yellow: "yellow",
+  green: "green",
+  blue: "blue",
+  purple: "purple",
+  pink: "pink",
+  red: "red",
 };
 
 export type NotionPage = PageObjectResponse & {
@@ -414,15 +410,12 @@ export class NotionConverter {
    */
   private static colorMark(color: string) {
     const isBackground = color.endsWith("_background");
-    const name = color.replace(/_background$/, "");
-    const preset = (isBackground ? highlightPresets : textColorPresets).find(
-      (p) => p.name === notionColors[name]
-    );
+    const name = notionColors[color.replace(/_background$/, "")];
 
-    return preset
+    return name
       ? {
           type: isBackground ? "highlight" : "text_color",
-          attrs: { color: preset.hex },
+          attrs: { color: name },
         }
       : undefined;
   }

@@ -1,23 +1,23 @@
 import { t } from "i18next";
-import type { ColorName } from "@shared/utils/color";
+import type { ColorValue } from "@shared/utils/color";
 
 /**
  * Returns the translated label of a palette color.
  *
- * @param name - the name of the color in the palette.
+ * @param value - the value of the color in the palette.
  * @returns the translated label.
  */
-export function colorLabel(name: ColorName): string {
+export function colorLabel(value: ColorValue): string {
   // Each label is a literal string so that it is extracted for translation.
-  const labels: Record<ColorName, string> = {
-    Gray: t("Gray"),
-    Orange: t("Orange"),
-    Yellow: t("Yellow"),
-    Green: t("Green"),
-    Blue: t("Blue"),
-    Purple: t("Purple"),
-    Pink: t("Pink"),
-    Red: t("Red"),
+  const labels: Record<ColorValue, string> = {
+    gray: t("Gray"),
+    orange: t("Orange"),
+    yellow: t("Yellow"),
+    green: t("Green"),
+    blue: t("Blue"),
+    purple: t("Purple"),
+    pink: t("Pink"),
+    red: t("Red"),
   };
-  return labels[name];
+  return labels[value];
 }

@@ -129,10 +129,19 @@ describe("isValidCellMarks", () => {
     ).toBe(false);
   });
 
-  it("rejects a background mark with a non-hex color", () => {
+  it("accepts a background mark with a preset value", () => {
     expect(
       isValidCellMarks(
         [{ type: "background", attrs: { color: "red" } }],
+        schema
+      )
+    ).toBe(true);
+  });
+
+  it("rejects a background mark with a color that is not a preset or hex", () => {
+    expect(
+      isValidCellMarks(
+        [{ type: "background", attrs: { color: "teal" } }],
         schema
       )
     ).toBe(false);
@@ -209,11 +218,11 @@ describe.runIf(typeof document !== "undefined")("getCellAttrs", () => {
 
   it("reads a preset background styled by an external application", () => {
     expect(cell({ style: "background-color: #FDEA9B" }).marks).toEqual([
-      { type: "background", attrs: { color: "#fdea9bb3" } },
+      { type: "background", attrs: { color: "yellow" } },
     ]);
     expect(
       cell({ style: "background-color: rgba(253, 234, 155, 0.35)" }).marks
-    ).toEqual([{ type: "background", attrs: { color: "#fdea9bb3" } }]);
+    ).toEqual([{ type: "background", attrs: { color: "yellow" } }]);
   });
 
   it("ignores a background that is not a preset", () => {
@@ -272,7 +281,7 @@ describe("setCellAttrs", () => {
     expect(setCellAttrs(cell)["data-narrow"]).toBeUndefined();
   });
 
-  const yellow = TableCell.presetColors.find((p) => p.name === "Yellow")!;
+  const yellow = TableCell.presetColors.find((p) => p.value === "yellow")!;
 
   const cellWithBackground = (color: string) =>
     doc([
@@ -284,14 +293,15 @@ describe("setCellAttrs", () => {
       .child(0)
       .child(0);
 
-  it("keeps the stored value of existing preset backgrounds", () => {
-    expect(yellow.hex).toEqual("#fdea9bb3");
+  it("renders a preset background with its theme variable", () => {
+    expect(setCellAttrs(cellWithBackground("yellow")).style).toEqual(
+      `--cell-bg-color: var(--cell-background-yellow, ${yellow.light});`
+    );
   });
 
-  it("renders a preset background with its theme variable", () => {
-    const preset = yellow;
-    expect(setCellAttrs(cellWithBackground(preset.hex)).style).toEqual(
-      `--cell-bg-color: var(--cell-background-yellow, ${preset.light});`
+  it("renders a preset background that an earlier version stored as hex", () => {
+    expect(setCellAttrs(cellWithBackground("#fdea9bb3"))).toEqual(
+      setCellAttrs(cellWithBackground("yellow"))
     );
   });
 

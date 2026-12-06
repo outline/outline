@@ -19,7 +19,7 @@ import {
 import { hasTableRole } from "../queries/table";
 import { EditorStyleHelper } from "../styles/EditorStyleHelper";
 import Node from "./Node";
-import { cellBackgroundPresets } from "@shared/utils/color";
+import { cellBackgroundPresets, findPreset } from "@shared/utils/color";
 
 export default class TableCell extends Node {
   /** Preset colors for table cell backgrounds, each with a value per theme */
@@ -28,11 +28,11 @@ export default class TableCell extends Node {
   /**
    * Checks if a color is one of the table cell preset colors.
    *
-   * @param color - A hex color string to check.
-   * @returns true if the color matches a preset color's hex value.
+   * @param color - A stored color to check.
+   * @returns true if the color is a preset.
    */
   static isPresetColor(color: string): boolean {
-    return TableCell.presetColors.some((c) => c.hex === color);
+    return !!findPreset(TableCell.presetColors, color);
   }
 
   get name() {

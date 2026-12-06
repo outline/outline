@@ -18,7 +18,7 @@ describe.runIf(typeof document !== "undefined")("highlight parsing", () => {
       `<p><span style="background-color: #FDEA9B">text</span></p>`
     );
     expect(doc.content[0].content[0].marks).toEqual([
-      { type: "highlight", attrs: { color: "#FDEA9B" } },
+      { type: "highlight", attrs: { color: "yellow" } },
     ]);
   });
 
@@ -27,7 +27,7 @@ describe.runIf(typeof document !== "undefined")("highlight parsing", () => {
       `<p><span style="background-color: rgba(253, 234, 155, 0.4)">text</span></p>`
     );
     expect(doc.content[0].content[0].marks).toEqual([
-      { type: "highlight", attrs: { color: "#FDEA9B" } },
+      { type: "highlight", attrs: { color: "yellow" } },
     ]);
   });
 
@@ -45,7 +45,7 @@ describe.runIf(typeof document !== "undefined")("highlight parsing", () => {
     );
     const cell = doc.content[0].content[0].content[0];
     expect(cell.attrs.marks).toEqual([
-      { type: "background", attrs: { color: "#fdea9bb3" } },
+      { type: "background", attrs: { color: "yellow" } },
     ]);
     expect(cell.content[0].content[0].marks).toBeUndefined();
   });
@@ -64,7 +64,7 @@ describe.runIf(typeof document !== "undefined")("highlight parsing", () => {
     );
     const cell = doc.content[0].content[0].content[0];
     expect(cell.content[0].content[0].marks).toEqual([
-      { type: "highlight", attrs: { color: "#FDEA9B" } },
+      { type: "highlight", attrs: { color: "yellow" } },
     ]);
   });
 });
@@ -81,17 +81,18 @@ describe.runIf(typeof document !== "undefined")("highlight rendering", () => {
   }
 
   it("renders a preset with its theme variable", () => {
-    expect(renderStyle("#FDEA9B")).toEqual(
+    expect(renderStyle("yellow")).toEqual(
       "background-color: var(--highlight-yellow, #F6DFA8);"
     );
   });
 
-  it("matches a preset in any letter case", () => {
-    expect(renderStyle("#fdea9b")).toEqual(renderStyle("#FDEA9B"));
+  it("renders a preset that an earlier version stored as hex", () => {
+    expect(renderStyle("#FDEA9B")).toEqual(renderStyle("yellow"));
+    expect(renderStyle("#fdea9b")).toEqual(renderStyle("yellow"));
   });
 
   it("renders a highlight without a color as the first preset", () => {
-    expect(renderStyle(null)).toEqual(renderStyle("#FDEA9B"));
+    expect(renderStyle(null)).toEqual(renderStyle("yellow"));
   });
 
   it("renders an existing custom color", () => {

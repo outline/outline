@@ -42,7 +42,6 @@ import TextColorIcon from "~/components/Icons/TextColorIcon";
 import {
   getColorSetForSelectedCells,
   hasNodeAttrMarkCellSelection,
-  hasNodeAttrMarkWithAttrsCellSelection,
   isMergedCellSelection,
   isMultipleCellSelection,
 } from "@shared/editor/queries/table";
@@ -50,7 +49,11 @@ import type { CellSelection } from "prosemirror-tables";
 import TableCell from "@shared/editor/nodes/TableCell";
 import Highlight from "@shared/editor/marks/Highlight";
 import TextColor from "@shared/editor/marks/TextColor";
-import { presetSwatch, type ThemedPresetColor } from "@shared/utils/color";
+import {
+  findPreset,
+  presetSwatch,
+  type ThemedPresetColor,
+} from "@shared/utils/color";
 import type { Mark, MarkType } from "prosemirror-model";
 import { DottedCircleIcon } from "~/components/Icons/DottedCircleIcon";
 
@@ -305,15 +308,12 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
         },
         ...TableCell.presetColors.map((preset) => ({
           name: "toggleCellSelectionBackgroundAndCollapseSelection",
-          label: colorLabel(preset.name),
+          label: colorLabel(preset.value),
           icon: <CircleIcon retainColor color={preset.swatch} />,
           active: () =>
-            hasNodeAttrMarkWithAttrsCellSelection(
-              state.selection as CellSelection,
-              "background",
-              { color: preset.hex }
-            ),
-          attrs: { color: preset.hex },
+            selectedCellsColorSet.size === 1 &&
+            selectedCellsColorSet.has(preset.value),
+          attrs: { color: preset.value },
         })),
         ...(selectedCellsColorSet.size === 1 &&
         !TableCell.isPresetColor(selectedCellsColorSet.values().next().value)
@@ -351,7 +351,6 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
       children: (): MenuItem[] =>
         colorMenuItems({
           name: "text_color",
-          type: schema.marks.text_color,
           mark: textColor,
           presets: TextColor.presetColors,
         }),
@@ -365,7 +364,7 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
           retainColor
           color={presetSwatch(
             Highlight.presetColors,
-            highlight.attrs.color || Highlight.defaultColor.hex
+            highlight.attrs.color || Highlight.defaultColor.value
           )}
         />
       ) : (
@@ -376,7 +375,6 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
       children: (): MenuItem[] =>
         colorMenuItems({
           name: "highlight",
-          type: schema.marks.highlight,
           mark: highlight,
           presets: Highlight.presetColors,
         }),
@@ -437,8 +435,6 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
 interface ColorMenuOptions {
   /** The name of the command that applies the mark. */
   name: string;
-  /** The color mark type. */
-  type: MarkType;
   /** The mark in the current selection, if any. */
   mark: Mark | undefined;
   /** The preset colors to offer. */
@@ -451,15 +447,11 @@ interface ColorMenuOptions {
  * @param options - the color mark and the colors to offer.
  * @returns an array of menu items.
  */
-function colorMenuItems({
-  name,
-  type,
-  mark,
-  presets,
-}: ColorMenuOptions): MenuItem[] {
+function colorMenuItems({ name, mark, presets }: ColorMenuOptions): MenuItem[] {
   const current: string | undefined = mark?.attrs.color ?? undefined;
   // Custom colors can no longer be picked, but existing ones are still shown.
-  const isCustom = !!current && !presets.some((p) => p.hex === current);
+  const currentPreset = current ? findPreset(presets, current) : undefined;
+  const isCustom = !!current && !currentPreset;
 
   return [
     ...(mark
@@ -475,10 +467,11 @@ function colorMenuItems({
       : []),
     ...presets.map((preset) => ({
       name,
-      label: colorLabel(preset.name),
+      label: colorLabel(preset.value),
       icon: <CircleIcon retainColor color={preset.swatch} />,
-      active: isMarkActive(type, { color: preset.hex }),
-      attrs: { color: preset.hex },
+      active: () => preset === currentPreset,
+      // The stored value of the current color is kept so that it toggles off.
+      attrs: { color: preset === currentPreset ? current : preset.value },
     })),
     ...(current && isCustom
       ? [

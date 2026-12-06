@@ -6,6 +6,7 @@ import markRule from "../rules/mark";
 import Mark from "./Mark";
 import {
   findMatchingPreset,
+  findPreset,
   highlightPresets,
   toHexColor,
   validateColorHex,
@@ -46,7 +47,7 @@ export default class Highlight extends Mark {
 
   /** The preset used for a highlight without a color, such as from Markdown */
   static defaultColor =
-    highlightPresets.find((p) => p.name === "Yellow") ?? highlightPresets[0];
+    highlightPresets.find((p) => p.value === "yellow") ?? highlightPresets[0];
 
   get name() {
     return "highlight";
@@ -65,9 +66,10 @@ export default class Highlight extends Mark {
           tag: "mark",
           getAttrs: (dom) => {
             const color = dom.getAttribute("data-color") || "";
+            const preset = findPreset(Highlight.presetColors, color);
 
             return {
-              color: validateColorHex(color) ? color : null,
+              color: preset?.value ?? (validateColorHex(color) ? color : null),
             };
           },
         },
@@ -83,30 +85,27 @@ export default class Highlight extends Mark {
             // Any background that is not one of the highlight colors is styling
             // belonging to the source document, rather than a highlight.
             const preset = findMatchingPreset(Highlight.presetColors, style);
-            return preset ? { color: preset.hex } : false;
+            return preset ? { color: preset.value } : false;
           },
         },
       ],
       toDOM: (node) => {
+        const stored: string = node.attrs.color ?? "";
+        const preset = findPreset(Highlight.presetColors, stored);
+
         // rgba() throws for a color it cannot parse, which would stop the
         // document rendering.
-        const color = validateColorHex(node.attrs.color ?? "")
-          ? node.attrs.color
-          : null;
-
-        const hex = color || Highlight.defaultColor.hex;
-        const preset = Highlight.presetColors.find(
-          (p) => p.hex.toLowerCase() === hex.toLowerCase()
-        );
+        const custom = !preset && validateColorHex(stored) ? stored : null;
+        const shown = preset ?? Highlight.defaultColor;
 
         return [
           "mark",
           {
-            "data-color": color,
+            "data-color": preset?.value ?? custom,
             style: `background-color: ${
-              preset
-                ? `var(${preset.variable}, ${preset.light})`
-                : rgba(hex, Highlight.opacity)
+              custom
+                ? rgba(custom, Highlight.opacity)
+                : `var(${shown.variable}, ${shown.light})`
             }`,
           },
         ];

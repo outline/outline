@@ -171,23 +171,23 @@ export const toColorFormats = (color: string): ColorFormats => {
   return formats;
 };
 
-/** The names of the colors in the palette. */
-export type ColorName =
-  | "Gray"
-  | "Orange"
-  | "Yellow"
-  | "Green"
-  | "Blue"
-  | "Purple"
-  | "Pink"
-  | "Red";
+/** The colors in the palette, as the values that are stored in documents. */
+export type ColorValue =
+  | "gray"
+  | "orange"
+  | "yellow"
+  | "green"
+  | "blue"
+  | "purple"
+  | "pink"
+  | "red";
 
 /** A preset color that is shown with a different value in light and dark themes. */
 export interface ThemedPresetColor {
-  /** The stored value, which identifies the preset. */
-  hex: string;
-  /** The name of the color in the palette. */
-  name: ColorName;
+  /** The stored value, which identifies the color in the palette. */
+  value: ColorValue;
+  /** The hex value that earlier versions stored for the preset, if any. */
+  legacy?: string;
   /** The CSS variable that holds the value for the current theme. */
   variable: string;
   /** The value in light themes. */
@@ -207,75 +207,76 @@ interface ThemedValue {
  * The color palette. All the values of a color share one OKLCH hue and differ
  * only in lightness and chroma, so a color looks the same in each use and
  * theme. Text has at least 4.5:1 contrast against the theme background, and
- * theme text has at least 4.5:1 contrast on highlights and cells. The hex keys
- * are stored in documents and identify a preset, so they must not change.
+ * theme text has at least 4.5:1 contrast on highlights and cells. The values
+ * are stored in documents, so they must not change. The legacy values are the
+ * hex colors that earlier versions stored, which still identify a preset.
  */
 const colorPalette: {
-  name: ColorName;
-  text: ThemedValue & { hex: string };
-  highlight: ThemedValue & { hex: string };
+  value: ColorValue;
+  text: ThemedValue;
+  highlight: ThemedValue & { legacy: string };
   cell: ThemedValue;
 }[] = [
   {
-    name: "Gray",
-    text: { hex: "#8B95A1", light: "#545F6B", dark: "#B2BCC6" },
-    highlight: { hex: "#B4BCC8", light: "#DCE2E9", dark: "#3B4046" },
+    value: "gray",
+    text: { light: "#545F6B", dark: "#B2BCC6" },
+    highlight: { legacy: "#B4BCC8", light: "#DCE2E9", dark: "#3B4046" },
     cell: { light: "#EBEFF2", dark: "#292C2F" },
   },
   {
-    name: "Orange",
-    text: { hex: "#E5772E", light: "#8F4700", dark: "#F6A56D" },
-    highlight: { hex: "#FED46A", light: "#FED9C0", dark: "#5D3414" },
+    value: "orange",
+    text: { light: "#8F4700", dark: "#F6A56D" },
+    highlight: { legacy: "#FED46A", light: "#FED9C0", dark: "#5D3414" },
     cell: { light: "#FEEADD", dark: "#3D2514" },
   },
   {
-    name: "Yellow",
-    text: { hex: "#D9A21B", light: "#755900", dark: "#DBB658" },
-    highlight: { hex: "#FDEA9B", light: "#F6DFA8", dark: "#503D01" },
+    value: "yellow",
+    text: { light: "#755900", dark: "#DBB658" },
+    highlight: { legacy: "#FDEA9B", light: "#F6DFA8", dark: "#503D01" },
     cell: { light: "#FAEED1", dark: "#352A0E" },
   },
   {
-    name: "Green",
-    text: { hex: "#30A46C", light: "#007132", dark: "#7FD091" },
-    highlight: { hex: "#B4DC19", light: "#BFF0C7", dark: "#1E4B2A" },
+    value: "green",
+    text: { light: "#007132", dark: "#7FD091" },
+    highlight: { legacy: "#B4DC19", light: "#BFF0C7", dark: "#1E4B2A" },
     cell: { light: "#DCF7E1", dark: "#1A321F" },
   },
   {
-    name: "Blue",
-    text: { hex: "#3E8EE8", light: "#0060A6", dark: "#83C0FF" },
-    highlight: { hex: "#3CBEFC", light: "#CBE4FF", dark: "#1D4266" },
+    value: "blue",
+    text: { light: "#0060A6", dark: "#83C0FF" },
+    highlight: { legacy: "#3CBEFC", light: "#CBE4FF", dark: "#1D4266" },
     cell: { light: "#E3F0FE", dark: "#192D41" },
   },
   {
-    name: "Purple",
-    text: { hex: "#8E5CE6", light: "#6D41A9", dark: "#C6A9FC" },
-    highlight: { hex: "#C8AFF0", light: "#E6DAFF", dark: "#463661" },
+    value: "purple",
+    text: { light: "#6D41A9", dark: "#C6A9FC" },
+    highlight: { legacy: "#C8AFF0", light: "#E6DAFF", dark: "#463661" },
     cell: { light: "#F1EBFE", dark: "#2F263E" },
   },
   {
-    name: "Pink",
-    text: { hex: "#E54D93", light: "#9A2B6B", dark: "#F59AC5" },
-    highlight: { hex: "#FF8FC0", light: "#FFD3E6", dark: "#5D2E45" },
+    value: "pink",
+    text: { light: "#9A2B6B", dark: "#F59AC5" },
+    highlight: { legacy: "#FF8FC0", light: "#FFD3E6", dark: "#5D2E45" },
     cell: { light: "#FEE7F1", dark: "#3C222E" },
   },
   {
-    name: "Red",
-    text: { hex: "#E5484D", light: "#A52A2B", dark: "#FE9B93" },
-    highlight: { hex: "#FA551E", light: "#FED6D2", dark: "#612E2B" },
+    value: "red",
+    text: { light: "#A52A2B", dark: "#FE9B93" },
+    highlight: { legacy: "#FA551E", light: "#FED6D2", dark: "#612E2B" },
     cell: { light: "#FEE9E6", dark: "#3F2220" },
   },
 ];
 
-const swatch = (name: ColorName, light: string) =>
-  `var(--text-color-${name.toLowerCase()}, ${light})`;
+const swatch = (value: ColorValue, light: string) =>
+  `var(--text-color-${value}, ${light})`;
 
 /** Preset text colors. */
 export const textColorPresets: ThemedPresetColor[] = colorPalette.map(
   (color) => ({
     ...color.text,
-    name: color.name,
-    variable: `--text-color-${color.name.toLowerCase()}`,
-    swatch: swatch(color.name, color.text.light),
+    value: color.value,
+    variable: `--text-color-${color.value}`,
+    swatch: swatch(color.value, color.text.light),
   })
 );
 
@@ -283,26 +284,42 @@ export const textColorPresets: ThemedPresetColor[] = colorPalette.map(
 export const highlightPresets: ThemedPresetColor[] = colorPalette.map(
   (color) => ({
     ...color.highlight,
-    name: color.name,
-    variable: `--highlight-${color.name.toLowerCase()}`,
-    swatch: swatch(color.name, color.text.light),
+    value: color.value,
+    variable: `--highlight-${color.value}`,
+    swatch: swatch(color.value, color.text.light),
   })
 );
 
 /**
  * Preset table cell backgrounds, lighter than highlights in light themes and
- * darker in dark themes as they cover a larger area. The stored value is the
- * highlight hex at 70% opacity, which earlier versions painted.
+ * darker in dark themes as they cover a larger area. The legacy value is the
+ * highlight hex at 70% opacity, which earlier versions stored.
  */
 export const cellBackgroundPresets: ThemedPresetColor[] = colorPalette.map(
   (color) => ({
     ...color.cell,
-    hex: rgbaToHex({ ...parseToRgb(color.highlight.hex), alpha: 0.7 }),
-    name: color.name,
-    variable: `--cell-background-${color.name.toLowerCase()}`,
-    swatch: swatch(color.name, color.text.light),
+    legacy: rgbaToHex({ ...parseToRgb(color.highlight.legacy), alpha: 0.7 }),
+    value: color.value,
+    variable: `--cell-background-${color.value}`,
+    swatch: swatch(color.value, color.text.light),
   })
 );
+
+/**
+ * Finds the preset that a stored color belongs to: the value of the preset, or
+ * the hex value that earlier versions stored for it.
+ *
+ * @param presets the presets to search.
+ * @param color the stored color.
+ * @returns the preset, or undefined when the color is not a preset.
+ */
+export const findPreset = (
+  presets: ThemedPresetColor[],
+  color: string
+): ThemedPresetColor | undefined =>
+  presets.find(
+    (p) => p.value === color || p.legacy?.toLowerCase() === color.toLowerCase()
+  );
 
 /**
  * Returns the CSS color to show for a stored color in menus: the swatch of a
@@ -315,9 +332,7 @@ export const cellBackgroundPresets: ThemedPresetColor[] = colorPalette.map(
 export const presetSwatch = (
   presets: ThemedPresetColor[],
   color: string
-): string =>
-  presets.find((p) => p.hex.toLowerCase() === color.toLowerCase())?.swatch ??
-  color;
+): string => findPreset(presets, color)?.swatch ?? color;
 
 /**
  * Returns CSS declarations that set the variable of each themed preset color.
@@ -334,8 +349,8 @@ export const presetColorVariables = (isDark: boolean): string =>
 
 /**
  * Finds the preset that a CSS color belongs to, such as a color in pasted
- * content. The stored value and the theme values of each preset match, opacity
- * is ignored.
+ * content. The theme values of each preset match, as does the value that
+ * earlier versions stored. Opacity is ignored.
  *
  * @param presets the presets to search.
  * @param cssColor a CSS color value (hex, rgb, rgba, etc.).
@@ -359,7 +374,9 @@ export const findMatchingPreset = (
   }
 
   return presets.find((preset) =>
-    [preset.hex, preset.light, preset.dark].some((c) => rgb(c) === target)
+    [preset.legacy, preset.light, preset.dark].some(
+      (c) => c && rgb(c) === target
+    )
   );
 };
 

@@ -27,6 +27,7 @@ import type {
 import { ArrowDownIcon, ArrowUpIcon } from "~/components/Icons/ArrowIcon";
 import CircleIcon from "~/components/Icons/CircleIcon";
 import { presetSwatch } from "@shared/utils/color";
+import { cellBackgroundValue } from "@shared/editor/lib/table";
 import { colorLabel } from "./colorLabel";
 import TableCell from "@shared/editor/nodes/TableCell";
 import { DottedCircleIcon } from "~/components/Icons/DottedCircleIcon";
@@ -36,7 +37,7 @@ import { DottedCircleIcon } from "~/components/Icons/DottedCircleIcon";
  *
  * @param state - the current editor state.
  * @param rowIndex - the row index.
- * @returns a set of hex color strings.
+ * @returns a set of preset values and custom hex colors.
  */
 function getRowColors(state: EditorState, rowIndex: number): Set<string> {
   const colors = new Set<string>();
@@ -51,7 +52,7 @@ function getRowColors(state: EditorState, rowIndex: number): Set<string> {
       (mark: NodeAttrMark) => mark.type === "background"
     );
     if (backgroundMark && backgroundMark.attrs.color) {
-      colors.add(backgroundMark.attrs.color);
+      colors.add(cellBackgroundValue(backgroundMark.attrs.color));
     }
   });
 
@@ -168,10 +169,10 @@ export default function tableRowMenuItems(ctx: SelectionContext): MenuItem[] {
         },
         ...TableCell.presetColors.map((preset) => ({
           name: "toggleRowBackgroundAndCollapseSelection",
-          label: colorLabel(preset.name),
+          label: colorLabel(preset.value),
           icon: <CircleIcon retainColor color={preset.swatch} />,
-          active: () => rowColors.size === 1 && rowColors.has(preset.hex),
-          attrs: { color: preset.hex },
+          active: () => rowColors.size === 1 && rowColors.has(preset.value),
+          attrs: { color: preset.value },
         })),
         ...(customColor
           ? [

@@ -6,7 +6,7 @@ import {
   mergeCells,
   selectedRect,
 } from "prosemirror-tables";
-import { getCellSpan } from "../lib/table";
+import { cellBackgroundValue, getCellSpan } from "../lib/table";
 import { findParentNodeClosestToPos } from "./findParentNode";
 import { ColumnSelection } from "../selection/ColumnSelection";
 import { RowSelection } from "../selection/RowSelection";
@@ -647,7 +647,7 @@ export const hasNodeAttrMarkCellSelection = (
  * Returns the set of background colors applied to selected cells.
  *
  * @param selection - The current selection.
- * @returns A set of color strings from background marks on selected cells.
+ * @returns A set of preset values and custom hex colors from background marks on selected cells.
  */
 export function getColorSetForSelectedCells(selection: Selection): Set<string> {
   const colors = new Set<string>();
@@ -660,38 +660,11 @@ export function getColorSetForSelectedCells(selection: Selection): Set<string> {
       (mark: NodeAttrMark) => mark.type === "background"
     );
     if (backgroundMark && backgroundMark.attrs.color) {
-      colors.add(backgroundMark.attrs.color);
+      colors.add(cellBackgroundValue(backgroundMark.attrs.color));
     }
   });
   return colors;
 }
-
-/**
- * Returns true if any cell in the selection has a mark of the given type
- * with matching attributes.
- *
- * @param selection The CellSelection to check.
- * @param type The mark type to look for.
- * @param attrs The attributes to match against.
- * @returns True if any cell has the mark with matching attributes.
- */
-export const hasNodeAttrMarkWithAttrsCellSelection = (
-  selection: CellSelection,
-  type: NodeAttrMarkName,
-  attrs: Record<string, unknown>
-) => {
-  let attrsMatch = true;
-  selection.forEachCell((cell) => {
-    const cellMark = getCellAttrMark(cell, type);
-    attrsMatch &&=
-      !!cellMark &&
-      Object.entries(attrs).every(
-        ([key, value]) => (cellMark.attrs ?? {})[key] === value
-      );
-  });
-
-  return attrsMatch;
-};
 
 /**
  * Checks whether the selection change in a transaction can alter table

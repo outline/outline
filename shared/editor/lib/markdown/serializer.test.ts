@@ -89,7 +89,7 @@ describe("marks without syntax", () => {
               text: "a*b",
               marks: [
                 { type: "code_inline" },
-                { type: "text_color", attrs: { color: "#E5484D" } },
+                { type: "text_color", attrs: { color: "red" } },
               ],
             },
           ],

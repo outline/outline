@@ -94,9 +94,9 @@ describe("NotionConverter", () => {
 
     const marks = response.content?.[0].content?.map((node) => node.marks);
     expect(marks).toEqual([
-      [{ type: "text_color", attrs: { color: "#E5484D" } }],
-      [{ type: "highlight", attrs: { color: "#FDEA9B" } }],
-      [{ type: "highlight", attrs: { color: "#B4BCC8" } }],
+      [{ type: "text_color", attrs: { color: "red" } }],
+      [{ type: "highlight", attrs: { color: "yellow" } }],
+      [{ type: "highlight", attrs: { color: "gray" } }],
       [],
     ]);
     expect(ProsemirrorHelper.toProsemirror(response)).toBeInstanceOf(Node);
