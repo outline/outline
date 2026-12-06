@@ -17,12 +17,16 @@ import { determineIconType } from "@shared/utils/icon";
 import { LineDiffHelper } from "@shared/utils/LineDiffHelper";
 import { ProsemirrorDataHelper } from "@shared/utils/ProsemirrorDataHelper";
 import type { CommentMark } from "@shared/utils/ProsemirrorHelper";
+import type { DocxImage } from "@server/converters/DocxWriter";
+import { attachmentId, toDocx } from "@server/converters/DocxWriter";
 import { parser, serializer, schema } from "@server/editor";
 import { ValidationError } from "@server/errors";
 import { addTags } from "@server/logging/tracer";
 import { trace } from "@server/logging/tracing";
 import type { Template } from "@server/models";
-import { Collection, Document, Revision } from "@server/models";
+import { Attachment, Collection, Document, Revision } from "@server/models";
+import AttachmentHelper from "./AttachmentHelper";
+import { ImageHelper } from "./ImageHelper";
 import type { MentionAttrs } from "./ProsemirrorHelper";
 import { ProsemirrorHelper } from "./ProsemirrorHelper";
 import { TextHelper } from "./TextHelper";
@@ -82,6 +86,12 @@ export type HTMLOptions = {
   /** CSP nonce to apply to injected inline scripts */
   cspNonce?: string;
 };
+
+/** The most image data, in bytes, embedded in a Word export. */
+const maxDocxImageBytes = 50_000_000;
+
+/** Image types Word can show; others are not read from storage. */
+const docxImageTypes = ["image/png", "image/jpeg", "image/gif"];
 
 @trace()
 export class DocumentHelper {
@@ -498,6 +508,71 @@ export class DocumentHelper {
     }
 
     return output;
+  }
+
+  /**
+   * Returns the document or revision as a Word (.docx) file. Image attachments
+   * of the team are embedded up to a total size; other images become links.
+   *
+   * @param model the document or revision to convert.
+   * @param options.baseUrl the URL that relative links are resolved against.
+   * @returns the .docx file contents.
+   */
+  static async toDocx(
+    model: Document | Revision,
+    options: { baseUrl: string }
+  ): Promise<Buffer> {
+    const node = DocumentHelper.toProsemirror(model);
+    const document =
+      model instanceof Document ? model : await model.$get("document");
+
+    const ids = new Set<string>();
+    node.descendants((child) => {
+      const id =
+        child.type.name === "image" ? attachmentId(child.attrs.src) : undefined;
+      if (id) {
+        ids.add(id);
+      }
+    });
+
+    const images = new Map<string, DocxImage>();
+    const attachments = ids.size
+      ? await Attachment.findAll({
+          where: { teamId: document?.teamId, id: [...ids] },
+        })
+      : [];
+
+    let totalSize = 0;
+    for (const attachment of attachments) {
+      // BIGINT columns are returned as strings.
+      const size = Number(attachment.size);
+      const remaining = maxDocxImageBytes - totalSize;
+      if (
+        size > remaining ||
+        !docxImageTypes.includes(attachment.contentType)
+      ) {
+        continue;
+      }
+
+      // The stored size is from the client, so the read is capped as well.
+      const data = await AttachmentHelper.readBuffer(attachment, remaining);
+      if (data.length > remaining) {
+        continue;
+      }
+      const type = ImageHelper.detectType(data)?.extension;
+      const dimensions = ImageHelper.dimensions(data);
+      if ((type === "png" || type === "jpg" || type === "gif") && dimensions) {
+        images.set(attachment.id, { data, type, ...dimensions });
+        totalSize += data.length;
+      }
+    }
+
+    return toDocx(node, {
+      title: model.title,
+      baseUrl: options.baseUrl,
+      images,
+      headingPrefix: document?.getPreference(DocumentPreference.HeadingPrefix),
+    });
   }
 
   /**

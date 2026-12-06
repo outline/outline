@@ -902,6 +902,20 @@ router.post(
       return;
     }
 
+    if (accept?.includes(ExportContentType.Docx)) {
+      ctx.set("Content-Type", ExportContentType.Docx);
+      ctx.set(
+        "Content-Disposition",
+        contentDisposition(`${slugify(document.displayTitle)}.docx`, {
+          type: "attachment",
+        })
+      );
+      ctx.body = await DocumentHelper.toDocx(document, {
+        baseUrl: user.team.url,
+      });
+      return;
+    }
+
     let contentType: string;
     let content: string;
 

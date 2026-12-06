@@ -796,6 +796,30 @@ export const downloadDocumentAsTextBundle = createAction({
   },
 });
 
+export const downloadDocumentAsWord = createAction({
+  name: ({ t, isMenu }) => (isMenu ? t("Word") : t("Download as Word")),
+  analyticsName: "Download document as Word",
+  section: ActiveDocumentSection,
+  badge: fileExtensionHint(".docx"),
+  keywords: "docx word office export download",
+  icon: <DocumentIcon />,
+  iconInContextMenu: false,
+  visible: ({ activeDocumentId, stores }) =>
+    !!activeDocumentId && stores.policies.abilities(activeDocumentId).download,
+  perform: async ({ activeDocumentId, stores }) => {
+    if (!activeDocumentId) {
+      return;
+    }
+
+    // Word export is one file, so nested documents are not included.
+    const document = stores.documents.get(activeDocumentId);
+    await document?.download({
+      contentType: ExportContentType.Docx,
+      includeChildDocuments: false,
+    });
+  },
+});
+
 export const downloadDocumentAsPDF = createAction({
   name: ({ t, isMenu }) => (isMenu ? t("PDF") : t("Download as PDF")),
   analyticsName: "Download document as PDF",
@@ -1183,6 +1207,7 @@ export const exportDocument = createActionWithChildren({
     downloadDocumentAsMarkdown,
     downloadDocumentAsHTML,
     downloadDocumentAsTextBundle,
+    downloadDocumentAsWord,
     downloadDocumentAsPDF,
     ActionSeparator,
     printDocument,
@@ -1932,6 +1957,7 @@ export const rootDocumentActions = [
   downloadDocumentAsMarkdown,
   downloadDocumentAsHTML,
   downloadDocumentAsTextBundle,
+  downloadDocumentAsWord,
   downloadDocumentAsPDF,
   copyDocumentLink,
   copyDocumentShareLink,
