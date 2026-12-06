@@ -1823,6 +1823,7 @@
   "Unknown location": "Ismeretlen hely",
   "Rules": "Szabályok",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Adjon hozzá egy szabályt annak kiválasztásához, hogy hová mentse a jegyzeteit. A szabálynak nem megfelelő jegyzetek nem lesznek hozzáadva.",
+  "Rule": "Szabály",
   "Meeting notes": "Értekezleti jegyzetek",
   "Attendees": "Résztvevők",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?",
