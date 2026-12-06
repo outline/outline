@@ -1823,6 +1823,7 @@
   "Unknown location": "Ubicació desconeguda",
   "Rules": "Regles",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Afegeix una regla per triar on es desen les notes. Les notes que no coincideixin amb cap regla no s'afegiran.",
+  "Rule": "Regla",
   "Meeting notes": "Notes de la reunió",
   "Attendees": "Assistents",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Vaja, heu d'acceptar els permisos de Linear per connectar {{appName}} al vostre espai de treball. Torneu a provar?",
