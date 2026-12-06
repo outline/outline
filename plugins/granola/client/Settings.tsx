@@ -336,6 +336,7 @@ const Rules = observer(function Rules({ integration, rules }: RulesProps) {
 const Name = styled.span`
   ${ellipsis()}
   min-width: 0;
+  max-width: 50%;
 `;
 
 interface RuleMenuProps {
@@ -387,6 +388,10 @@ const LocationIcon = styled.span`
 const Arrow = styled(ArrowIcon)`
   flex-shrink: 0;
   color: ${s("textTertiary")};
+
+  [dir="rtl"] & {
+    transform: rotate(180deg);
+  }
 `;
 
 export default observer(Granola);
