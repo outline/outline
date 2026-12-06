@@ -1823,6 +1823,7 @@
   "Unknown location": "Okänd plats",
   "Rules": "Regler",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Lägg till en regel för att välja var dina anteckningar sparas. Anteckningar som inte matchar en regel läggs inte till.",
+  "Rule": "Regel",
   "Meeting notes": "Mötesanteckningar",
   "Attendees": "Deltagare",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?",
