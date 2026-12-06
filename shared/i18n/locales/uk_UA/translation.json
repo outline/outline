@@ -1823,6 +1823,7 @@
   "Unknown location": "Невідоме місцезнаходження",
   "Rules": "Правила",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "Додайте правило, щоб вибрати, де зберігатимуться ваші нотатки. Нотатки, які не відповідають правилу, не буде додано.",
+  "Rule": "Правило",
   "Meeting notes": "Нотатки зустрічі",
   "Attendees": "Учасники",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?",
