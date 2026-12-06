@@ -2,7 +2,11 @@ import type { Attrs, Node, Schema } from "prosemirror-model";
 import { TableMap, type MutableAttrs } from "prosemirror-tables";
 import { Decoration, type EditorView } from "prosemirror-view";
 import { isBrowser } from "../../utils/browser";
-import { isNearWhite, toHexColor, validateColorHex } from "../../utils/color";
+import {
+  cellBackgroundPresets,
+  findMatchingPreset,
+  validateColorHex,
+} from "../../utils/color";
 import type { TableFilter, TableLayout, NodeAttrMark } from "../types";
 import { readableColor } from "polished";
 
@@ -102,14 +106,14 @@ export const isValidCellMarks = (
  * a spreadsheet or word processor, so that it is retained when pasting.
  *
  * @param dom DOM node to read the background from
- * @returns The background in hex notation, or null when there is none worth keeping
+ * @returns The matching preset background, or null when it is not a preset color
  */
 function getCellBackground(dom: HTMLElement): string | null {
   const background = dom.style.backgroundColor;
-  if (!background || isNearWhite(background)) {
+  if (!background) {
     return null;
   }
-  return toHexColor(background);
+  return findMatchingPreset(cellBackgroundPresets, background)?.hex ?? null;
 }
 
 /**
@@ -198,10 +202,17 @@ export function setCellAttrs(node: Node): Attrs {
     );
     if (backgroundMark) {
       const color = backgroundMark.attrs!.color as string;
+      const preset = cellBackgroundPresets.find(
+        (p) => p.hex.toLowerCase() === color.toLowerCase()
+      );
       attrs["data-bgcolor"] = color;
+
+      // Presets suit the theme text color, other colors pick a readable one.
       attrs.style =
         ((attrs.style as string) ?? "") +
-        `--cell-bg-color: ${color}; --cell-text-color: ${readableColor(color)};`;
+        (preset
+          ? `--cell-bg-color: var(${preset.variable}, ${preset.light});`
+          : `--cell-bg-color: ${color}; --cell-text-color: ${readableColor(color)};`);
     }
   }
 

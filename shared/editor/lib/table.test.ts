@@ -1,4 +1,5 @@
 import { Schema } from "prosemirror-model";
+import TableCell from "../nodes/TableCell";
 import { TableMap } from "prosemirror-tables";
 import { doc, table, td, tr } from "@shared/test/editor";
 import {
@@ -206,13 +207,18 @@ describe.runIf(typeof document !== "undefined")("getCellAttrs", () => {
     ]);
   });
 
-  it("reads a background styled by an external application", () => {
-    expect(cell({ style: "background-color: #93c47d" }).marks).toEqual([
-      { type: "background", attrs: { color: "#93c47d" } },
+  it("reads a preset background styled by an external application", () => {
+    expect(cell({ style: "background-color: #FDEA9B" }).marks).toEqual([
+      { type: "background", attrs: { color: "#fdea9bb3" } },
     ]);
-    expect(cell({ style: "background: yellow" }).marks).toEqual([
-      { type: "background", attrs: { color: "#ffff00" } },
-    ]);
+    expect(
+      cell({ style: "background-color: rgba(253, 234, 155, 0.35)" }).marks
+    ).toEqual([{ type: "background", attrs: { color: "#fdea9bb3" } }]);
+  });
+
+  it("ignores a background that is not a preset", () => {
+    expect(cell({ style: "background-color: #93c47d" }).marks).toBeUndefined();
+    expect(cell({ style: "background: yellow" }).marks).toBeUndefined();
   });
 
   it("reads valid spans and falls back to 1 for invalid spans", () => {
@@ -264,6 +270,35 @@ describe("setCellAttrs", () => {
       .child(0)
       .child(0);
     expect(setCellAttrs(cell)["data-narrow"]).toBeUndefined();
+  });
+
+  const yellow = TableCell.presetColors.find((p) => p.name === "Yellow")!;
+
+  const cellWithBackground = (color: string) =>
+    doc([
+      table([
+        tr([td("A", { marks: [{ type: "background", attrs: { color } }] })]),
+      ]),
+    ])
+      .child(0)
+      .child(0)
+      .child(0);
+
+  it("keeps the stored value of existing preset backgrounds", () => {
+    expect(yellow.hex).toEqual("#fdea9bb3");
+  });
+
+  it("renders a preset background with its theme variable", () => {
+    const preset = yellow;
+    expect(setCellAttrs(cellWithBackground(preset.hex)).style).toEqual(
+      `--cell-bg-color: var(--cell-background-yellow, ${preset.light});`
+    );
+  });
+
+  it("renders a custom background with a readable text color", () => {
+    expect(setCellAttrs(cellWithBackground("#123456")).style).toEqual(
+      "--cell-bg-color: #123456; --cell-text-color: #fff;"
+    );
   });
 });
 
