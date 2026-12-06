@@ -1823,6 +1823,7 @@
   "Unknown location": "알 수 없는 위치",
   "Rules": "규칙",
   "Add a rule to choose where your notes are saved. Notes that don’t match a rule won’t be added.": "메모가 저장될 위치를 선택하는 규칙을 추가하세요. 규칙과 일치하지 않는 메모는 추가되지 않습니다.",
+  "Rule": "규칙",
   "Meeting notes": "회의 메모",
   "Attendees": "참석자",
   "Whoops, you need to accept the permissions in Linear to connect {{appName}} to your workspace. Try again?": "죄송합니다. {{appName}}을(를) 작업 공간에 연결하려면 Linear에서 권한을 수락해야 합니다. 다시 시도할까요?",
