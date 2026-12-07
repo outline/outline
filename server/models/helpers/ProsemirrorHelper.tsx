@@ -37,7 +37,7 @@ import type {
   ProsemirrorData,
   UnfurlResponse,
 } from "@shared/types";
-import { AttachmentPreset, MentionType } from "@shared/types";
+import { AttachmentPreset, MentionDisplay, MentionType } from "@shared/types";
 import {
   attachmentRedirectRegex,
   ProsemirrorHelper as SharedProsemirrorHelper,
@@ -46,7 +46,7 @@ import {
 import parseDocumentSlug from "@shared/utils/parseDocumentSlug";
 import { isRTL } from "@shared/utils/rtl";
 import { UrlHelper } from "@shared/utils/UrlHelper";
-import { isInternalUrl } from "@shared/utils/urls";
+import { isInternalUrl, parseShareIdFromUrl } from "@shared/utils/urls";
 import attachmentCreator from "@server/commands/attachmentCreator";
 import { plugins, schema, parser } from "@server/editor";
 import env from "@server/env";
@@ -54,6 +54,7 @@ import { ValidationError } from "@server/errors";
 import Logger from "@server/logging/Logger";
 import { trace } from "@server/logging/tracing";
 import Attachment from "@server/models/Attachment";
+import DocumentModel from "@server/models/Document";
 import User from "@server/models/User";
 import FileStorage from "@server/storage/files";
 import type { Context } from "@server/types";
@@ -257,6 +258,112 @@ export class ProsemirrorHelper extends SharedProsemirrorHelper {
       }
       return false;
     });
+
+    return transform.doc;
+  }
+
+  /**
+   * Converts url mentions that point at a document the writing user can read in
+   * the same workspace into document mentions.
+   *
+   * Links to public shares, documents in other workspaces, and documents the
+   * user cannot read are left as url mentions.
+   *
+   * @param ctx The context.
+   * @param doc The Prosemirror node to process.
+   * @param user The user writing the document.
+   * @returns A new Prosemirror node with eligible mentions converted.
+   */
+  static async convertDocumentMentionLinks(
+    ctx: Context,
+    doc: Node,
+    user: User
+  ): Promise<Node> {
+    const candidates: { pos: number; urlId: string; anchorId?: string }[] = [];
+
+    doc.descendants((node, pos) => {
+      if (node.type.name !== "mention") {
+        return true;
+      }
+      if (
+        node.attrs.type !== MentionType.URL ||
+        node.attrs.display === MentionDisplay.Card
+      ) {
+        return false;
+      }
+
+      const href = node.attrs.href;
+      if (typeof href !== "string") {
+        return false;
+      }
+
+      let url: URL;
+      try {
+        url = new URL(href);
+      } catch {
+        return false;
+      }
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        return false;
+      }
+      if (!isInternalUrl(href) && !user.team.isTeamUrl(href)) {
+        return false;
+      }
+      if (parseShareIdFromUrl(href)) {
+        return false;
+      }
+
+      const slug = parseDocumentSlug(href);
+      const urlId = slug?.match(UrlHelper.SLUG_URL_REGEX)?.[1];
+      if (!urlId) {
+        return false;
+      }
+
+      candidates.push({
+        pos,
+        urlId,
+        anchorId: url.hash ? url.hash.slice(1) : undefined,
+      });
+      return false;
+    });
+
+    if (!candidates.length) {
+      return doc;
+    }
+
+    // One query loads every candidate, and the access condition leaves out the
+    // documents the writer cannot read.
+    const urlIds = [...new Set(candidates.map((candidate) => candidate.urlId))];
+    const documents = await DocumentModel.findAllWithCtx(ctx, {
+      where: { urlId: urlIds },
+      attributes: ["id", "urlId"],
+      includeDrafts: true,
+      includeViews: false,
+    });
+    if (!documents.length) {
+      return doc;
+    }
+
+    const documentsByUrlId = new Map(
+      documents.map((document) => [document.urlId, document])
+    );
+    const transform = new Transform(doc);
+
+    for (const candidate of candidates) {
+      const document = documentsByUrlId.get(candidate.urlId);
+      const node = doc.nodeAt(candidate.pos);
+      if (!document || !node) {
+        continue;
+      }
+
+      transform.setNodeMarkup(candidate.pos, undefined, {
+        ...node.attrs,
+        type: MentionType.Document,
+        modelId: document.id,
+        anchorId: candidate.anchorId,
+        href: undefined,
+      });
+    }
 
     return transform.doc;
   }

@@ -3,6 +3,8 @@ import { MentionType } from "@shared/types";
 import { createContext } from "@server/context";
 import env from "@server/env";
 import { Comment, Document, Event } from "@server/models";
+import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
+import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import { sequelize } from "@server/storage/database";
 import {
   buildCollection,
@@ -370,6 +372,45 @@ describe("documentDuplicator", () => {
     const mention = duplicatedChild1!.content!.content![0].content![0];
 
     expect(mention.attrs!.modelId).toEqual(duplicatedChild2!.id);
+  });
+
+  it("should convert url mentions of existing documents into document mentions", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({
+      teamId: user.teamId,
+      userId: user.id,
+    });
+    const target = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      title: "Target",
+    });
+    const original = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      collectionId: collection.id,
+      content: ProsemirrorHelper.toProsemirror(
+        `@[Target](${user.team.url}${target.path})`
+      ).toJSON(),
+    });
+
+    const response = await withContext(user, (ctx) =>
+      documentDuplicator(ctx, {
+        document: original,
+        collection,
+      })
+    );
+
+    const duplicated = await Document.findByPk(response[0].id, {
+      includeState: true,
+      rejectOnEmpty: true,
+    });
+    const mention = DocumentHelper.parseMentions(duplicated)[0];
+
+    expect(mention).toMatchObject({
+      type: MentionType.Document,
+      modelId: target.id,
+    });
   });
 
   it("should not remap links to documents outside of the duplicated tree", async () => {

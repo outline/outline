@@ -23,6 +23,7 @@ import { addTags } from "@server/logging/tracer";
 import { trace } from "@server/logging/tracing";
 import type { Template } from "@server/models";
 import { Collection, Document, Revision } from "@server/models";
+import type { Context } from "@server/types";
 import type { MentionAttrs } from "./ProsemirrorHelper";
 import { ProsemirrorHelper } from "./ProsemirrorHelper";
 import { TextHelper } from "./TextHelper";
@@ -622,14 +623,16 @@ export class DocumentHelper {
    * @param editMode The edit mode to use: "replace" (default), "append", "prepend", or "patch"
    * @param findText The markdown text to find when using "patch" edit mode
    * @param actorId the authenticated writer to attribute new mentions to.
+   * @param ctx the context of the write, used to resolve document mentions.
    * @returns The document
    */
-  static applyMarkdownToDocument(
+  static async applyMarkdownToDocument(
     document: Document,
     text: string,
     editMode: TextEditMode = TextEditMode.Replace,
     findText?: string,
-    actorId?: string
+    actorId?: string,
+    ctx?: Context
   ) {
     const previousDoc = actorId
       ? DocumentHelper.toProsemirror(document)
@@ -758,6 +761,13 @@ export class DocumentHelper {
       doc = parser.parse(text);
     }
 
+    if (ctx) {
+      doc = await ProsemirrorHelper.convertDocumentMentionLinks(
+        ctx,
+        doc,
+        ctx.auth.user
+      );
+    }
     if (actorId) {
       doc = ProsemirrorHelper.assignMentionActors(doc, actorId, previousDoc);
     }
