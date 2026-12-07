@@ -153,18 +153,7 @@ class View extends IdModel<
   ): Promise<string[]> {
     const accessible = QueryHelper.whereToSql<Document>(
       Document,
-      {
-        [Op.and]: [
-          await Document.accessibleWhere(user),
-          {
-            [Op.or]: [
-              { publishedAt: { [Op.ne]: null } },
-              { createdById: user.id },
-              Document.membershipWhere(user.id),
-            ],
-          },
-        ],
-      },
+      await Document.accessibleWhere(user),
       "documents"
     );
     const column = sort === "createdAt" ? "createdAt" : "updatedAt";
