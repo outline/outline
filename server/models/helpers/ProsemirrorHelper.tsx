@@ -808,18 +808,33 @@ export class ProsemirrorHelper extends SharedProsemirrorHelper {
             `[data-language="mermaid"] pre code, [data-language="mermaidjs"] pre code`
           );
 
-          // Unwrap <pre> tags so the diagram source is the text of the element
-          for (const el of mermaidElements) {
-            const parent = el.parentNode as HTMLElement;
-            if (parent) {
-              while (el.firstChild) {
-                parent.insertBefore(el.firstChild, el);
+          if (mermaidElements.length) {
+            // Loaded lazily to keep the renderer off the startup path.
+            const { render } = await import("pele");
+            let index = 0;
+
+            for (const el of mermaidElements) {
+              const parent = el.parentElement;
+              if (!parent) {
+                continue;
               }
-              parent.removeChild(el);
-              parent.setAttribute("class", "mermaid");
+
+              try {
+                const { svg } = render(el.textContent ?? "", {
+                  fontFamily: light.fontFamily,
+                  fontFamilyMono: light.fontFamilyMono,
+                  // Unique per diagram so that marker ids do not collide.
+                  idPrefix: `pele-${index++}`,
+                });
+                parent.innerHTML = svg;
+                parent.setAttribute("class", "mermaid");
+              } catch (_err) {
+                // The source stays in place as a code block when it is invalid.
+              }
             }
           }
 
+          // Signals that the document is ready to be captured.
           const element = dom.window.document.createElement("script");
           element.setAttribute("type", "module");
 
@@ -827,24 +842,9 @@ export class ProsemirrorHelper extends SharedProsemirrorHelper {
             element.setAttribute("nonce", options.cspNonce);
           }
 
-          // Inject the diagram renderer script
-          if (mermaidElements.length) {
-            element.innerHTML = `
-          import { renderAsync } from 'https://cdn.jsdelivr.net/npm/pele@1/dist/esm/lazy.js';
-          const diagrams = document.querySelectorAll(".mermaid");
-          const fontFamily = getComputedStyle(document.body).fontFamily;
-          await Promise.allSettled(Array.from(diagrams, async (diagram) => {
-            const { svg } = await renderAsync(diagram.textContent, { fontFamily });
-            diagram.innerHTML = svg;
-          }));
+          element.innerHTML = `
           window.status = "ready";
         `;
-          } else {
-            element.innerHTML = `
-          window.status = "ready";
-        `;
-          }
-
           dom.window.document.body.appendChild(element);
         }
 

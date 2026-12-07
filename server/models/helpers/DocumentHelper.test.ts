@@ -249,6 +249,18 @@ describe("DocumentHelper", () => {
       expect(result).not.toMatch(/<script[^>]*nonce="/);
     });
 
+    it("should render mermaid diagrams to inline SVG", async () => {
+      const document = await buildDocument({
+        text: "```mermaid\ngraph TD;\nA-->B;\n```\n\n```mermaid\nnot a diagram\n```",
+      });
+      const result = await DocumentHelper.toHTML(document, {
+        includeTitle: false,
+        includeStyles: false,
+        includeMermaid: true,
+      });
+      expect(result.match(/<svg/g)).toHaveLength(1);
+    });
+
     it("should render math and include the KaTeX stylesheet", async () => {
       const document = await buildDocument({
         text: "Inline $E=mc^2$ and block:\n\n$$\n\\frac{1}{2}\n$$\n",
