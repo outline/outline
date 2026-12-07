@@ -34,6 +34,9 @@ export default function init(app: Koa = new Koa(), server?: Server) {
       if (env.PROXY_IP_HEADER) {
         app.proxyIpHeader = env.PROXY_IP_HEADER;
       }
+      if (env.PROXY_MAX_IPS_COUNT) {
+        app.maxIpsCount = env.PROXY_MAX_IPS_COUNT;
+      }
     } else if (env.URL.startsWith("https://") && !(server instanceof Server)) {
       // TLS is terminated upstream, but without X-Forwarded-Proto the app
       // cannot tell, so the CSRF token falls back to a cookie that a sibling
