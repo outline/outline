@@ -584,6 +584,32 @@ describe("no collection", () => {
     expect(abilities.unsubscribe).toBeTruthy();
     expect(abilities.comment).toBeTruthy();
   });
+
+  it.each([
+    [DocumentPermission.Read, false],
+    [DocumentPermission.ReadWrite, true],
+    [DocumentPermission.Admin, true],
+  ])(
+    "should set share for %s membership to %s",
+    async (permission, expected) => {
+      const team = await buildTeam();
+      const user = await buildUser({ teamId: team.id });
+      const doc = await buildDraftDocument({
+        teamId: team.id,
+        collectionId: null,
+      });
+      await UserMembership.create({
+        createdById: doc.createdById,
+        documentId: doc.id,
+        userId: user.id,
+        permission,
+      });
+      const document = await Document.findByPk(doc.id, { userId: user.id });
+      const abilities = serialize(user, document);
+      expect(abilities.read).toBeTruthy();
+      expect(!!abilities.share).toEqual(expected);
+    }
+  );
 });
 
 describe("archived document", () => {
