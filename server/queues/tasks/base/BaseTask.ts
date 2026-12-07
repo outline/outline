@@ -20,7 +20,7 @@ export abstract class BaseTask<T extends object> {
    */
   public schedule(props: T, options?: JobOptions): Promise<Job> {
     const jobId = this.jobId(props) ?? options?.jobId;
-    return taskQueue().add(
+    return this.queue().add(
       {
         name: this.constructor.name,
         props,
@@ -80,6 +80,15 @@ export abstract class BaseTask<T extends object> {
   // oxlint-disable-next-line @typescript-eslint/no-unused-vars
   protected jobId(props: T): string | undefined {
     return undefined;
+  }
+
+  /**
+   * The queue that processes this task.
+   *
+   * @returns the Bull queue.
+   */
+  protected queue(): ReturnType<typeof taskQueue> {
+    return taskQueue();
   }
 
   /**
