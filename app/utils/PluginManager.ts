@@ -30,7 +30,7 @@ export enum Hook {
 /**
  * A map of plugin types to their values, each plugin type has a different shape of value.
  */
-type PluginValueMap = {
+export type PluginValueMap = {
   [Hook.Settings]: {
     /** The group in settings sidebar this plugin belongs to. */
     group: string;
@@ -56,8 +56,11 @@ type PluginValueMap = {
     subtitle: string;
     /** An icon to denote the kind of import. */
     icon: React.ReactElement;
-    /** Trigger for the import. */
-    action: React.ReactElement;
+    /**
+     * A hook that returns the handler that starts the import, and the reason
+     * the import is unavailable, if any.
+     */
+    useAction: () => { onClick: () => void; disabledReason?: string };
   };
   [Hook.Icon]: React.ElementType;
   [Hook.MentionProvider]: {

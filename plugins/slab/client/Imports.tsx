@@ -1,24 +1,23 @@
-import { observer } from "mobx-react";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import Button from "~/components/Button";
 import useStores from "~/hooks/useStores";
 import { ImportSlabDialog } from "./components/ImportSlabDialog";
 
-export const Slab = observer(() => {
+/**
+ * Hook that provides the handler that starts an import from Slab.
+ *
+ * @returns the click handler for the import option.
+ */
+export function useSlabImport() {
   const { t } = useTranslation();
   const { dialogs } = useStores();
 
-  const handleClick = useCallback(() => {
+  const onClick = useCallback(() => {
     dialogs.openModal({
       title: t("Import data"),
       content: <ImportSlabDialog />,
     });
   }, [t, dialogs]);
 
-  return (
-    <Button type="submit" onClick={handleClick} neutral>
-      {t("Import")}…
-    </Button>
-  );
-});
+  return { onClick };
+}

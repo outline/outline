@@ -1,13 +1,8 @@
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import styled from "styled-components";
-import { s, ellipsis, hover } from "@shared/styles";
 import type { ConfigItem } from "~/hooks/useSettingsConfig";
-import Button from "../../../components/Button";
-import Text from "../../../components/Text";
-import { VStack } from "~/components/primitives/VStack";
+import Button from "~/components/Button";
+import { OptionCard } from "./OptionCard";
 import { Status } from "./Status";
-import Flex from "@shared/components/Flex";
 
 type Props = {
   integration: ConfigItem;
@@ -18,58 +13,20 @@ function IntegrationCard({ integration, isConnected }: Props) {
   const { t } = useTranslation();
 
   return (
-    <Card as={Link} to={integration.path}>
-      <Flex justify="space-between" align="flex-start">
-        <VStack align="flex-start">
-          <integration.icon size={32} monochrome={false} />
-          <VStack spacing={2} align="flex-start">
-            <Name>{integration.name}</Name>
-            {isConnected && <Status>{t("Connected")}</Status>}
-          </VStack>
-        </VStack>
+    <OptionCard
+      to={integration.path}
+      title={integration.name}
+      subtitle={integration.description}
+      icon={<integration.icon size={32} monochrome={false} />}
+      actions={
         <Button as="span" neutral>
           {t("Configure")}
         </Button>
-      </Flex>
-
-      <Description>{integration.description}</Description>
-    </Card>
+      }
+    >
+      {isConnected && <Status>{t("Connected")}</Status>}
+    </OptionCard>
   );
 }
 
 export default IntegrationCard;
-
-export const Card = styled.div`
-  display: flex;
-  flex-direction: column;
-  flex-grow: 1;
-  padding: 20px;
-  width: 300px;
-  background: ${s("background")};
-  border: 1px solid ${s("inputBorder")};
-  color: ${s("text")};
-  border-radius: 8px;
-  transition: box-shadow 200ms ease;
-  cursor: var(--pointer);
-
-  &: ${hover} {
-    box-shadow:
-      rgba(0, 0, 0, 0.08) 0px 2px 4px,
-      rgba(0, 0, 0, 0.06) 0px 4px 8px;
-  }
-`;
-
-const Name = styled(Text)`
-  margin: 0 0 -4px;
-  font-size: 16px;
-  font-weight: 600;
-  color: ${s("text")};
-  ${ellipsis()}
-`;
-
-const Description = styled(Text)`
-  margin: 12px 0 0;
-  font-size: 15px;
-  max-width: 100%;
-  color: ${s("textTertiary")};
-`;

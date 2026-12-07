@@ -3,7 +3,7 @@ import * as React from "react";
 import { cdnPath } from "@shared/utils/urls";
 import { Hook, PluginManager } from "~/utils/PluginManager";
 import config from "../plugin.json";
-import { Notion } from "./Imports";
+import { useNotionImport } from "./Imports";
 
 PluginManager.add([
   {
@@ -13,7 +13,7 @@ PluginManager.add([
       title: "Notion",
       subtitle: t("Import pages from Notion"),
       icon: <img src={cdnPath("/images/notion.png")} alt="" width={28} />,
-      action: <Notion />,
+      useAction: useNotionImport,
     },
   },
 ]);
