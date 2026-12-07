@@ -220,11 +220,12 @@ export function setCellAttrs(node: Node): Attrs {
       const preset = findPreset(cellBackgroundPresets, color);
       attrs["data-bgcolor"] = preset?.value ?? color;
 
-      // Presets suit the theme text color, other colors pick a readable one.
+      // Presets suit the theme text color, so they reset one that is inherited
+      // from a containing cell. Other colors pick a readable one.
       attrs.style =
         ((attrs.style as string) ?? "") +
         (preset
-          ? `--cell-bg-color: var(${preset.variable}, ${preset.light});`
+          ? `--cell-bg-color: var(${preset.variable}, ${preset.light}); --cell-text-color: initial;`
           : `--cell-bg-color: ${color}; --cell-text-color: ${readableColor(color)};`);
     }
   }

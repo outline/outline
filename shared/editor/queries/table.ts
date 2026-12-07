@@ -667,6 +667,26 @@ export function getColorSetForSelectedCells(selection: Selection): Set<string> {
 }
 
 /**
+ * Returns true if every cell in the selection has the given background.
+ *
+ * @param selection The CellSelection to check.
+ * @param value The preset value or custom hex color to look for.
+ * @returns True if every cell has the background.
+ */
+export const hasCellSelectionBackground = (
+  selection: CellSelection,
+  value: string
+) => {
+  let matches = true;
+  selection.forEachCell((cell) => {
+    const color = getCellAttrMark(cell, "background")?.attrs?.color;
+    matches &&= !!color && cellBackgroundValue(color) === value;
+  });
+
+  return matches;
+};
+
+/**
  * Checks whether the selection change in a transaction can alter table
  * decorations that depend on the selection: a cell selection on either side,
  * or the selection moving into, out of, or between tables. Moving the cursor

@@ -295,7 +295,7 @@ describe("setCellAttrs", () => {
 
   it("renders a preset background with its theme variable", () => {
     expect(setCellAttrs(cellWithBackground("yellow")).style).toEqual(
-      `--cell-bg-color: var(--cell-background-yellow, ${yellow.light});`
+      `--cell-bg-color: var(--cell-background-yellow, ${yellow.light}); --cell-text-color: initial;`
     );
   });
 

@@ -41,6 +41,7 @@ import CircleIcon from "~/components/Icons/CircleIcon";
 import TextColorIcon from "~/components/Icons/TextColorIcon";
 import {
   getColorSetForSelectedCells,
+  hasCellSelectionBackground,
   hasNodeAttrMarkCellSelection,
   isMergedCellSelection,
   isMultipleCellSelection,
@@ -311,8 +312,10 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
           label: colorLabel(preset.value),
           icon: <CircleIcon retainColor color={preset.swatch} />,
           active: () =>
-            selectedCellsColorSet.size === 1 &&
-            selectedCellsColorSet.has(preset.value),
+            hasCellSelectionBackground(
+              state.selection as CellSelection,
+              preset.value
+            ),
           attrs: { color: preset.value },
         })),
         ...(selectedCellsColorSet.size === 1 &&
@@ -351,6 +354,7 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
       children: (): MenuItem[] =>
         colorMenuItems({
           name: "text_color",
+          type: schema.marks.text_color,
           mark: textColor,
           presets: TextColor.presetColors,
         }),
@@ -375,6 +379,7 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
       children: (): MenuItem[] =>
         colorMenuItems({
           name: "highlight",
+          type: schema.marks.highlight,
           mark: highlight,
           presets: Highlight.presetColors,
         }),
@@ -435,6 +440,8 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
 interface ColorMenuOptions {
   /** The name of the command that applies the mark. */
   name: string;
+  /** The color mark type. */
+  type: MarkType;
   /** The mark in the current selection, if any. */
   mark: Mark | undefined;
   /** The preset colors to offer. */
@@ -447,7 +454,12 @@ interface ColorMenuOptions {
  * @param options - the color mark and the colors to offer.
  * @returns an array of menu items.
  */
-function colorMenuItems({ name, mark, presets }: ColorMenuOptions): MenuItem[] {
+function colorMenuItems({
+  name,
+  type,
+  mark,
+  presets,
+}: ColorMenuOptions): MenuItem[] {
   const current: string | undefined = mark?.attrs.color ?? undefined;
   // Custom colors can no longer be picked, but existing ones are still shown.
   const currentPreset = current ? findPreset(presets, current) : undefined;
@@ -465,14 +477,20 @@ function colorMenuItems({ name, mark, presets }: ColorMenuOptions): MenuItem[] {
           },
         ]
       : []),
-    ...presets.map((preset) => ({
-      name,
-      label: colorLabel(preset.value),
-      icon: <CircleIcon retainColor color={preset.swatch} />,
-      active: () => preset === currentPreset,
-      // The stored value of the current color is kept so that it toggles off.
-      attrs: { color: preset === currentPreset ? current : preset.value },
-    })),
+    ...presets.map((preset) => {
+      // A preset that an earlier version stored as hex matches by that value,
+      // so that it shows as active and toggles off.
+      const color =
+        preset === currentPreset && current ? current : preset.value;
+
+      return {
+        name,
+        label: colorLabel(preset.value),
+        icon: <CircleIcon retainColor color={preset.swatch} />,
+        active: isMarkActive(type, { color }),
+        attrs: { color },
+      };
+    }),
     ...(current && isCustom
       ? [
           {
