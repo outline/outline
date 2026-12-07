@@ -92,7 +92,7 @@ const PluginImport = observer(function PluginImport({
       actions={
         disabledReason && (
           <Tooltip content={disabledReason}>
-            <Badge>{t("Disabled")}</Badge>
+            <Badge tabIndex={0}>{t("Disabled")}</Badge>
           </Tooltip>
         )
       }
