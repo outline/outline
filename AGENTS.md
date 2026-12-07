@@ -125,12 +125,14 @@ yarn sequelize migration:create --name=add-field-to-table
 
 - Run migrations with `yarn db:migrate`.
 - Use transactions for multi-table operations.
+- When a find-or-create operation in a PostgreSQL transaction must recover from a unique-constraint violation, run the insert in a savepoint and retry the lookup in the outer transaction after rollback. Test a lookup that misses an existing row: the conflicting insert must return that row with `created: false`, and the outer transaction must commit.
 - Add appropriate indexes for query performance.
 - Always handle database errors gracefully.
 - When independent Sequelize filters constrain the same field, intersect them with `Op.and` instead of overwriting operators. Test combined caller filters return only records satisfying every condition.
 - When updating Sequelize array or JSON attributes, replace the value instead of mutating it in place; reload the model in tests to verify persistence rather than trusting its in-memory state.
 - Schedule optional background work that depends on a transaction from `afterCommit`, and use non-fatal scheduling so a queue failure does not fail the committed operation.
 - When changing persisted task input fields, keep readers compatible with queued inputs or migrate them before removing old fields.
+- Keep import-wide lookup data in the parent import manifest and build the lookup once per worker invocation. Do not copy it into each persisted task item or nested child. Verify a nested import resolves references correctly without embedding the shared lookup in task inputs.
 - For row locks used only for non-key updates or soft deletes, use `LOCK.NO_KEY_UPDATE` and set `lock.of` to the target model when includes or scopes add joins. Verify with separate transactions that foreign-key inserts and locks on unrelated joined rows do not block the operation, while competing writers to the target still wait for commit.
 - When serializing migrations, poll `LockHelper.tryAcquire` in short transactions and roll back unsuccessful attempts before waiting. A blocking advisory-lock statement holds a snapshot that can stall `CREATE INDEX CONCURRENTLY` in the lock holder. Verify simultaneous startup checks let concurrent index migrations finish.
 - In import task completion and failure handlers, reload the import under a row lock in the transaction before changing its state. Preserve `Processed` and `Import.terminalStates` outcomes, and never mark a completed task errored. Test cancellation committed while a task runs and late failure callbacks, then reload the import and task to verify their states.
@@ -165,11 +167,13 @@ yarn sequelize migration:create --name=add-field-to-table
 - Handle connection state changes gracefully.
 - In editor mouse handlers, normalize targets with `getEventTargetElement` before calling element methods. Verify Firefox Text node targets retain the interaction, and detached text nodes or missing targets are handled safely.
 - When replacing document content on the server, normalize with `withTrailingNode` and update existing collaborative state with `DocumentHelper.applyToState`. Read state under a row lock held through the save to serialize with first-editor initialization. Reload and decode persisted state to verify the replacement and trailing paragraph, including concurrent initialization.
+- When saving a collaboration snapshot, read the stored Y.js state under the document row lock. Reject snapshots from an older state generation before merging, and derive both persisted content and encoded state from the merged document. Test an API edit committed after the snapshot and verify both edits survive in reloaded content and decoded state.
 - For bulk deletions that drive authorization or WebSocket processing, load affected models in the transaction and delete each with request context so downstream processors receive the expected per-item events.
 - Do not persist viewer-specific unfurls in shared document mentions; only store unfurls that map to a stable mention type.
 - When persisting pasted attachment URLs, use `signedUrlToAttachmentUrl` to convert this instance’s signed URLs to stable attachment redirects. Cover HTML, Markdown, and single-URL pastes, including pasting over selected text; document nodes and link marks must not retain expiring local URLs, and external URLs must remain unchanged.
 - Editor plugins that repair the document (assigning missing IDs, fixing invalid structure) must use `RepairPlugin` from `shared/editor/plugins/RepairPlugin.ts`. Other plugins that change the document in `appendTransaction` must only respond to local changes, guard with `isLocalDocChange` from `shared/editor/lib/multiplayer.ts`. Otherwise every connected client writes the change in response to remote edits and is attributed as an editor.
 - When changing block-node Markdown serializers, write a leading blank line separately from the block opener so list indentation and blockquote prefixes apply to the opener. Verify parse/serialize/parse structural equality inside lists and blockquotes, including after empty paragraphs; Markdown patch edits must preserve untouched nested blocks.
+- When chaining ProseMirror commands, forward the `EditorView` from UI handlers through wrappers and every command step. After dispatch, use the updated `view.state` if it changed; otherwise derive state locally. Test a dispatch that triggers an additional document transaction and verify the next command uses the updated state.
 
 ## Documentation
 
@@ -231,6 +235,7 @@ yarn test:shared   # All shared code tests
 - Monitor performance with appropriate tools.
 - Lazy load routes and components where appropriate.
 - For archive exports, stream attachments with `AttachmentHelper.addToArchive` and pass the client disconnect signal. Recheck cancellation after asynchronous stream acquisition, destroy abandoned streams, and forward input errors to the archive. Test cancellation during acquisition destroys the stream; HTML images selected for inlining still use bounded buffering.
+- When changing Mermaid rendering in HTML exports, use the same server-side rendering for document, revision, and tree exports. Check that exported diagrams render offline, invalid diagrams retain their source, and multiple diagrams in one HTML file have distinct SVG IDs.
 - Keep Markdown token transforms linear with output arrays or stack passes instead of repeated `splice` calls or full-stream scans per item. Verify nested and surrounding content is preserved and check scaling with large tables and checklists.
 
 ## Security
