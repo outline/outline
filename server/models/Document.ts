@@ -865,8 +865,10 @@ class Document extends ArchivableModel<
   /**
    * Returns the condition that limits a document query to the documents the
    * user can read. This is the list form of the document `read` policy, and
-   * every query that returns or copies documents for a user must use it.
-   * Combine the result with other conditions using `Op.and`, do not spread it.
+   * every query that returns or copies documents for a user must use it. A
+   * collection gives access to its published documents and to the drafts of
+   * the user only. Combine the result with other conditions using `Op.and`, do
+   * not spread it.
    *
    * @param user the user that reads the documents.
    * @param options.transaction the transaction to load collection access in.
@@ -886,7 +888,15 @@ class Document extends ArchivableModel<
     return {
       teamId: user.teamId,
       [Op.or]: [
-        { collectionId: collectionIds },
+        {
+          collectionId: collectionIds,
+
+          // Drafts are not shared through the collection.
+          [Op.or]: [
+            { publishedAt: { [Op.ne]: null } },
+            { createdById: user.id },
+          ],
+        },
         Document.membershipWhere(user.id),
         { collectionId: { [Op.is]: null }, createdById: user.id },
       ],
@@ -1876,7 +1886,7 @@ class Document extends ArchivableModel<
 /** The columns that the access condition uses, shared by documents and templates. */
 type AccessibleAttributes = Pick<
   Document,
-  "id" | "teamId" | "collectionId" | "createdById"
+  "id" | "teamId" | "collectionId" | "createdById" | "publishedAt"
 >;
 
 type AccessibleFindOptions = FindOptions<Document> & {
@@ -1918,25 +1928,11 @@ async function withAccess<
     transaction: transaction ?? undefined,
     paranoid: options.paranoid,
   });
-  const conditions: WhereOptions<Document>[] = [
-    options.where ?? {},
-    accessibleWhere,
-  ];
-
-  if (options.includeDrafts) {
-    conditions.push({
-      [Op.or]: [
-        { publishedAt: { [Op.ne]: null } },
-        { createdById: user.id },
-        Document.membershipWhere(user.id),
-      ],
-    });
-  }
 
   return {
     ...options,
     transaction,
-    where: { [Op.and]: conditions },
+    where: { [Op.and]: [options.where ?? {}, accessibleWhere] },
   };
 }
 

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { MentionType } from "@shared/types";
+import { DocumentPermission, MentionType } from "@shared/types";
 import { createContext } from "@server/context";
 import env from "@server/env";
-import { Comment, Document, Event } from "@server/models";
+import { Comment, Document, Event, UserMembership } from "@server/models";
 import { sequelize } from "@server/storage/database";
 import {
   buildCollection,
@@ -147,6 +147,18 @@ describe("documentDuplicator", () => {
       collectionId: collection.id,
       parentDocumentId: original.id,
     });
+    const sharedDraft = await buildDraftDocument({
+      userId: otherUser.id,
+      teamId: user.teamId,
+      collectionId: collection.id,
+      parentDocumentId: original.id,
+    });
+    await UserMembership.create({
+      createdById: otherUser.id,
+      documentId: sharedDraft.id,
+      userId: user.id,
+      permission: DocumentPermission.Read,
+    });
 
     // Load the root as the API does, so that drafts are not excluded by scope.
     const document = await Document.findByPk(original.id, {
@@ -167,6 +179,7 @@ describe("documentDuplicator", () => {
     expect(sourceIds).toHaveLength(2);
     expect(sourceIds).toContain(ownDraft.id);
     expect(sourceIds).not.toContain(otherDraft.id);
+    expect(sourceIds).not.toContain(sharedDraft.id);
   });
 
   it("should duplicate existing document as draft", async () => {

@@ -165,10 +165,13 @@ router.post(
     const { sort, direction, query } = ctx.input.body;
     const { user } = ctx.auth;
     authorize(user, "listShares", user.team);
-    const [collectionIncludeWhere, accessibleWhere] = await Promise.all([
-      Collection.accessibleWhere(user),
-      Document.accessibleWhere(user),
-    ]);
+    const [collectionIncludeWhere, accessibleWhere, collectionIds] =
+      await Promise.all([
+        Collection.accessibleWhere(user),
+        Document.accessibleWhere(user),
+        // oxlint-disable-next-line access/no-direct-collection-ids -- Admins list the shares of drafts in these collections.
+        Collection.accessibleIds(user),
+      ]);
 
     // The includes only join collections and documents that pass these conditions.
     const collectionWhere: WhereAttributeHash<Share> = {
@@ -176,8 +179,14 @@ router.post(
     };
 
     const documentIncludeWhere: WhereOptions<Document> = user.isAdmin
-      ? // Admins also see the shares of other users' drafts without a collection.
-        { [Op.or]: [accessibleWhere, { collectionId: { [Op.is]: null } }] }
+      ? // Admins also see the shares of other users' drafts.
+        {
+          [Op.or]: [
+            accessibleWhere,
+            { collectionId: { [Op.is]: null } },
+            { collectionId: collectionIds, publishedAt: { [Op.is]: null } },
+          ],
+        }
       : accessibleWhere;
 
     const documentWhere: WhereAttributeHash<Share> = {
