@@ -50,6 +50,7 @@ const router = new Router();
 
 router.post(
   "shares.info",
+  rateLimiter(RateLimiterStrategy.OneHundredPerMinute),
   auth({ optional: true }),
   validate(T.SharesInfoSchema),
   async (ctx: Context<T.SharesInfoReq>) => {
