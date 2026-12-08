@@ -21,7 +21,8 @@ export class VerificationCode {
   private static readonly TTL = Minute.ms * 10;
 
   /**
-   * Maximum number of verification attempts before the code is deleted
+   * Maximum number of verification attempts for an email address within the
+   * TTL.
    */
   private static readonly MAX_ATTEMPTS = 10;
 
@@ -105,7 +106,7 @@ export class VerificationCode {
     }
 
     if (attempts > this.MAX_ATTEMPTS) {
-      await this.delete(teamId, email);
+      await this.redis.del(this.getKey(teamId, email));
       return false;
     }
 
