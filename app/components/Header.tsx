@@ -428,6 +428,11 @@ const MobileMenuButton = styled(Button)<{ $hidden: boolean }>`
     opacity ${drawerTransition},
     background 200ms ease-out;
 
+  /* Keyboard focus stays on the button when the sidebar opens. */
+  &:focus-visible {
+    opacity: 1;
+  }
+
   @media print {
     display: none;
   }
