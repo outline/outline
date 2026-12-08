@@ -106,6 +106,18 @@ describe("VerificationCode", () => {
       const stored = await VerificationCode.retrieve(teamId, email);
       expect(stored).toBeUndefined();
     });
+
+    it("should not allow more attempts when a new code is issued", async () => {
+      await VerificationCode.store(teamId, email, "123456");
+
+      for (let i = 0; i < 11; i++) {
+        await VerificationCode.verify(teamId, email, "000000");
+      }
+
+      await VerificationCode.store(teamId, email, "654321");
+      const result = await VerificationCode.verify(teamId, email, "654321");
+      expect(result).toBe(false);
+    });
   });
 
   describe("delete", () => {
