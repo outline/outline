@@ -6,6 +6,8 @@ interface Options {
   enabled: boolean;
   /** The screen edge that the panel is attached to. */
   side: "left" | "right";
+  /** An optional element that moves with the panel. */
+  followerRef?: RefObject<HTMLElement | null>;
   /** Called when a swipe passes the dismiss threshold. */
   onDismiss: () => void;
 }
@@ -35,7 +37,7 @@ const dampen = (value: number) => Math.max(8 * (Math.log(value + 1) - 2), 0);
 export function useSwipeToDismiss(
   panelRef: RefObject<HTMLElement | null>,
   overlayRef: RefObject<HTMLElement | null>,
-  { enabled, side, onDismiss }: Options
+  { enabled, side, followerRef, onDismiss }: Options
 ) {
   useEffect(() => {
     const panel = panelRef.current;
@@ -55,8 +57,12 @@ export function useSwipeToDismiss(
       transform: string,
       opacity: string
     ) => {
-      panel.style.transition = transition;
-      panel.style.transform = transform;
+      for (const element of [panel, followerRef?.current]) {
+        if (element) {
+          element.style.transition = transition;
+          element.style.transform = transform;
+        }
+      }
       if (overlay) {
         overlay.style.transition = transition;
         overlay.style.opacity = opacity;
@@ -141,7 +147,7 @@ export function useSwipeToDismiss(
       ) {
         // Hold the closed position until the closed styles apply, then the
         // cleanup below removes the inline styles.
-        setStyles("", `translateX(${sign * 100}%)`, "0");
+        setStyles("", `translateX(${sign * width}px)`, "0");
         onDismiss();
         return;
       }
@@ -171,5 +177,5 @@ export function useSwipeToDismiss(
       panel.removeEventListener("pointercancel", handlePointerCancel);
       setStyles("", "", "");
     };
-  }, [panelRef, overlayRef, enabled, side, onDismiss]);
+  }, [panelRef, overlayRef, followerRef, enabled, side, onDismiss]);
 }
