@@ -782,21 +782,14 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
     //     access (covers own drafts in shared collections — collection access
     //     alone does not grant visibility into other users' drafts)
     //
-    // Access is applied with `Document.accessibleWhere`, and the draft rule is
-    // added on top. Status/date narrowing is applied separately via `filter`.
+    // Access is applied with `Document.accessibleWhere`. Status/date narrowing
+    // is applied separately via `filter`.
     //
     // For Team contexts (share-based search), the caller is privileged and has
     // done its own authorization — narrow to the filter's collectionId if
     // specified, otherwise to the team's publicly-permissioned set.
     if (model instanceof User) {
-      where[Op.and].push(await Document.accessibleWhere(model));
-
-      // Collection access alone does not grant visibility into other users' drafts.
-      where[Op.or].push(
-        { publishedAt: { [Op.ne]: null } },
-        { createdById: model.id },
-        Document.membershipWhere(model.id)
-      );
+      where[Op.or].push(await Document.accessibleWhere(model));
     } else {
       const explicitCollectionIds = filter
         ? collectEqValues(filter, "collectionId")

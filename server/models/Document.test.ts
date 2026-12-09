@@ -1051,6 +1051,55 @@ describe("#findAllWithCtx access", () => {
   });
 });
 
+describe("accessibleWhere", () => {
+  it("should not match another user's draft in a readable collection", async () => {
+    const team = await buildTeam();
+    const author = await buildUser({ teamId: team.id });
+    const user = await buildUser({ teamId: team.id });
+    const collection = await buildCollection({ teamId: team.id });
+    const otherDraft = await buildDraftDocument({
+      teamId: team.id,
+      userId: author.id,
+      collectionId: collection.id,
+    });
+    const sharedDraft = await buildDraftDocument({
+      teamId: team.id,
+      userId: author.id,
+      collectionId: collection.id,
+    });
+    await UserMembership.create({
+      createdById: author.id,
+      documentId: sharedDraft.id,
+      userId: user.id,
+      permission: DocumentPermission.Read,
+    });
+    const ownDraft = await buildDraftDocument({
+      teamId: team.id,
+      userId: user.id,
+      collectionId: collection.id,
+    });
+    const published = await buildDocument({
+      teamId: team.id,
+      userId: author.id,
+      collectionId: collection.id,
+    });
+
+    const documents = await Document.unscoped().findAll({
+      attributes: ["id"],
+      where: {
+        [Op.and]: [
+          { id: [otherDraft.id, sharedDraft.id, ownDraft.id, published.id] },
+          await Document.accessibleWhere(user),
+        ],
+      },
+    });
+
+    expect(documents.map((document) => document.id).sort()).toEqual(
+      [sharedDraft.id, ownDraft.id, published.id].sort()
+    );
+  });
+});
+
 describe("tasks", () => {
   it("should return tasks keys set to 0 if check items isn't present", async () => {
     const document = await buildDocument({

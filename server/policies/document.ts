@@ -91,7 +91,11 @@ allow(User, "share", Document, (actor, document) =>
     !!document?.isActive,
     isTeamMutable(actor),
     can(actor, "read", document),
-    or(!document?.collection, can(actor, "shareDocument", document?.collection))
+    or(
+      // Without a collection there is no sharing permission to inherit.
+      and(!document?.collection, can(actor, "update", document)),
+      can(actor, "shareDocument", document?.collection)
+    )
   )
 );
 

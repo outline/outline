@@ -159,8 +159,13 @@ function DocumentListItem(props: Props) {
     }
   };
 
+  // A tap also focuses the link, only keyboard focus is safe to remount on.
   const handleFocusCapture = (event: React.FocusEvent<HTMLAnchorElement>) => {
-    if (!isInteractive && event.target === event.currentTarget) {
+    if (
+      !isInteractive &&
+      event.target === event.currentTarget &&
+      event.target.matches(":focus-visible")
+    ) {
       restoreFocus.current = true;
       setIsInteractive(true);
     }
@@ -377,7 +382,6 @@ const DocumentLink = styled(Link)<{
   padding: 6px 8px;
   border-radius: 8px;
   max-height: 50vh;
-  width: calc(100vw - 8px);
   cursor: var(--pointer);
   transition: opacity 250ms ease;
   opacity: ${(props) => (props.$isDragging ? 0.1 : 1)};
@@ -385,10 +389,6 @@ const DocumentLink = styled(Link)<{
   &:focus-visible {
     outline: none;
   }
-
-  ${breakpoint("tablet")`
-    width: auto;
-  `};
 
   ${Actions} {
     opacity: 0;
