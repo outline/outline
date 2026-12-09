@@ -22,6 +22,7 @@ import Tooltip from "~/components/Tooltip";
 import useEventListener from "~/hooks/useEventListener";
 import useMobile from "~/hooks/useMobile";
 import useStores from "~/hooks/useStores";
+import { drawerTransition } from "~/styles/animations";
 import useWindowScrollbarWidth from "~/hooks/useWindowScrollbarWidth";
 import { draggableOnDesktop, fadeOnDesktopBackgrounded } from "~/styles";
 import Desktop from "~/utils/Desktop";
@@ -150,6 +151,7 @@ function Header({ left, title, actions, hasSidebar, className, ref }: Props) {
               <MobileMenuButton
                 onClick={ui.toggleMobileSidebar}
                 icon={<MenuIcon />}
+                $hidden={ui.mobileSidebarVisible}
                 neutral
               />
             )}
@@ -419,8 +421,17 @@ const Title = styled("div")`
   }
 `;
 
-const MobileMenuButton = styled(Button)`
+const MobileMenuButton = styled(Button)<{ $hidden: boolean }>`
   pointer-events: auto;
+  opacity: ${(props) => (props.$hidden ? 0 : 1)};
+  transition:
+    opacity ${drawerTransition},
+    background 200ms ease-out;
+
+  /* Keyboard focus stays on the button when the sidebar opens. */
+  &:focus-visible {
+    opacity: 1;
+  }
 
   @media print {
     display: none;
