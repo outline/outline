@@ -1,10 +1,11 @@
+import { subDays } from "date-fns";
 import {
   CollectionPermission,
   ImportState,
   IntegrationService,
   IntegrationType,
 } from "@shared/types";
-import type { Import } from "@server/models";
+import { Import } from "@server/models";
 import {
   buildAdmin,
   buildAttachment,
@@ -419,6 +420,28 @@ describe("#imports.delete", () => {
       expect(body.success).toEqual(true);
     }
   );
+
+  it("should not delete a completed import older than two weeks", async () => {
+    const admin = await buildAdmin();
+    const importModel = await buildImport({
+      state: ImportState.Completed,
+      createdById: admin.id,
+      teamId: admin.teamId,
+    });
+    await Import.update(
+      { createdAt: subDays(new Date(), 15) },
+      { where: { id: importModel.id }, silent: true }
+    );
+
+    const res = await server.post("/api/imports.delete", admin, {
+      body: {
+        id: importModel.id,
+      },
+    });
+
+    expect(res.status).toEqual(403);
+    expect(await Import.findByPk(importModel.id)).not.toBeNull();
+  });
 
   it("should throw error when import is not in deletable state", async () => {
     const admin = await buildAdmin();
