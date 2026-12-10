@@ -255,7 +255,7 @@
     "@faker-js/faker": "^10.6.0",
     "@relative-ci/agent": "^4.3.1",
     "@swc/cli": "^0.8.2",
-    "@swc/core": "^1.16.22",
+    "@swc/core": "^1.16.30",
     "@types/cookie": "0.6.0",
     "@types/escape-html": "^1.0.4",
     "@types/express-useragent": "^1.0.5",
