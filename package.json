@@ -268,7 +268,7 @@
     "@types/jsdom": "^30.0.0",
     "@types/jsonwebtoken": "^8.5.9",
     "@types/katex": "^0.16.8",
-    "@types/koa": "^3.0.3",
+    "@types/koa": "^3.0.4",
     "@types/koa-compress": "^4.0.7",
     "@types/koa-logger": "^3.1.5",
     "@types/koa-mount": "^4.0.5",
@@ -315,7 +315,7 @@
   },
   "resolutions": {
     "@types/react": "19.3.3",
-    "@types/koa": "3.0.3",
+    "@types/koa": "3.0.4",
     "zod": "^4.6.7",
     "@types/markdown-it": "14.2.0",
     "minimatch@npm:9.0.1": "^11.0.8",
