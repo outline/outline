@@ -87,17 +87,13 @@ export default class GranolaNoteTask extends BaseTask<Props> {
       throw err;
     }
 
-    const { title, text, createdAt, externalUrl } = Granola.toDocument(
-      note,
-      user
-    );
+    const { title, text, externalUrl } = Granola.toDocument(note, user);
 
     await sequelize.transaction(async (transaction) => {
       ctx.transaction = transaction;
       await documentCreator(ctx, {
         title,
         text,
-        createdAt,
         collectionId: location.collection?.id,
         parentDocumentId: location.parentDocument?.id,
         publish: true,
