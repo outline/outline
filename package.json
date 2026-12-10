@@ -156,7 +156,7 @@
     "koa-sslify": "5.0.1",
     "lib0": "^0.2.120",
     "mailparser": "^3.15.2",
-    "mammoth": "^1.13.0",
+    "mammoth": "^1.13.1",
     "markdown-it": "^14.3.3",
     "markdown-it-container": "^3.0.0",
     "markdown-it-emoji": "^3.1.0",
