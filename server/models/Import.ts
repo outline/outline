@@ -18,6 +18,7 @@ import {
 } from "sequelize-typescript";
 import { type ImportInput, type ImportScratch } from "@shared/schema";
 import { ImportableIntegrationService, ImportState } from "@shared/types";
+import { Week } from "@shared/utils/time";
 import { ImportValidation } from "@shared/validations";
 import { UnprocessableEntityError } from "@server/errors";
 import { LockHelper } from "@server/storage/LockHelper";
@@ -128,6 +129,22 @@ class Import<T extends ImportableIntegrationService> extends ParanoidModel<
   @ForeignKey(() => Document)
   @Column(DataType.UUID)
   documentId: string | null;
+
+  /**
+   * Whether the import can be deleted. Deleting a completed import also deletes
+   * its content, so that is only allowed for two weeks after it was created.
+   *
+   * @returns true if the import can be deleted.
+   */
+  get isDeletable() {
+    if (!Import.terminalStates.includes(this.state)) {
+      return false;
+    }
+    if (this.state !== ImportState.Completed) {
+      return true;
+    }
+    return Date.now() - this.createdAt.getTime() < 2 * Week.ms;
+  }
 
   /**
    * Serializes imports per team — blocks creation while another import is
