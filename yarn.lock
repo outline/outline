@@ -8188,7 +8188,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"argparse@npm:~1.0.3, argparse@npm:~1.0.9":
+"argparse@npm:~1.0.9":
   version: 1.0.10
   resolution: "argparse@npm:1.0.10"
   dependencies:
@@ -13670,12 +13670,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mammoth@npm:^1.13.0":
-  version: 1.13.0
-  resolution: "mammoth@npm:1.13.0"
+"mammoth@npm:^1.13.1":
+  version: 1.13.1
+  resolution: "mammoth@npm:1.13.1"
   dependencies:
     "@xmldom/xmldom": "npm:^0.8.6"
-    argparse: "npm:~1.0.3"
+    argparse: "npm:^3.0.3"
     base64-js: "npm:^1.5.1"
     dingbat-to-unicode: "npm:^1.0.1"
     jszip: "npm:^3.7.1"
@@ -13684,7 +13684,7 @@ __metadata:
     xmlbuilder: "npm:^10.0.0"
   bin:
     mammoth: bin/mammoth
-  checksum: 10c0/7c54774c04a49af5cf54141c1dfeb0f2472b0473e953dcc5b20e1d58d2caf1a3985e36a0436cbb427f0b975cec13af204730316a08bef6926d12b4cd0858866a
+  checksum: 10c0/a42b8e66d56b43e73a1b3af990ad698b7b15cb28dd1fcb47bb196cb50bdbc461814d15f304fa1ed5db369f078a2273353bf42bad5141f4e5337ef9214983cd6e
   languageName: node
   linkType: hard
 
@@ -14826,7 +14826,7 @@ __metadata:
     lib0: "npm:^0.2.120"
     lint-staged: "npm:^16.4.0"
     mailparser: "npm:^3.15.2"
-    mammoth: "npm:^1.13.0"
+    mammoth: "npm:^1.13.1"
     markdown-it: "npm:^14.3.3"
     markdown-it-container: "npm:^3.0.0"
     markdown-it-emoji: "npm:^3.1.0"
