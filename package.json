@@ -127,7 +127,7 @@
     "fs-extra": "^11.4.1",
     "fuse.js": "^7.5.0",
     "fuzzy-search": "^3.3.0",
-    "glob": "^14.0.7",
+    "glob": "^14.0.8",
     "helmet": "^8.3.0",
     "hot-shots": "^12.1.0",
     "http-errors": "2.0.1",
