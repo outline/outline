@@ -534,13 +534,13 @@ export class Editor extends React.PureComponent<
 
   private createStatePlugins() {
     if (this.props.readOnly) {
-      return [...this.plugins, anchorPlugin()];
+      return [...this.plugins, anchorPlugin(this.props.onNotice)];
     }
 
     return [
       ...this.plugins,
       ...this.keymaps,
-      anchorPlugin(),
+      anchorPlugin(this.props.onNotice),
       dropCursor({
         color: this.props.theme.accent,
         width: 2,

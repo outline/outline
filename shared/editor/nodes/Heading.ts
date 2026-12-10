@@ -1,5 +1,3 @@
-import copy from "copy-to-clipboard";
-import { t } from "i18next";
 import type Token from "markdown-it/lib/token.mjs";
 import { textblockTypeInputRule } from "prosemirror-inputrules";
 import type {
@@ -13,12 +11,10 @@ import { Plugin, TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import type { Primitive } from "utility-types";
 import { isSafari } from "../../utils/browser";
-import { removeUrlFragment, removeUrlPathSuffix } from "../../utils/urls";
 import backspaceToParagraph from "../commands/backspaceToParagraph";
 import toggleBlockType from "../commands/toggleBlockType";
 import type { MarkdownSerializerState } from "../lib/markdown/serializer";
 import Node from "./Node";
-import { EditorStyleHelper } from "../styles/EditorStyleHelper";
 
 export enum HeadingLevel {
   One = 1,
@@ -122,51 +118,6 @@ export default class Heading extends Node<HeadingOptions> {
       toggleBlockType(type, schema.nodes.paragraph, attrs);
   }
 
-  handleCopyLink = (event: MouseEvent) => {
-    if (!(event.currentTarget instanceof HTMLButtonElement)) {
-      return;
-    }
-
-    const heading = event.currentTarget.closest(".heading-content");
-    if (!heading) {
-      return;
-    }
-
-    // Search previous siblings for the anchor element, as other elements
-    // (e.g. multiplayer cursors) may be inserted between the anchor and heading.
-    let anchor = heading.previousElementSibling;
-    while (
-      anchor &&
-      !anchor.className?.includes(EditorStyleHelper.headingPositionAnchor)
-    ) {
-      anchor = anchor.previousElementSibling;
-    }
-
-    if (!anchor) {
-      return;
-    }
-
-    const hash = `#${anchor.id}`;
-
-    // the existing url might contain a hash already, lets make sure to remove
-    // that rather than appending another one, along with any /edit suffix.
-    const normalizedUrl = removeUrlPathSuffix(
-      removeUrlFragment(window.location.href),
-      "/edit"
-    );
-    try {
-      copy(normalizedUrl + hash);
-      this.editor.props.onNotice?.(t("Link copied to clipboard"));
-    } catch (_err) {
-      // Some browser contexts disable the prompt() fallback used by
-      // copy-to-clipboard, causing it to throw – surface it rather than crash.
-      this.editor.props.onNotice?.(
-        t("Sorry, the link could not be copied"),
-        "error"
-      );
-    }
-  };
-
   keys({ type, schema }: { type: NodeType; schema: Schema }) {
     const options = this.options.levels.reduce(
       (items: Record<string, Command>, level: number) => ({
@@ -233,42 +184,11 @@ export default class Heading extends Node<HeadingOptions> {
   }
 
   get plugins() {
-    // Anchor button to copy a link to the heading.
-    const createAnchor = () => {
-      const anchor = document.createElement("button");
-      anchor.innerText = "#";
-      anchor.type = "button";
-      anchor.contentEditable = "false";
-      anchor.className = "heading-anchor";
-      anchor.setAttribute("aria-label", "Copy link to heading");
-      anchor.addEventListener("mousedown", (event) =>
-        this.handleCopyLink(event)
-      );
-      return anchor;
-    };
-
     const createWidgetDecorations = (doc: ProsemirrorNode): Decoration[] => {
       const decorations: Decoration[] = [];
 
       doc.descendants((node, pos) => {
         if (node.type.name === "heading") {
-          decorations.push(
-            Decoration.widget(
-              // Safari requires the widget to be placed at the end of the node rather than the beginning
-              // or caret selection is not correct, browser quirk – see issue #1234
-              isSafari ? pos + node.nodeSize - 1 : pos + 1,
-              createAnchor,
-              {
-                // Safari keeps this widget at the end; positive side preserves IME
-                // insertion order, while relaxed side preserves caret navigation.
-                side: isSafari ? 1 : -1,
-                ignoreSelection: true,
-                relaxedSide: isSafari,
-                key: "anchor",
-              }
-            )
-          );
-
           // Creates a "space" for the caret to move to before the widget.
           // Without this it is very hard to place the caret at the beginning
           // of the heading when it begins with an atom element.

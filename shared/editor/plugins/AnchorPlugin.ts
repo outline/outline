@@ -1,14 +1,20 @@
 import type { NodeAnchor } from "@shared/utils/ProsemirrorHelper";
 import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
+import copy from "copy-to-clipboard";
+import { t } from "i18next";
 import type { Node } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 import { Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
+import { removeUrlFragment, removeUrlPathSuffix } from "../../utils/urls";
 import { changedDescendants } from "../lib/changedDescendants";
 import { isRemoteTransaction } from "../lib/multiplayer";
+import { EditorStyleHelper } from "../styles/EditorStyleHelper";
+import type { EditorNotice } from "../types";
 
+/** Maintains heading and comment anchors as the document changes. */
 export class AnchorPlugin extends Plugin {
-  constructor() {
+  constructor(private readonly onNotice?: EditorNotice) {
     super({
       state: {
         init: (_, state: EditorState) => ({
@@ -70,15 +76,45 @@ export class AnchorPlugin extends Plugin {
     return found;
   }
 
+  private createAnchorElement(anchor: NodeAnchor): HTMLElement {
+    if (anchor.className.includes(EditorStyleHelper.headingPositionAnchor)) {
+      const button = document.createElement("button");
+      button.id = anchor.id;
+      button.type = "button";
+      button.contentEditable = "false";
+      button.innerText = "#";
+      button.className = `${anchor.className} heading-anchor heading-copy-anchor`;
+      button.setAttribute("aria-label", "Copy link to heading");
+      button.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        this.handleCopyLink(button.id);
+      });
+      return button;
+    }
+
+    const anchorElement = document.createElement("a");
+    anchorElement.id = anchor.id;
+    anchorElement.className = anchor.className;
+    return anchorElement;
+  }
+
+  private handleCopyLink(anchorId: string) {
+    const normalizedUrl = removeUrlPathSuffix(
+      removeUrlFragment(window.location.href),
+      "/edit"
+    );
+    try {
+      copy(`${normalizedUrl}#${anchorId}`);
+      this.onNotice?.(t("Link copied to clipboard"));
+    } catch (_err) {
+      this.onNotice?.(t("Sorry, the link could not be copied"), "error");
+    }
+  }
+
   private createAnchorDecoration(anchor: NodeAnchor) {
     return Decoration.widget(
       anchor.pos,
-      () => {
-        const anchorElement = document.createElement("a");
-        anchorElement.id = anchor.id;
-        anchorElement.className = anchor.className;
-        return anchorElement;
-      },
+      () => this.createAnchorElement(anchor),
       { side: -1, key: anchor.id }
     );
   }
@@ -92,4 +128,5 @@ export class AnchorPlugin extends Plugin {
   }
 }
 
-export const anchorPlugin = () => new AnchorPlugin();
+export const anchorPlugin = (onNotice?: EditorNotice) =>
+  new AnchorPlugin(onNotice);
