@@ -305,7 +305,7 @@
     "lint-staged": "^16.4.0",
     "msw": "^2.15.0",
     "oxfmt": "0.80.0",
-    "oxlint": "1.95.0",
+    "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",
     "rimraf": "^6.1.4",
     "rollup-plugin-webpack-stats": "^3.1.3",
