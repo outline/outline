@@ -186,7 +186,7 @@
     "prosemirror-commands": "^1.7.2",
     "prosemirror-dropcursor": "^1.8.4",
     "prosemirror-gapcursor": "^1.4.1",
-    "prosemirror-history": "^1.5.2",
+    "prosemirror-history": "^1.5.3",
     "prosemirror-inputrules": "^1.7.0",
     "prosemirror-keymap": "^1.2.3",
     "prosemirror-markdown": "^1.14.0",
