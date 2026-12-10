@@ -5,6 +5,7 @@ import type { JwtPayload } from "jsonwebtoken";
 import type { Next } from "koa";
 import type { Strategy } from "@outlinewiki/koa-passport";
 import type { StateStoreStoreCallback } from "passport-oauth2";
+import { getProxyForUrl } from "proxy-from-env";
 import type { Primitive } from "utility-types";
 import { errToString, toError } from "@shared/utils/error";
 import { Client } from "@shared/types";
@@ -108,25 +109,33 @@ export async function startOAuthFlow(ctx: AppContext, next: Next) {
  * Passport OAuth2 strategies build their own HTTP client and do not honor the
  * standard proxy environment variables, so the agent must be attached to the
  * strategy's internal `_oauth2` client explicitly. This is a no-op when no
- * proxy is configured.
+ * proxy is configured, or when NO_PROXY excludes the token endpoint.
  *
  * @param strategy the OAuth2-based passport strategy to configure.
  * @returns the same strategy instance, for convenient chaining.
  */
 export function withProxyAgent<T extends Strategy>(strategy: T): T {
-  const proxy = process.env.https_proxy ?? process.env.HTTPS_PROXY;
-  if (!proxy) {
+  if (!process.env.https_proxy && !process.env.HTTPS_PROXY) {
     return strategy;
   }
 
   // `_oauth2` is a private internal, so degrade gracefully if upstream removes it.
   // @ts-expect-error _oauth2 is not part of the public strategy type
   const client = strategy._oauth2;
-  if (typeof client?.setAgent !== "function") {
+  if (
+    typeof client?.setAgent !== "function" ||
+    typeof client._getAccessTokenUrl !== "function"
+  ) {
     Logger.warn(
       "Unable to apply HTTPS proxy to auth strategy; the OAuth2 client is not available",
       { strategy: strategy.name }
     );
+    return strategy;
+  }
+
+  // Resolve like fetch.ts does, so the token endpoint honors NO_PROXY.
+  const proxy = getProxyForUrl(client._getAccessTokenUrl());
+  if (!proxy) {
     return strategy;
   }
 
