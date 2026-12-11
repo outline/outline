@@ -1,5 +1,5 @@
 import { QueryTypes } from "sequelize";
-import { Minute } from "@shared/utils/time";
+import { Hour, Minute } from "@shared/utils/time";
 import Logger from "@server/logging/Logger";
 import { DocumentInsight } from "@server/models";
 import { DocumentInsightPeriod } from "@server/models/DocumentInsight";
@@ -82,6 +82,8 @@ export default class RollupWeeklyDocumentInsightsTask extends CronTask {
   public get cron() {
     return {
       interval: TaskInterval.Day,
+      // Start after RollupDocumentInsightsTask has finished.
+      startDelay: 2.5 * Hour.ms,
       partitionWindow: 30 * Minute.ms,
     };
   }
