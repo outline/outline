@@ -100,7 +100,7 @@ export type UnfurlResponse = {
     type: UnfurlResourceType.Issue;
     /** Issue link */
     url: string;
-    /** Issue identifier */
+    /** Issue identifier, empty when the service does not display one */
     id: string;
     /** Issue title */
     title: string;
@@ -155,6 +155,8 @@ export type UnfurlResponse = {
     description: string | null;
     /** Project lead */
     lead: { name: string; avatarUrl: string } | null;
+    /** Project owner, for services that use this term in place of lead */
+    owner?: { name: string; avatarUrl: string } | null;
     /** Project state */
     state: {
       name: string;
@@ -169,5 +171,7 @@ export type UnfurlResponse = {
     createdAt: string;
     /** Project target date */
     targetDate: string | null;
+    /** Project due date, for services that use this term in place of target date */
+    dueDate?: string | null;
   };
 };

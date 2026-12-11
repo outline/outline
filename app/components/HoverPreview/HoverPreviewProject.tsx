@@ -26,9 +26,11 @@ type Props = Pick<
   | "name"
   | "color"
   | "lead"
+  | "owner"
   | "labels"
   | "state"
   | "targetDate"
+  | "dueDate"
   | "description"
 > & {
   ref?: React.Ref<HTMLDivElement>;
@@ -39,10 +41,12 @@ function HoverPreviewProject({
   name,
   color,
   lead,
+  owner,
   labels,
   state,
   description,
   targetDate,
+  dueDate,
   ref,
 }: Props) {
   const { t } = useTranslation();
@@ -71,15 +75,9 @@ function HoverPreviewProject({
                   </React.Suspense>
                 </Description>
               )}
-              <Text
-                type="tertiary"
-                size="small"
-                style={{ textTransform: "capitalize" }}
-              >
-                {state.name}
-              </Text>
+              <StateName>{state.name}</StateName>
 
-              {(lead || targetDate) && (
+              {(lead || owner || targetDate || dueDate) && (
                 <>
                   <Divider />
 
@@ -93,11 +91,30 @@ function HoverPreviewProject({
                     </MetadataRow>
                   )}
 
+                  {owner && (
+                    <MetadataRow>
+                      <MetadataLabel>{t("Owner")}</MetadataLabel>
+                      <Flex align="center" gap={6}>
+                        <Avatar src={owner.avatarUrl} size={AvatarSize.Toast} />
+                        <Text size="small">{owner.name}</Text>
+                      </Flex>
+                    </MetadataRow>
+                  )}
+
                   {targetDate && (
                     <MetadataRow>
                       <MetadataLabel>{t("Target date")}</MetadataLabel>
                       <Text size="small">
                         <Time dateTime={targetDate} addSuffix />
+                      </Text>
+                    </MetadataRow>
+                  )}
+
+                  {dueDate && (
+                    <MetadataRow>
+                      <MetadataLabel>{t("Due date")}</MetadataLabel>
+                      <Text size="small">
+                        <Time dateTime={dueDate} addSuffix />
                       </Text>
                     </MetadataRow>
                   )}
@@ -130,6 +147,16 @@ function HoverPreviewProject({
 const StyledSquircle = styled(Squircle)`
   flex-shrink: 0;
   margin-top: 4px;
+`;
+
+const StateName = styled(Text).attrs({
+  as: "div",
+  type: "tertiary",
+  size: "small",
+})`
+  &::first-letter {
+    text-transform: uppercase;
+  }
 `;
 
 const Divider = styled.div`
