@@ -1,3 +1,4 @@
+import { noop } from "es-toolkit/compat";
 import { observer } from "mobx-react";
 import { DocumentIcon, PlusIcon } from "outline-icons";
 import { useCallback, useMemo, useRef } from "react";
@@ -21,7 +22,7 @@ import usePolicy from "~/hooks/usePolicy";
 import useStores from "~/hooks/useStores";
 import { useSyncSidebarContext } from "~/hooks/useSyncSidebarContext";
 import { documentEditPath } from "~/utils/routeHelpers";
-import { useDropToPersonalCollection } from "../hooks/useDragAndDrop";
+import { useDropToChangeCollection } from "../hooks/useDragAndDrop";
 import CollectionLinkChildren from "./CollectionLinkChildren";
 import Header from "./Header";
 import Relative from "./Relative";
@@ -46,7 +47,10 @@ export const PersonalDocs = observer(function PersonalDocs() {
     ? !!canCollection.createDocument
     : !!can.createPersonalCollection;
   const [isAddingNew, setIsAddingNew, closeAddingNew] = useBoolean();
-  const [{ isOverPersonal }, dropRef] = useDropToPersonalCollection(collection);
+  const [{ isOver, canDrop }, dropRef] = useDropToChangeCollection(
+    collection,
+    noop
+  );
   const newTitleRef = useRef<RefHandle>(null);
 
   // Opens a temporary row with an editable title, the document is only
@@ -157,7 +161,7 @@ export const PersonalDocs = observer(function PersonalDocs() {
   return (
     <SidebarContext.Provider value="personal">
       <ActionContextProvider value={{ activeModels }}>
-        <Section ref={dropRef} $isActiveDrop={isOverPersonal}>
+        <Section ref={dropRef} $isActiveDrop={isOver && canDrop}>
           <Header
             id="personal"
             title={t("Personal")}

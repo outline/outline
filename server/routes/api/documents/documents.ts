@@ -1446,15 +1446,8 @@ router.post(
   validate(T.DocumentsDuplicateSchema),
   transaction(),
   async (ctx: Context<T.DocumentsDuplicateReq>) => {
-    const {
-      id,
-      title,
-      publish,
-      recursive,
-      comments,
-      collectionId,
-      parentDocumentId,
-    } = ctx.input.body;
+    const { id, title, publish, recursive, comments, parentDocumentId } =
+      ctx.input.body;
     const { user } = ctx.auth;
 
     const document = await Document.findByPkWithCtx(ctx, id);
@@ -1463,6 +1456,12 @@ router.post(
     if (comments) {
       authorize(user, "listComments", user.team);
     }
+
+    // A personal collection created here is rolled back if the request fails.
+    const collectionId = await resolvePersonalCollectionId(
+      ctx,
+      ctx.input.body.collectionId
+    );
 
     let collection: Collection | null | undefined;
 
@@ -1474,16 +1473,7 @@ router.post(
         throw InvalidRequestError("Cannot duplicate document inside a draft");
       }
 
-      const requestedCollectionId =
-        collectionId === PersonalCollectionId
-          ? (
-              await Collection.findPersonal(user, {
-                transaction: ctx.transaction,
-              })
-            )?.id
-          : collectionId;
-
-      if (collectionId && requestedCollectionId !== parent.collectionId) {
+      if (collectionId && collectionId !== parent.collectionId) {
         throw InvalidRequestError(
           "collectionId must match the collection of the parent document"
         );
@@ -1495,12 +1485,9 @@ router.post(
         ? await Collection.findByPkWithCtx(ctx, parent.collectionId)
         : undefined;
     } else {
-      collection =
-        collectionId === PersonalCollectionId
-          ? await personalCollectionLoader(ctx)
-          : collectionId
-            ? await Collection.findByPkWithCtx(ctx, collectionId)
-            : document?.collection;
+      collection = collectionId
+        ? await Collection.findByPkWithCtx(ctx, collectionId)
+        : document?.collection;
 
       // The copy is created in the destination collection, so create permission
       // is required there rather than on the source.
