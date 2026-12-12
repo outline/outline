@@ -126,6 +126,8 @@ export const CollectionsAddGroupSchema = BaseSchema.extend({
   body: BaseIdSchema.extend({
     groupId: z.uuid(),
     permission: z.enum(CollectionPermission).optional(),
+    /** Whether to notify the group members, defaults to true */
+    notify: z.boolean().default(true),
   }),
 });
 

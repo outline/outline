@@ -239,7 +239,7 @@ router.post(
   validate(T.CollectionsAddGroupSchema),
   transaction(),
   async (ctx: Context<T.CollectionsAddGroupsReq>) => {
-    const { id, groupId, permission } = ctx.input.body;
+    const { id, groupId, permission, notify } = ctx.input.body;
     const { transaction } = ctx;
     const { user } = ctx.auth;
 
@@ -268,7 +268,11 @@ router.post(
           permission: permission ?? CollectionPermission.ReadWrite,
           createdById: user.id,
         },
-        toHookContext(ctx)
+        {
+          ...toHookContext(ctx),
+          // Read by the membership event hooks, which publish the event.
+          event: { data: { notify }, publish: false },
+        } satisfies HookContext
       );
     }
 

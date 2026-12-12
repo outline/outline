@@ -349,7 +349,11 @@ export type CollectionGroupEvent = BaseEvent<GroupMembership> & {
   name: "collections.add_group" | "collections.remove_group";
   collectionId: string;
   modelId: string;
-  data: { membershipId: string };
+  data: {
+    isNew?: boolean;
+    notify?: boolean;
+    membershipId: string;
+  };
 };
 
 export type DocumentUserEvent = BaseEvent<UserMembership> & {

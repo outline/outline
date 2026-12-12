@@ -6,6 +6,7 @@ import type {
   DocumentEvent,
   CommentEvent,
   CollectionUserEvent,
+  CollectionGroupEvent,
   CollectionOwnerEvent,
   DocumentUserEvent,
   DocumentOwnerEvent,
@@ -13,6 +14,7 @@ import type {
   CommentReactionEvent,
   GroupUserEvent,
 } from "@server/types";
+import CollectionAddGroupNotificationsTask from "../tasks/CollectionAddGroupNotificationsTask";
 import CollectionAddOwnerNotificationsTask from "../tasks/CollectionAddOwnerNotificationsTask";
 import CollectionAddUserNotificationsTask from "../tasks/CollectionAddUserNotificationsTask";
 import CollectionCreatedNotificationsTask from "../tasks/CollectionCreatedNotificationsTask";
@@ -41,6 +43,7 @@ export default class NotificationsProcessor extends BaseProcessor {
     "collections.create",
     "collections.add_user",
     "collections.add_owner",
+    "collections.add_group",
     "groups.add_user",
     "groups.remove_user",
     "comments.create",
@@ -69,6 +72,8 @@ export default class NotificationsProcessor extends BaseProcessor {
         return this.collectionAddUser(event);
       case "collections.add_owner":
         return this.collectionAddOwner(event);
+      case "collections.add_group":
+        return this.collectionAddGroup(event);
       case "groups.add_user":
       case "groups.remove_user":
         return this.groupUserChanged(event);
@@ -148,6 +153,14 @@ export default class NotificationsProcessor extends BaseProcessor {
     }
 
     await new CollectionAddUserNotificationsTask().schedule(event);
+  }
+
+  async collectionAddGroup(event: CollectionGroupEvent) {
+    if (!event.data.isNew || event.data.notify === false) {
+      return;
+    }
+
+    await new CollectionAddGroupNotificationsTask().schedule(event);
   }
 
   async collectionAddOwner(event: CollectionOwnerEvent) {

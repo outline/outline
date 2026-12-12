@@ -1051,6 +1051,27 @@ describe("#collections.add_group", () => {
     expect(membership.permission).toEqual(CollectionPermission.Admin);
   });
 
+  it("should record notify in the event data", async () => {
+    const admin = await buildAdmin();
+    const collection = await buildCollection({
+      teamId: admin.teamId,
+      userId: admin.id,
+      permission: null,
+    });
+    const group = await buildGroup({ teamId: admin.teamId });
+
+    const res = await server.post("/api/collections.add_group", admin, {
+      body: { id: collection.id, groupId: group.id, notify: false },
+    });
+
+    expect(res.status).toEqual(200);
+    const event = await Event.findOne({
+      where: { name: "collections.add_group", collectionId: collection.id },
+      rejectOnEmpty: true,
+    });
+    expect(event.data).toMatchObject({ isNew: true, notify: false });
+  });
+
   it("should add group to collection", async () => {
     const user = await buildAdmin();
     const collection = await buildCollection({

@@ -49,12 +49,14 @@ export default class UserMembershipsStore extends IndexedStore<UserMembership> {
     userId,
     permission,
     owner,
-  }: Partial<UserMembership> & { owner?: boolean }) {
+    notify,
+  }: Partial<UserMembership> & { owner?: boolean; notify?: boolean }) {
     const res = await client.post("/documents.add_user", {
       id: documentId,
       userId,
       permission,
       owner,
+      notify,
     });
 
     return runInAction(() => {

@@ -35,6 +35,7 @@ export default class CollectionAddUserNotificationsTask extends BaseTask<Collect
         actorId: event.actorId,
         teamId: event.teamId,
         collectionId: event.collectionId,
+        membershipId: event.modelId,
       });
     }
   }
