@@ -102,6 +102,11 @@ function CollaborativeEditor({
   const [isLocalSynced, setLocalSynced] = useState(false);
   const [isRemoteSynced, setRemoteSynced] = useState(false);
   const [ydoc] = useState(() => new Y.Doc());
+
+  // Only the initial content can be a preview. Later prop updates must not
+  // switch a live editor back into cache mode.
+  const [hasPreview] = useState(() => hasContent(props.defaultValue));
+  const showCache = hasPreview && !isLocalSynced && !isRemoteSynced;
   const token = auth.collaborationToken;
   const isIdle = useIdle();
   const isVisible = usePageVisibility();
@@ -227,8 +232,9 @@ function CollaborativeEditor({
         if (debug) {
           Logger.debug("collaboration", "local synced");
         }
-        // only set local storage to "synced" if it's loaded a non-empty doc
-        setLocalSynced(!!ydoc.get("default")._start);
+
+        // Only a non-empty local document can replace the preview.
+        setLocalSynced(ydoc.getXmlFragment("default").length > 0);
       })
       .catch(() => {
         // IndexedDB exists but is unusable, e.g. Firefox private browsing.
@@ -437,45 +443,21 @@ function CollaborativeEditor({
     return null;
   }
 
-  // while the collaborative document is loading, we render a version of the
-  // document from the last text cache in read-only mode if we have it.
-  const isLocalReady = !hasLocalPersistence || isLocalSynced;
-  const showCache =
-    !isLocalReady && !isRemoteSynced && hasContent(props.defaultValue);
-
+  // The sync plugin replaces the preview with a remote transaction. Keep it
+  // detached until sync so the preview never becomes a local Yjs edit.
   return (
-    <>
-      {showCache && (
-        <Editor
-          editorStyle={props.editorStyle}
-          embedsDisabled={props.embedsDisabled}
-          defaultValue={props.defaultValue}
-          extensions={props.extensions}
-          scrollTo={props.scrollTo}
-          headingPrefix={props.headingPrefix}
-          cacheOnly
-          readOnly
-          ref={ref}
-        />
-      )}
-      <Editor
-        {...props}
-        readOnly={props.readOnly || editorVersionBehind || isResetting}
-        value={undefined}
-        defaultValue={undefined}
-        extensions={extensions}
-        ref={showCache ? undefined : ref}
-        style={
-          showCache
-            ? {
-                height: 0,
-                opacity: 0,
-              }
-            : undefined
-        }
-        className={showCursorNames ? "show-cursor-names" : undefined}
-      />
-    </>
+    <Editor
+      {...props}
+      ref={ref}
+      cacheOnly={showCache}
+      readOnly={
+        showCache || props.readOnly || editorVersionBehind || isResetting
+      }
+      value={undefined}
+      defaultValue={showCache ? props.defaultValue : undefined}
+      extensions={showCache ? props.extensions : extensions}
+      className={showCursorNames ? "show-cursor-names" : undefined}
+    />
   );
 }
 
