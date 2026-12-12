@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import Icon from "@shared/components/Icon";
 import { createInternalLinkAction } from "~/actions";
+import Badge from "~/components/Badge";
 import { RecentSection } from "~/actions/sections";
 import { documentBreadcrumbText } from "~/components/DocumentBreadcrumb";
 import { useComputed } from "~/hooks/useComputed";
@@ -57,6 +58,7 @@ const useRecentDocumentActions = (count = recentDocumentCount) => {
           ) : (
             <DocumentIcon empty={item.isEmpty} />
           ),
+          badge: item.isArchived ? <Badge>{t("Archived")}</Badge> : undefined,
           to: documentPath(item),
         })
       ),
