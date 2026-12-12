@@ -11,10 +11,7 @@ allow(User, "read", Import, (actor, importModel) =>
 );
 
 allow(User, "delete", Import, (actor, importModel) =>
-  and(
-    can(actor, "read", importModel),
-    !!importModel && Import.terminalStates.includes(importModel.state)
-  )
+  and(can(actor, "read", importModel), !!importModel?.isDeletable)
 );
 
 allow(User, "cancel", Import, (actor, importModel) =>

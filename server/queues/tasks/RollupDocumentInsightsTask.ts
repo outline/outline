@@ -1,4 +1,4 @@
-import { Day, Minute } from "@shared/utils/time";
+import { Day, Hour, Minute } from "@shared/utils/time";
 import Logger from "@server/logging/Logger";
 import { DocumentInsight } from "@server/models";
 import { DocumentInsightPeriod } from "@server/models/DocumentInsight";
@@ -40,6 +40,8 @@ export default class RollupDocumentInsightsTask extends CronTask {
   public get cron() {
     return {
       interval: TaskInterval.Day,
+      // Start after UpdateDocumentsPopularityScoreTask has finished.
+      startDelay: 1.5 * Hour.ms,
       partitionWindow: 30 * Minute.ms,
     };
   }

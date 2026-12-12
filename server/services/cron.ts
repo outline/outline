@@ -17,16 +17,19 @@ export default function init() {
       }
 
       const taskInstance = new TaskClass() as CronTask;
-      const { interval, limit, partitionWindow } = taskInstance.cron;
+      const { interval, limit, partitionWindow, startDelay } =
+        taskInstance.cron;
 
       if (interval !== schedule) {
         continue;
       }
 
       // Stagger the start of tasks that define a window within that window.
-      const delay = partitionWindow
-        ? CronTask.getStaggerDelay(name, interval, partitionWindow)
-        : 0;
+      const delay =
+        (startDelay ?? 0) +
+        (partitionWindow
+          ? CronTask.getStaggerDelay(name, interval, partitionWindow)
+          : 0);
 
       await taskInstance.schedule(
         {

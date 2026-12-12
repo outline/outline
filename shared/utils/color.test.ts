@@ -1,9 +1,13 @@
+import { getContrast } from "polished";
 import {
   blendColors,
+  cellBackgroundPresets,
   ensureContrast,
   hasSufficientContrast,
+  highlightPresets,
   palette,
   stringToColor,
+  textColorPresets,
   toColorFormats,
   validateColorHex,
 } from "./color";
@@ -188,4 +192,28 @@ describe("blendColors", () => {
       "#336699"
     );
   });
+});
+
+describe("preset colors", () => {
+  it.each([
+    ["light", "#FFFFFF"],
+    ["dark", "#111319"],
+  ] as const)(
+    "keep every text color readable on every background in the %s theme",
+    (theme, page) => {
+      const backgrounds = [
+        page,
+        ...highlightPresets.map((preset) => preset[theme]),
+        ...cellBackgroundPresets.map((preset) => preset[theme]),
+      ];
+
+      for (const text of textColorPresets) {
+        for (const background of backgrounds) {
+          expect(getContrast(text[theme], background)).toBeGreaterThanOrEqual(
+            4.5
+          );
+        }
+      }
+    }
+  );
 });

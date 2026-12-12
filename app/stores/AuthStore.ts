@@ -379,7 +379,8 @@ export default class AuthStore extends Store<Team> {
     // if this logout was forced from an authenticated route then
     // save the current path so we can go back there once signed in
     if (savePath) {
-      setPostLoginPath(window.location.pathname + window.location.search, {
+      const { pathname, search, hash } = window.location;
+      setPostLoginPath(pathname + search + hash, {
         tabOnly: savePath === "tab",
       });
     }

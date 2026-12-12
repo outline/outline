@@ -6,7 +6,7 @@ import type { Plugin } from "prosemirror-state";
 import ExtensionManager from "../editor/lib/ExtensionManager";
 import { populateEmojiData } from "../editor/lib/emoji";
 import { richExtensions } from "../editor/nodes";
-import type { TableFilter } from "../editor/types";
+import type { NodeAttrMark, TableFilter } from "../editor/types";
 
 // Match the server, which loads emoji data before it builds the parser.
 populateEmojiData(data as EmojiMartData);
@@ -103,6 +103,7 @@ export function td(
     rowspan?: number;
     colwidth?: number[] | null;
     alignment?: string | null;
+    marks?: NodeAttrMark[];
   }
 ) {
   return schema.nodes.td.create(attrs ?? null, p(content));

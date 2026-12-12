@@ -239,6 +239,24 @@ describe("SearchIndex", () => {
     expect(index.search("design")[0]?.document.id).toBe("short");
   });
 
+  it("orders archived documents after active ones", () => {
+    const index = new SearchIndex();
+    index.update([
+      {
+        id: "archived",
+        title: "Design",
+        url: "/doc/archived",
+        isArchived: true,
+      },
+      { id: "active", title: "Our Design Notes", url: "/doc/active" },
+    ]);
+
+    expect(index.search("design").map((r) => r.document.id)).toEqual([
+      "active",
+      "archived",
+    ]);
+  });
+
   it("weights title matches above content matches", () => {
     const index = new SearchIndex();
     index.update([
