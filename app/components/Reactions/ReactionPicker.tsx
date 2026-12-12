@@ -53,7 +53,15 @@ const ReactionPicker: React.FC<Props> = ({
   const { t } = useTranslation();
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
   const open = controlledOpen ?? uncontrolledOpen;
-  const setOpen = onOpenChange ?? setUncontrolledOpen;
+  const setOpen = React.useCallback(
+    (value: boolean) => {
+      if (controlledOpen === undefined) {
+        setUncontrolledOpen(value);
+      }
+      onOpenChange?.(value);
+    },
+    [controlledOpen, onOpenChange]
+  );
   const anchorRef = React.useMemo(
     () => ({
       current: anchorRect ? { getBoundingClientRect: () => anchorRect } : null,
