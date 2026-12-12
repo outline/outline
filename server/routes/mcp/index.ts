@@ -25,6 +25,7 @@ import {
   type AppContext,
 } from "@server/types";
 import { OAuthHelper } from "@server/utils/oauth/OAuthHelper";
+import { AccessSource } from "@server/utils/PluginManager";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 
 const app = new Koa();
@@ -170,6 +171,7 @@ router.post(
       AuthenticationType.OAUTH,
       AuthenticationType.API,
     ],
+    accessSource: AccessSource.MCP,
   }),
   validateOrigin,
   async (ctx: Context) => {

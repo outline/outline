@@ -72,7 +72,7 @@ export enum TeamPreference {
 }
 
 /** Workspace preference values, keyed by preference. */
-export type TeamPreferences = {
+export interface TeamPreferences {
   [TeamPreference.SeamlessEdit]?: boolean;
   [TeamPreference.PublicBranding]?: boolean;
   [TeamPreference.ViewersCanExport]?: boolean;
@@ -89,4 +89,4 @@ export type TeamPreferences = {
   [TeamPreference.DisabledEmbeds]?: string[];
   [TeamPreference.PersonalDocs]?: boolean;
   [TeamPreference.DefaultShareExpiryDays]?: number;
-};
+}

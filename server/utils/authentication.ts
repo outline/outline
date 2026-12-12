@@ -1,6 +1,7 @@
 import querystring from "node:querystring";
 import { addMonths } from "date-fns";
 import { pick } from "es-toolkit/compat";
+import httpErrors from "http-errors";
 import { toError } from "@shared/utils/error";
 import { Client } from "@shared/types";
 import { getCookieDomain } from "@shared/utils/domains";
@@ -8,9 +9,11 @@ import { getActiveSessions } from "@shared/utils/sessions";
 import env from "@server/env";
 import Logger from "@server/logging/Logger";
 import { Event, Collection, View } from "@server/models";
+import { assertAccessAllowed } from "@server/policies/accessGuard";
 import type { Team } from "@server/models";
 import type { Context, AuthenticationResult, AppContext } from "@server/types";
 import { AuthenticationType } from "@server/types";
+import { AccessSource } from "./PluginManager";
 import { SessionsCookieHelper } from "./SessionsCookieHelper";
 import { clearCSRFCookie } from "./csrf";
 
@@ -64,6 +67,20 @@ export async function signIn(
   }
   if (user.isSuspended) {
     return ctx.redirect("/?notice=user-suspended");
+  }
+
+  try {
+    await assertAccessAllowed({
+      team,
+      user,
+      ip: ctx.request.ip,
+      source: AccessSource.SignIn,
+    });
+  } catch (err) {
+    if (err instanceof httpErrors.HttpError && err.id === "access_restricted") {
+      return ctx.redirect("/?notice=access-restricted");
+    }
+    throw err;
   }
 
   if (isNewTeam) {

@@ -8,7 +8,8 @@ import {
   buildApiKey,
   buildOAuthAuthentication,
 } from "@server/test/factories";
-import { buildMockContext } from "@server/test/support";
+import { AccessRestrictedError } from "@server/errors";
+import { buildMockContext, mockAccessGuard } from "@server/test/support";
 import { AuthenticationType } from "@server/types";
 import auth from "./authentication";
 
@@ -426,6 +427,74 @@ describe("Authentication middleware", () => {
       await authMiddleware(ctx, next);
       expect(next).toHaveBeenCalled();
       expect(ctx.auth?.user.id).toEqual(user.id);
+    });
+  });
+
+  describe("with an access guard", () => {
+    const accessGuard = mockAccessGuard();
+
+    const buildContext = (header: string | null, cookie?: string) =>
+      buildMockContext({
+        originalUrl: "/api/auth.info",
+        request: {
+          url: "/auth.info",
+          ip: "203.0.113.1",
+          get: vi.fn(() => header),
+        },
+        cookies: { get: vi.fn(() => cookie) },
+        cache: {},
+      });
+
+    it("should pass the user, team, ip and source to the guard", async () => {
+      const user = await buildUser();
+      await auth()(buildContext(`Bearer ${user.getSessionToken()}`), vi.fn());
+
+      expect(accessGuard).toHaveBeenCalledWith({
+        team: expect.objectContaining({ id: user.teamId }),
+        user: expect.objectContaining({ id: user.id }),
+        ip: "203.0.113.1",
+        source: "api",
+      });
+    });
+
+    it("should deny every token type when the guard throws", async () => {
+      accessGuard.mockImplementation(() => {
+        throw AccessRestrictedError();
+      });
+      const user = await buildUser();
+      const apiKey = await buildApiKey({ userId: user.id });
+      const oauth = await buildOAuthAuthentication({
+        user,
+        scope: [Scope.Read],
+      });
+      const contexts = [
+        buildContext(null, user.getSessionToken()),
+        buildContext(`Bearer ${apiKey.value}`),
+        buildContext(`Bearer ${oauth.accessToken}`),
+      ];
+
+      for (const ctx of contexts) {
+        const next = vi.fn();
+        await expect(auth()(ctx, next)).rejects.toMatchObject({
+          status: 403,
+          id: "access_restricted",
+        });
+        expect(next).not.toHaveBeenCalled();
+      }
+      expect(accessGuard).toHaveBeenCalledTimes(3);
+    });
+
+    it("should deny rather than downgrade optional authentication", async () => {
+      accessGuard.mockImplementation(() => {
+        throw AccessRestrictedError();
+      });
+      const user = await buildUser();
+      const ctx = buildContext(`Bearer ${user.getSessionToken()}`);
+
+      await expect(
+        auth({ optional: true })(ctx, vi.fn())
+      ).rejects.toMatchObject({ id: "access_restricted" });
+      expect(ctx.auth).toBeUndefined();
     });
   });
 });

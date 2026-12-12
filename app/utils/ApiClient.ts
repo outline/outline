@@ -354,7 +354,7 @@ class ApiClient {
     }
 
     if (status === 403) {
-      if (code === "user_suspended") {
+      if (code === "user_suspended" || code === "access_restricted") {
         await this.onUnauthorized?.("user_suspended");
       }
 
