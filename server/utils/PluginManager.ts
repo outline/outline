@@ -13,6 +13,7 @@ import type BaseEmail from "@server/emails/templates/BaseEmail";
 import type { ImportsCreateBody } from "@server/routes/api/imports/schema";
 import env from "@server/env";
 import Logger from "@server/logging/Logger";
+import type { Team, User } from "@server/models";
 import type BaseProcessor from "@server/queues/processors/BaseProcessor";
 import type { BaseTask } from "@server/queues/tasks/base/BaseTask";
 import type {
@@ -54,6 +55,30 @@ export enum Hook {
   UnfurlProvider = "unfurl",
   Uninstall = "uninstall",
   GroupSyncProvider = "groupSyncProvider",
+  AccessGuard = "accessGuard",
+}
+
+/** Where access is being checked. */
+export enum AccessSource {
+  /** Requests authenticated by the auth() middleware, other than MCP. */
+  API = "api",
+  /** Requests to the /mcp endpoint. */
+  MCP = "mcp",
+  /** Session creation in signIn(). */
+  SignIn = "signIn",
+  /** Socket.io connections in the websockets service. */
+  Websockets = "websockets",
+  /** Hocuspocus connections in the collaboration service. */
+  Collaboration = "collaboration",
+}
+
+/** The access being checked by an access guard. */
+export interface AccessGuardContext {
+  team: Team;
+  user: User;
+  /** Client IP, resolved with the configured proxy settings. Undefined when unknown. */
+  ip: string | undefined;
+  source: AccessSource;
 }
 
 /**
@@ -97,6 +122,8 @@ type PluginValueMap = {
   [Hook.Uninstall]: UninstallSignature;
   [Hook.UnfurlProvider]: { unfurl: UnfurlSignature; cacheExpiry: number };
   [Hook.GroupSyncProvider]: { id: string; provider: GroupSyncProvider };
+  /** Throws AccessRestrictedError to deny access. */
+  [Hook.AccessGuard]: (context: AccessGuardContext) => void | Promise<void>;
 };
 
 export type Plugin<T extends Hook> = {

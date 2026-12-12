@@ -4,6 +4,8 @@ import type {
   onConfigurePayload,
   onDestroyPayload,
 } from "@hocuspocus/server";
+import { IncomingMessage } from "node:http";
+import { Socket } from "node:net";
 import { addHours, subSeconds } from "date-fns";
 import { Minute } from "@shared/utils/time";
 import { AuthorizationChanged } from "@shared/collaboration/CloseEvents";
@@ -11,6 +13,7 @@ import { CollectionPermission } from "@shared/types";
 import { sleep } from "@shared/utils/timers";
 import { UserMembership } from "@server/models";
 import type User from "@server/models/User";
+import { AccessRestrictedError } from "@server/errors";
 import RedisAdapter from "@server/storage/redis";
 import {
   buildAdmin,
@@ -21,6 +24,7 @@ import {
   buildTeam,
   buildUser,
 } from "@server/test/factories";
+import { mockAccessGuard } from "@server/test/support";
 import { APIUpdateExtension } from "./APIUpdateExtension";
 import AuthenticationExtension from "./AuthenticationExtension";
 
@@ -223,6 +227,44 @@ describe("AuthenticationExtension", () => {
     await expect(
       authenticate(`document.${document.id}`)
     ).resolves.toBeDefined();
+  });
+
+  describe("with an access guard", () => {
+    const accessGuard = mockAccessGuard();
+
+    const authenticate = (user: User, documentId: string) => {
+      const socket = new Socket();
+      Object.defineProperty(socket, "remoteAddress", { value: "203.0.113.1" });
+      return extension.onAuthenticate({
+        token: user.getCollaborationToken(),
+        documentName: `document.${documentId}`,
+        connection: { readOnly: false },
+        request: new IncomingMessage(socket),
+      } as onAuthenticatePayload & { request: IncomingMessage });
+    };
+
+    it("should pass the resolved ip and source to the guard", async () => {
+      const { document, user } = await buildPrivateCollection();
+      await authenticate(user, document.id);
+
+      expect(accessGuard).toHaveBeenCalledWith({
+        team: expect.objectContaining({ id: user.teamId }),
+        user: expect.objectContaining({ id: user.id }),
+        ip: "203.0.113.1",
+        source: "collaboration",
+      });
+    });
+
+    it("should refuse the connection when the guard throws", async () => {
+      accessGuard.mockImplementation(() => {
+        throw AccessRestrictedError();
+      });
+      const { document, user } = await buildPrivateCollection();
+
+      await expect(authenticate(user, document.id)).rejects.toMatchObject({
+        id: "access_restricted",
+      });
+    });
   });
 
   it("should keep the token expiry in the connection context", async () => {
