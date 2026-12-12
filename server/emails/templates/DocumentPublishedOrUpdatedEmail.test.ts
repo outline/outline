@@ -7,6 +7,7 @@ import { Revision } from "@server/models";
 import {
   buildCollection,
   buildDocument,
+  buildSubscription,
   buildTeam,
   buildUser,
 } from "@server/test/factories";
@@ -184,6 +185,52 @@ describe("DocumentPublishedOrUpdatedEmail", () => {
       teamId: team.id,
       userId: actor.id,
       collectionId: collection.id,
+    });
+
+    await new DocumentPublishedOrUpdatedEmail({
+      to: recipient.email,
+      userId: recipient.id,
+      eventType: NotificationEventType.PublishDocument,
+      documentId: document.id,
+      teamUrl: team.url,
+      actorId: actor.id,
+      actorName: actor.name,
+    }).send();
+
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("should include a link to unsubscribe from the collection", async () => {
+    const spy = vi.spyOn(mailer, "sendMail").mockResolvedValue(undefined);
+    const team = await buildTeam();
+    const actor = await buildUser({ teamId: team.id });
+    const recipient = await buildUser({ teamId: team.id });
+    const document = await buildDocument({ teamId: team.id, userId: actor.id });
+
+    await new DocumentPublishedOrUpdatedEmail({
+      to: recipient.email,
+      userId: recipient.id,
+      eventType: NotificationEventType.PublishDocument,
+      documentId: document.id,
+      teamUrl: team.url,
+      actorId: actor.id,
+      actorName: actor.name,
+    }).send();
+
+    const html = renderToStaticMarkup(spy.mock.calls[0][0].component);
+    expect(html).toContain(`collectionId=${document.collectionId}`);
+  });
+
+  it("should not send a publish email when the recipient unsubscribed from the collection", async () => {
+    const spy = vi.spyOn(mailer, "sendMail").mockResolvedValue(undefined);
+    const team = await buildTeam();
+    const actor = await buildUser({ teamId: team.id });
+    const recipient = await buildUser({ teamId: team.id });
+    const document = await buildDocument({ teamId: team.id, userId: actor.id });
+    await buildSubscription({
+      userId: recipient.id,
+      collectionId: document.collectionId,
+      deletedAt: new Date(),
     });
 
     await new DocumentPublishedOrUpdatedEmail({

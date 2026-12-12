@@ -613,6 +613,36 @@ describe("NotificationHelper", () => {
       expect(recipientIds).toContain(documentSubscribedUser.id);
     });
 
+    it("should not return users who unsubscribed from the collection on publish", async () => {
+      const documentAuthor = await buildUser();
+      const document = await buildDocument({
+        userId: documentAuthor.id,
+        teamId: documentAuthor.teamId,
+      });
+      const subscribedUser = await buildUser({
+        teamId: document.teamId,
+        notificationSettings: { [NotificationEventType.PublishDocument]: true },
+      });
+      const unsubscribedUser = await buildUser({
+        teamId: document.teamId,
+        notificationSettings: { [NotificationEventType.PublishDocument]: true },
+      });
+      await buildSubscription({
+        userId: unsubscribedUser.id,
+        collectionId: document.collectionId,
+        deletedAt: new Date(),
+      });
+
+      const recipients =
+        await NotificationHelper.getDocumentNotificationRecipients({
+          document,
+          notificationType: NotificationEventType.PublishDocument,
+          actorId: documentAuthor.id,
+        });
+
+      expect(recipients.map((u) => u.id)).toEqual([subscribedUser.id]);
+    });
+
     it("should not return suspended users", async () => {
       const documentAuthor = await buildUser();
       const document = await buildDocument({
