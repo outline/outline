@@ -1322,7 +1322,6 @@ router.post(
   async (ctx: Context<T.DocumentsTemplatizeReq>) => {
     const { id, collectionId, publish } = ctx.input.body;
     const { user } = ctx.auth;
-    const { transaction } = ctx;
 
     const original = await Document.findByPkWithCtx(ctx, id);
 
@@ -1351,10 +1350,7 @@ router.post(
     });
 
     // reload to get all of the data needed to present (user, collection etc)
-    const reloaded = await Template.findByPk(template.id, {
-      userId: user.id,
-      transaction,
-    });
+    const reloaded = await Template.findByPkWithCtx(ctx, template.id);
     invariant(reloaded, "template not found");
 
     ctx.body = {
@@ -1371,7 +1367,6 @@ router.post(
   validate(T.DocumentsUpdateSchema),
   transaction(),
   async (ctx: Context<T.DocumentsUpdateReq>) => {
-    const { transaction } = ctx;
     const { id, insightsEnabled, publish, collectionId, ...input } =
       ctx.input.body;
     const updatingDeprecatedReason =
@@ -1412,10 +1407,7 @@ router.post(
     }
 
     if (input.templateId && input.templateId !== document.templateId) {
-      const template = await Template.findByPk(input.templateId, {
-        userId: user.id,
-        transaction,
-      });
+      const template = await Template.findByPkWithCtx(ctx, input.templateId);
       authorize(user, "read", template);
     }
 
@@ -1757,7 +1749,6 @@ router.post(
     } = ctx.input.body;
     const editorVersion = ctx.headers["x-editor-version"] as string | undefined;
 
-    const { transaction } = ctx;
     const { user } = ctx.auth;
 
     const { collection } = await authorizeDocumentCreate(ctx, {
@@ -1768,10 +1759,7 @@ router.post(
     let template: Template | null | undefined;
 
     if (templateId) {
-      template = await Template.findByPk(templateId, {
-        userId: user.id,
-        transaction,
-      });
+      template = await Template.findByPkWithCtx(ctx, templateId);
       authorize(user, "read", template);
     }
 

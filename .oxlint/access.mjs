@@ -33,13 +33,12 @@ function isAllowedFile(context, paths) {
 
 const FIND_METHODS = new Set(["findAll", "count", "findAndCountAll"]);
 const SCOPE_METHODS = new Set(["scope", "unscoped"]);
-const TEAM_LOOKUP_MODELS = new Set(["Document", "Collection"]);
-const GATED_MODELS = new Set([...TEAM_LOOKUP_MODELS, "Template"]);
+const GATED_MODELS = new Set(["Document", "Template", "Collection"]);
 
 /** Returns true if the node is a gated model or a scoped gated model. */
-function isGatedModel(node, models = GATED_MODELS) {
+function isGatedModel(node) {
   if (node?.type === "Identifier") {
-    return models.has(node.name);
+    return GATED_MODELS.has(node.name);
   }
 
   return (
@@ -47,7 +46,7 @@ function isGatedModel(node, models = GATED_MODELS) {
     node.callee.type === "MemberExpression" &&
     !node.callee.computed &&
     SCOPE_METHODS.has(node.callee.property.name) &&
-    isGatedModel(node.callee.object, models)
+    isGatedModel(node.callee.object)
   );
 }
 
@@ -128,7 +127,7 @@ const plugin = {
             if (
               requiresTeamLookup &&
               isProperty(callee, "findByPk") &&
-              isGatedModel(callee.object, TEAM_LOOKUP_MODELS)
+              isGatedModel(callee.object)
             ) {
               context.report({ node: callee, messageId: "lookup" });
             }

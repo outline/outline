@@ -642,8 +642,8 @@ class Model<
   }
 
   /**
-   * Resolves a document or collection identifier. Context lookups must match
-   * both the actor’s team and any caller filters. Plain findByPk ignores filters.
+   * Resolves a UUID or slug for a document, collection, or template. Context
+   * lookups must match the actor’s team and any caller filters.
    *
    * @param id the UUID or slug to look up.
    * @param ctx the authenticated context for a team lookup.

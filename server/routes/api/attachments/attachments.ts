@@ -51,10 +51,7 @@ async function authorizeParent(
     return;
   }
 
-  const template = await Template.findByPk(documentId, {
-    userId: user.id,
-    transaction: ctx.transaction,
-  });
+  const template = await Template.findByPkWithCtx(ctx, documentId);
   authorize(user, action, template);
 }
 
