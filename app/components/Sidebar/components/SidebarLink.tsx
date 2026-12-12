@@ -18,6 +18,7 @@ import {
 import type { ActionFactory, ActionWithChildren } from "~/types";
 import { ContextMenu } from "~/components/Menu/ContextMenu";
 import { useTranslation } from "react-i18next";
+import { stopPropagation } from "~/utils/events";
 
 /**
  * Returns the inline-start offset in pixels of a sidebar row's content at the
@@ -90,12 +91,6 @@ type Props = Omit<NavLinkProps, "to"> & {
 
 const activeDropStyle = {
   fontWeight: 600,
-};
-
-// Prevents the parent NavLink's mousedown handler from firing, which would
-// navigate or toggle.
-const stopPropagation = (ev: React.MouseEvent) => {
-  ev.stopPropagation();
 };
 
 function SidebarLink({
@@ -186,6 +181,7 @@ function SidebarLink({
         <DisclosureComponent
           expanded={expanded}
           onClick={handleDisclosureClick}
+          // Keep the parent NavLink from navigating or toggling.
           onMouseDown={stopPropagation}
           tabIndex={-1}
         />
