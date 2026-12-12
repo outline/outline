@@ -3115,22 +3115,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/app@npm:^16.1.2":
-  version: 16.1.2
-  resolution: "@octokit/app@npm:16.1.2"
+"@octokit/app@npm:^16.1.5":
+  version: 16.1.5
+  resolution: "@octokit/app@npm:16.1.5"
   dependencies:
-    "@octokit/auth-app": "npm:^8.1.2"
-    "@octokit/auth-unauthenticated": "npm:^7.0.3"
-    "@octokit/core": "npm:^7.0.6"
-    "@octokit/oauth-app": "npm:^8.0.3"
-    "@octokit/plugin-paginate-rest": "npm:^14.0.0"
-    "@octokit/types": "npm:^16.0.0"
-    "@octokit/webhooks": "npm:^14.0.0"
-  checksum: 10c0/64d5f2c5b126c3bac71d11d6394f2b1c2ffa3880496b492b0a175695b83066fcbe857d2c1e72540b646cf85c57b6162cd2a4cad9b05012ea8de17109f2928473
+    "@octokit/auth-app": "npm:^8.3.1"
+    "@octokit/auth-unauthenticated": "npm:^7.0.5"
+    "@octokit/core": "npm:^7.0.8"
+    "@octokit/oauth-app": "npm:^8.0.4"
+    "@octokit/plugin-paginate-rest": "npm:^16.0.0"
+    "@octokit/types": "npm:^18.0.0"
+    "@octokit/webhooks": "npm:^14.3.0"
+  checksum: 10c0/c772fd870ab5ab352f71b0f6e7178e27fdff582eaf3f5d82a40ffc40400b0fca848aec810274e9e3c4c9f0b1c4734acc625283c23f955b98c840adfe6d992f69
   languageName: node
   linkType: hard
 
-"@octokit/auth-app@npm:^8.1.2, @octokit/auth-app@npm:^8.3.1":
+"@octokit/auth-app@npm:^8.3.1":
   version: 8.3.1
   resolution: "@octokit/auth-app@npm:8.3.1"
   dependencies:
@@ -3146,7 +3146,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/auth-oauth-app@npm:^9.0.2, @octokit/auth-oauth-app@npm:^9.0.5":
+"@octokit/auth-oauth-app@npm:^9.0.4, @octokit/auth-oauth-app@npm:^9.0.5":
   version: 9.0.5
   resolution: "@octokit/auth-oauth-app@npm:9.0.5"
   dependencies:
@@ -3171,7 +3171,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/auth-oauth-user@npm:^6.0.1, @octokit/auth-oauth-user@npm:^6.0.4":
+"@octokit/auth-oauth-user@npm:^6.0.3, @octokit/auth-oauth-user@npm:^6.0.4":
   version: 6.0.4
   resolution: "@octokit/auth-oauth-user@npm:6.0.4"
   dependencies:
@@ -3191,28 +3191,28 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/auth-unauthenticated@npm:^7.0.2, @octokit/auth-unauthenticated@npm:^7.0.3":
-  version: 7.0.3
-  resolution: "@octokit/auth-unauthenticated@npm:7.0.3"
+"@octokit/auth-unauthenticated@npm:^7.0.4, @octokit/auth-unauthenticated@npm:^7.0.5":
+  version: 7.0.5
+  resolution: "@octokit/auth-unauthenticated@npm:7.0.5"
   dependencies:
-    "@octokit/request-error": "npm:^7.0.2"
-    "@octokit/types": "npm:^16.0.0"
-  checksum: 10c0/7e20ec86314e881201d37283edbf83f4dd8210df74d6bab1273961e2f18064144ea970f18a678dda8cc4396a5128499efda45e81a848fc770836872049d6218f
+    "@octokit/request-error": "npm:^7.1.2"
+    "@octokit/types": "npm:^18.0.0"
+  checksum: 10c0/64026f4db836364faad2cda0395c428f96d8da17e462730256db636683720d404745a8e6dd178153b28b4a40ae5c75f6a415a02a591bc8501d336d18f28f4772
   languageName: node
   linkType: hard
 
-"@octokit/core@npm:^7.0.5, @octokit/core@npm:^7.0.6":
-  version: 7.0.6
-  resolution: "@octokit/core@npm:7.0.6"
+"@octokit/core@npm:^7.0.7, @octokit/core@npm:^7.0.8":
+  version: 7.0.8
+  resolution: "@octokit/core@npm:7.0.8"
   dependencies:
     "@octokit/auth-token": "npm:^6.0.0"
-    "@octokit/graphql": "npm:^9.0.3"
-    "@octokit/request": "npm:^10.0.6"
-    "@octokit/request-error": "npm:^7.0.2"
-    "@octokit/types": "npm:^16.0.0"
+    "@octokit/graphql": "npm:^9.0.5"
+    "@octokit/request": "npm:^10.0.16"
+    "@octokit/request-error": "npm:^7.1.2"
+    "@octokit/types": "npm:^18.0.0"
     before-after-hook: "npm:^4.0.0"
     universal-user-agent: "npm:^7.0.0"
-  checksum: 10c0/95a328ff7c7223d9eb4aa778c63171828514ae0e0f588d33beb81a4dc03bbeae055382f6060ce23c979ab46272409942ff2cf3172109999e48429c47055b1fbe
+  checksum: 10c0/d8723f3960952b845d12d749441768eae6be1f954cc9a950ae8755209b45a9c0a5413c2c1e706b5eafc5bfad70a0c0140f78797149b8464f54544f2fe7c8c383
   languageName: node
   linkType: hard
 
@@ -3226,30 +3226,30 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/graphql@npm:^9.0.3":
-  version: 9.0.3
-  resolution: "@octokit/graphql@npm:9.0.3"
+"@octokit/graphql@npm:^9.0.5":
+  version: 9.0.6
+  resolution: "@octokit/graphql@npm:9.0.6"
   dependencies:
-    "@octokit/request": "npm:^10.0.6"
-    "@octokit/types": "npm:^16.0.0"
+    "@octokit/request": "npm:^10.0.16"
+    "@octokit/types": "npm:^18.0.0"
     universal-user-agent: "npm:^7.0.0"
-  checksum: 10c0/58588d3fb2834f64244fa5376ca7922a30117b001b621e141fab0d52806370803ab0c046ac99b120fa5f45b770f52a815157fb6ffc147fc6c1da4047c1f1af49
+  checksum: 10c0/0ea4befee07a3a3550a946f80e125759cc72dfeaa6a4368410e60396c95338b4f6ea947e87a46c5e5cd707a3522598259b724d157b67afe16805fcadf95e4598
   languageName: node
   linkType: hard
 
-"@octokit/oauth-app@npm:^8.0.3":
-  version: 8.0.3
-  resolution: "@octokit/oauth-app@npm:8.0.3"
+"@octokit/oauth-app@npm:^8.0.4":
+  version: 8.0.4
+  resolution: "@octokit/oauth-app@npm:8.0.4"
   dependencies:
-    "@octokit/auth-oauth-app": "npm:^9.0.2"
-    "@octokit/auth-oauth-user": "npm:^6.0.1"
-    "@octokit/auth-unauthenticated": "npm:^7.0.2"
-    "@octokit/core": "npm:^7.0.5"
+    "@octokit/auth-oauth-app": "npm:^9.0.4"
+    "@octokit/auth-oauth-user": "npm:^6.0.3"
+    "@octokit/auth-unauthenticated": "npm:^7.0.4"
+    "@octokit/core": "npm:^7.0.7"
     "@octokit/oauth-authorization-url": "npm:^8.0.0"
-    "@octokit/oauth-methods": "npm:^6.0.1"
+    "@octokit/oauth-methods": "npm:^6.0.3"
     "@types/aws-lambda": "npm:^8.10.83"
     universal-user-agent: "npm:^7.0.0"
-  checksum: 10c0/7bb064bfe21a6db45b57f8f5e5ecd533e802c0073d293b1c75abf264d9bc0fc952492757ea5af516207af4ec781cf793cb37e8cbbb3a8df691592bc25c364644
+  checksum: 10c0/a906fe21c9fbcad6bd43c1f9902b39de4732e108b646da2c3f240c4e45bb30447a89b07fabc86f46fabfd2fea92f35b043c075aafe1e0a45a7d65172e83399a2
   languageName: node
   linkType: hard
 
@@ -3260,7 +3260,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/oauth-methods@npm:^6.0.1, @octokit/oauth-methods@npm:^6.0.5":
+"@octokit/oauth-methods@npm:^6.0.3, @octokit/oauth-methods@npm:^6.0.5":
   version: 6.0.5
   resolution: "@octokit/oauth-methods@npm:6.0.5"
   dependencies:
@@ -3272,10 +3272,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/openapi-types@npm:^27.0.0":
-  version: 27.0.0
-  resolution: "@octokit/openapi-types@npm:27.0.0"
-  checksum: 10c0/602d1de033da180a2e982cdbd3646bd5b2e16ecf36b9955a0f23e37ae9e6cb086abb48ff2ae6f2de000fce03e8ae9051794611ae4a95a8f5f6fb63276e7b8e31
+"@octokit/openapi-types@npm:^28.0.0":
+  version: 28.0.0
+  resolution: "@octokit/openapi-types@npm:28.0.0"
+  checksum: 10c0/1cb8d105a4771df98ab3f34809b48ae6fafa516e66b9e6d9e0c5bc5f4fbb98dd209ad25c6e941745841b7bb20a35b799d155ec198028548fab1c4fd4e4f8cf9f
   languageName: node
   linkType: hard
 
@@ -3286,14 +3286,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/openapi-webhooks-types@npm:12.1.0":
-  version: 12.1.0
-  resolution: "@octokit/openapi-webhooks-types@npm:12.1.0"
-  checksum: 10c0/0352ee895f849d16e8a33e8474fc87d7c0c117fcd72d3e03271232d82ed9f648ca252737e6453f3cd5919c9a2b92fb048327d306d761d4d750c2eee8eca3669f
-  languageName: node
-  linkType: hard
-
-"@octokit/openapi-webhooks-types@npm:^12.2.0":
+"@octokit/openapi-webhooks-types@npm:12.2.0, @octokit/openapi-webhooks-types@npm:^12.2.0":
   version: 12.2.0
   resolution: "@octokit/openapi-webhooks-types@npm:12.2.0"
   checksum: 10c0/6a7a403009469f56370f54806e914c5985caa8515bf1137a7c6cba7fb0f26f545d037ce4c8734ad9206eb4087d17f666ec79d633a9bed734d4aebdc94fdd0935
@@ -3309,54 +3302,54 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/plugin-paginate-rest@npm:^14.0.0":
-  version: 14.0.0
-  resolution: "@octokit/plugin-paginate-rest@npm:14.0.0"
+"@octokit/plugin-paginate-rest@npm:^16.0.0":
+  version: 16.0.0
+  resolution: "@octokit/plugin-paginate-rest@npm:16.0.0"
   dependencies:
-    "@octokit/types": "npm:^16.0.0"
+    "@octokit/types": "npm:^18.0.0"
   peerDependencies:
     "@octokit/core": ">=6"
-  checksum: 10c0/841d79d4ccfe18fc809a4a67529b75c1dcdda13399bf4bf5b48ce7559c8b4b2cd422e3204bad4cbdea31c0cf0943521067415268e5bcfc615a3b813e058cad6b
+  checksum: 10c0/c1785b61ea2c2aede6f310ab120ae969991a9a79c53ddc759bc50f0e908b0fab2424ccee31b21fcb2e0814ca4f28d52365389b39afa9226385a3b92d2130ae28
   languageName: node
   linkType: hard
 
-"@octokit/plugin-rest-endpoint-methods@npm:^17.0.0":
-  version: 17.0.0
-  resolution: "@octokit/plugin-rest-endpoint-methods@npm:17.0.0"
+"@octokit/plugin-rest-endpoint-methods@npm:^18.0.0":
+  version: 18.0.0
+  resolution: "@octokit/plugin-rest-endpoint-methods@npm:18.0.0"
   dependencies:
-    "@octokit/types": "npm:^16.0.0"
+    "@octokit/types": "npm:^17.0.0"
   peerDependencies:
     "@octokit/core": ">=6"
-  checksum: 10c0/cf9984d7cf6a36ff7ff1b86078ae45fe246e3df10fcef0bccf20c8cfd27bf5e7d98dcb9cf5a7b56332b9c6fa30be28d159c2987d272a4758f77056903d94402f
+  checksum: 10c0/985db957c7e7d98fffdfce9562f9fae44b37a8c7c5398965b85baa5ca34de35dc08a179a368aa8659115f1f0c226d242177b02b1861af4899b7713e9d91c4d3f
   languageName: node
   linkType: hard
 
-"@octokit/plugin-retry@npm:^8.0.3":
-  version: 8.1.0
-  resolution: "@octokit/plugin-retry@npm:8.1.0"
+"@octokit/plugin-retry@npm:^8.1.1":
+  version: 8.1.1
+  resolution: "@octokit/plugin-retry@npm:8.1.1"
   dependencies:
-    "@octokit/request-error": "npm:^7.0.2"
-    "@octokit/types": "npm:^16.0.0"
+    "@octokit/request-error": "npm:^7.1.1"
+    "@octokit/types": "npm:^17.0.0"
     bottleneck: "npm:^2.15.3"
   peerDependencies:
     "@octokit/core": ">=7"
-  checksum: 10c0/9e10676d29ce642eff8e4f7f9aa2fe6d8c5bebdc5ed107d2e6183be5d50699680b4e1d01a6096d4bec959d2337baf38fd5a39e9d541e9b1a28baf648bc0fefaa
+  checksum: 10c0/cc62b4d17ae297f3fc03f10010f73703c73bf2503113b097e24475a75ea67f479bf2b520acbbf80065b3155a19f2e4ca7e03645aa885d2f69854947024863feb
   languageName: node
   linkType: hard
 
-"@octokit/plugin-throttling@npm:^11.0.3":
-  version: 11.0.3
-  resolution: "@octokit/plugin-throttling@npm:11.0.3"
+"@octokit/plugin-throttling@npm:^11.0.5":
+  version: 11.0.5
+  resolution: "@octokit/plugin-throttling@npm:11.0.5"
   dependencies:
-    "@octokit/types": "npm:^16.0.0"
+    "@octokit/types": "npm:^17.0.0"
     bottleneck: "npm:^2.15.3"
   peerDependencies:
     "@octokit/core": ^7.0.0
-  checksum: 10c0/5c7cc386962b6d2881ac769f57b28c28622d18e3dbe2f7600dfdfda0a98b56a95f69d831902b647ad023574921cc801b78aa54563fdb3f465ac8c883aaf6cbe3
+  checksum: 10c0/6fbd6cbe878577a0a728593a525d9b5ce729ec2359cc7b2a80dddb432d6d8e4fbce51ca9695098036827acbef9642b63c14114ff9d0b7c745a502b165da47808
   languageName: node
   linkType: hard
 
-"@octokit/request-error@npm:^7.0.0, @octokit/request-error@npm:^7.0.2, @octokit/request-error@npm:^7.1.2":
+"@octokit/request-error@npm:^7.0.0, @octokit/request-error@npm:^7.1.1, @octokit/request-error@npm:^7.1.2":
   version: 7.1.2
   resolution: "@octokit/request-error@npm:7.1.2"
   dependencies:
@@ -3365,7 +3358,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/request@npm:^10.0.16, @octokit/request@npm:^10.0.6":
+"@octokit/request@npm:^10.0.16":
   version: 10.0.16
   resolution: "@octokit/request@npm:10.0.16"
   dependencies:
@@ -3379,12 +3372,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/types@npm:^16.0.0":
-  version: 16.0.0
-  resolution: "@octokit/types@npm:16.0.0"
+"@octokit/types@npm:^17.0.0":
+  version: 17.0.0
+  resolution: "@octokit/types@npm:17.0.0"
   dependencies:
-    "@octokit/openapi-types": "npm:^27.0.0"
-  checksum: 10c0/b8d41098ba6fc194d13d641f9441347e3a3b96c0efabac0e14f57319340a2d4d1c8676e4cb37ab3062c5c323c617e790b0126916e9bf7b201b0cced0826f8ae2
+    "@octokit/openapi-types": "npm:^28.0.0"
+  checksum: 10c0/fb190b7ef48dcc974c4178a92b62c76a5c820c120607e1812f2c76adeeab5af4c13b645e37a5f54d66b0222b2a58399cb91fa2fd1d375270f77c7987a9cfd231
   languageName: node
   linkType: hard
 
@@ -3404,14 +3397,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/webhooks@npm:^14.0.0":
-  version: 14.2.0
-  resolution: "@octokit/webhooks@npm:14.2.0"
+"@octokit/webhooks@npm:^14.3.0":
+  version: 14.3.0
+  resolution: "@octokit/webhooks@npm:14.3.0"
   dependencies:
-    "@octokit/openapi-webhooks-types": "npm:12.1.0"
+    "@octokit/openapi-webhooks-types": "npm:12.2.0"
     "@octokit/request-error": "npm:^7.0.0"
     "@octokit/webhooks-methods": "npm:^6.0.0"
-  checksum: 10c0/0d0dcbd90d752aab9a390fba01237009c8fd3d58d7f39d9f46446e9de27bb83a8fcee07a3e3ed39e5020f945d76f1f7cbef2285d8ccff2bfa03dfd6eb03d1182
+  checksum: 10c0/f9e4de49a7f6859b0eb14b239c57eabeb5dcc0108e26572094e85b15e3abe7e776c6379c7f122770f9414ad4842720a459f506b792f4bdc5ffb65780f8dade20
   languageName: node
   linkType: hard
 
@@ -14157,22 +14150,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"octokit@npm:^5.0.5":
-  version: 5.0.5
-  resolution: "octokit@npm:5.0.5"
+"octokit@npm:^5.0.7":
+  version: 5.0.7
+  resolution: "octokit@npm:5.0.7"
   dependencies:
-    "@octokit/app": "npm:^16.1.2"
-    "@octokit/core": "npm:^7.0.6"
-    "@octokit/oauth-app": "npm:^8.0.3"
+    "@octokit/app": "npm:^16.1.5"
+    "@octokit/core": "npm:^7.0.8"
+    "@octokit/oauth-app": "npm:^8.0.4"
     "@octokit/plugin-paginate-graphql": "npm:^6.0.0"
-    "@octokit/plugin-paginate-rest": "npm:^14.0.0"
-    "@octokit/plugin-rest-endpoint-methods": "npm:^17.0.0"
-    "@octokit/plugin-retry": "npm:^8.0.3"
-    "@octokit/plugin-throttling": "npm:^11.0.3"
-    "@octokit/request-error": "npm:^7.0.2"
-    "@octokit/types": "npm:^16.0.0"
-    "@octokit/webhooks": "npm:^14.0.0"
-  checksum: 10c0/34dd8222468c6b34afb34157588628075f8cc2e9005c060daa9d045ad9cec141bf79b59793c20404bee7e35739f238e77b11e924760b95ac101dd1bdeb2bb0e1
+    "@octokit/plugin-paginate-rest": "npm:^16.0.0"
+    "@octokit/plugin-rest-endpoint-methods": "npm:^18.0.0"
+    "@octokit/plugin-retry": "npm:^8.1.1"
+    "@octokit/plugin-throttling": "npm:^11.0.5"
+    "@octokit/request-error": "npm:^7.1.2"
+    "@octokit/types": "npm:^18.0.0"
+    "@octokit/webhooks": "npm:^14.3.0"
+  checksum: 10c0/64b773b54c42d32ee343533c2b4f97f6d6dbafb5fcf9e1d7a8871ac4294aeb7d7075a126bbdf457d92e796b4285a487742ef9c47da4f6538a2a432a5de6b5559
   languageName: node
   linkType: hard
 
@@ -14452,7 +14445,7 @@ __metadata:
     msw: "npm:^2.15.0"
     node-fetch: "npm:2.7.0"
     nodemailer: "npm:^10.6.4"
-    octokit: "npm:^5.0.5"
+    octokit: "npm:^5.0.7"
     outline-icons: "npm:^4.9.0"
     oxfmt: "npm:0.81.0"
     oxlint: "npm:1.96.0"
