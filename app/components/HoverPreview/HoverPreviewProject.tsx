@@ -71,13 +71,7 @@ function HoverPreviewProject({
                   </React.Suspense>
                 </Description>
               )}
-              <Text
-                type="tertiary"
-                size="small"
-                style={{ textTransform: "capitalize" }}
-              >
-                {state.name}
-              </Text>
+              <StateName>{state.name}</StateName>
 
               {(lead || targetDate) && (
                 <>
@@ -130,6 +124,16 @@ function HoverPreviewProject({
 const StyledSquircle = styled(Squircle)`
   flex-shrink: 0;
   margin-top: 4px;
+`;
+
+const StateName = styled(Text).attrs({
+  as: "div",
+  type: "tertiary",
+  size: "small",
+})`
+  &::first-letter {
+    text-transform: uppercase;
+  }
 `;
 
 const Divider = styled.div`

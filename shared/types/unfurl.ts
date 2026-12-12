@@ -100,7 +100,7 @@ export type UnfurlResponse = {
     type: UnfurlResourceType.Issue;
     /** Issue link */
     url: string;
-    /** Issue identifier */
+    /** Issue identifier, empty when the service does not display one */
     id: string;
     /** Issue title */
     title: string;
