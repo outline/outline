@@ -41,8 +41,8 @@ function DocumentPublish({ document }: Props) {
         await document.move({ collectionId, parentDocumentId });
       }
 
-      document.collectionId = collectionId;
-      await document.save(undefined, { publish: true });
+      // Send as a request option so the "personal" alias never reaches the model.
+      await document.save(undefined, { publish: true, collectionId });
 
       // The request may have created the personal collection.
       if (collectionId === PersonalCollectionId && document.collectionId) {
