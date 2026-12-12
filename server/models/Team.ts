@@ -299,38 +299,41 @@ class Team extends ParanoidModel<
   }
 
   /**
-   * Returns the number of days a session lasts if the team sets it, or
-   * undefined when the default applies.
-   */
-  get sessionLengthDays(): number | undefined {
-    const days = this.getPreference(TeamPreference.SessionLengthDays);
-    return typeof days === "number" &&
-      this.entitlements.includes(PlanFeature.AdvancedSecurity)
-      ? days
-      : undefined;
-  }
-
-  /**
    * Returns the expiry for a session created now.
    */
   get sessionExpiresAt(): Date {
-    const days = this.sessionLengthDays;
-    return days ? addDays(new Date(), days) : addMonths(new Date(), 3);
+    return this.getSessionExpiresAt(new Date());
   }
 
   /**
-   * Returns whether a session issued at the given time has passed the
-   * session length of the team.
+   * Returns the expiry for a session issued at the given time. This is three
+   * months unless the team sets another session length.
+   *
+   * @param issuedAt the time the session was issued.
+   * @returns the time the session expires.
+   */
+  getSessionExpiresAt(issuedAt: Date): Date {
+    const days = this.getPreference(TeamPreference.SessionLengthDays);
+
+    if (
+      typeof days !== "number" ||
+      days === TeamPreferenceDefaults[TeamPreference.SessionLengthDays] ||
+      !this.entitlements.includes(PlanFeature.AdvancedSecurity)
+    ) {
+      return addMonths(issuedAt, 3);
+    }
+
+    return addDays(issuedAt, days);
+  }
+
+  /**
+   * Returns whether a session issued at the given time has expired.
    *
    * @param issuedAt the time the session was issued, if known.
    * @returns true if the session must not be used.
    */
   isSessionExpired(issuedAt: Date | undefined): boolean {
-    const days = this.sessionLengthDays;
-    if (!days) {
-      return false;
-    }
-    return !issuedAt || addDays(issuedAt, days) < new Date();
+    return !issuedAt || this.getSessionExpiresAt(issuedAt) < new Date();
   }
 
   /**

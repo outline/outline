@@ -208,5 +208,12 @@ describe("getUserForJWT", () => {
       const result = await getUserForJWT(token);
       expect(result.user).toBeTruthy();
     });
+
+    it("should reject a session older than three months without the entitlement", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Community);
+      const token = await buildSession(100);
+
+      await expect(getUserForJWT(token)).rejects.toThrow("Expired token");
+    });
   });
 });
