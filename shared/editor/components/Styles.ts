@@ -40,6 +40,10 @@ const stickyTableHeader = keyframes`
 /** The space above a table for its column controls, it overlaps the block above. */
 const TABLE_CONTROLS_HEIGHT = 36;
 
+/** Matches the heading after its copy button, including intervening widgets. */
+const headingAfterAnchor = (heading: string) =>
+  `:has(+ ${heading}, + .${EditorStyleHelper.multiplayerCursor} + ${heading}, + [role=button] + [role=button] + ${heading})`;
+
 /** The frame of a file in the editor, which holds the progress bar of an upload. */
 const uploadFrame = `.${EditorStyleHelper.imageWrapper}, .${EditorStyleHelper.videoWrapper}, .widget, .${EditorStyleHelper.pdfWrapper}`;
 
@@ -985,13 +989,6 @@ img.ProseMirror-separator:has(+ .component-mention [data-display="card"]) {
         margin-right: -24px;
       }
     }
-
-    &:hover,
-    &.${EditorStyleHelper.dragHandleTarget} {
-      .heading-anchor {
-        opacity: 1;
-      }
-    }
   }
 
   // all of heading sizes are stepped down one from global styles, except h1
@@ -1528,6 +1525,50 @@ h6:not(.placeholder):not([data-heading-prefix])::before {
   }
 }
 
+.heading-position-anchor.heading-copy-anchor {
+  --heading-font-size: var(--font-size-h3);
+
+  display: flex;
+  position: relative;
+  top: var(--heading-font-size);
+  bottom: auto;
+  height: calc(var(--heading-font-size) * 1.6);
+  margin-bottom: calc(var(--heading-font-size) * -1.6);
+  visibility: visible;
+  pointer-events: auto;
+  scroll-margin-top: 60px;
+
+  &${headingAfterAnchor("h1")} {
+    --heading-font-size: var(--font-size-h1);
+  }
+
+  &${headingAfterAnchor("h2")} {
+    --heading-font-size: var(--font-size-h2);
+  }
+
+  &${headingAfterAnchor("h4")} {
+    --heading-font-size: var(--font-size-h4);
+  }
+
+  &${headingAfterAnchor("h5")} {
+    --heading-font-size: var(--font-size-h5);
+  }
+
+  &${headingAfterAnchor("h6")} {
+    --heading-font-size: var(--font-size-h6);
+  }
+
+  &:first-child${headingAfterAnchor(":is(h1, h2, h3, h4)")} {
+    top: 0;
+  }
+
+  &${headingAfterAnchor(
+    `:is(h1, h2, h3, h4, h5, h6):is(:hover, .${EditorStyleHelper.dragHandleTarget})`
+  )} {
+    opacity: 1;
+  }
+}
+
 .ProseMirror > {
   h1,
   h2,
@@ -1535,9 +1576,6 @@ h6:not(.placeholder):not([data-heading-prefix])::before {
   h4,
   h5,
   h6 {
-    .heading-anchor {
-      display: inline-flex;
-    }
     &:not(.placeholder):not([data-heading-prefix])::before {
       display: ${props.readOnly ? "none" : "inline-block"};
     }
@@ -3138,6 +3176,7 @@ del {
   .placeholder::before,
   .block-menu-trigger,
   .heading-anchor,
+  .ProseMirror > .heading-position-anchor.heading-copy-anchor,
   button.show-source-button,
   h1:not(.placeholder):not([data-heading-prefix])::before,
   h2:not(.placeholder):not([data-heading-prefix])::before,
