@@ -109,9 +109,17 @@ export default class AuthStore extends Store<Team> {
     this.rehydrate(data);
 
     client.setUnauthorizedHandler((reason) =>
-      reason === "user_suspended"
-        ? this.logout({ savePath: false, revokeToken: false, clearCache: true })
-        : this.logout({ savePath: true, revokeToken: false, clearCache: false })
+      reason === "unauthorized"
+        ? this.logout({ savePath: true, revokeToken: false, clearCache: false })
+        : this.logout({
+            savePath: false,
+            revokeToken: false,
+            clearCache: true,
+            redirectUri:
+              reason === "access_restricted"
+                ? "/?notice=access-restricted"
+                : undefined,
+          })
     );
 
     void this.fetchAuth();
@@ -367,6 +375,7 @@ export default class AuthStore extends Store<Team> {
    * "tab" saves it for the current tab only.
    * @param userInitiated Whether the logout was initiated by the user.
    * disabled with requests from ApiClient to prevent infinite loops.
+   * @param redirectUri A location to navigate to once logged out.
    */
   @action
   logout = async ({
@@ -374,11 +383,13 @@ export default class AuthStore extends Store<Team> {
     revokeToken = true,
     savePath = false,
     userInitiated = false,
+    redirectUri,
   }: {
     clearCache?: boolean;
     revokeToken?: boolean;
     savePath?: boolean | "tab";
     userInitiated?: boolean;
+    redirectUri?: string;
   }) => {
     // if this logout was forced from an authenticated route then
     // save the current path so we can go back there once signed in
@@ -441,6 +452,11 @@ export default class AuthStore extends Store<Team> {
     if (clearCache) {
       // clear IndexedDB databases used for document caching
       await deleteAllDatabases();
+    }
+
+    // Set before credentials are cleared, so the app does not redirect to sign-in.
+    if (redirectUri) {
+      this.logoutRedirectUri = redirectUri;
     }
 
     // clear all credentials from cache (and local storage via autorun)
