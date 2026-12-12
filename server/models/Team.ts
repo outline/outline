@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { URL } from "node:url";
-import { addDays, subMinutes } from "date-fns";
+import { addDays, addMonths, subMinutes } from "date-fns";
 import type { InferAttributes, InferCreationAttributes } from "sequelize";
 import {
   type FindOptions,
@@ -296,6 +296,44 @@ class Team extends ParanoidModel<
     }
 
     return addDays(new Date(), days);
+  }
+
+  /**
+   * Returns the expiry for a session created now.
+   */
+  get sessionExpiresAt(): Date {
+    return this.getSessionExpiresAt(new Date());
+  }
+
+  /**
+   * Returns the expiry for a session issued at the given time. This is three
+   * months unless the team sets another session length.
+   *
+   * @param issuedAt the time the session was issued.
+   * @returns the time the session expires.
+   */
+  getSessionExpiresAt(issuedAt: Date): Date {
+    const days = this.getPreference(TeamPreference.SessionLengthDays);
+
+    if (
+      typeof days !== "number" ||
+      days === TeamPreferenceDefaults[TeamPreference.SessionLengthDays] ||
+      !this.entitlements.includes(PlanFeature.AdvancedSecurity)
+    ) {
+      return addMonths(issuedAt, 3);
+    }
+
+    return addDays(issuedAt, days);
+  }
+
+  /**
+   * Returns whether a session issued at the given time has expired.
+   *
+   * @param issuedAt the time the session was issued, if known.
+   * @returns true if the session must not be used.
+   */
+  isSessionExpired(issuedAt: Date | undefined): boolean {
+    return !issuedAt || this.getSessionExpiresAt(issuedAt) < new Date();
   }
 
   /**
