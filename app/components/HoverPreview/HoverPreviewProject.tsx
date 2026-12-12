@@ -71,7 +71,7 @@ function HoverPreviewProject({
                   </React.Suspense>
                 </Description>
               )}
-              <StateName>{state.name}</StateName>
+              {state.name && <StateName>{state.name}</StateName>}
 
               {(lead || targetDate) && (
                 <>

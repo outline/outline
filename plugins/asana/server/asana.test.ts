@@ -164,7 +164,6 @@ describe("Asana.unfurl", () => {
             created_at: "2026-01-01T00:00:00.000Z",
             due_on: "2026-02-01",
             owner: { gid: "1", name: "Ada", photo: null },
-            current_status_update: { gid: "2", status_type: "at_risk" },
           },
         })
       ),
@@ -182,7 +181,7 @@ describe("Asana.unfurl", () => {
       color: "#5ec5dc",
       lead: { name: "Ada" },
       targetDate: "2026-02-01",
-      state: { type: "at_risk", color: "#f1bd6c" },
+      state: { type: "active", name: "" },
       progress: 0.25,
     });
   });

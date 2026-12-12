@@ -22,7 +22,6 @@ export interface AsanaResource {
 export class AsanaUtils {
   public static oauthScopes = [
     "custom_fields:read",
-    "project_status_updates:read",
     "projects:read",
     "tags:read",
     "tasks:read",
@@ -160,7 +159,7 @@ export class AsanaUtils {
   /**
    * Returns the color that Asana displays for the status of a task or project.
    *
-   * @param status the task state, or the status type of the project.
+   * @param status the state of the task or project.
    * @returns the hex color, gray when there is no status.
    */
   public static getStatusColor(status: string | undefined): string {
@@ -168,16 +167,11 @@ export class AsanaUtils {
       case "completed":
       case "approved":
       case "complete":
-      case "on_track":
         return "#5da283";
       case "changes_requested":
-      case "at_risk":
         return "#f1bd6c";
       case "rejected":
-      case "off_track":
         return "#f06a6a";
-      case "on_hold":
-        return "#4573d2";
       default:
         return "#a0a0a0";
     }
