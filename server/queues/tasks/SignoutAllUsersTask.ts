@@ -32,16 +32,20 @@ export default class SignoutAllUsersTask extends BaseTask<Props> {
       async (users) => {
         for (const user of users) {
           await sequelize.transaction(async (transaction) => {
-            const ctx = createContext({ user: actor, ip, transaction });
+            const ctx = createContext({ user: actor, transaction });
             await user.rotateJwtSecret({ transaction });
-            await Event.createFromContext(ctx, {
-              name: "users.signout",
-              userId: user.id,
-              data: {
-                name: user.name,
-                reason: "admin",
+            await Event.createFromContext(
+              ctx,
+              {
+                name: "users.signout",
+                userId: user.id,
+                data: {
+                  name: user.name,
+                  reason: "admin",
+                },
               },
-            });
+              { ip }
+            );
           });
         }
       }

@@ -147,7 +147,16 @@ export function UserSignoutDialog({ users, onSubmit }: BulkProps) {
   const { users: usersStore } = useStores();
 
   const handleSubmit = async () => {
-    await performBatch(users, (user) => usersStore.signout(user));
+    const succeeded = await performBatch(users, (user) =>
+      usersStore.signout(user)
+    );
+    if (succeeded < users.length) {
+      throw new Error(
+        t("Could not sign out {{ count }} user", {
+          count: users.length - succeeded,
+        })
+      );
+    }
     onSubmit();
   };
 

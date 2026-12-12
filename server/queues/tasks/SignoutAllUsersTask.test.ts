@@ -12,7 +12,7 @@ describe("SignoutAllUsersTask", () => {
     await new SignoutAllUsersTask().perform({
       teamId: admin.teamId,
       actorId: admin.id,
-      ip: null,
+      ip: "127.0.0.1",
     });
 
     await Promise.all([admin.reload(), user.reload(), otherTeamUser.reload()]);
@@ -24,5 +24,6 @@ describe("SignoutAllUsersTask", () => {
       where: { name: "users.signout", userId: user.id },
     });
     expect(event?.actorId).toEqual(admin.id);
+    expect(event?.ip).toEqual("127.0.0.1");
   });
 });

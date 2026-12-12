@@ -279,7 +279,7 @@ function Security() {
         <ConfirmationDialog
           onSubmit={async () => {
             await users.signoutAll();
-            toast.success(t("All other users have been signed out"));
+            toast.success(t("All other users will be signed out shortly"));
           }}
           submitText={t("Sign out")}
           savingText={`${t("Signing out")}…`}
