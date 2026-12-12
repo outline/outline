@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { URL } from "node:url";
-import { addDays, subMinutes } from "date-fns";
+import { addDays, addMonths, subMinutes } from "date-fns";
 import type { InferAttributes, InferCreationAttributes } from "sequelize";
 import {
   type FindOptions,
@@ -296,6 +296,41 @@ class Team extends ParanoidModel<
     }
 
     return addDays(new Date(), days);
+  }
+
+  /**
+   * Returns the number of days a session lasts if the team sets it, or
+   * undefined when the default applies.
+   */
+  get sessionLengthDays(): number | undefined {
+    const days = this.getPreference(TeamPreference.SessionLengthDays);
+    return typeof days === "number" &&
+      this.entitlements.includes(PlanFeature.AdvancedSecurity)
+      ? days
+      : undefined;
+  }
+
+  /**
+   * Returns the expiry for a session created now.
+   */
+  get sessionExpiresAt(): Date {
+    const days = this.sessionLengthDays;
+    return days ? addDays(new Date(), days) : addMonths(new Date(), 3);
+  }
+
+  /**
+   * Returns whether a session issued at the given time has passed the
+   * session length of the team.
+   *
+   * @param issuedAt the time the session was issued, if known.
+   * @returns true if the session must not be used.
+   */
+  isSessionExpired(issuedAt: Date | undefined): boolean {
+    const days = this.sessionLengthDays;
+    if (!days) {
+      return false;
+    }
+    return !issuedAt || addDays(issuedAt, days) < new Date();
   }
 
   /**

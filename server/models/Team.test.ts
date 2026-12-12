@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { addDays, addMonths, differenceInDays } from "date-fns";
+import { Plan, TeamPreference } from "@shared/types";
 import { TeamValidation } from "@shared/validations";
 import { Team, TeamDomain } from "@server/models";
 import {
@@ -234,6 +236,32 @@ describe("Team", () => {
 
       const result = await team.publicAvatarUrl();
       expect(result).toEqual(attachment.canonicalUrl);
+    });
+  });
+
+  describe("sessionExpiresAt", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("should use the session length with the advanced security entitlement", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Business);
+      const team = await buildTeam();
+      team.setPreference(TeamPreference.SessionLengthDays, 365);
+
+      expect(differenceInDays(team.sessionExpiresAt, new Date())).toEqual(
+        differenceInDays(addDays(new Date(), 365), new Date())
+      );
+    });
+
+    it("should use three months without the entitlement", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Community);
+      const team = await buildTeam();
+      team.setPreference(TeamPreference.SessionLengthDays, 365);
+
+      expect(differenceInDays(team.sessionExpiresAt, new Date())).toEqual(
+        differenceInDays(addMonths(new Date(), 3), new Date())
+      );
     });
   });
 });

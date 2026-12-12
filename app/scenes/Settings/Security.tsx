@@ -109,6 +109,26 @@ function Security() {
     [t]
   );
 
+  const sessionLengthOptions: Option[] = React.useMemo(
+    () =>
+      TeamValidation.sessionLengthDays.map((days): Option => {
+        const labels: Record<number, string> = {
+          7: t("1 week"),
+          14: t("2 weeks"),
+          30: t("1 month"),
+          90: t("3 months"),
+          180: t("6 months"),
+          365: t("1 year"),
+        };
+        return {
+          type: "item",
+          label: labels[days] ?? t("{{ count }} days", { count: days }),
+          value: String(days),
+        };
+      }),
+    [t]
+  );
+
   const showSuccessMessage = React.useMemo(
     () =>
       debounce(() => {
@@ -231,6 +251,17 @@ function Security() {
       const preferences = {
         ...team.preferences,
         [TeamPreference.DefaultShareExpiryDays]: Number(days),
+      };
+      await saveData({ preferences });
+    },
+    [saveData, team.preferences]
+  );
+
+  const handleSessionLengthChange = React.useCallback(
+    async (days: string) => {
+      const preferences = {
+        ...team.preferences,
+        [TeamPreference.SessionLengthDays]: Number(days),
       };
       await saveData({ preferences });
     },
@@ -489,6 +520,26 @@ function Security() {
 
       {can.update && (
         <SettingsSection title={t("Sessions")}>
+          {can.setSessionLength && (
+            <SettingRow
+              label={t("Session length")}
+              name={TeamPreference.SessionLengthDays}
+              description={t(
+                "Users must sign in again after this period. A shorter period also applies to existing sessions."
+              )}
+            >
+              <InputSelect
+                value={String(
+                  team.getPreference(TeamPreference.SessionLengthDays)
+                )}
+                options={sessionLengthOptions}
+                onChange={handleSessionLengthChange}
+                label={t("Session length")}
+                labelHidden
+                short
+              />
+            </SettingRow>
+          )}
           <SettingRow
             label={t("Sign out all users")}
             name="signoutAll"
