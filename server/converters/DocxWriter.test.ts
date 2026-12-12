@@ -65,6 +65,7 @@ describe("toDocx", () => {
             { type: "underline" },
             { type: "strikethrough" },
             { type: "highlight" },
+            { type: "text_color", attrs: { color: "red" } },
             { type: "link", attrs: { href: "https://example.com" } },
             { type: "comment", attrs: { id: "c1", userId: "u1" } },
             { type: "placeholder" },
@@ -409,6 +410,33 @@ Two
       `Target="${baseUrl}/doc/${attachmentId}"`
     );
     expect(files["word/document.xml"]).toContain('w:anchor="section"');
+  });
+
+  it("should write preset colors as their light theme value", async () => {
+    const doc = Node.fromJSON(schema, {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "colored",
+              marks: [
+                { type: "highlight", attrs: { color: "yellow" } },
+                { type: "text_color", attrs: { color: "green" } },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const files = await readDocx(
+      await toDocx(doc, { title: "Test Title", baseUrl, images: new Map() })
+    );
+
+    expect(files["word/document.xml"]).toContain('w:fill="F6DFA8"');
+    expect(files["word/document.xml"]).toContain('w:val="007132"');
   });
 
   it("should keep links on embedded images", async () => {
