@@ -218,15 +218,18 @@ export default class NotificationHelper {
    * as a deleted collection subscription.
    *
    * @param collectionId The id of the collection.
+   * @param userId An optional user id to limit the check to.
    * @returns The ids of the users that unsubscribed.
    */
   public static getUsersUnsubscribedFromCollection = async (
-    collectionId: string
+    collectionId: string,
+    userId?: string
   ): Promise<string[]> => {
     const subscriptions = await Subscription.findAll({
       attributes: ["userId"],
       where: {
         collectionId,
+        ...(userId ? { userId } : {}),
         event: SubscriptionType.Document,
         deletedAt: { [Op.ne]: null },
       },

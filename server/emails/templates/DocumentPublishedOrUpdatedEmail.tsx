@@ -89,9 +89,10 @@ export default class DocumentPublishedOrUpdatedEmail extends BaseEmail<
       props.eventType === NotificationEventType.PublishDocument &&
       (
         await NotificationHelper.getUsersUnsubscribedFromCollection(
-          collection.id
+          collection.id,
+          recipient.id
         )
-      ).includes(recipient.id)
+      ).length
     ) {
       return false;
     }
