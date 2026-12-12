@@ -27,9 +27,6 @@ export default class BlockMenuExtension extends Suggestion {
   }
 
   get plugins() {
-    const insertText = `${t("Type '/' to insert")}…`;
-    const filterText = `  ${t("Keep typing to filter")}…`;
-
     const button = document.createElement("button");
     button.className = "block-menu-trigger";
     button.type = "button";
@@ -80,34 +77,20 @@ export default class BlockMenuExtension extends Suggestion {
           },
         },
       }),
-      new PlaceholderPlugin(({ doc, selection }) => {
-        const { $from } = selection;
-        const node = $from.parent;
-        if (
-          $from.depth !== 1 ||
-          node.type.name !== "paragraph" ||
-          $from.parentOffset !== node.content.size
-        ) {
-          return [];
-        }
-
-        if (!node.childCount && hasText(doc)) {
-          return [
-            PlaceholderPlugin.decoration(node, $from.before(), insertText),
-          ];
-        }
-
-        if (
-          node.content.size === 1 &&
-          node.textContent === "/" &&
-          node.firstChild?.marks.length === 0
-        ) {
-          return [
-            PlaceholderPlugin.decoration(node, $from.before(), filterText),
-          ];
-        }
-
-        return [];
+      new PlaceholderPlugin({
+        scope: "selection",
+        placeholders: [
+          {
+            condition: ({ node, state }) =>
+              node.childCount === 0 && hasText(state.doc),
+            text: `${t("Type '/' to insert")}…`,
+          },
+          {
+            condition: ({ node }) =>
+              node.textContent === "/" && node.firstChild?.marks.length === 0,
+            text: `  ${t("Keep typing to filter")}…`,
+          },
+        ],
       }),
     ];
   }

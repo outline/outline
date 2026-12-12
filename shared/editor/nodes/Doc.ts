@@ -23,19 +23,14 @@ export default class Doc extends Node<DocOptions> {
 
   get plugins() {
     return [
-      new PlaceholderPlugin(({ doc }) => {
-        const node = doc.firstChild;
-        if (
-          doc.childCount !== 1 ||
-          node?.type.name !== "paragraph" ||
-          node.childCount !== 0
-        ) {
-          return [];
-        }
-
-        return [
-          PlaceholderPlugin.decoration(node, 0, this.options.placeholder),
-        ];
+      new PlaceholderPlugin({
+        scope: "document",
+        placeholders: [
+          {
+            condition: ({ node }) => node.childCount === 0,
+            text: this.options.placeholder,
+          },
+        ],
       }),
     ];
   }
