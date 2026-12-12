@@ -1632,7 +1632,7 @@ describe("#collections.info", () => {
     expect(body).toMatchSnapshot();
   });
 
-  it("should require authorization", async () => {
+  it("should return 404 for a collection in another team", async () => {
     const collection = await buildCollection();
     const user = await buildUser();
     const res = await server.post("/api/collections.info", user, {
@@ -1640,7 +1640,7 @@ describe("#collections.info", () => {
         id: collection.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 });
 

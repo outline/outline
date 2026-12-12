@@ -70,19 +70,15 @@ async function documentRestorer(
   const destCollectionId = collectionId ?? sourceCollectionId;
 
   const srcCollection = sourceCollectionId
-    ? await Collection.findByPk(sourceCollectionId, {
-        userId: user.id,
+    ? await Collection.findByPkWithCtx(ctx, sourceCollectionId, {
         includeDocumentStructure: true,
         paranoid: false,
-        transaction,
       })
     : undefined;
 
   const destCollection = destCollectionId
-    ? await Collection.findByPk(destCollectionId, {
-        userId: user.id,
+    ? await Collection.findByPkWithCtx(ctx, destCollectionId, {
         includeDocumentStructure: true,
-        transaction,
       })
     : undefined;
 

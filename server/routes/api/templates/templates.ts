@@ -38,10 +38,7 @@ router.post(
 
     let collection;
     if (collectionId) {
-      collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-        transaction,
-      });
+      collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "createTemplate", collection);
     } else {
       authorize(user, "createTemplate", user.team);
@@ -110,9 +107,7 @@ router.post(
     // if a specific collection is passed then we need to check auth to view it
     if (collectionId) {
       where[Op.and].push({ collectionId });
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "readDocument", collection);
     }
 
@@ -244,10 +239,10 @@ router.post(
     const targetCollectionId =
       collectionId === undefined ? original.collectionId : collectionId;
     if (targetCollectionId) {
-      const collection = await Collection.findByPk(targetCollectionId, {
-        userId: user.id,
-        transaction,
-      });
+      const collection = await Collection.findByPkWithCtx(
+        ctx,
+        targetCollectionId
+      );
       authorize(user, "createTemplate", collection);
     } else {
       authorize(user, "createTemplate", user.team);
@@ -299,12 +294,9 @@ router.post(
 
     if (updatedFields.collectionId !== undefined) {
       if (updatedFields.collectionId) {
-        const collection = await Collection.findByPk(
-          updatedFields.collectionId,
-          {
-            userId: user.id,
-            transaction,
-          }
+        const collection = await Collection.findByPkWithCtx(
+          ctx,
+          updatedFields.collectionId
         );
         authorize(user, "createTemplate", collection);
       } else {

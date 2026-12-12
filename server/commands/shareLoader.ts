@@ -1,3 +1,4 @@
+import { createContext } from "@server/context";
 import type { WhereOptions } from "sequelize";
 import { Op } from "sequelize";
 import isUUID from "validator/lib/isUUID";
@@ -114,7 +115,7 @@ export async function loadPublicShare({
   }
 
   if (documentId && documentId !== share.documentId) {
-    document = await Document.findByPk(documentId, {
+    document = await Document.unsafeFindByPk(documentId, {
       rejectOnEmpty: true,
     });
 
@@ -194,7 +195,7 @@ export async function loadShareWithParent({
   // A document without its own share can still inherit one from a parent.
   const document =
     share?.document ??
-    (await Document.findByPk(documentId, { userId: user.id }));
+    (await Document.findByPkWithCtx(createContext({ user }), documentId));
 
   if (!document || !can(user, "read", document)) {
     throw NotFoundError();
