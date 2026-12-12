@@ -3,18 +3,17 @@ import { PadlockIcon } from "outline-icons";
 import { transparentize } from "polished";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
 import styled from "styled-components";
 import { Plan } from "@shared/types";
 import type { PlanFeature } from "@shared/types";
+import { s } from "@shared/styles";
 import { breakpoint } from "@shared/styles/breakpoint";
 import { PlanHelper } from "@shared/utils/PlanHelper";
-import { UrlHelper } from "@shared/utils/UrlHelper";
 import Flex from "~/components/Flex";
 import Text from "~/components/Text";
+import Tooltip from "~/components/Tooltip";
 import useCurrentTeam from "~/hooks/useCurrentTeam";
 import { usePlanName } from "~/hooks/usePlanName";
-import isCloudHosted from "~/utils/isCloudHosted";
 
 type Props = {
   children?: React.ReactNode;
@@ -134,13 +133,13 @@ const SettingRow: React.FC<Props> = ({
       <Column>
         <Label as="h3">
           <label htmlFor={name}>{label}</label>
+          {entitlement && <Upsell feature={entitlement} />}
         </Label>
         {description && (
           <Text as="p" type="secondary">
             {description}
           </Text>
         )}
-        {entitlement && <Upsell feature={entitlement} />}
       </Column>
       <Column>{children}</Column>
     </Row>
@@ -157,37 +156,22 @@ const Upsell = observer(function Upsell({ feature }: { feature: PlanFeature }) {
     return null;
   }
 
+  const description = t("Available on {{ planName }}", { planName });
+
   return (
-    <UpsellText as="p" type="tertiary" size="small">
-      <PadlockIcon size={18} />
-      {t("Available on {{ planName }}", { planName })}
-      {" · "}
-      {isCloudHosted ? (
-        <Link to="/settings/billing">{t("View plans")}</Link>
-      ) : (
-        <a href={UrlHelper.pricing} target="_blank" rel="noopener noreferrer">
-          {t("View plans")}
-        </a>
-      )}
-    </UpsellText>
+    <Tooltip content={description}>
+      <Lock role="img" aria-label={description}>
+        <PadlockIcon size={18} />
+      </Lock>
+    </Tooltip>
   );
 });
 
-const UpsellText = styled(Text)`
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-top: 4px;
-
-  > svg {
-    flex-shrink: 0;
-    margin-inline-start: -3px;
-  }
-
-  a {
-    color: inherit;
-    text-decoration: underline;
-  }
+const Lock = styled.span`
+  display: inline-flex;
+  vertical-align: text-bottom;
+  margin-inline-start: 4px;
+  color: ${s("textTertiary")};
 `;
 
 export default SettingRow;
