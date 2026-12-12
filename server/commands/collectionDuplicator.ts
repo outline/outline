@@ -50,11 +50,9 @@ export default async function collectionDuplicator(
   await duplicated.saveWithCtx(ctx);
 
   const scheduleTask = () =>
-    new DuplicateCollectionDocumentsTask().schedule({
+    new DuplicateCollectionDocumentsTask().schedule(ctx, {
       collectionId: duplicated.id,
       originalCollectionId: collection.id,
-      actorId: user.id,
-      ip: ctx.ip ?? null,
     });
 
   if (transaction) {

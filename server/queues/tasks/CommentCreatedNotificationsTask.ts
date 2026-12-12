@@ -4,18 +4,17 @@ import {
   SubscriptionType,
 } from "@shared/types";
 import subscriptionCreator from "@server/commands/subscriptionCreator";
-import { createContext } from "@server/context";
 import { Comment, Document, Group, Notification, User } from "@server/models";
 import NotificationHelper from "@server/models/helpers/NotificationHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
-import { sequelize } from "@server/storage/database";
-import type { CommentEvent } from "@server/types";
+import { sequelize, runInTransaction } from "@server/storage/database";
+import type { Context, CommentEvent } from "@server/types";
 import { canUserAccessDocument } from "@server/utils/permissions";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 import GroupMentionedInCommentNotificationsTask from "./GroupMentionedInCommentNotificationsTask";
 
 export default class CommentCreatedNotificationsTask extends BaseTask<CommentEvent> {
-  public async perform(event: CommentEvent) {
+  public async perform(ctx: Context, event: CommentEvent) {
     const [document, comment] = await Promise.all([
       Document.scope("withCollection").findOne({
         where: {
@@ -30,19 +29,14 @@ export default class CommentCreatedNotificationsTask extends BaseTask<CommentEve
 
     // Commenting on a doc automatically creates a subscription to the doc
     // if they haven't previously had one.
-    await sequelize.transaction(async (transaction) => {
-      await subscriptionCreator({
-        ctx: createContext({
-          user: comment.createdBy,
-          authType: event.authType,
-          ip: event.ip,
-          transaction,
-        }),
+    await runInTransaction(ctx, (ctx) =>
+      subscriptionCreator({
+        ctx,
         documentId: document.id,
         event: SubscriptionType.Document,
         resubscribe: false,
-      });
-    });
+      })
+    );
 
     const mentions = ProsemirrorHelper.parseMentions(
       ProsemirrorHelper.toProsemirror(comment.data),
@@ -99,7 +93,7 @@ export default class CommentCreatedNotificationsTask extends BaseTask<CommentEve
       }
 
       // Schedule a separate task to handle group member notifications
-      await new GroupMentionedInCommentNotificationsTask().schedule({
+      await new GroupMentionedInCommentNotificationsTask().schedule(ctx, {
         ...event,
         data: {
           groupId: group.modelId,

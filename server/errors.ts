@@ -7,6 +7,15 @@ export function InternalError(message = "Internal error") {
   });
 }
 
+export function JobContextError(
+  message = "The context for a queued job could not be rebuilt"
+) {
+  return httpErrors(500, message, {
+    id: "job_context_error",
+    isReportable: true,
+  });
+}
+
 export function AuthenticationError(
   message = "Authentication required",
   redirectPath = "/"

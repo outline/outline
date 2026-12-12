@@ -1,5 +1,6 @@
 import { IntegrationService } from "@shared/types";
 import type { Import, ImportTask } from "@server/models";
+import type { Context } from "@server/types";
 import OKFAPIImportTask from "../tasks/OKFAPIImportTask";
 import MarkdownImportsProcessor from "./MarkdownImportsProcessor";
 
@@ -19,7 +20,10 @@ export default class OKFImportsProcessor extends MarkdownImportsProcessor {
     return importModel.service === IntegrationService.OKF;
   }
 
-  protected async scheduleTask(importTask: ImportTask<Service>): Promise<void> {
-    await new OKFAPIImportTask().schedule({ importTaskId: importTask.id });
+  protected async scheduleTask(
+    ctx: Context,
+    importTask: ImportTask<Service>
+  ): Promise<void> {
+    await new OKFAPIImportTask().schedule(ctx, { importTaskId: importTask.id });
   }
 }

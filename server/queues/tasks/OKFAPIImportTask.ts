@@ -1,5 +1,6 @@
 import type { IntegrationService } from "@shared/types";
 import type { ImportTask } from "@server/models";
+import type { Context } from "@server/types";
 import MarkdownAPIImportTask from "./MarkdownAPIImportTask";
 
 // Supertype of the base task's generic so the `scheduleNextTask` override
@@ -18,8 +19,9 @@ type Service = IntegrationService.Markdown | IntegrationService.OKF;
  */
 export default class OKFAPIImportTask extends MarkdownAPIImportTask {
   protected async scheduleNextTask(
+    ctx: Context,
     importTask: ImportTask<Service>
   ): Promise<void> {
-    await new OKFAPIImportTask().schedule({ importTaskId: importTask.id });
+    await new OKFAPIImportTask().schedule(ctx, { importTaskId: importTask.id });
   }
 }

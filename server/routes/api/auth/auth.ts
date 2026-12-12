@@ -154,7 +154,7 @@ router.post("auth.info", auth(), async (ctx: Context<T.AuthInfoReq>) => {
     user.lastSignedInAt < subHours(new Date(), 1)
   ) {
     await new ValidateSSOAccessTask()
-      .schedule({
+      .schedule(ctx, {
         userId: user.id,
       })
       .catch(() => {

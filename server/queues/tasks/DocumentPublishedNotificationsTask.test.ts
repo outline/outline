@@ -75,14 +75,17 @@ describe("documents.publish", () => {
           ]).toJSON();
           await document.save();
           const task = new DocumentPublishedNotificationsTask();
-          await task.perform({
-            name: "documents.publish",
-            documentId: document.id,
-            teamId: document.teamId,
-            actorId: actor.id,
-            collectionId: document.collectionId!,
-            ip,
-          });
+          await task.run(
+            {},
+            {
+              name: "documents.publish",
+              documentId: document.id,
+              teamId: document.teamId,
+              actorId: actor.id,
+              collectionId: document.collectionId!,
+              ip,
+            }
+          );
 
           const notifications = await Notification.findAll({
             where: { documentId: document.id, event: eventType },
@@ -112,14 +115,17 @@ describe("documents.publish", () => {
     await user.save();
 
     const processor = new DocumentPublishedNotificationsTask();
-    await processor.perform({
-      name: "documents.publish",
-      documentId: document.id,
-      collectionId: document.collectionId!,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      ip,
-    });
+    await processor.run(
+      {},
+      {
+        name: "documents.publish",
+        documentId: document.id,
+        collectionId: document.collectionId!,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        ip,
+      }
+    );
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -133,14 +139,17 @@ describe("documents.publish", () => {
     await user.save();
 
     const processor = new DocumentPublishedNotificationsTask();
-    await processor.perform({
-      name: "documents.publish",
-      documentId: document.id,
-      collectionId: document.collectionId!,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      ip,
-    });
+    await processor.run(
+      {},
+      {
+        name: "documents.publish",
+        documentId: document.id,
+        collectionId: document.collectionId!,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        ip,
+      }
+    );
     expect(spy).toHaveBeenCalled();
   });
 
@@ -170,14 +179,17 @@ describe("documents.publish", () => {
     });
 
     const processor = new DocumentPublishedNotificationsTask();
-    await processor.perform({
-      name: "documents.publish",
-      documentId: document.id,
-      collectionId: document.collectionId!,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      ip,
-    });
+    await processor.run(
+      {},
+      {
+        name: "documents.publish",
+        documentId: document.id,
+        collectionId: document.collectionId!,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        ip,
+      }
+    );
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
@@ -196,14 +208,17 @@ describe("documents.publish", () => {
     await user.save();
 
     const processor = new DocumentPublishedNotificationsTask();
-    await processor.perform({
-      name: "documents.publish",
-      documentId: document.id,
-      collectionId: document.collectionId!,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      ip,
-    });
+    await processor.run(
+      {},
+      {
+        name: "documents.publish",
+        documentId: document.id,
+        collectionId: document.collectionId!,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        ip,
+      }
+    );
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -241,14 +256,17 @@ describe("documents.publish", () => {
     });
 
     const processor = new DocumentPublishedNotificationsTask();
-    await processor.perform({
-      name: "documents.publish",
-      documentId: document.id,
-      collectionId: document.collectionId!,
-      teamId: document.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await processor.run(
+      {},
+      {
+        name: "documents.publish",
+        documentId: document.id,
+        collectionId: document.collectionId!,
+        teamId: document.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -269,14 +287,17 @@ describe("documents.publish", () => {
     });
 
     const processor = new DocumentPublishedNotificationsTask();
-    await processor.perform({
-      name: "documents.publish",
-      documentId: document.id,
-      collectionId: document.collectionId!,
-      teamId: document.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await processor.run(
+      {},
+      {
+        name: "documents.publish",
+        documentId: document.id,
+        collectionId: document.collectionId!,
+        teamId: document.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     const subscription = await Subscription.findOne({
       where: {
@@ -312,14 +333,17 @@ describe("documents.publish", () => {
     await prior.destroy();
 
     const processor = new DocumentPublishedNotificationsTask();
-    await processor.perform({
-      name: "documents.publish",
-      documentId: document.id,
-      collectionId: document.collectionId!,
-      teamId: document.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await processor.run(
+      {},
+      {
+        name: "documents.publish",
+        documentId: document.id,
+        collectionId: document.collectionId!,
+        teamId: document.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     // No active subscription should exist.
     const active = await Subscription.findOne({
@@ -369,14 +393,17 @@ describe("documents.publish", () => {
     });
 
     const processor = new DocumentPublishedNotificationsTask();
-    await processor.perform({
-      name: "documents.publish",
-      documentId: document.id,
-      collectionId: document.collectionId!,
-      teamId: document.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await processor.run(
+      {},
+      {
+        name: "documents.publish",
+        documentId: document.id,
+        collectionId: document.collectionId!,
+        teamId: document.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     const subscription = await Subscription.findOne({
       where: {

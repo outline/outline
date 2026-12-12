@@ -16,7 +16,7 @@ import {
 } from "@server/models";
 import { AccessRequestStatus } from "@server/models/AccessRequest";
 import { can } from "@server/policies";
-import type { AccessRequestEvent } from "@server/types";
+import type { Context, AccessRequestEvent } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 /**
@@ -24,7 +24,7 @@ import { BaseTask, TaskPriority } from "./base/BaseTask";
  * when someone requests access to it.
  */
 export default class DocumentAccessRequestNotificationsTask extends BaseTask<AccessRequestEvent> {
-  public async perform(event: AccessRequestEvent) {
+  public async perform(ctx: Context, event: AccessRequestEvent) {
     const document = await Document.findByPk(event.documentId);
     if (!document) {
       Logger.debug(

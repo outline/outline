@@ -1,14 +1,12 @@
 import { Op } from "sequelize";
 import documentMover from "@server/commands/documentMover";
-import { Collection, Document, User } from "@server/models";
-import { sequelize } from "@server/storage/database";
+import { Collection, Document } from "@server/models";
+import type { Context } from "@server/types";
+import { runInTransaction } from "@server/storage/database";
 import { BaseTask } from "./base/BaseTask";
-import { createContext } from "@server/context";
 
 type Props = {
   collectionId: string;
-  actorId: string;
-  ip: string | null;
 };
 
 export default class DetachDraftsFromCollectionTask extends BaseTask<Props> {
@@ -16,19 +14,12 @@ export default class DetachDraftsFromCollectionTask extends BaseTask<Props> {
     return `detach-drafts:${collectionId}`;
   }
 
-  async perform(props: Props) {
-    const [collection, actor] = await Promise.all([
-      Collection.findByPk(props.collectionId, {
-        paranoid: false,
-      }),
-      User.findByPk(props.actorId),
-    ]);
+  async perform(ctx: Context, props: Props) {
+    const collection = await Collection.findByPk(props.collectionId, {
+      paranoid: false,
+    });
 
-    if (
-      !actor ||
-      !collection ||
-      !(collection.deletedAt || collection.archivedAt)
-    ) {
+    if (!collection || !(collection.deletedAt || collection.archivedAt)) {
       return;
     }
 
@@ -43,13 +34,7 @@ export default class DetachDraftsFromCollectionTask extends BaseTask<Props> {
       paranoid: false,
     });
 
-    return sequelize.transaction(async (transaction) => {
-      const ctx = createContext({
-        user: actor,
-        ip: props.ip,
-        transaction,
-      });
-
+    return runInTransaction(ctx, async (ctx) => {
       for (const document of documents) {
         await documentMover(ctx, {
           document,

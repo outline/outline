@@ -2,12 +2,12 @@ import type { DocumentPermission } from "@shared/types";
 import { NotificationEventType } from "@shared/types";
 import Logger from "@server/logging/Logger";
 import { Document, Notification, User } from "@server/models";
-import type { DocumentUserEvent } from "@server/types";
+import type { Context, DocumentUserEvent } from "@server/types";
 import { isElevatedPermission } from "@server/utils/permissions";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 export default class DocumentAddUserNotificationsTask extends BaseTask<DocumentUserEvent> {
-  public async perform(event: DocumentUserEvent) {
+  public async perform(ctx: Context, event: DocumentUserEvent) {
     const permission = event.changes?.attributes.permission as
       | DocumentPermission
       | undefined;

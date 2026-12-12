@@ -5,10 +5,11 @@ import { Notification } from "@server/models";
 import { TaskPriority } from "./base/BaseTask";
 import { Minute } from "@shared/utils/time";
 import type { Props } from "./base/CronTask";
+import type { Context } from "@server/types";
 import { CronTask, TaskInterval } from "./base/CronTask";
 
 export default class CleanupOldNotificationsTask extends CronTask {
-  public async perform({ partition }: Props) {
+  public async perform(ctx: Context, { partition }: Props) {
     Logger.info("task", `Permanently destroying old notifications…`);
     let count;
 

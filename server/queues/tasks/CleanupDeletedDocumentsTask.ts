@@ -7,10 +7,11 @@ import { sequelizeReadOnly } from "@server/storage/database";
 import { TaskPriority } from "./base/BaseTask";
 import { Minute } from "@shared/utils/time";
 import type { Props } from "./base/CronTask";
+import type { Context } from "@server/types";
 import { CronTask, TaskInterval } from "./base/CronTask";
 
 export default class CleanupDeletedDocumentsTask extends CronTask {
-  public async perform({ limit, partition }: Props) {
+  public async perform(ctx: Context, { limit, partition }: Props) {
     Logger.info(
       "task",
       `Permanently destroying upto ${limit} documents older than 30 days…`
@@ -30,7 +31,7 @@ export default class CleanupDeletedDocumentsTask extends CronTask {
         transaction,
       })
     );
-    const countDeletedDocument = await documentPermanentDeleter(documents);
+    const countDeletedDocument = await documentPermanentDeleter(ctx, documents);
     Logger.info("task", `Destroyed ${countDeletedDocument} documents`);
   }
 

@@ -5,10 +5,11 @@ import Logger from "@server/logging/Logger";
 import { FileOperation } from "@server/models";
 import { TaskPriority } from "./base/BaseTask";
 import type { Props } from "./base/CronTask";
+import type { Context } from "@server/types";
 import { CronTask, TaskInterval } from "./base/CronTask";
 
 export default class CleanupExpiredFileOperationsTask extends CronTask {
-  public async perform({ limit }: Props) {
+  public async perform(ctx: Context, { limit }: Props) {
     Logger.info(
       "task",
       `Expiring file operations older than ${FileOperation.expiryDays} days…`

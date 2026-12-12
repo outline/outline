@@ -23,6 +23,7 @@ import {
 } from "@shared/types";
 import { toError } from "@shared/utils/error";
 import { isBase64Url, isExternalUrl, isUrl } from "@shared/utils/urls";
+import type { SerializedContext } from "@server/context";
 import { createContext } from "@server/context";
 import { schema } from "@server/editor";
 import Logger from "@server/logging/Logger";
@@ -30,7 +31,8 @@ import type { User } from "@server/models";
 import { Attachment, Import, ImportTask } from "@server/models";
 import AttachmentHelper from "@server/models/helpers/AttachmentHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
-import { sequelize } from "@server/storage/database";
+import type { Context } from "@server/types";
+import { sequelize, runInTransaction } from "@server/storage/database";
 import { PagePerImportTask } from "../processors/ImportsProcessor";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 import UploadAttachmentsForImportTask from "./UploadAttachmentsForImportTask";
@@ -52,9 +54,10 @@ export default abstract class APIImportTask<
    * Run the import task.
    *
    * @param importTaskId id of the import_task model.
+   * @param ctx The API context of the import creator.
    * @returns Promise that resolves once the task has completed.
    */
-  public async perform({ importTaskId }: Props) {
+  public async perform(ctx: Context, { importTaskId }: Props) {
     let importTask = await ImportTask.findByPk<ImportTask<T>>(importTaskId, {
       include: [
         {
@@ -85,14 +88,14 @@ export default abstract class APIImportTask<
         case ImportTaskState.Created: {
           importTask.state = ImportTaskState.InProgress;
           importTask = await importTask.save();
-          return await this.onProcess(importTask);
+          return await this.onProcess(ctx, importTask);
         }
 
         case ImportTaskState.InProgress:
-          return await this.onProcess(importTask);
+          return await this.onProcess(ctx, importTask);
 
         case ImportTaskState.Completed:
-          return await this.onCompletion(importTask);
+          return await this.onCompletion(ctx, importTask);
 
         default:
       }
@@ -176,10 +179,11 @@ export default abstract class APIImportTask<
    * Creation flow for the task.
    * This fetches data from external source, stores the task output and creates subsequent import_task models.
    *
+   * @param ctx The API context of the import creator.
    * @param importTask import_task model to process.
    * @returns Promise that resolves once processing has completed.
    */
-  private async onProcess(importTask: ImportTask<T>) {
+  private async onProcess(ctx: Context, importTask: ImportTask<T>) {
     const { taskOutput, childTasksInput } =
       importTask.phase === ImportTaskPhase.Bootstrap
         ? await this.processBootstrap(importTask)
@@ -190,6 +194,7 @@ export default abstract class APIImportTask<
           taskOutput.map(async (item) => ({
             ...item,
             content: await this.uploadAttachments({
+              ctx,
               doc: item.content,
               externalId: item.externalId,
               createdBy: importTask.import.createdBy,
@@ -198,7 +203,7 @@ export default abstract class APIImportTask<
         )
       : taskOutput;
 
-    await sequelize.transaction(async (transaction) => {
+    await runInTransaction(ctx, async (ctx, transaction) => {
       await Promise.all(
         chunk(childTasksInput as BaseImportTaskInput, PagePerImportTask).map(
           async (input) => {
@@ -222,29 +227,23 @@ export default abstract class APIImportTask<
 
       const associatedImport = importTask.import;
       associatedImport.documentCount += taskOutputWithReplacements.length;
-      await associatedImport.saveWithCtx(
-        createContext({
-          user: associatedImport.createdBy,
-          transaction,
-        }),
-        undefined,
-        {
-          persist: false,
-        }
-      );
+      await associatedImport.saveWithCtx(ctx, undefined, {
+        persist: false,
+      });
     });
 
-    await this.scheduleNextTask(importTask);
+    await this.scheduleNextTask(ctx, importTask);
   }
 
   /**
    * Completion flow for the task.
    * This determines if there are any more import_tasks to process (or) all tasks for the import have been processed, and schedules the next step.
    *
+   * @param ctx The API context of the import creator.
    * @param importTask import_task model to process.
    * @returns Promise that resolves once processing has completed.
    */
-  private async onCompletion(importTask: ImportTask<T>) {
+  private async onCompletion(ctx: Context, importTask: ImportTask<T>) {
     const where: WhereOptions<ImportTask<T>> = {
       state: ImportTaskState.Created,
       importId: importTask.importId,
@@ -257,15 +256,15 @@ export default abstract class APIImportTask<
 
     // Tasks available to process for this import.
     if (nextImportTask) {
-      return await this.scheduleNextTask(nextImportTask);
+      return await this.scheduleNextTask(ctx, nextImportTask);
     }
 
     // All tasks for this import have been processed. Run the post-completion
     // hook before flipping state so subclasses can perform work that must
     // happen before "imports.processed" downstream handlers fire.
-    await this.onAllTasksCompleted(importTask);
+    await this.onAllTasksCompleted(ctx, importTask);
 
-    await sequelize.transaction(async (transaction) => {
+    await runInTransaction(ctx, async (ctx, transaction) => {
       const associatedImport = await this.lockImport(
         importTask.importId,
         transaction
@@ -277,14 +276,7 @@ export default abstract class APIImportTask<
       }
 
       associatedImport.state = ImportState.Processed;
-      await associatedImport.saveWithCtx(
-        createContext({
-          user: associatedImport.createdBy,
-          transaction,
-        }),
-        undefined,
-        { name: "processed" }
-      );
+      await associatedImport.saveWithCtx(ctx, undefined, { name: "processed" });
     });
   }
 
@@ -333,14 +325,44 @@ export default abstract class APIImportTask<
    * override to perform cross-task finalization (e.g. uploading shared
    * attachments) that must happen before the persistence pass.
    *
+   * @param ctx The API context of the import creator.
    * @param lastImportTask The most recently completed ImportTask for the import.
    * @returns Promise that resolves when finalization is complete.
    */
   protected async onAllTasksCompleted(
     // oxlint-disable-next-line @typescript-eslint/no-unused-vars
+    ctx: Context,
+    // oxlint-disable-next-line @typescript-eslint/no-unused-vars
     lastImportTask: ImportTask<T>
   ): Promise<void> {
     return;
+  }
+
+  /**
+   * Fall back to the user that created the import when the job carries no
+   * actor, so an import already in progress survives the change to
+   * context-aware tasks.
+   *
+   * TODO: Remove once no jobs queued before the context-aware task format
+   * remain, one release after it ships.
+   *
+   * @param context The serialized context the task was scheduled with.
+   * @param props Properties to be used by the task.
+   * @returns Promise that resolves to the API context.
+   */
+  protected async createContext(context: SerializedContext, props: Props) {
+    if (context.actorId) {
+      return super.createContext(context, props);
+    }
+
+    const importTask = await ImportTask.findByPk<ImportTask<T>>(
+      props.importTaskId,
+      {
+        include: [{ model: Import, as: "import", required: true }],
+      }
+    );
+
+    return createContext({ user: importTask?.import.createdBy });
   }
 
   /**
@@ -378,24 +400,31 @@ export default abstract class APIImportTask<
   /**
    * Schedule the next `APIImportTask`.
    *
+   * @param ctx The API context of the import creator.
    * @param importTask ImportTask model associated with the `APIImportTask`.
    * @returns Promise that resolves when the task is scheduled.
    */
-  protected abstract scheduleNextTask(importTask: ImportTask<T>): Promise<void>;
+  protected abstract scheduleNextTask(
+    ctx: Context,
+    importTask: ImportTask<T>
+  ): Promise<void>;
 
   /**
    * Upload attachments found in the external document.
    *
+   * @param ctx The API context of the import creator.
    * @param doc ProseMirrorDoc that represents collection (or) document content.
    * @param externalId id of the document in the external service.
    * @param createdBy user who created the import.
    * @returns Updated ProseMirrorDoc.
    */
   private async uploadAttachments({
+    ctx,
     doc,
     externalId,
     createdBy,
   }: {
+    ctx: Context;
     doc: ProsemirrorDoc;
     externalId: string;
     createdBy: User;
@@ -475,7 +504,7 @@ export default abstract class APIImportTask<
       const uploadItems = Object.entries(urlToAttachment).map(
         ([url, attachment]) => ({ attachmentId: attachment.id, url })
       );
-      await new UploadAttachmentsForImportTask().schedule(uploadItems);
+      await new UploadAttachmentsForImportTask().schedule(ctx, uploadItems);
     } catch (err) {
       // upload attachments failure is not critical enough to fail the whole import.
       Logger.error(

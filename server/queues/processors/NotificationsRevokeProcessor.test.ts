@@ -26,7 +26,7 @@ describe("NotificationsRevokeProcessor", () => {
     const user = await buildUser({ teamId: team.id });
     const collection = await buildCollection({ teamId: team.id });
 
-    await new NotificationsRevokeProcessor().perform({
+    await new NotificationsRevokeProcessor().run({
       name: "collections.remove_user",
       userId: user.id,
       modelId: collection.id,
@@ -39,6 +39,7 @@ describe("NotificationsRevokeProcessor", () => {
     });
 
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({
         userId: user.id,
         collectionId: collection.id,
@@ -65,7 +66,7 @@ describe("NotificationsRevokeProcessor", () => {
       userId: second.id,
     });
 
-    await new NotificationsRevokeProcessor().perform({
+    await new NotificationsRevokeProcessor().run({
       name: "documents.remove_group",
       modelId: group.id,
       documentId: document.id,
@@ -77,9 +78,11 @@ describe("NotificationsRevokeProcessor", () => {
 
     expect(schedule).toHaveBeenCalledTimes(2);
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({ userId: first.id, documentId: document.id })
     );
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({ userId: second.id, documentId: document.id })
     );
   });
@@ -89,7 +92,7 @@ describe("NotificationsRevokeProcessor", () => {
     const group = await buildGroup({ teamId: team.id });
     const user = await buildUser({ teamId: team.id });
 
-    await new NotificationsRevokeProcessor().perform({
+    await new NotificationsRevokeProcessor().run({
       name: "groups.remove_user",
       userId: user.id,
       modelId: group.id,
@@ -98,14 +101,16 @@ describe("NotificationsRevokeProcessor", () => {
       ip: "127.0.0.1",
     });
 
-    expect(schedule).toHaveBeenCalledWith({ userId: user.id });
+    expect(schedule).toHaveBeenCalledWith(expect.anything(), {
+      userId: user.id,
+    });
   });
 
   it("should schedule a scope-less check for a demoted user", async () => {
     const team = await buildTeam();
     const user = await buildUser({ teamId: team.id });
 
-    await new NotificationsRevokeProcessor().perform({
+    await new NotificationsRevokeProcessor().run({
       name: "users.demote",
       userId: user.id,
       teamId: team.id,
@@ -114,7 +119,9 @@ describe("NotificationsRevokeProcessor", () => {
       data: { name: user.name },
     });
 
-    expect(schedule).toHaveBeenCalledWith({ userId: user.id });
+    expect(schedule).toHaveBeenCalledWith(expect.anything(), {
+      userId: user.id,
+    });
   });
 
   it("should schedule a scope-less check for every member of a deleted group", async () => {
@@ -136,7 +143,7 @@ describe("NotificationsRevokeProcessor", () => {
     });
     await group.destroy();
 
-    await new NotificationsRevokeProcessor().perform({
+    await new NotificationsRevokeProcessor().run({
       name: "groups.delete",
       modelId: group.id,
       teamId: team.id,
@@ -145,8 +152,12 @@ describe("NotificationsRevokeProcessor", () => {
     });
 
     expect(schedule).toHaveBeenCalledTimes(2);
-    expect(schedule).toHaveBeenCalledWith({ userId: first.id });
-    expect(schedule).toHaveBeenCalledWith({ userId: second.id });
+    expect(schedule).toHaveBeenCalledWith(expect.anything(), {
+      userId: first.id,
+    });
+    expect(schedule).toHaveBeenCalledWith(expect.anything(), {
+      userId: second.id,
+    });
   });
 
   it("should schedule a check for every notified user when a collection becomes private", async () => {
@@ -172,7 +183,7 @@ describe("NotificationsRevokeProcessor", () => {
       collectionId: collection.id,
     });
 
-    await new NotificationsRevokeProcessor().perform({
+    await new NotificationsRevokeProcessor().run({
       name: "collections.permission_changed",
       collectionId: collection.id,
       teamId: team.id,
@@ -182,9 +193,11 @@ describe("NotificationsRevokeProcessor", () => {
 
     expect(schedule).toHaveBeenCalledTimes(2);
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({ userId: user.id, collectionId: collection.id })
     );
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({ userId: other.id, collectionId: collection.id })
     );
   });
@@ -214,7 +227,7 @@ describe("NotificationsRevokeProcessor", () => {
       }),
     ]);
 
-    await new NotificationsRevokeProcessor().perform({
+    await new NotificationsRevokeProcessor().run({
       name: "documents.move",
       documentId: document.id,
       collectionId: collection.id,
@@ -230,12 +243,14 @@ describe("NotificationsRevokeProcessor", () => {
 
     expect(schedule).toHaveBeenCalledTimes(2);
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({
         userId: first.id,
         documentId: document.id,
       })
     );
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({
         userId: second.id,
         documentId: document.id,
@@ -275,7 +290,7 @@ describe("NotificationsRevokeProcessor", () => {
         }),
       ]);
 
-      await new NotificationsRevokeProcessor().perform({
+      await new NotificationsRevokeProcessor().run({
         name,
         documentId: document.id,
         collectionId: collection.id,
@@ -287,9 +302,11 @@ describe("NotificationsRevokeProcessor", () => {
 
       expect(schedule).toHaveBeenCalledTimes(2);
       expect(schedule).toHaveBeenCalledWith(
+        expect.anything(),
         expect.objectContaining({ userId: first.id, documentId: document.id })
       );
       expect(schedule).toHaveBeenCalledWith(
+        expect.anything(),
         expect.objectContaining({ userId: second.id, documentId: document.id })
       );
     }

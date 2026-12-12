@@ -1,4 +1,5 @@
 import { toError } from "@shared/utils/error";
+import { legacySerializedContext } from "@server/context";
 import env from "@server/env";
 import Logger from "@server/logging/Logger";
 import { setResource, addTags } from "@server/logging/tracer";
@@ -133,26 +134,24 @@ export default async function init() {
 
         const processor = new ProcessorClass();
 
-        if (processor.perform) {
-          Logger.info("worker", `${name} running ${event.name}`, {
-            event,
-          });
+        Logger.info("worker", `${name} running ${event.name}`, {
+          event,
+        });
 
-          try {
-            await processor.perform(event);
-          } catch (err) {
-            // last attempt has failed.
-            if (job.attemptsMade + 1 >= (job.opts.attempts || 1)) {
-              await processor.onFailed(event).catch(); // suppress exception from 'onFailed'.
-            }
-
-            Logger.error(
-              `Error processing ${event.name} in ${name}`,
-              toError(err),
-              event
-            );
-            throw err;
+        try {
+          await processor.run(event);
+        } catch (err) {
+          // last attempt has failed.
+          if (job.attemptsMade + 1 >= (job.opts.attempts || 1)) {
+            await processor.onFailed(event).catch(); // suppress exception from 'onFailed'.
           }
+
+          Logger.error(
+            `Error processing ${event.name} in ${name}`,
+            toError(err),
+            event
+          );
+          throw err;
         }
       })
     )
@@ -169,7 +168,7 @@ export default async function init() {
         spanName: "process",
         isRoot: true,
       })(async function (job) {
-        const { name, props } = job.data;
+        const { name, props, context } = job.data;
         const TaskClass = tasks[name];
 
         setResource(`Task.${name}`);
@@ -186,7 +185,18 @@ export default async function init() {
         const task = new TaskClass();
 
         try {
-          return await task.perform(props);
+          // TODO: Remove the fallback once no jobs queued before tasks
+          // carried a context remain, one release after it ships.
+          if (!context) {
+            Logger.debug(
+              "worker",
+              `${name} rebuilding context from legacy props`
+            );
+          }
+          return await task.run(
+            context ?? legacySerializedContext(props),
+            props
+          );
         } catch (err) {
           // last attempt has failed.
           if (job.attemptsMade + 1 >= (job.opts.attempts || 1)) {

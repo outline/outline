@@ -6,6 +6,7 @@ import Logger from "@server/logging/Logger";
 import { OAuthClient } from "@server/models";
 import { TaskPriority } from "./base/BaseTask";
 import type { Props } from "./base/CronTask";
+import type { Context } from "@server/types";
 import { CronTask, TaskInterval } from "./base/CronTask";
 
 /**
@@ -17,7 +18,7 @@ import { CronTask, TaskInterval } from "./base/CronTask";
  * holds a token for them, as the document is fetched again on next use.
  */
 export default class CleanupDynamicOAuthClientsTask extends CronTask {
-  public async perform({ limit }: Props) {
+  public async perform(ctx: Context, { limit }: Props) {
     const now = new Date();
     const neverUsedCutoff = subHours(now, 48);
     const inactiveCutoff = subDays(now, 30);

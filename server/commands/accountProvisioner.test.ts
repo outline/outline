@@ -193,6 +193,7 @@ describe("accountProvisioner", () => {
       );
       expect(calls).toEqual([
         [
+          expect.anything(),
           { userAuthenticationId: authentication.id },
           { jobId: `sync-user-groups:${authentication.id}` },
         ],

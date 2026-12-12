@@ -6,6 +6,7 @@ import {
   OAuthClient,
 } from "@server/models";
 import { sequelize } from "@server/storage/database";
+import type { Context } from "@server/types";
 import { BaseTask } from "./base/BaseTask";
 
 type Props = {
@@ -22,7 +23,7 @@ export default class RevokeDynamicOAuthClientsTask extends BaseTask<Props> {
     return `revoke-dynamic-oauth-clients:${teamId}`;
   }
 
-  public async perform({ teamId }: Props) {
+  public async perform(ctx: Context, { teamId }: Props) {
     const clients = await OAuthClient.findAll({
       attributes: ["id"],
       where: {

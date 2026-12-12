@@ -1,6 +1,8 @@
 import { Day, Hour, Second } from "@shared/utils/time";
+import { createContext } from "@server/context";
 import tasks from "@server/queues/tasks";
 import { CronTask, TaskInterval } from "@server/queues/tasks/base/CronTask";
+import { AuthenticationType } from "@server/types";
 
 export default function init() {
   async function run(schedule: TaskInterval) {
@@ -9,6 +11,7 @@ export default function init() {
       partitionCount: 1,
     };
     const scheduledAt = Date.now();
+    const ctx = createContext({ authType: AuthenticationType.INTERNAL });
 
     for (const name in tasks) {
       const TaskClass = tasks[name];
@@ -32,6 +35,7 @@ export default function init() {
           : 0);
 
       await taskInstance.schedule(
+        ctx,
         {
           limit: limit ?? 10000,
           partition,

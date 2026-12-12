@@ -21,15 +21,18 @@ describe("CollectionAddUserNotificationsTask", () => {
       permission: CollectionPermission.Admin,
     });
 
-    await new CollectionAddUserNotificationsTask().perform({
-      name: "collections.add_user",
-      userId: user.id,
-      modelId: membership.id,
-      collectionId: collection.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await new CollectionAddUserNotificationsTask().run(
+      {},
+      {
+        name: "collections.add_user",
+        userId: user.id,
+        modelId: membership.id,
+        collectionId: collection.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     return Notification.count({
       where: {

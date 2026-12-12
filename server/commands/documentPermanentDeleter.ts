@@ -7,8 +7,12 @@ import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import DeleteAttachmentTask from "@server/queues/tasks/DeleteAttachmentTask";
 import { sequelizeReadOnly } from "@server/storage/database";
+import type { Context } from "@server/types";
 
-export default async function documentPermanentDeleter(documents: Document[]) {
+export default async function documentPermanentDeleter(
+  ctx: Context,
+  documents: Document[]
+) {
   const activeDocument = documents.find((doc) => !doc.deletedAt);
 
   if (activeDocument) {
@@ -75,7 +79,7 @@ export default async function documentPermanentDeleter(documents: Document[]) {
             "commands",
             `Attachment ${attachmentId} scheduled for deletion`
           );
-          await new DeleteAttachmentTask().schedule({
+          await new DeleteAttachmentTask().schedule(ctx, {
             attachmentId,
             teamId: document.teamId,
           });

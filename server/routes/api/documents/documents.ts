@@ -1648,7 +1648,7 @@ router.post(
       });
       authorize(user, "permanentDelete", document);
 
-      await documentPermanentDeleter([document]);
+      await documentPermanentDeleter(ctx, [document]);
       await Event.createFromContext(ctx, {
         name: "documents.permanent_delete",
         documentId: document.id,
@@ -1762,18 +1762,15 @@ router.post(
       });
     }
 
-    const document = await DocumentImportTask.scheduleAndWait({
+    const document = await DocumentImportTask.scheduleAndWait(ctx, {
       key,
       sourceMetadata: {
         fileName,
         mimeType,
       },
-      userId: user.id,
       collectionId: collection?.id,
       parentDocumentId,
       publish,
-      authType: ctx.auth.type,
-      ip: ctx.request.ip,
     });
 
     ctx.body = {
@@ -2312,7 +2309,7 @@ router.post(
       .map((document) => document.id);
 
     if (documentIds.length) {
-      await new EmptyTrashTask().schedule({ documentIds });
+      await new EmptyTrashTask().schedule(ctx, { documentIds });
     }
 
     await Event.createFromContext(ctx, {

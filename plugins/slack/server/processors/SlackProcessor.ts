@@ -5,10 +5,11 @@ import { Minute, Second } from "@shared/utils/time";
 import { Document, Integration, Collection, Team } from "@server/models";
 import BaseProcessor from "@server/queues/processors/BaseProcessor";
 import type {
+  Context,
   DocumentEvent,
+  Event,
   IntegrationEvent,
   RevisionEvent,
-  Event,
 } from "@server/types";
 import fetch from "@server/utils/fetch";
 import { sleep } from "@shared/utils/timers";
@@ -51,7 +52,7 @@ export default class SlackProcessor extends BaseProcessor {
     );
   }
 
-  async perform(event: Event) {
+  async perform(ctx: Context, event: Event) {
     switch (event.name) {
       case "documents.publish":
       case "revisions.create":

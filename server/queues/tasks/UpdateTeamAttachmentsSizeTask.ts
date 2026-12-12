@@ -1,6 +1,7 @@
 import { Attachment, Team } from "@server/models";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 import { sequelizeReadOnly } from "@server/storage/database";
+import type { Context } from "@server/types";
 
 type Props = {
   /** The teamId to operate on */
@@ -15,7 +16,7 @@ export default class UpdateTeamAttachmentsSizeTask extends BaseTask<Props> {
     return `update-team-attachments-size:${teamId}`;
   }
 
-  public async perform({ teamId }: Props) {
+  public async perform(ctx: Context, { teamId }: Props) {
     const sizeInBytes = await Attachment.getTotalSizeForTeam(
       sequelizeReadOnly,
       teamId

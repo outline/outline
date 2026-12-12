@@ -1,11 +1,11 @@
 import { NotificationEventType } from "@shared/types";
 import { Collection, Notification } from "@server/models";
 import NotificationHelper from "@server/models/helpers/NotificationHelper";
-import type { CollectionEvent } from "@server/types";
+import type { Context, CollectionEvent } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 export default class CollectionCreatedNotificationsTask extends BaseTask<CollectionEvent> {
-  public async perform(event: CollectionEvent) {
+  public async perform(ctx: Context, event: CollectionEvent) {
     const collection = await Collection.findByPk(event.collectionId);
 
     // We only send notifications for collections visible to the entire team

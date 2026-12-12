@@ -102,7 +102,7 @@ router.get(
 
       await afterCommit(transaction, async () => {
         if (workspace.logoUrl) {
-          await new UploadIntegrationLogoTask().schedule({
+          await new UploadIntegrationLogoTask().schedule(ctx, {
             integrationId: integration.id,
             logoUrl: workspace.logoUrl,
             settingsPath: ["linear", "workspace", "logoUrl"],

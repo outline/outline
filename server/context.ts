@@ -14,6 +14,15 @@ export interface HookContextFields {
 }
 
 /**
+ * The parts of a context that survive being placed on a queue.
+ */
+export interface SerializedContext {
+  actorId?: string;
+  ip?: string | null;
+  authType?: AuthenticationType | null;
+}
+
+/**
  * Factory to create a new context.
  *
  * @param options.user the actor for the context.
@@ -79,4 +88,49 @@ export function toHookContext(ctx: Context): HookContextFields {
     transaction: ctx.transaction,
     ip: ctx.ip,
   };
+}
+
+/**
+ * Reduce a context to the fields that can be serialized onto a queue.
+ *
+ * @param ctx The context to serialize.
+ * @returns the serialized context.
+ */
+export function serializeContext(ctx: Context): SerializedContext {
+  // Routes without auth middleware, such as inbound webhooks, have no auth.
+  const auth: Partial<Authentication> | undefined = ctx.auth;
+  return {
+    actorId: auth?.user?.id,
+    ip: ctx.ip,
+    authType: auth?.type,
+  };
+}
+
+/**
+ * Derive a serialized context from the props of a task job queued before
+ * tasks carried a context of their own. Event-shaped props and props with an
+ * `actorId` yield an actor; anything else yields an anonymous context.
+ *
+ * TODO: Remove once no jobs queued before the context-aware task format
+ * remain, one release after it ships.
+ *
+ * @param props The props of the legacy job.
+ * @returns the serialized context derived from the props.
+ */
+export function legacySerializedContext(props: object): SerializedContext {
+  return {
+    actorId:
+      "actorId" in props && typeof props.actorId === "string"
+        ? props.actorId
+        : undefined,
+    ip: "ip" in props && typeof props.ip === "string" ? props.ip : undefined,
+    authType:
+      "authType" in props && isAuthenticationType(props.authType)
+        ? props.authType
+        : undefined,
+  };
+}
+
+function isAuthenticationType(value: unknown): value is AuthenticationType {
+  return Object.values<unknown>(AuthenticationType).includes(value);
 }

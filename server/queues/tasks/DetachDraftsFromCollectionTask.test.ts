@@ -16,11 +16,10 @@ describe("DetachDraftsFromCollectionTask", () => {
     await collection.destroy({ hooks: false });
 
     const task = new DetachDraftsFromCollectionTask();
-    await task.perform({
-      collectionId: collection.id,
-      ip,
-      actorId: collection.createdById,
-    });
+    await task.run(
+      { actorId: collection.createdById, ip },
+      { collectionId: collection.id }
+    );
 
     const draft = await Document.findByPk(document.id);
     expect(draft).not.toBe(null);
@@ -39,11 +38,10 @@ describe("DetachDraftsFromCollectionTask", () => {
     });
 
     const task = new DetachDraftsFromCollectionTask();
-    await task.perform({
-      collectionId: collection.id,
-      ip,
-      actorId: collection.createdById,
-    });
+    await task.run(
+      { actorId: collection.createdById, ip },
+      { collectionId: collection.id }
+    );
 
     const draft = await Document.findByPk(document.id);
     expect(draft).not.toBe(null);

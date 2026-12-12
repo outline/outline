@@ -279,7 +279,10 @@ async function runImport(opts: {
     undefined as never
   );
 
-  await new JSONAPIImportTask().perform({ importTaskId: bootstrapTask.id });
+  await new JSONAPIImportTask().run(
+    { actorId: opts.createdById },
+    { importTaskId: bootstrapTask.id }
+  );
 
   let remaining = await ImportTask.findOne<ImportTask<IntegrationService.JSON>>(
     {
@@ -288,7 +291,10 @@ async function runImport(opts: {
     }
   );
   while (remaining) {
-    await new JSONAPIImportTask().perform({ importTaskId: remaining.id });
+    await new JSONAPIImportTask().run(
+      { actorId: opts.createdById },
+      { importTaskId: remaining.id }
+    );
     remaining = await ImportTask.findOne<ImportTask<IntegrationService.JSON>>({
       where: { state: ImportTaskState.Created, importId: importModel.id },
       order: [["createdAt", "ASC"]],
@@ -297,11 +303,12 @@ async function runImport(opts: {
 
   // Once all per-task work is done, APIImportTask transitions the Import to
   // Processed and fires the persistence pass via JSONImportsProcessor.
-  await new JSONAPIImportTask().perform({
-    importTaskId: bootstrapTask.id,
-  });
+  await new JSONAPIImportTask().run(
+    { actorId: opts.createdById },
+    { importTaskId: bootstrapTask.id }
+  );
 
-  await new JSONImportsProcessor().perform({
+  await new JSONImportsProcessor().run({
     name: "imports.processed",
     modelId: importModel.id,
     teamId: opts.teamId,
@@ -763,7 +770,7 @@ describe("JSONAPIImportTask", () => {
         (await Document.findAll({ where: { apiImportId: importId } })).length
       ).toBe(3);
 
-      await new JSONImportsProcessor().perform({
+      await new JSONImportsProcessor().run({
         name: "imports.delete",
         modelId: importId,
         teamId: admin.teamId,
@@ -808,7 +815,7 @@ describe("JSONAPIImportTask", () => {
         parentDocumentId: importedRoot.id,
       });
 
-      await new JSONImportsProcessor().perform({
+      await new JSONImportsProcessor().run({
         name: "imports.delete",
         modelId: importId,
         teamId: admin.teamId,

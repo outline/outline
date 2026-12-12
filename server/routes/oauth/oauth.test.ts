@@ -131,7 +131,7 @@ describe("#oauth.register", () => {
 
     const client = await OAuthClient.findByClientId(body.client_id);
     expect(client?.avatarUrl).toBeNull();
-    expect(schedule).toHaveBeenCalledWith({
+    expect(schedule).toHaveBeenCalledWith(expect.anything(), {
       oauthClientId: client?.id,
       logoUrl: "https://example.com/logo.png",
     });

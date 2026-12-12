@@ -80,10 +80,13 @@ describe("DeliverWebhookTask", () => {
       createdAt: new Date().toISOString(),
       data: { done: true },
     };
-    await new DeliverWebhookTask().perform({
-      subscriptionId: subscription.id,
-      event,
-    });
+    await new DeliverWebhookTask().run(
+      {},
+      {
+        subscriptionId: subscription.id,
+        event,
+      }
+    );
 
     expect(captured.length).toBe(0);
     expect(
@@ -113,10 +116,13 @@ describe("DeliverWebhookTask", () => {
       actorId: signedInUser.id,
       ip,
     };
-    await processor.perform({
-      subscriptionId: subscription.id,
-      event,
-    });
+    await processor.run(
+      {},
+      {
+        subscriptionId: subscription.id,
+        event,
+      }
+    );
 
     expect(captured.length).toBe(1);
     expect(captured[0].request.url).toBe("http://example.com/");
@@ -148,16 +154,19 @@ describe("DeliverWebhookTask", () => {
       () => new HttpResponse("a".repeat(5000), { status: 200 })
     );
 
-    await new DeliverWebhookTask().perform({
-      subscriptionId: subscription.id,
-      event: {
-        name: "users.signin",
-        userId: signedInUser.id,
-        teamId: subscription.teamId,
-        actorId: signedInUser.id,
-        ip,
-      },
-    });
+    await new DeliverWebhookTask().run(
+      {},
+      {
+        subscriptionId: subscription.id,
+        event: {
+          name: "users.signin",
+          userId: signedInUser.id,
+          teamId: subscription.teamId,
+          actorId: signedInUser.id,
+          ip,
+        },
+      }
+    );
 
     const delivery = await WebhookDelivery.findOne({
       where: { webhookSubscriptionId: subscription.id },
@@ -178,16 +187,19 @@ describe("DeliverWebhookTask", () => {
       () => new HttpResponse("a".repeat(128 * 1024), { status: 200 })
     );
 
-    await new DeliverWebhookTask().perform({
-      subscriptionId: subscription.id,
-      event: {
-        name: "users.signin",
-        userId: signedInUser.id,
-        teamId: subscription.teamId,
-        actorId: signedInUser.id,
-        ip,
-      },
-    });
+    await new DeliverWebhookTask().run(
+      {},
+      {
+        subscriptionId: subscription.id,
+        event: {
+          name: "users.signin",
+          userId: signedInUser.id,
+          teamId: subscription.teamId,
+          actorId: signedInUser.id,
+          ip,
+        },
+      }
+    );
 
     const delivery = await WebhookDelivery.findOne({
       where: { webhookSubscriptionId: subscription.id },
@@ -216,10 +228,13 @@ describe("DeliverWebhookTask", () => {
       actorId: signedInUser.id,
       ip,
     };
-    await processor.perform({
-      subscriptionId: subscription.id,
-      event,
-    });
+    await processor.run(
+      {},
+      {
+        subscriptionId: subscription.id,
+        event,
+      }
+    );
 
     expect(captured.length).toBe(1);
     expect(captured[0].request.headers.get("Outline-Signature")).toMatch(
@@ -258,10 +273,13 @@ describe("DeliverWebhookTask", () => {
       actorId: user.id,
       ip,
     };
-    await new DeliverWebhookTask().perform({
-      subscriptionId: subscription.id,
-      event,
-    });
+    await new DeliverWebhookTask().run(
+      {},
+      {
+        subscriptionId: subscription.id,
+        event,
+      }
+    );
 
     expect(captured.length).toBe(1);
     const parsedBody = JSON.parse(captured[0].body);
@@ -298,10 +316,13 @@ describe("DeliverWebhookTask", () => {
       actorId: user.id,
       ip,
     };
-    await new DeliverWebhookTask().perform({
-      subscriptionId: subscription.id,
-      event,
-    });
+    await new DeliverWebhookTask().run(
+      {},
+      {
+        subscriptionId: subscription.id,
+        event,
+      }
+    );
 
     expect(captured.length).toBe(1);
     const parsedBody = JSON.parse(captured[0].body);
@@ -329,10 +350,13 @@ describe("DeliverWebhookTask", () => {
 
     const captured = captureWebhook("http://example.com");
 
-    await task.perform({
-      event,
-      subscriptionId: subscription.id,
-    });
+    await task.run(
+      {},
+      {
+        event,
+        subscriptionId: subscription.id,
+      }
+    );
 
     expect(captured.length).toBe(1);
     expect(captured[0].request.url).toBe("http://example.com/");
@@ -374,10 +398,13 @@ describe("DeliverWebhookTask", () => {
       ip,
     };
 
-    await task.perform({
-      event,
-      subscriptionId: subscription.id,
-    });
+    await task.run(
+      {},
+      {
+        event,
+        subscriptionId: subscription.id,
+      }
+    );
 
     await subscription.reload();
 
@@ -422,10 +449,13 @@ describe("DeliverWebhookTask", () => {
       ip,
     };
 
-    await task.perform({
-      event,
-      subscriptionId: subscription.id,
-    });
+    await task.run(
+      {},
+      {
+        event,
+        subscriptionId: subscription.id,
+      }
+    );
 
     await subscription.reload();
 

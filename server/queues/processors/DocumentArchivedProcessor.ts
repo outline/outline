@@ -1,6 +1,5 @@
-import { createContext } from "@server/context";
-import { Star, User } from "@server/models";
-import type { DocumentEvent, Event } from "@server/types";
+import { Star } from "@server/models";
+import type { Context, DocumentEvent, Event } from "@server/types";
 import BaseProcessor from "./BaseProcessor";
 
 export default class DocumentArchivedProcessor extends BaseProcessor {
@@ -11,10 +10,11 @@ export default class DocumentArchivedProcessor extends BaseProcessor {
    * Removes the document from the actor's starred documents.
    *
    * @param event The document archive event.
+   * @param ctx The API context rebuilt from the event.
    * @returns A promise that resolves when the operation is complete.
    * @throws {Error} If the database operation fails.
    */
-  async perform(event: DocumentEvent) {
+  async perform(ctx: Context, event: DocumentEvent) {
     const star = await Star.findOne({
       where: {
         documentId: event.documentId,
@@ -23,8 +23,7 @@ export default class DocumentArchivedProcessor extends BaseProcessor {
     });
 
     if (star) {
-      const user = await User.findByPk(event.actorId, { rejectOnEmpty: true });
-      await star.destroyWithCtx(createContext({ user, ip: event.ip }));
+      await star.destroyWithCtx(ctx);
     }
   }
 }

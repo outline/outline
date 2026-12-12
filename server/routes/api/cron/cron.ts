@@ -1,4 +1,5 @@
 import Router from "@koa/router";
+import { createContext } from "@server/context";
 import env from "@server/env";
 import { AuthenticationError } from "@server/errors";
 import Logger from "@server/logging/Logger";
@@ -6,6 +7,7 @@ import validate from "@server/middlewares/validate";
 import tasks from "@server/queues/tasks";
 import { CronTask, TaskInterval } from "@server/queues/tasks/base/CronTask";
 import type { Context } from "@server/types";
+import { AuthenticationType } from "@server/types";
 import { safeEqual } from "@server/utils/crypto";
 import * as T from "./schema";
 import { Minute } from "@shared/utils/time";
@@ -29,6 +31,10 @@ const cronHandler = async (ctx: Context<T.CronSchemaReq>) => {
   receivedPeriods.add(period);
 
   const scheduledAt = Date.now();
+  const internal = createContext({
+    authType: AuthenticationType.INTERNAL,
+    ip: ctx.ip,
+  });
 
   for (const name in tasks) {
     const TaskClass = tasks[name];
@@ -89,12 +95,14 @@ const cronHandler = async (ctx: Context<T.CronSchemaReq>) => {
           );
 
           await taskInstance.schedule(
+            internal,
             { limit: partitionLimit, partition, scheduledAt },
             { delay }
           );
         }
       } else {
         await taskInstance.schedule(
+          internal,
           {
             limit: cronConfig.limit ? Math.min(limit, cronConfig.limit) : limit,
             partition: {

@@ -263,7 +263,7 @@ async function accountProvisioner(
     authenticationParams.accessToken &&
     authenticationProvider.settings?.groupSyncEnabled
   ) {
-    await new SyncUserGroupsTask().schedule({
+    await new SyncUserGroupsTask().schedule(ctx, {
       userAuthenticationId: result.authentication.id,
     });
   }

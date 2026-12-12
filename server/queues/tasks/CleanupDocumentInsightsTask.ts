@@ -4,6 +4,7 @@ import Logger from "@server/logging/Logger";
 import { DocumentInsight } from "@server/models";
 import { TaskPriority } from "./base/BaseTask";
 import { CronTask, TaskInterval } from "./base/CronTask";
+import type { Context } from "@server/types";
 
 /**
  * Number of days of rollup history to retain.
@@ -11,7 +12,7 @@ import { CronTask, TaskInterval } from "./base/CronTask";
 const RETENTION_DAYS = 365;
 
 export default class CleanupDocumentInsightsTask extends CronTask {
-  public async perform() {
+  public async perform(_ctx: Context) {
     // Derive the cutoff in UTC from the database so retention isn't affected
     // by the worker's local timezone. `date` is stored as a UTC DATE.
     const cutoff = literal(

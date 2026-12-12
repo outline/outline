@@ -2,16 +2,16 @@ import { errToString } from "@shared/utils/error";
 import type { SourceMetadata } from "@shared/types";
 import documentCreator from "@server/commands/documentCreator";
 import documentImporter from "@server/commands/documentImporter";
-import { createContext } from "@server/context";
 import { InvalidRequestError } from "@server/errors";
+import type { SerializedContext } from "@server/context";
+import { createContext } from "@server/context";
 import { Document, User } from "@server/models";
 import FileStorage from "@server/storage/files";
-import { sequelize } from "@server/storage/database";
-import type { AuthenticationType } from "@server/types";
+import type { Context } from "@server/types";
+import { runInTransaction } from "@server/storage/database";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 type Props = {
-  userId: string;
   /** The content to import, for callers that hold it in memory. */
   content?: string;
   /** The file storage key the content is staged under, removed once imported. */
@@ -29,8 +29,6 @@ type Props = {
   publish?: boolean;
   collectionId?: string | null;
   parentDocumentId?: string | null;
-  authType?: AuthenticationType | null;
-  ip?: string;
 };
 
 export type DocumentImportTaskResponse =
@@ -46,12 +44,16 @@ export default class DocumentImportTask extends BaseTask<Props> {
    * Imports a document on a worker, keeping conversion off the process that
    * received the request, and blocks until the worker has finished.
    *
+   * @param ctx the API context of the importing user.
    * @param props the content to import and attributes for the created document.
    * @returns the created document.
    * @throws InvalidRequestError if the content could not be converted.
    */
-  public static async scheduleAndWait(props: Props): Promise<Document> {
-    const job = await new DocumentImportTask().schedule(props);
+  public static async scheduleAndWait(
+    ctx: Context,
+    props: Props
+  ): Promise<Document> {
+    const job = await new DocumentImportTask().schedule(ctx, props);
     const response: DocumentImportTaskResponse = await job.finished();
 
     if ("error" in response) {
@@ -59,23 +61,23 @@ export default class DocumentImportTask extends BaseTask<Props> {
     }
 
     return Document.findByPk(response.documentId, {
-      userId: props.userId,
+      userId: ctx.auth.user.id,
       rejectOnEmpty: true,
     });
   }
 
-  public async perform({
-    key,
-    content,
-    sourceMetadata,
-    attributes,
-    authType,
-    ip,
-    publish,
-    collectionId,
-    parentDocumentId,
-    userId,
-  }: Props): Promise<DocumentImportTaskResponse> {
+  public async perform(
+    ctx: Context,
+    {
+      key,
+      content,
+      sourceMetadata,
+      attributes,
+      publish,
+      collectionId,
+      parentDocumentId,
+    }: Props
+  ): Promise<DocumentImportTaskResponse> {
     try {
       let body: Buffer | string;
       if (key) {
@@ -88,43 +90,29 @@ export default class DocumentImportTask extends BaseTask<Props> {
         throw InvalidRequestError("one of key or content is required");
       }
 
-      const user = await User.scope("withTeam").findByPk(userId, {
-        rejectOnEmpty: true,
-      });
-
       // Run document conversion and image downloading outside a transaction
-      const ctx = createContext({ user, authType, ip });
-
       const { text, state, title, icon } = await documentImporter({
-        user,
+        user: ctx.auth.user,
         fileName: sourceMetadata.fileName,
         mimeType: sourceMetadata.mimeType,
         content: body,
         ctx,
       });
 
-      const document = await sequelize.transaction(async (transaction) =>
-        documentCreator(
-          createContext({
-            user,
-            authType,
-            ip,
-            transaction,
-          }),
-          {
-            sourceMetadata,
-            title: attributes?.title ?? title,
-            icon: attributes?.icon ?? icon,
-            color: attributes?.color,
-            fullWidth: attributes?.fullWidth,
-            ownerIds: attributes?.ownerIds,
-            text,
-            state,
-            publish,
-            collectionId,
-            parentDocumentId,
-          }
-        )
+      const document = await runInTransaction(ctx, (ctx) =>
+        documentCreator(ctx, {
+          sourceMetadata,
+          title: attributes?.title ?? title,
+          icon: attributes?.icon ?? icon,
+          color: attributes?.color,
+          fullWidth: attributes?.fullWidth,
+          ownerIds: attributes?.ownerIds,
+          text,
+          state,
+          publish,
+          collectionId,
+          parentDocumentId,
+        })
       );
       return { documentId: document.id };
     } catch (err) {
@@ -141,5 +129,23 @@ export default class DocumentImportTask extends BaseTask<Props> {
       attempts: 1,
       priority: TaskPriority.Normal,
     };
+  }
+
+  protected async createContext(context: SerializedContext, props: Props) {
+    // Jobs queued before tasks carried a context store the actor in props.
+    const actorId =
+      context.actorId ??
+      ("userId" in props && typeof props.userId === "string"
+        ? props.userId
+        : undefined);
+    if (!actorId) {
+      return super.createContext(context, props);
+    }
+
+    // documentCreator authorizes against the actor's team.
+    const user = await User.scope("withTeam").findByPk(actorId, {
+      rejectOnEmpty: true,
+    });
+    return createContext({ user, authType: context.authType, ip: context.ip });
   }
 }

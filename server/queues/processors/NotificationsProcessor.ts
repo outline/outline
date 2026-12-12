@@ -1,17 +1,18 @@
 import type {
+  Context,
   AccessRequestEvent,
   CollectionEvent,
-  RevisionEvent,
-  Event,
-  DocumentEvent,
-  CommentEvent,
   CollectionUserEvent,
   CollectionOwnerEvent,
-  DocumentUserEvent,
+  CommentEvent,
   DocumentOwnerEvent,
-  DocumentGroupEvent,
   CommentReactionEvent,
+  DocumentEvent,
+  DocumentGroupEvent,
+  DocumentUserEvent,
+  Event,
   GroupUserEvent,
+  RevisionEvent,
 } from "@server/types";
 import CollectionAddOwnerNotificationsTask from "../tasks/CollectionAddOwnerNotificationsTask";
 import CollectionAddUserNotificationsTask from "../tasks/CollectionAddUserNotificationsTask";
@@ -49,116 +50,116 @@ export default class NotificationsProcessor extends BaseProcessor {
     "comments.remove_reaction",
   ];
 
-  async perform(event: Event) {
+  async perform(ctx: Context, event: Event) {
     switch (event.name) {
       case "documents.publish":
-        return this.documentPublished(event);
+        return this.documentPublished(ctx, event);
       case "documents.add_user":
-        return this.documentAddUser(event);
+        return this.documentAddUser(ctx, event);
       case "documents.add_owner":
-        return this.documentAddOwner(event);
+        return this.documentAddOwner(ctx, event);
       case "documents.add_group":
-        return this.documentAddGroup(event);
+        return this.documentAddGroup(ctx, event);
       case "access_requests.create":
-        return this.documentAccessRequest(event);
+        return this.documentAccessRequest(ctx, event);
       case "revisions.create":
-        return this.revisionCreated(event);
+        return this.revisionCreated(ctx, event);
       case "collections.create":
-        return this.collectionCreated(event);
+        return this.collectionCreated(ctx, event);
       case "collections.add_user":
-        return this.collectionAddUser(event);
+        return this.collectionAddUser(ctx, event);
       case "collections.add_owner":
-        return this.collectionAddOwner(event);
+        return this.collectionAddOwner(ctx, event);
       case "groups.add_user":
       case "groups.remove_user":
-        return this.groupUserChanged(event);
+        return this.groupUserChanged(ctx, event);
       case "comments.create":
-        return this.commentCreated(event);
+        return this.commentCreated(ctx, event);
       case "comments.update":
-        return this.commentUpdated(event);
+        return this.commentUpdated(ctx, event);
       case "comments.add_reaction":
-        return this.reactionCreated(event);
+        return this.reactionCreated(ctx, event);
       case "comments.remove_reaction":
-        return this.reactionRemoved(event);
+        return this.reactionRemoved(ctx, event);
       default:
     }
   }
 
-  async documentPublished(event: DocumentEvent) {
+  async documentPublished(ctx: Context, event: DocumentEvent) {
     // never send notifications when batch importing
     if (event.name === "documents.publish" && event.data?.source === "import") {
       return;
     }
 
-    await new DocumentPublishedNotificationsTask().schedule(event);
+    await new DocumentPublishedNotificationsTask().schedule(ctx, event);
   }
 
-  async documentAddUser(event: DocumentUserEvent) {
+  async documentAddUser(ctx: Context, event: DocumentUserEvent) {
     if (!event.data?.isNew || event.userId === event.actorId) {
       return;
     }
-    await new DocumentAddUserNotificationsTask().schedule(event);
+    await new DocumentAddUserNotificationsTask().schedule(ctx, event);
   }
 
-  async documentAddOwner(event: DocumentOwnerEvent) {
+  async documentAddOwner(ctx: Context, event: DocumentOwnerEvent) {
     if (event.userId === event.actorId) {
       return;
     }
-    await new DocumentAddOwnerNotificationsTask().schedule(event);
+    await new DocumentAddOwnerNotificationsTask().schedule(ctx, event);
   }
 
-  async documentAddGroup(event: DocumentGroupEvent) {
+  async documentAddGroup(ctx: Context, event: DocumentGroupEvent) {
     if (!event.data.isNew) {
       return;
     }
-    await new DocumentAddGroupNotificationsTask().schedule(event);
+    await new DocumentAddGroupNotificationsTask().schedule(ctx, event);
   }
 
-  async documentAccessRequest(event: AccessRequestEvent) {
-    await new DocumentAccessRequestNotificationsTask().schedule(event);
+  async documentAccessRequest(ctx: Context, event: AccessRequestEvent) {
+    await new DocumentAccessRequestNotificationsTask().schedule(ctx, event);
   }
 
-  async revisionCreated(event: RevisionEvent) {
+  async revisionCreated(ctx: Context, event: RevisionEvent) {
     await Promise.all([
-      new RevisionCreatedNotificationsTask().schedule(event),
-      new ShareSubscriptionNotificationsTask().schedule(event),
+      new RevisionCreatedNotificationsTask().schedule(ctx, event),
+      new ShareSubscriptionNotificationsTask().schedule(ctx, event),
     ]);
   }
 
-  async collectionCreated(event: CollectionEvent) {
+  async collectionCreated(ctx: Context, event: CollectionEvent) {
     // never send notifications when batch importing
     if (event.changes?.attributes.apiImportId) {
       return;
     }
 
-    await new CollectionCreatedNotificationsTask().schedule(event);
+    await new CollectionCreatedNotificationsTask().schedule(ctx, event);
   }
 
-  async collectionAddUser(event: CollectionUserEvent) {
+  async collectionAddUser(ctx: Context, event: CollectionUserEvent) {
     if (!event.data?.isNew || event.userId === event.actorId) {
       return;
     }
 
-    await new CollectionAddUserNotificationsTask().schedule(event);
+    await new CollectionAddUserNotificationsTask().schedule(ctx, event);
   }
 
-  async collectionAddOwner(event: CollectionOwnerEvent) {
+  async collectionAddOwner(ctx: Context, event: CollectionOwnerEvent) {
     if (event.userId === event.actorId) {
       return;
     }
 
-    await new CollectionAddOwnerNotificationsTask().schedule(event);
+    await new CollectionAddOwnerNotificationsTask().schedule(ctx, event);
   }
 
-  async groupUserChanged(event: GroupUserEvent) {
+  async groupUserChanged(ctx: Context, event: GroupUserEvent) {
     if (event.userId === event.actorId) {
       return;
     }
 
-    await new GroupUserNotificationsTask().schedule(event);
+    await new GroupUserNotificationsTask().schedule(ctx, event);
   }
 
-  async commentCreated(event: CommentEvent) {
+  async commentCreated(ctx: Context, event: CommentEvent) {
     // never send notifications for comments copied with a duplicated document
     if (
       event.name === "comments.create" &&
@@ -167,18 +168,18 @@ export default class NotificationsProcessor extends BaseProcessor {
       return;
     }
 
-    await new CommentCreatedNotificationsTask().schedule(event);
+    await new CommentCreatedNotificationsTask().schedule(ctx, event);
   }
 
-  async commentUpdated(event: CommentEvent) {
-    await new CommentUpdatedNotificationsTask().schedule(event);
+  async commentUpdated(ctx: Context, event: CommentEvent) {
+    await new CommentUpdatedNotificationsTask().schedule(ctx, event);
   }
 
-  async reactionCreated(event: CommentReactionEvent) {
-    await new ReactionCreatedNotificationsTask().schedule(event);
+  async reactionCreated(ctx: Context, event: CommentReactionEvent) {
+    await new ReactionCreatedNotificationsTask().schedule(ctx, event);
   }
 
-  async reactionRemoved(event: CommentReactionEvent) {
-    await new ReactionRemovedNotificationsTask().schedule(event);
+  async reactionRemoved(ctx: Context, event: CommentReactionEvent) {
+    await new ReactionRemovedNotificationsTask().schedule(ctx, event);
   }
 }

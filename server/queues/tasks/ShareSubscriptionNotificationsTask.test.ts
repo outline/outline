@@ -39,14 +39,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     });
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).toHaveBeenCalledTimes(1);
   });
@@ -68,14 +71,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     });
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -99,14 +105,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     });
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -130,14 +139,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     });
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -161,14 +173,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     });
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).toHaveBeenCalledTimes(1);
   });
@@ -192,14 +207,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     });
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -224,14 +242,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     expect(subscription.lastNotifiedAt).toBeNull();
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     await subscription.reload();
     expect(subscription.lastNotifiedAt).not.toBeNull();
@@ -264,14 +285,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     });
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).toHaveBeenCalledTimes(2);
   });
@@ -281,14 +305,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     const document = await buildDocument();
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -317,14 +344,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     });
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: child.id,
-      teamId: child.teamId,
-      actorId: child.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: child.id,
+        teamId: child.teamId,
+        actorId: child.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).toHaveBeenCalledTimes(1);
   });
@@ -352,14 +382,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     });
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: sibling.id,
-      teamId: sibling.teamId,
-      actorId: sibling.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: sibling.id,
+        teamId: sibling.teamId,
+        actorId: sibling.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -389,14 +422,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     });
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: draft.id,
-      teamId: draft.teamId,
-      actorId: draft.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: draft.id,
+        teamId: draft.teamId,
+        actorId: draft.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -436,14 +472,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     );
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -472,14 +511,17 @@ describe("ShareSubscriptionNotificationsTask", () => {
     await collection.save();
 
     const task = new ShareSubscriptionNotificationsTask();
-    await task.perform({
-      name: "revisions.create",
-      documentId: document.id,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      modelId: "revision-id",
-      ip,
-    });
+    await task.run(
+      {},
+      {
+        name: "revisions.create",
+        documentId: document.id,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        modelId: "revision-id",
+        ip,
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });

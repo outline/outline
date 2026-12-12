@@ -4,7 +4,9 @@ import type { Job } from "bull";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import type { BaseTask } from "@server/queues/tasks/base/BaseTask";
 import sharedEnv from "@shared/env";
+import { serializeContext } from "@server/context";
 import env from "@server/env";
+import type { Context } from "@server/types";
 import { server } from "./msw";
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -82,10 +84,11 @@ beforeEach(() => {
 
   vi.spyOn(BaseTaskClass.prototype, "schedule").mockImplementation(function (
     this: BaseTask<object>,
+    ctx: Context,
     props: object
   ) {
     return Promise.resolve({
-      finished: () => this.perform(props),
+      finished: () => this.run(serializeContext(ctx), props),
     } as Job);
   });
 });

@@ -19,15 +19,18 @@ describe("DocumentAddOwnerNotificationsTask", () => {
       ownerIds: [owner.id],
     });
 
-    await new DocumentAddOwnerNotificationsTask().perform({
-      name: "documents.add_owner",
-      userId: owner.id,
-      modelId: document.id,
-      documentId: document.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await new DocumentAddOwnerNotificationsTask().run(
+      {},
+      {
+        name: "documents.add_owner",
+        userId: owner.id,
+        modelId: document.id,
+        documentId: document.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     const notifications = await Notification.findAll({
       where: { userId: owner.id },
@@ -48,15 +51,18 @@ describe("DocumentAddOwnerNotificationsTask", () => {
       teamId: actor.teamId,
     });
 
-    await new DocumentAddOwnerNotificationsTask().perform({
-      name: "documents.add_owner",
-      userId: owner.id,
-      modelId: document.id,
-      documentId: document.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await new DocumentAddOwnerNotificationsTask().run(
+      {},
+      {
+        name: "documents.add_owner",
+        userId: owner.id,
+        modelId: document.id,
+        documentId: document.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     expect(await Notification.count({ where: { userId: owner.id } })).toBe(0);
   });
@@ -76,15 +82,18 @@ describe("DocumentAddOwnerNotificationsTask", () => {
       ownerIds: [owner.id],
     });
 
-    await new DocumentAddOwnerNotificationsTask().perform({
-      name: "documents.add_owner",
-      userId: owner.id,
-      modelId: document.id,
-      documentId: document.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await new DocumentAddOwnerNotificationsTask().run(
+      {},
+      {
+        name: "documents.add_owner",
+        userId: owner.id,
+        modelId: document.id,
+        documentId: document.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     expect(await Notification.count({ where: { userId: owner.id } })).toBe(0);
   });
@@ -103,15 +112,18 @@ describe("DocumentAddOwnerNotificationsTask", () => {
       ownerIds: [owner.id],
     });
 
-    await new DocumentAddOwnerNotificationsTask().perform({
-      name: "documents.add_owner",
-      userId: owner.id,
-      modelId: document.id,
-      documentId: document.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-    });
+    await new DocumentAddOwnerNotificationsTask().run(
+      {},
+      {
+        name: "documents.add_owner",
+        userId: owner.id,
+        modelId: document.id,
+        documentId: document.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        ip,
+      }
+    );
 
     expect(await Notification.count({ where: { userId: owner.id } })).toBe(0);
   });

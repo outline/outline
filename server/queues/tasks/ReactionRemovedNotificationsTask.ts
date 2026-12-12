@@ -1,25 +1,19 @@
-import { NotificationEventType } from "@shared/types";
-import { Notification, User } from "@server/models";
-import type { CommentReactionEvent } from "@server/types";
-import { BaseTask, TaskPriority } from "./base/BaseTask";
-import { createContext } from "@server/context";
-import { sequelize } from "@server/storage/database";
 import { Op } from "sequelize";
+import { NotificationEventType } from "@shared/types";
+import { Notification } from "@server/models";
+import type { Context, CommentReactionEvent } from "@server/types";
+import { runInTransaction } from "@server/storage/database";
+import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 export default class ReactionRemovedNotificationsTask extends BaseTask<CommentReactionEvent> {
-  public async perform(event: CommentReactionEvent) {
+  public async perform(ctx: Context, event: CommentReactionEvent) {
     const { emoji } = event.data;
 
     if (event.name !== "comments.remove_reaction") {
       return;
     }
 
-    await sequelize.transaction(async (transaction) => {
-      const user = await User.findByPk(event.actorId, {
-        rejectOnEmpty: true,
-        transaction,
-      });
-
+    await runInTransaction(ctx, async (ctx, transaction) => {
       const notifications = await Notification.findAll({
         lock: {
           level: transaction.LOCK.UPDATE,
@@ -36,11 +30,6 @@ export default class ReactionRemovedNotificationsTask extends BaseTask<CommentRe
             emoji,
           },
         },
-      });
-
-      const ctx = createContext({
-        user,
-        transaction,
       });
 
       await Promise.all(

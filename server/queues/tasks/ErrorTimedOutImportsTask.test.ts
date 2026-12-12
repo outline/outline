@@ -45,7 +45,7 @@ describe("ErrorTimedOutImportsTask", () => {
     );
 
     const task = new ErrorTimedOutImportsTask();
-    await task.perform(props);
+    await task.run({}, props);
 
     await oldTask.reload();
     expect(oldTask.state).toEqual(ImportTaskState.Errored);
@@ -72,7 +72,7 @@ describe("ErrorTimedOutImportsTask", () => {
     );
 
     const task = new ErrorTimedOutImportsTask();
-    await task.perform(props);
+    await task.run({}, props);
 
     await oldTask.reload();
     expect(oldTask.state).toEqual(ImportTaskState.Created);
