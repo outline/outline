@@ -190,7 +190,7 @@
     "prosemirror-history": "^1.5.3",
     "prosemirror-inputrules": "^1.7.0",
     "prosemirror-keymap": "^1.2.3",
-    "prosemirror-markdown": "^1.14.0",
+    "prosemirror-markdown": "^1.14.1",
     "prosemirror-model": "^1.25.13",
     "prosemirror-schema-list": "^1.6.1",
     "prosemirror-state": "^1.4.4",

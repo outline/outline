@@ -14471,7 +14471,7 @@ __metadata:
     prosemirror-history: "npm:^1.5.3"
     prosemirror-inputrules: "npm:^1.7.0"
     prosemirror-keymap: "npm:^1.2.3"
-    prosemirror-markdown: "npm:^1.14.0"
+    prosemirror-markdown: "npm:^1.14.1"
     prosemirror-model: "npm:^1.25.13"
     prosemirror-schema-list: "npm:^1.6.1"
     prosemirror-state: "npm:^1.4.4"
@@ -15642,13 +15642,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prosemirror-markdown@npm:^1.14.0":
-  version: 1.14.0
-  resolution: "prosemirror-markdown@npm:1.14.0"
+"prosemirror-markdown@npm:^1.14.1":
+  version: 1.14.1
+  resolution: "prosemirror-markdown@npm:1.14.1"
   dependencies:
     markdown-it: "npm:>=14 <=15"
     prosemirror-model: "npm:^1.25.0"
-  checksum: 10c0/956bee55df4415ad04e491e0a61f3d0185aea5be01def569dbf7e9784cfc9c9ec402a11245ac298bd7d015ba73a024a4d259e7ee393b00e328ba525666f8e8c1
+  checksum: 10c0/81f0599e8a8b01d4f625d19da73f398cebd5a92f72afff32b17d5d4a1f9c0b3c5bd8117f85b32d8228ae5ac5851e191f7a8669e4969d95cf28ece90458db877a
   languageName: node
   linkType: hard
 
