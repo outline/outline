@@ -2,7 +2,6 @@ import { groupBy } from "es-toolkit/compat";
 import * as React from "react";
 import { Trans, useTranslation } from "react-i18next";
 import styled from "styled-components";
-import Flex from "@shared/components/Flex";
 import Heading from "~/components/Heading";
 import InputSearch from "~/components/InputSearch";
 import Scene from "~/components/Scene";
@@ -10,7 +9,8 @@ import Text from "~/components/Text";
 import useSettingsConfig from "~/hooks/useSettingsConfig";
 import useStores from "~/hooks/useStores";
 import { settingsPath } from "~/utils/routeHelpers";
-import IntegrationCard, { Card } from "./components/IntegrationCard";
+import IntegrationCard from "./components/IntegrationCard";
+import { OptionGrid } from "./components/OptionCard";
 import { StickyFilters } from "./components/StickyFilters";
 import { observer } from "mobx-react";
 
@@ -55,24 +55,21 @@ function Integrations() {
         />
       </StickyFilters>
 
-      <Cards gap={30} wrap>
+      <Cards>
         {groupedItems.connected?.map((item) => (
           <IntegrationCard key={item.path} integration={item} isConnected />
         ))}
         {groupedItems.available?.map((item) => (
           <IntegrationCard key={item.path} integration={item} />
         ))}
-        {groupedItems.available?.length % 2 === 1 && (
-          <Card style={{ visibility: "hidden" }} />
-        )}
       </Cards>
     </Scene>
   );
 }
 
-const Cards = styled(Flex)`
-  margin-top: 20px;
-  width: "100%";
+const Cards = styled(OptionGrid)`
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 30px;
 `;
 
 export default observer(Integrations);

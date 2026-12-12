@@ -1,11 +1,9 @@
-import { observer } from "mobx-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useHistory } from "react-router-dom";
 import { toast } from "sonner";
 import env from "@shared/env";
 import { IntegrationService } from "@shared/types";
-import Button from "~/components/Button";
 import useCurrentTeam from "~/hooks/useCurrentTeam";
 import useQuery from "~/hooks/useQuery";
 import useStores from "~/hooks/useStores";
@@ -14,7 +12,13 @@ import { redirectTo } from "~/utils/urls";
 import { NotionOAuthNonceCookie, NotionUtils } from "../shared/NotionUtils";
 import { ImportDialog } from "./components/ImportDialog";
 
-export const Notion = observer(() => {
+/**
+ * Hook that provides the handler that starts an import from Notion, and opens
+ * the import dialog on return from the OAuth flow.
+ *
+ * @returns the click handler for the import option, and the reason it is unavailable, if any.
+ */
+export function useNotionImport() {
   const { t } = useTranslation();
   const { dialogs } = useStores();
   const team = useCurrentTeam();
@@ -92,14 +96,12 @@ export const Notion = observer(() => {
     redirectTo(NotionUtils.authUrl({ state: { teamId: team.id, nonce } }));
   }, [team.id]);
 
-  return (
-    <Button
-      type="submit"
-      onClick={handleConnect}
-      disabled={!env.NOTION_CLIENT_ID}
-      neutral
-    >
-      {t("Import")}…
-    </Button>
-  );
-});
+  return {
+    onClick: handleConnect,
+    disabledReason: env.NOTION_CLIENT_ID
+      ? undefined
+      : t(
+          "The Notion integration is currently disabled. Please set the associated environment variables and restart the server to enable the integration."
+        ),
+  };
+}

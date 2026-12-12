@@ -8,61 +8,49 @@ import { FileOperationType } from "@shared/types";
 import { cdnPath } from "@shared/utils/urls";
 import type FileOperation from "~/models/FileOperation";
 import ImportModel from "~/models/Import";
-import Button from "~/components/Button";
+import Badge from "~/components/Badge";
 import Heading from "~/components/Heading";
 import MarkdownIcon from "~/components/Icons/MarkdownIcon";
 import OutlineIcon from "~/components/Icons/OutlineIcon";
-import Item from "~/components/List/Item";
 import PaginatedList from "~/components/PaginatedList";
 import Scene from "~/components/Scene";
 import Text from "~/components/Text";
+import Tooltip from "~/components/Tooltip";
 import env from "~/env";
 import useStores from "~/hooks/useStores";
+import type { PluginValueMap } from "~/utils/PluginManager";
 import { Hook, PluginManager } from "~/utils/PluginManager";
 import FileOperationListItem from "./components/FileOperationListItem";
 import ImportJSONDialog from "./components/ImportJSONDialog";
 import { ImportListItem } from "./components/ImportListItem";
 import ImportMarkdownDialog from "./components/ImportMarkdownDialog";
 import ImportOKFDialog from "./components/ImportOKFDialog";
+import { OptionCard, OptionGrid } from "./components/OptionCard";
 
-type Config = {
+interface Config {
   /** The title of the import. */
   title: string;
   /** The auxiliary descriptive text of the import. */
   subtitle: string;
   /** An icon to denote the kind of import. */
   icon: React.ReactElement;
-  /** Trigger for the import. */
-  action: React.ReactElement;
-};
+  /** The dialog that starts the import. */
+  dialog: React.ReactElement;
+}
 
 function useImportsConfig() {
   const { t } = useTranslation();
-  const { dialogs } = useStores();
   const appName = env.APP_NAME;
 
-  return React.useMemo(() => {
-    const items: Config[] = [
+  return React.useMemo<Config[]>(
+    () => [
       {
         title: t("Markdown"),
         subtitle: t(
           "Import a zip file of Markdown documents (exported from version 0.67.0 or earlier)"
         ),
         icon: <MarkdownIcon size={28} />,
-        action: (
-          <Button
-            type="submit"
-            onClick={() => {
-              dialogs.openModal({
-                title: t("Import data"),
-                content: <ImportMarkdownDialog />,
-              });
-            }}
-            neutral
-          >
-            {t("Import")}…
-          </Button>
-        ),
+        dialog: <ImportMarkdownDialog />,
       },
       {
         title: "OKF",
@@ -70,20 +58,7 @@ function useImportsConfig() {
           "Import a zip file of Markdown documents in the Open Knowledge Format"
         ),
         icon: <GlobeIcon size={28} />,
-        action: (
-          <Button
-            type="submit"
-            onClick={() => {
-              dialogs.openModal({
-                title: t("Import data"),
-                content: <ImportOKFDialog />,
-              });
-            }}
-            neutral
-          >
-            {t("Import")}…
-          </Button>
-        ),
+        dialog: <ImportOKFDialog />,
       },
       {
         title: "JSON",
@@ -94,45 +69,40 @@ function useImportsConfig() {
           }
         ),
         icon: <OutlineIcon size={28} cover />,
-        action: (
-          <Button
-            type="submit"
-            onClick={() => {
-              dialogs.openModal({
-                title: t("Import data"),
-                content: <ImportJSONDialog />,
-              });
-            }}
-            neutral
-          >
-            {t("Import")}…
-          </Button>
-        ),
+        dialog: <ImportJSONDialog />,
       },
-    ];
-
-    PluginManager.getHooks(Hook.Imports).forEach((plugin) => {
-      items.push({ ...plugin.value });
-    });
-
-    items.push({
-      title: "Confluence",
-      subtitle: t("Import pages from a Confluence instance"),
-      icon: <img src={cdnPath("/images/confluence.png")} alt="" width={28} />,
-      action: (
-        <Button type="submit" disabled neutral>
-          {t("Enterprise")}
-        </Button>
-      ),
-    });
-
-    return items;
-  }, [t, dialogs, appName]);
+    ],
+    [t, appName]
+  );
 }
+
+const PluginImport = observer(function PluginImport({
+  value: { useAction, ...rest },
+}: {
+  value: PluginValueMap[Hook.Imports];
+}) {
+  const { t } = useTranslation();
+  const { onClick, disabledReason } = useAction();
+
+  return (
+    <OptionCard
+      {...rest}
+      onClick={onClick}
+      disabled={!!disabledReason}
+      actions={
+        disabledReason && (
+          <Tooltip content={disabledReason}>
+            <Badge tabIndex={0}>{t("Disabled")}</Badge>
+          </Tooltip>
+        )
+      }
+    />
+  );
+});
 
 function Import() {
   const { t } = useTranslation();
-  const { fileOperations, imports } = useStores();
+  const { fileOperations, imports, dialogs } = useStores();
   const configs = useImportsConfig();
   const appName = env.APP_NAME;
 
@@ -192,19 +162,29 @@ function Import() {
         </Trans>
       </Text>
 
-      <div>
-        {configs.map((config) => (
-          <Item
+      <OptionGrid>
+        {configs.map(({ dialog, ...config }) => (
+          <OptionCard
             key={config.title}
-            title={config.title}
-            subtitle={config.subtitle}
-            image={config.icon}
-            actions={config.action}
-            border={false}
+            {...config}
+            onClick={() =>
+              dialogs.openModal({ title: t("Import data"), content: dialog })
+            }
           />
         ))}
-      </div>
-      <br />
+        {PluginManager.getHooks(Hook.Imports).map((plugin) => (
+          <PluginImport key={plugin.id} value={plugin.value} />
+        ))}
+        <OptionCard
+          title="Confluence"
+          subtitle={t("Import pages from a Confluence instance")}
+          icon={
+            <img src={cdnPath("/images/confluence.png")} alt="" width={28} />
+          }
+          actions={<Badge>{t("Enterprise")}</Badge>}
+          disabled
+        />
+      </OptionGrid>
       <PaginatedList<ImportModel | FileOperation>
         items={allImports}
         fetch={fetchImports}
