@@ -33,7 +33,13 @@ import { HeadingPrefixHelper } from "@shared/editor/extensions/HeadingPrefix";
 import type { NodeAttrMark } from "@shared/editor/types";
 import { light as theme } from "@shared/styles/theme";
 import { HeadingPrefixStyle, MentionType } from "@shared/types";
-import { validateColorHex } from "@shared/utils/color";
+import type { ThemedPresetColor } from "@shared/utils/color";
+import {
+  findPreset,
+  highlightPresets,
+  textColorPresets,
+  validateColorHex,
+} from "@shared/utils/color";
 import Logger from "@server/logging/Logger";
 import parseAttachmentIds from "@server/utils/parseAttachmentIds";
 
@@ -872,9 +878,17 @@ class DocxWriter {
             ...run,
             shading: {
               type: ShadingType.CLEAR,
-              fill: hexColor(mark.attrs.color) ?? colors.highlight,
+              fill:
+                hexColor(mark.attrs.color, highlightPresets) ??
+                colors.highlight,
               color: "auto",
             },
+          };
+          break;
+        case "text_color":
+          run = {
+            ...run,
+            color: hexColor(mark.attrs.color, textColorPresets) ?? run.color,
           };
           break;
         case "link":
@@ -1063,7 +1077,14 @@ function leafText(node: ProsemirrorNode): string {
   return node.type.spec.leafText?.(node) ?? node.textContent;
 }
 
-function hexColor(color: string | null | undefined): string | undefined {
+function hexColor(
+  color: string | null | undefined,
+  presets: ThemedPresetColor[]
+): string | undefined {
+  const preset = color ? findPreset(presets, color) : undefined;
+  if (preset) {
+    return hex(preset.light);
+  }
   if (!color || !validateColorHex(color) || color.length !== 7) {
     return undefined;
   }
