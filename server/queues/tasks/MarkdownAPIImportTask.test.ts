@@ -10,7 +10,9 @@ import {
   ImportTaskPhase,
   ImportTaskState,
   IntegrationService,
+  MentionType,
 } from "@shared/types";
+import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import {
   buildAdmin,
   buildCollection,
@@ -24,6 +26,7 @@ import MarkdownAPIImportTask, {
   rewriteAttachmentPaths,
   rewriteInternalLinks,
 } from "./MarkdownAPIImportTask";
+import OKFAPIImportTask from "./OKFAPIImportTask";
 
 describe("rewriteAttachmentPaths", () => {
   it("replaces a direct encoded path with the placeholder", () => {
@@ -164,6 +167,104 @@ describe("rewriteInternalLinks", () => {
       { "Collection/other.md": "doc-5" }
     );
     expect(out).toBe('see [other](<<doc-5>> "The other one")');
+  });
+});
+
+describe("MarkdownAPIImportTask page conversion", () => {
+  it("keeps url mentions intact in Markdown page output", async () => {
+    const admin = await buildAdmin();
+    const target = await buildDocument({
+      teamId: admin.teamId,
+      userId: admin.id,
+      title: "Target",
+    });
+    const href = `${admin.team.url}${target.path}`;
+    const externalId = randomUUID();
+
+    const importModel = await buildImport({
+      teamId: admin.teamId,
+      createdById: admin.id,
+      service: IntegrationService.Markdown,
+      integrationId: null,
+      input: [{ externalId }],
+      scratch: { storageKey: "fixture-key" },
+      state: ImportState.InProgress,
+    });
+    const importTask = await ImportTask.create({
+      state: ImportTaskState.Created,
+      phase: ImportTaskPhase.Page,
+      importId: importModel.id,
+      input: [
+        {
+          externalId,
+          title: "Page",
+          path: "Page.md",
+          markdownText: `@[Target](${href})`,
+          attachmentMap: [],
+        },
+      ],
+    } as Parameters<typeof ImportTask.create>[0]);
+
+    vi.spyOn(MarkdownAPIImportTask.prototype, "schedule").mockResolvedValue(
+      undefined as never
+    );
+    await new MarkdownAPIImportTask().perform({ importTaskId: importTask.id });
+    await importTask.reload();
+
+    const content = importTask.output?.[0].content;
+    const mention = ProsemirrorHelper.parseMentions(
+      ProsemirrorHelper.toProsemirror(content!)
+    )[0];
+
+    expect(mention).toMatchObject({ type: MentionType.URL, href });
+  });
+
+  it("keeps url mentions intact in OKF page output", async () => {
+    const admin = await buildAdmin();
+    const target = await buildDocument({
+      teamId: admin.teamId,
+      userId: admin.id,
+      title: "Target",
+    });
+    const href = `${admin.team.url}${target.path}`;
+    const externalId = randomUUID();
+
+    const importModel = await buildImport({
+      teamId: admin.teamId,
+      createdById: admin.id,
+      service: IntegrationService.OKF,
+      integrationId: null,
+      input: [{ externalId }],
+      scratch: { storageKey: "fixture-key" },
+      state: ImportState.InProgress,
+    });
+    const importTask = await ImportTask.create({
+      state: ImportTaskState.Created,
+      phase: ImportTaskPhase.Page,
+      importId: importModel.id,
+      input: [
+        {
+          externalId,
+          title: "Page",
+          path: "Page.md",
+          markdownText: `@[Target](${href})`,
+          attachmentMap: [],
+        },
+      ],
+    } as Parameters<typeof ImportTask.create>[0]);
+
+    vi.spyOn(OKFAPIImportTask.prototype, "schedule").mockResolvedValue(
+      undefined as never
+    );
+    await new OKFAPIImportTask().perform({ importTaskId: importTask.id });
+    await importTask.reload();
+
+    const content = importTask.output?.[0].content;
+    const mention = ProsemirrorHelper.parseMentions(
+      ProsemirrorHelper.toProsemirror(content!)
+    )[0];
+
+    expect(mention).toMatchObject({ type: MentionType.URL, href });
   });
 });
 

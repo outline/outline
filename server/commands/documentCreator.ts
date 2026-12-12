@@ -217,21 +217,34 @@ export default async function documentCreator(
     title ??
     (template ? TextHelper.replaceTemplateVariables(template.title, user) : "");
 
-  const contentWithReplacements = content
-    ? content
-    : text
-      ? ProsemirrorHelper.assignMissingIds(
-          ProsemirrorHelper.assignMentionActors(
-            ProsemirrorHelper.toProsemirror(text),
-            user.id
-          )
-        ).toJSON()
-      : template
-        ? ProsemirrorHelper.replaceTemplateVariables(
-            await DocumentHelper.toJSON(template),
-            user
-          )
-        : ProsemirrorHelper.toProsemirror("").toJSON();
+  let contentWithReplacements = content;
+
+  if (content) {
+    // Narrow links to workspace documents into document mentions. Duplication
+    // and imports pass content directly, bypassing the markdown path below.
+    const doc = await ProsemirrorHelper.convertDocumentMentionLinks(
+      ctx,
+      ProsemirrorHelper.toProsemirror(content),
+      user
+    );
+    contentWithReplacements = doc.toJSON();
+  } else if (text) {
+    const doc = await ProsemirrorHelper.convertDocumentMentionLinks(
+      ctx,
+      ProsemirrorHelper.toProsemirror(text),
+      user
+    );
+    contentWithReplacements = ProsemirrorHelper.assignMissingIds(
+      ProsemirrorHelper.assignMentionActors(doc, user.id)
+    ).toJSON();
+  } else if (template) {
+    contentWithReplacements = ProsemirrorHelper.replaceTemplateVariables(
+      await DocumentHelper.toJSON(template),
+      user
+    );
+  } else {
+    contentWithReplacements = ProsemirrorHelper.toProsemirror("").toJSON();
+  }
 
   const validatedOwnerIds = ownerIds
     ? await validateOwnerIds(ctx, ownerIds, [], DocumentValidation.maxOwners)

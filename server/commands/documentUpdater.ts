@@ -97,14 +97,15 @@ export default async function documentUpdater(
     };
   }
   if (text !== undefined) {
-    document = DocumentHelper.applyMarkdownToDocument(
+    document = await DocumentHelper.applyMarkdownToDocument(
       document,
       await TextHelper.replaceImagesWithAttachments(ctx, text, user, {
         base64Only: true,
       }),
       editMode,
       findText,
-      user.id
+      user.id,
+      ctx
     );
   }
 

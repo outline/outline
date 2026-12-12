@@ -29,7 +29,7 @@ const server = getTestServer();
  * @returns the created revision.
  */
 async function edit(document: Document, user: User, text: string) {
-  DocumentHelper.applyMarkdownToDocument(document, text);
+  await DocumentHelper.applyMarkdownToDocument(document, text);
   document.lastModifiedById = user.id;
   await document.save();
   return Revision.createFromDocument(createContext({ user }), document);
@@ -89,7 +89,7 @@ describe("get_document_changes", () => {
   it("reports edits that are not yet saved as a revision", async () => {
     const { user, accessToken, document } = await setup();
     const first = await edit(document, user, "Original");
-    DocumentHelper.applyMarkdownToDocument(document, "Unsaved");
+    await DocumentHelper.applyMarkdownToDocument(document, "Unsaved");
     await document.save();
 
     const res = await callMcpTool(server, accessToken, "get_document_changes", {
@@ -148,7 +148,7 @@ describe("get_document_changes", () => {
   it("starts from a revision the current user collaborated on", async () => {
     const { user, accessToken, document } = await setup();
     const other = await buildUser({ teamId: user.teamId });
-    DocumentHelper.applyMarkdownToDocument(document, "Shared");
+    await DocumentHelper.applyMarkdownToDocument(document, "Shared");
     document.lastModifiedById = other.id;
     await document.save();
     const shared = await Revision.createFromDocument(
@@ -171,7 +171,7 @@ describe("get_document_changes", () => {
   it("starts from the current document when the current user edited it last", async () => {
     const { user, accessToken, document } = await setup();
     await edit(document, user, "Saved");
-    DocumentHelper.applyMarkdownToDocument(document, "Unsaved");
+    await DocumentHelper.applyMarkdownToDocument(document, "Unsaved");
     document.lastModifiedById = user.id;
     await document.save();
 
@@ -193,7 +193,7 @@ describe("get_document_changes", () => {
     const other = await buildUser({ teamId: user.teamId });
     const mine = await edit(document, user, "Mine");
     const theirs = await edit(document, other, "Theirs");
-    DocumentHelper.applyMarkdownToDocument(document, "Unsaved");
+    await DocumentHelper.applyMarkdownToDocument(document, "Unsaved");
     document.lastModifiedById = user.id;
     await document.save();
 
@@ -211,7 +211,7 @@ describe("get_document_changes", () => {
 
   it("starts from the document at a timestamp", async () => {
     const { user, accessToken, document } = await setup();
-    DocumentHelper.applyMarkdownToDocument(document, "Before");
+    await DocumentHelper.applyMarkdownToDocument(document, "Before");
     await document.save();
     const first = Revision.buildFromDocument(document);
     first.createdAt = new Date("2026-01-01T00:00:00Z");
@@ -250,7 +250,7 @@ describe("get_document_changes", () => {
   it("starts from the current document for a time after the latest edit", async () => {
     const { user, accessToken, document } = await setup();
     await edit(document, user, "Saved");
-    DocumentHelper.applyMarkdownToDocument(document, "Unsaved");
+    await DocumentHelper.applyMarkdownToDocument(document, "Unsaved");
     await document.save();
 
     const res = await callMcpTool(server, accessToken, "get_document_changes", {

@@ -508,7 +508,13 @@ export default abstract class ImportsProcessor<
       importModel.input as BaseImportInput,
       "externalId"
     );
-    const ctx = createContext({ user: importModel.createdBy, transaction });
+    // Document mention conversion needs the actor's team loaded, which the
+    // Import default scope does not include.
+    const actor =
+      (await User.scope("withTeam").findByPk(importModel.createdById, {
+        transaction,
+      })) ?? importModel.createdBy;
+    const ctx = createContext({ user: actor, transaction });
 
     const destination = await this.resolveDestination(importModel, transaction);
 
@@ -521,6 +527,11 @@ export default abstract class ImportsProcessor<
     // published in a second pass that doesn't trigger the collection-structure
     // hook. Collected here as (id, publishedAt) so original dates are kept.
     const pendingPublish: { id: string; publishedAt: Date }[] = [];
+
+    // Documents created by this import and the content persisted for them. A
+    // url mention may point at a document created later, so these are revisited
+    // once every row exists (see the final mention pass below).
+    const createdDocuments: { id: string; content: ProsemirrorDoc }[] = [];
 
     // Only compute a fractional index for new collections; skip the query
     // entirely when importing into a destination.
@@ -622,7 +633,7 @@ export default abstract class ImportsProcessor<
               transaction,
             });
 
-            const transformedContent = await this.rewriteReferences({
+            let transformedContent = await this.rewriteReferences({
               content: output.content,
               attachments,
               rootNodesByExternalId,
@@ -632,6 +643,20 @@ export default abstract class ImportsProcessor<
               actorId: importModel.createdById,
               teamId: importModel.teamId,
             });
+
+            // Narrow links to workspace documents into document mentions after
+            // the source references above have been remapped. Running before
+            // rewriteReferences would let it replace the resolved modelId with
+            // a fresh external id.
+            if (actor.team) {
+              transformedContent = (
+                await ProsemirrorHelper.convertDocumentMentionLinks(
+                  ctx,
+                  ProsemirrorHelper.toProsemirror(transformedContent),
+                  actor
+                )
+              ).toJSON() as ProsemirrorDoc;
+            }
 
             const resolvedCreatedById =
               (await this.resolveExternalUserId(
@@ -822,6 +847,13 @@ export default abstract class ImportsProcessor<
                   ),
                 ]);
               }
+
+              if (created) {
+                createdDocuments.push({
+                  id: document.id,
+                  content: transformedContent,
+                });
+              }
             } catch (err) {
               if (err instanceof UniqueConstraintError) {
                 Logger.error(
@@ -865,6 +897,73 @@ export default abstract class ImportsProcessor<
         { publishedAt },
         { where: { id }, transaction, hooks: false, silent: true }
       );
+    }
+
+    // Every document now exists, so revisit the content created above to
+    // resolve url mentions that pointed at a document created later in this
+    // import — the per-item pass ran before those targets were persisted. Only
+    // content and its derived text change; state is left untouched because
+    // imported documents have none and derive it from content on first open.
+    if (actor.team) {
+      for (const { id, content } of createdDocuments) {
+        const doc = ProsemirrorHelper.toProsemirror(content);
+        const converted = await ProsemirrorHelper.convertDocumentMentionLinks(
+          ctx,
+          doc,
+          actor
+        );
+        if (doc.eq(converted)) {
+          continue;
+        }
+
+        const convertedContent = converted.toJSON() as ProsemirrorDoc;
+        await Document.unscoped().update(
+          {
+            content: convertedContent,
+            text: await DocumentHelper.toMarkdown(convertedContent, {
+              includeTitle: false,
+            }),
+          },
+          { where: { id }, transaction, hooks: false, silent: true }
+        );
+      }
+
+      // Root nodes materialize as collections whose overview content can hold
+      // the same forward references, with the description derived from it.
+      for (const collection of createdCollections) {
+        if (!collection.content) {
+          continue;
+        }
+
+        const doc = ProsemirrorHelper.toProsemirror(collection.content);
+        const converted = await ProsemirrorHelper.convertDocumentMentionLinks(
+          ctx,
+          doc,
+          actor
+        );
+        if (doc.eq(converted)) {
+          continue;
+        }
+
+        const convertedContent = converted.toJSON() as ProsemirrorDoc;
+        await Collection.unscoped().update(
+          {
+            content: convertedContent,
+            description: truncate(
+              await DocumentHelper.toMarkdown(convertedContent, {
+                includeTitle: false,
+              }),
+              { length: CollectionValidation.maxDescriptionLength }
+            ),
+          },
+          {
+            where: { id: collection.id },
+            transaction,
+            hooks: false,
+            silent: true,
+          }
+        );
+      }
     }
 
     return { collections: createdCollections, destination };
@@ -984,9 +1083,44 @@ export default abstract class ImportsProcessor<
     const doc = ProsemirrorHelper.toProsemirror(content);
     const linkMarkType = schema.marks.link;
 
+    const rewriteInternalLinkHref = (href: string): string => {
+      // Match either a `/doc/` or `/collection/` href; the destination path is
+      // chosen by the mapped node's materialized kind, not the source path, so
+      // a `/collection/` link whose node became a document (destination mode)
+      // rewrites to a `/doc/` path rather than a non-existent collection path.
+      const match = /^\/(?:doc|collection)\/([^/?#]+)(.*)$/.exec(href);
+      if (!match) {
+        return href;
+      }
+      const slugMatch = UrlHelper.SLUG_URL_REGEX.exec(match[1]);
+      const mapped = slugMatch ? urlIdMap[slugMatch[1]] : undefined;
+      if (!mapped) {
+        return href;
+      }
+      const path =
+        mapped.kind === "collection"
+          ? Collection.getPath({ name: mapped.title, urlId: mapped.urlId })
+          : Document.getPath({ title: mapped.title, urlId: mapped.urlId });
+      return path + match[2];
+    };
+
     const transformMentionNode = async (node: Node): Promise<Node> => {
       const json = node.toJSON() as ProsemirrorData;
       const attrs = json.attrs ?? {};
+
+      // Url mentions carry their identity in the href and are narrowed to
+      // document mentions later, once every source urlId has been remapped.
+      // Leave their id, actor, type, and modelId intact here so that pass can
+      // resolve them; only rewrite an internal href that points into this
+      // import.
+      if (attrs.type === MentionType.URL) {
+        const href = attrs.href as string | undefined;
+        if (href) {
+          attrs.href = rewriteInternalLinkHref(href);
+        }
+        json.attrs = attrs;
+        return Node.fromJSON(schema, json);
+      }
 
       attrs.id = randomUUID();
       attrs.actorId = actorId;
@@ -1015,27 +1149,6 @@ export default abstract class ImportsProcessor<
 
       json.attrs = attrs;
       return Node.fromJSON(schema, json);
-    };
-
-    const rewriteInternalLinkHref = (href: string): string => {
-      // Match either a `/doc/` or `/collection/` href; the destination path is
-      // chosen by the mapped node's materialized kind, not the source path, so
-      // a `/collection/` link whose node became a document (destination mode)
-      // rewrites to a `/doc/` path rather than a non-existent collection path.
-      const match = /^\/(?:doc|collection)\/([^/?#]+)(.*)$/.exec(href);
-      if (!match) {
-        return href;
-      }
-      const slugMatch = UrlHelper.SLUG_URL_REGEX.exec(match[1]);
-      const mapped = slugMatch ? urlIdMap[slugMatch[1]] : undefined;
-      if (!mapped) {
-        return href;
-      }
-      const path =
-        mapped.kind === "collection"
-          ? Collection.getPath({ name: mapped.title, urlId: mapped.urlId })
-          : Document.getPath({ title: mapped.title, urlId: mapped.urlId });
-      return path + match[2];
     };
 
     const transformLinkMarks = (node: Node): Node => {
