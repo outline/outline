@@ -1,6 +1,7 @@
 import { t } from "i18next";
 import { action } from "mobx";
 import { PlusIcon } from "outline-icons";
+import type { Node } from "prosemirror-model";
 import { Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { createRoot } from "react-dom/client";
@@ -26,6 +27,9 @@ export default class BlockMenuExtension extends Suggestion {
   }
 
   get plugins() {
+    const insertText = `${t("Type '/' to insert")}…`;
+    const filterText = `  ${t("Keep typing to filter")}…`;
+
     const button = document.createElement("button");
     button.className = "block-menu-trigger";
     button.type = "button";
@@ -76,25 +80,35 @@ export default class BlockMenuExtension extends Suggestion {
           },
         },
       }),
-      new PlaceholderPlugin([
-        {
-          condition: ({ node, $start, isDocEmpty, state }) =>
-            $start.depth === 1 &&
-            state.selection.$from.pos === $start.pos + node.content.size &&
-            !isDocEmpty &&
-            node.childCount === 0 &&
-            node.textContent === "",
-          text: `${t("Type '/' to insert")}…`,
-        },
-        {
-          condition: ({ node, $start, state }) =>
-            $start.depth === 1 &&
-            state.selection.$from.pos === $start.pos + node.content.size &&
-            node.textContent === "/" &&
-            node.firstChild?.marks.length === 0,
-          text: `  ${t("Keep typing to filter")}…`,
-        },
-      ]),
+      new PlaceholderPlugin(({ doc, selection }) => {
+        const { $from } = selection;
+        const node = $from.parent;
+        if (
+          $from.depth !== 1 ||
+          node.type.name !== "paragraph" ||
+          $from.parentOffset !== node.content.size
+        ) {
+          return [];
+        }
+
+        if (!node.childCount && hasText(doc)) {
+          return [
+            PlaceholderPlugin.decoration(node, $from.before(), insertText),
+          ];
+        }
+
+        if (
+          node.content.size === 1 &&
+          node.textContent === "/" &&
+          node.firstChild?.marks.length === 0
+        ) {
+          return [
+            PlaceholderPlugin.decoration(node, $from.before(), filterText),
+          ];
+        }
+
+        return [];
+      }),
     ];
   }
 
@@ -127,4 +141,15 @@ export default class BlockMenuExtension extends Suggestion {
       />
     );
   };
+}
+
+/** Checks for text, including leaf text, without building the whole document string. */
+function hasText(node: Node): boolean {
+  if (node.isText) {
+    return !!node.text;
+  }
+  if (node.isLeaf) {
+    return !!node.type.spec.leafText?.(node);
+  }
+  return node.content.content.some(hasText);
 }

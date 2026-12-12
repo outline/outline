@@ -319,43 +319,62 @@ export default class ToggleBlock extends Node {
       },
     });
 
+    const titleText = `${t("Add title")}…`;
+    const contentText = `${t("Add content")}…`;
+    const insertText = `${t("Type '/' to insert")}…`;
+
     return [
       idPlugin,
       plugin,
       foldPlugin,
       eventPlugin,
-      new PlaceholderPlugin(
-        [
-          {
-            condition: ({ node, $start, parent }) =>
-              parent !== null &&
-              parent.type.name === "container_toggle" &&
-              $start.index($start.depth - 1) === 0 &&
-              node.textContent === "",
-            text: `${t("Add title")}…`,
-          },
-          {
-            condition: ({ parent, $start, state }) =>
-              parent !== null &&
-              parent.type.name === "container_toggle" &&
-              $start.index($start.depth - 1) === 1 &&
-              ToggleBlock.isBodyEmpty(parent) &&
-              (state.selection.$from.pos < $start.pos ||
-                state.selection.$from.pos > $start.end($start.depth - 1)),
-            text: `${t("Add content")}…`,
-          },
-          {
-            condition: ({ node, parent, $start, state }) =>
-              parent !== null &&
-              parent.type.name === "container_toggle" &&
-              node.isTextblock &&
-              node.textContent === "" &&
-              (state.selection as TextSelection).$cursor?.pos === $start.pos,
-            text: `${t("Type '/' to insert")}…`,
-          },
-        ],
-        ["paragraph", "heading"]
-      ),
+      new PlaceholderPlugin(({ doc, selection }) => {
+        const decorations: Decoration[] = [];
+        const cursor =
+          selection instanceof TextSelection ? selection.$cursor : null;
+
+        doc.descendants((toggle, pos) => {
+          if (toggle.type.name !== this.name) {
+            return !toggle.isTextblock;
+          }
+
+          // Use the child offsets directly. Resolving each position would scan
+          // the preceding blocks again for every empty paragraph.
+          toggle.forEach((node, offset, index) => {
+            if (
+              (node.type.name !== "paragraph" &&
+                node.type.name !== "heading") ||
+              node.content.size > 1
+            ) {
+              return;
+            }
+
+            const before = pos + 1 + offset;
+            const start = before + 1;
+            if (index === 0 && !node.textContent) {
+              decorations.push(
+                PlaceholderPlugin.decoration(node, before, titleText)
+              );
+            } else if (
+              index === 1 &&
+              (selection.from < start ||
+                selection.from > pos + toggle.nodeSize - 1) &&
+              ToggleBlock.isBodyEmpty(toggle)
+            ) {
+              decorations.push(
+                PlaceholderPlugin.decoration(node, before, contentText)
+              );
+            } else if (cursor?.pos === start && !node.textContent) {
+              decorations.push(
+                PlaceholderPlugin.decoration(node, before, insertText)
+              );
+            }
+          });
+          return true;
+        });
+
+        return decorations;
+      }),
     ];
   }
 
