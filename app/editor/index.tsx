@@ -14,8 +14,13 @@ import {
   Node as ProsemirrorNode,
   DOMParser as ProsemirrorDOMParser,
 } from "prosemirror-model";
-import type { Plugin, Transaction } from "prosemirror-state";
-import { EditorState, Selection, TextSelection } from "prosemirror-state";
+import type { Transaction } from "prosemirror-state";
+import {
+  EditorState,
+  Plugin,
+  Selection,
+  TextSelection,
+} from "prosemirror-state";
 import type { MarkdownParser } from "prosemirror-markdown";
 import {
   AddMarkStep,
@@ -537,12 +542,20 @@ export class Editor extends React.PureComponent<
   }
 
   private createStatePlugins() {
+    // A preview must not change, including through changes appended by plugins.
+    const plugins = this.props.cacheOnly
+      ? [
+          ...this.plugins,
+          new Plugin({ filterTransaction: (tr) => !tr.docChanged }),
+        ]
+      : this.plugins;
+
     if (this.props.readOnly) {
-      return [...this.plugins, anchorPlugin()];
+      return [...plugins, anchorPlugin()];
     }
 
     return [
-      ...this.plugins,
+      ...plugins,
       ...this.keymaps,
       anchorPlugin(),
       dropCursor({
@@ -609,10 +622,7 @@ export class Editor extends React.PureComponent<
       editable: () => !this.props.readOnly,
       nodeViews: this.nodeViews,
       dispatchTransaction(this: EditorView, transaction) {
-        if (
-          this.isDestroyed ||
-          (self.props.cacheOnly && transaction.docChanged)
-        ) {
+        if (this.isDestroyed) {
           return;
         }
 
