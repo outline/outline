@@ -22,6 +22,7 @@ import {
   type Point,
 } from "./DragDropManager";
 import { DragDropManagerContext } from "./hooks";
+import { stopPropagation } from "~/utils/events";
 
 interface Props {
   children: ReactNode;
@@ -259,8 +260,6 @@ function startDragSession(
     event.preventDefault();
     event.stopPropagation();
   };
-
-  const stopPropagation = (event: Event) => event.stopPropagation();
 
   const handleWheel = (event: WheelEvent) => {
     if (!scroller) {

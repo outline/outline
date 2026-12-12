@@ -3,7 +3,7 @@ import { actionToMenuItem, resolve } from "~/actions";
 import useActionContext from "~/hooks/useActionContext";
 import useMobile from "~/hooks/useMobile";
 import type { ActionFactory, ActionVariant, ActionWithChildren } from "~/types";
-import { preventDefault } from "~/utils/events";
+import { preventDefault, stopPropagation } from "~/utils/events";
 import { MenuFilter, MenuFilterEmpty, useMenuFilter } from "./MenuFilter";
 import { toMenuItems } from "./transformer";
 import { observer } from "mobx-react";
@@ -18,6 +18,8 @@ type Props = {
   children: React.ReactNode;
   /** ARIA label for the menu */
   ariaLabel: string;
+  /** Content shown above the menu items, hidden while filtering */
+  header?: React.ReactNode;
   /** Callback when menu is opened */
   onOpen?: () => void;
   /** Callback when menu is closed */
@@ -25,7 +27,7 @@ type Props = {
 };
 
 export const ContextMenu = observer(
-  ({ action, children, ariaLabel, onOpen, onClose }: Props) => {
+  ({ action, children, ariaLabel, header, onOpen, onClose }: Props) => {
     const [open, setOpen] = React.useState(false);
     const isMobile = useMobile();
     const contentRef = React.useRef<React.ElementRef<typeof MenuContent>>(null);
@@ -106,10 +108,14 @@ export const ContextMenu = observer(
             onAnimationStart={disablePointerEvents}
             onAnimationEnd={enablePointerEvents}
             onCloseAutoFocus={preventDefault}
+            // The content is portaled, so pointer events inside it must not
+            // reach click-outside listeners of the element that opened it.
+            onPointerDown={stopPropagation}
             onEscapeKeyDown={handleEscapeKeyDown}
             onKeyDownCapture={handleKeyDownCapture}
           >
             <MenuFilter query={query} onChange={setQuery} />
+            {query === undefined && header}
             {content ?? (query ? <MenuFilterEmpty /> : null)}
           </MenuContent>
         </Menu>

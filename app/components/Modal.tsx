@@ -17,6 +17,7 @@ import Desktop from "~/utils/Desktop";
 import ErrorBoundary from "./ErrorBoundary";
 import Tooltip from "./Tooltip";
 import { useDialogContext } from "~/components/DialogContext";
+import { stopPropagation } from "~/utils/events";
 
 type Props = {
   children?: React.ReactNode;
@@ -64,7 +65,7 @@ const Modal: React.FC<Props> = ({
           {isMobile ? (
             <Mobile>
               <MobileContent>
-                <Centered onClick={(ev) => ev.stopPropagation()} column>
+                <Centered onClick={stopPropagation} column>
                   <Dialog.Title asChild>
                     <Text size="xlarge" weight="bold">
                       {resolvedTitle}
@@ -84,7 +85,7 @@ const Modal: React.FC<Props> = ({
           ) : (
             <Wrapper $width={width} $height={height}>
               <Centered
-                onClick={(ev) => ev.stopPropagation()}
+                onClick={stopPropagation}
                 // maxHeight needed for proper overflow behavior in Safari
                 style={{ maxHeight: height ? maxModalHeight(height) : "65vh" }}
                 column
