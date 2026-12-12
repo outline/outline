@@ -66,7 +66,7 @@ const ProjectSchema = z.object({
   created_at: z.string(),
   due_on: z.string().nullish(),
   owner: UserSchema.nullish(),
-  current_status: z.object({ color: z.string() }).nullish(),
+  current_status_update: z.object({ status_type: z.string() }).nullish(),
 });
 
 const TaskCountsSchema = z.object({
@@ -240,7 +240,7 @@ export class Asana {
       "due_on",
       "owner.name",
       "owner.photo.image_60x60",
-      "current_status.color",
+      "current_status_update.status_type",
     ];
     const [project, counts] = await Promise.all([
       Asana.request(
@@ -300,7 +300,7 @@ export class Asana {
       ? "complete"
       : project.archived
         ? "archived"
-        : (project.current_status?.color ?? "none");
+        : (project.current_status_update?.status_type ?? "none");
 
     return {
       type: UnfurlResourceType.Project,
@@ -331,16 +331,18 @@ export class Asana {
 
   private static getStatusName(status: string, actor: User) {
     switch (status) {
-      case "green":
+      case "on_track":
         return t("On track", opts(actor));
-      case "yellow":
+      case "at_risk":
         return t("At risk", opts(actor));
-      case "red":
+      case "off_track":
         return t("Off track", opts(actor));
-      case "blue":
+      case "on_hold":
         return t("On hold", opts(actor));
       case "complete":
         return t("Complete", opts(actor));
+      case "dropped":
+        return t("Dropped", opts(actor));
       case "archived":
         return t("Archived", opts(actor));
       default:

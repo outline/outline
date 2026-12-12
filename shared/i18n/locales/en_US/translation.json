@@ -1701,6 +1701,7 @@
   "Off track": "Off track",
   "On hold": "On hold",
   "Complete": "Complete",
+  "Dropped": "Dropped",
   "No status": "No status",
   "Configure a custom Diagrams.net installation URL to use your own self-hosted instance for embedding diagrams in your documents.": "Configure a custom Diagrams.net installation URL to use your own self-hosted instance for embedding diagrams in your documents.",
   "Installation URL": "Installation URL",
