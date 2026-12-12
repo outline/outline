@@ -2006,6 +2006,7 @@
   "{{ actorName }} {{ eventName }} the document “{{ documentTitle }}”_plural": "{{ actorName }} {{ eventName }} the document “{{ documentTitle }}”",
   "{{ actorName }} {{ eventName }} the document": "{{ actorName }} {{ eventName }} the document",
   "{{ actorName }} {{ eventName }} the document_plural": "{{ actorName }} {{ eventName }} the document",
+  "Unsubscribe from this collection": "Unsubscribe from this collection",
   "{{ actorName }} shared “{{ documentTitle }}” with you": "{{ actorName }} shared “{{ documentTitle }}” with you",
   "{{ actorName }} shared a document": "{{ actorName }} shared a document",
   "{{ actorName }} shared “{{ documentTitle }}” with you.": "{{ actorName }} shared “{{ documentTitle }}” with you.",
