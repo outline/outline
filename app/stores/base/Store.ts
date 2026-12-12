@@ -31,6 +31,8 @@ import type { PaginationParams, PartialExcept, Properties } from "~/types";
 import { client } from "~/utils/ApiClient";
 import { AuthorizationError, NotFoundError } from "~/utils/errors";
 import ParanoidModel from "~/models/base/ParanoidModel";
+import { toError } from "@shared/utils/error";
+import { Queries, QueryStatus, type Query } from "./Queries";
 import StorePersistence from "./StorePersistence";
 
 // A concrete model constructor along with the static members of Model.
@@ -69,6 +71,13 @@ export type PaginatedResponse<T> = T[] & {
 // oxlint-disable-next-line no-explicit-any
 export type FetchPageParams = PaginationParams & Record<string, any>;
 
+/** A function that fetches a page of a list, and may expose its query state. */
+export interface FetchPage<T> {
+  (params?: FetchPageParams): Promise<PaginatedResponse<T>>;
+  /** Gets the state of the query for the given params, when it is tracked. */
+  query?: (params?: FetchPageParams) => Query;
+}
+
 /**
  * A store that related models found in an API response can be added to.
  */
@@ -77,18 +86,18 @@ interface RelatedStore {
   add(item: PartialExcept<Model, "id">): unknown;
 }
 
+/** The query key used for `fetchAllIfNeeded`, as `fetchPage` may use any endpoint. */
+const FETCH_ALL = "fetchAll";
+
 export default abstract class Store<T extends Model> {
   @observable
   data: Map<string, T> = new Map();
 
   @observable
-  isFetching = false;
-
-  @observable
   isSaving = false;
 
-  @observable
-  isLoaded = false;
+  /** Load state of each request, keyed by endpoint and params. */
+  queries = new Queries();
 
   /** Calls to `Model.loadRelations` that are in flight, keyed by model id. */
   relationFetches = new KeyedCoalescedFetch<unknown>();
@@ -142,7 +151,7 @@ export default abstract class Store<T extends Model> {
   @action
   clear() {
     this.data.clear();
-    this.fetchAllResults.clear();
+    this.queries.clear();
     void this.persistence?.clear();
   }
 
@@ -261,13 +270,9 @@ export default abstract class Store<T extends Model> {
       const newModel: T = new ModelClass(item, this);
       this.data.set(newModel.id, newModel);
       this.persistence?.persist(newModel.id);
-      this.fetchAllResults.clear();
       return newModel;
     }
 
-    if (!this.data.has(item.id)) {
-      this.fetchAllResults.clear();
-    }
     this.data.set(item.id, item);
     this.persistence?.persist(item.id);
     return item;
@@ -327,7 +332,6 @@ export default abstract class Store<T extends Model> {
     }
 
     LifecycleManager.executeHooks(model.constructor, "afterRemove", model);
-    this.fetchAllResults.clear();
 
     // Persists the soft-deleted model, or removes the persisted record if the
     // model was hard-deleted from the store.
@@ -489,17 +493,13 @@ export default abstract class Store<T extends Model> {
       return item;
     }
 
-    return this.fetches.run(
-      id,
+    const endpoint = `/${this.apiEndpoint}.info`;
+    return this.fetchModel(
+      endpoint,
+      { id },
       async () => {
-        runInAction(() => {
-          this.isFetching = true;
-        });
-
         try {
-          const res = await client.post(`/${this.apiEndpoint}.info`, {
-            id,
-          });
+          const res = await client.post(endpoint, { id });
 
           return runInAction(() => {
             invariant(res?.data, "Data should be available");
@@ -515,10 +515,6 @@ export default abstract class Store<T extends Model> {
           }
 
           throw err;
-        } finally {
-          runInAction(() => {
-            this.isFetching = false;
-          });
         }
       },
       Boolean(options.force)
@@ -527,15 +523,16 @@ export default abstract class Store<T extends Model> {
 
   // Not annotated: subclasses replace this field, and MobX makes an annotated
   // field non-writable. The state changes run in runInAction already.
-  fetchPage = async (
-    params?: FetchPageParams
-  ): Promise<PaginatedResponse<T>> => {
-    if (!this.actions.includes(RPCAction.List)) {
-      throw new Error(`Cannot list ${this.modelName}`);
-    }
+  fetchPage: FetchPage<T> = Object.assign(
+    async (params?: FetchPageParams): Promise<PaginatedResponse<T>> => {
+      if (!this.actions.includes(RPCAction.List)) {
+        throw new Error(`Cannot list ${this.modelName}`);
+      }
 
-    return this.fetchPaginated(`/${this.apiEndpoint}.list`, params);
-  };
+      return this.fetchPaginated(`/${this.apiEndpoint}.list`, params);
+    },
+    { query: (params?: FetchPageParams) => this.listQuery(params) }
+  );
 
   /**
    * Fetches every page of the list endpoint.
@@ -574,23 +571,68 @@ export default abstract class Store<T extends Model> {
       );
     }
 
-    this.fetchAllResults.set(JSON.stringify(params), results);
     return results;
   };
 
   /**
    * Fetches every page of the list endpoint unless the same params were
-   * fetched before and no model has been added to or removed from the store
-   * since. Use for reference lists that are loaded on mount.
+   * fetched completely before, and joins a call with the same params that is
+   * in flight. Websocket events keep the fetched models current after that.
+   * Use for reference lists that are loaded on mount.
    *
    * @param params the request parameters.
-   * @returns all fetched items.
+   * @returns a promise that resolves when every page is in the store.
    */
-  fetchAllIfNeeded = async (
-    params: FetchPageParams = {}
-  ): Promise<PaginatedResponse<T>> =>
-    this.fetchAllResults.get(JSON.stringify(params)) ??
-    (await this.fetchAll(params));
+  fetchAllIfNeeded = async (params: FetchPageParams = {}): Promise<void> => {
+    if (this.queries.get(FETCH_ALL, params).isComplete) {
+      return;
+    }
+
+    await this.queries.run(FETCH_ALL, params, async () => {
+      const results = await this.fetchAll(params);
+      return { ids: results.map((item) => item.id), total: results.length };
+    });
+  };
+
+  /**
+   * Fetches the first page of the list unless the same params loaded before
+   * or a request for them is in flight. Use for lists that are loaded on
+   * mount and need only one page.
+   *
+   * @param params the request parameters.
+   * @returns a promise that resolves when the page is in the store.
+   */
+  fetchPageIfNeeded = async (params: FetchPageParams = {}): Promise<void> => {
+    const query = this.fetchPage.query?.(params);
+    if (query?.status === QueryStatus.Loaded || query?.isFetching) {
+      return;
+    }
+    await this.fetchPage(params);
+  };
+
+  /**
+   * Whether a single model is in the store, or its fetch failed. A model added
+   * by a list request or a websocket event also counts.
+   *
+   * @param id the ID of the model.
+   * @returns true if the model is loaded or its fetch failed.
+   */
+  isSettled(id: string): boolean {
+    return (
+      !!this.get(id) ||
+      this.queries.get(`/${this.apiEndpoint}.info`, { id }).isSettled
+    );
+  }
+
+  /**
+   * Gets the state of a request to this store's list endpoint.
+   *
+   * @param params the request parameters, pagination params are ignored.
+   * @returns the query state, in the loading state if it was never requested.
+   */
+  listQuery(params?: FetchPageParams): Query {
+    return this.queries.get(`/${this.apiEndpoint}.list`, params);
+  }
 
   @computed
   get orderedData(): T[] {
@@ -635,6 +677,61 @@ export default abstract class Store<T extends Model> {
   }
 
   /**
+   * Creates a function that fetches pages of a list endpoint with default
+   * params, and exposes the state of its query.
+   *
+   * @param endpoint the API endpoint.
+   * @param defaults the params that each call's params are merged over.
+   * @param related returns the stores that related models in the response are
+   * added to, read on each call as other stores may not exist yet.
+   * @returns the fetch function.
+   */
+  protected listFetch(
+    endpoint: string,
+    defaults: FetchPageParams = {},
+    related: () => RelatedStore[] = () => []
+  ): FetchPage<T> {
+    return Object.assign(
+      (params?: FetchPageParams) =>
+        this.fetchPaginated(endpoint, { ...defaults, ...params }, related()),
+      {
+        query: (params?: FetchPageParams) =>
+          this.queries.get(endpoint, { ...defaults, ...params }),
+      }
+    );
+  }
+
+  /**
+   * Requests a single model through the query registry, so concurrent
+   * requests merge and readers can see a request in flight or a failure. The
+   * query state is removed on success, as the model in the store is enough.
+   *
+   * @param endpoint the API endpoint.
+   * @param params the request parameters.
+   * @param request the function that performs the request and adds the model.
+   * @param force whether the result must start after this call.
+   * @returns the fetched model.
+   */
+  protected async fetchModel(
+    endpoint: string,
+    params: FetchPageParams,
+    request: () => Promise<T>,
+    force = false
+  ): Promise<T> {
+    const { ids } = await this.queries.run(
+      endpoint,
+      params,
+      async () => ({ ids: [(await request()).id] }),
+      force
+    );
+    this.queries.prune(endpoint, params);
+
+    const model = this.data.get(ids[0]);
+    invariant(model, "Fetched model should be in the store");
+    return model;
+  }
+
+  /**
    * Fetch a page of items from the API and add them to the store, along with
    * any related models in the response that belong to other stores. Items are
    * read from the response data directly when it is an array, otherwise from
@@ -650,9 +747,7 @@ export default abstract class Store<T extends Model> {
     params?: FetchPageParams,
     related: RelatedStore[] = []
   ): Promise<PaginatedResponse<T>> {
-    runInAction(() => {
-      this.isFetching = true;
-    });
+    this.queries.start(endpoint, params);
 
     try {
       const res = await client.post(endpoint, params);
@@ -673,24 +768,17 @@ export default abstract class Store<T extends Model> {
           ? res.data
           : res.data[this.responseKey];
         response = items.map(this.add);
-        // A filtered list is a subset, so it does not mean the store is loaded.
-        if (!params?.filters) {
-          this.isLoaded = true;
-        }
+        this.queries.resolve(endpoint, params, {
+          ids: response.map((item) => item.id),
+          total: res.pagination?.total,
+        });
       });
 
       response[PAGINATION_SYMBOL] = res.pagination;
       return response;
-    } finally {
-      runInAction(() => {
-        this.isFetching = false;
-      });
+    } catch (err) {
+      this.queries.reject(endpoint, params, toError(err));
+      throw err;
     }
   }
-
-  /** Requests by `fetch` that are in flight, keyed by model id. */
-  protected fetches = new KeyedCoalescedFetch<T>();
-
-  /** Results of `fetchAll` calls keyed by their params, see `fetchAllIfNeeded`. */
-  private fetchAllResults = new Map<string, PaginatedResponse<T>>();
 }

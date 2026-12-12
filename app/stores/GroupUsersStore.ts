@@ -58,7 +58,6 @@ export default class GroupUsersStore extends Store<GroupUser> {
     this.remove(`${userId}-${groupId}`);
     runInAction(() => {
       res.data.groups.forEach(this.rootStore.groups.add);
-      this.isLoaded = true;
     });
   }
 
