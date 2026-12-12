@@ -34,7 +34,7 @@ function Slack() {
   const error = query.get("error");
 
   React.useEffect(() => {
-    void collections.fetchAllIfNeeded();
+    void collections.fetchAll.ifNeeded();
   }, [collections, integrations]);
 
   const commandIntegration = integrations.find({

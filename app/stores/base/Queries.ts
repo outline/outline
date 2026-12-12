@@ -82,7 +82,18 @@ export class Queries {
    */
   static key(endpoint: string, params: FetchPageParams = {}): string {
     const { offset: _offset, limit: _limit, ...rest } = params;
-    return `${endpoint}:${JSON.stringify(rest, (_key, value) =>
+    return Queries.requestKey(endpoint, rest);
+  }
+
+  /**
+   * Builds a key for one request, including the page offset and size.
+   *
+   * @param endpoint the API endpoint.
+   * @param params the request parameters.
+   * @returns the key for requests that can share a response.
+   */
+  static requestKey(endpoint: string, params: FetchPageParams): string {
+    return `${endpoint}:${JSON.stringify(params, (_key, value) =>
       isPlainObject(value)
         ? Object.fromEntries(
             Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))

@@ -61,7 +61,7 @@ function AppSidebar() {
   }, [history]);
 
   useEffect(() => {
-    void collections.fetchAllIfNeeded();
+    void collections.fetchAll.ifNeeded();
 
     if (!user.isViewer) {
       void documents.fetchDrafts();

@@ -8,7 +8,7 @@ import GroupMembership from "~/models/GroupMembership";
 import type { PaginationParams } from "~/types";
 import { client } from "~/utils/ApiClient";
 import type RootStore from "./RootStore";
-import Store, { type PaginatedResponse, RPCAction } from "./base/Store";
+import Store, { RPCAction } from "./base/Store";
 
 export default class GroupMembershipsStore extends Store<GroupMembership> {
   actions = [RPCAction.Create, RPCAction.Delete];
@@ -28,26 +28,32 @@ export default class GroupMembershipsStore extends Store<GroupMembership> {
     this.rootStore.policies.removeForMembership(id);
   }
 
-  fetchPage = async ({
-    collectionId,
-    documentId,
-    ...params
-  }: PaginationParams & {
-    documentId?: string;
-    collectionId?: string;
-    groupId?: string;
-  }): Promise<PaginatedResponse<GroupMembership>> => {
-    const [endpoint, body] = collectionId
-      ? ["/collections.group_memberships", { id: collectionId, ...params }]
-      : documentId
-        ? ["/documents.group_memberships", { id: documentId, ...params }]
-        : ["/groupMemberships.list", params];
+  fetchPage = this.listFetch<
+    PaginationParams & {
+      documentId?: string;
+      collectionId?: string;
+      groupId?: string;
+    }
+  >(
+    ({ collectionId, documentId, ...params }) => {
+      if (collectionId) {
+        return {
+          endpoint: "/collections.group_memberships",
+          params: { id: collectionId, ...params },
+        };
+      }
+      if (documentId) {
+        return {
+          endpoint: "/documents.group_memberships",
+          params: { id: documentId, ...params },
+        };
+      }
 
-    return this.fetchPaginated(endpoint, body, [
-      this.rootStore.groups,
-      this.rootStore.documents,
-    ]);
-  };
+      return { endpoint: "/groupMemberships.list", params };
+    },
+    {},
+    () => [this.rootStore.groups, this.rootStore.documents]
+  );
 
   @override
   async create({

@@ -29,8 +29,8 @@ const DefaultCollectionInputSelect = observer(
     const { collections } = useStores();
     const contrastColor = useContrastColor();
     const { loading, error } = useRequest(
-      collections.fetchAllIfNeeded,
-      !collections.listQuery().isComplete
+      collections.fetchAll.ifNeeded,
+      !collections.fetchAll.query().isComplete
     );
 
     useEffect(() => {

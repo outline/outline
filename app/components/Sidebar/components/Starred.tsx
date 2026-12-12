@@ -29,7 +29,7 @@ function Starred() {
   const { loading, next, end, error, page } = usePaginatedRequest<Star>(
     stars.fetchPage
   );
-  const { isFetching } = stars.listQuery();
+  const { isFetching } = stars.fetchPage.query();
   const [reorderStarProps, dropToReorder] = useDropToReorderStar();
   const [createStarProps, dropToStarRef] = useDropToCreateStar();
   const [sectionStarProps, dropToSectionRef] = useDropToCreateStar();

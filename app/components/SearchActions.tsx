@@ -28,7 +28,7 @@ function SearchActions() {
   const searchCache = React.useRef<Map<string, number>>(new Map());
 
   React.useEffect(() => {
-    void searches.fetchPageIfNeeded({ source: "app" });
+    void searches.fetchPage.ifNeeded({ source: "app" });
   }, [searches]);
 
   const { searchQuery } = useKBar((state) => ({

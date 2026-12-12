@@ -71,11 +71,37 @@ export type PaginatedResponse<T> = T[] & {
 // oxlint-disable-next-line no-explicit-any
 export type FetchPageParams = PaginationParams & Record<string, any>;
 
-/** A function that fetches a page of a list, and may expose its query state. */
-export interface FetchPage<T> {
-  (params?: FetchPageParams): Promise<PaginatedResponse<T>>;
-  /** Gets the state of the query for the given params, when it is tracked. */
-  query?: (params?: FetchPageParams) => Query;
+/** A list request with observable state. */
+export interface FetchPage<T, P extends FetchPageParams = FetchPageParams> {
+  /**
+   * Fetches the requested items even if this list has loaded before.
+   *
+   * @param params the request parameters.
+   * @returns the fetched items.
+   */
+  (params?: P): Promise<PaginatedResponse<T>>;
+
+  /**
+   * Reads the state of this list, independent of pagination.
+   *
+   * @param params the request parameters.
+   * @returns the observable query state.
+   */
+  query: (params?: P) => Query;
+
+  /**
+   * Loads the list once, joining an identical request in progress. Use the
+   * fetch function directly to request subsequent pages.
+   *
+   * @param params the request parameters.
+   * @returns a promise that resolves when the items are in the store.
+   */
+  ifNeeded: (params?: P) => Promise<void>;
+}
+
+interface ListRequest {
+  endpoint: string;
+  params: FetchPageParams;
 }
 
 /**
@@ -86,7 +112,7 @@ interface RelatedStore {
   add(item: PartialExcept<Model, "id">): unknown;
 }
 
-/** The query key used for `fetchAllIfNeeded`, as `fetchPage` may use any endpoint. */
+/** Tracks all pages and their optional relations separately from a single page. */
 const FETCH_ALL = "fetchAll";
 
 export default abstract class Store<T extends Model> {
@@ -521,94 +547,14 @@ export default abstract class Store<T extends Model> {
     );
   }
 
-  // Not annotated: subclasses replace this field, and MobX makes an annotated
-  // field non-writable. The state changes run in runInAction already.
-  fetchPage: FetchPage<T> = Object.assign(
-    async (params?: FetchPageParams): Promise<PaginatedResponse<T>> => {
-      if (!this.actions.includes(RPCAction.List)) {
-        throw new Error(`Cannot list ${this.modelName}`);
-      }
+  /** Fetches one page from the default list endpoint. */
+  fetchPage = this.listFetch();
 
-      return this.fetchPaginated(`/${this.apiEndpoint}.list`, params);
-    },
-    { query: (params?: FetchPageParams) => this.listQuery(params) }
+  /** Fetches all pages, including related models when requested. */
+  fetchAll = this.trackedList(
+    (params = {}) => ({ endpoint: FETCH_ALL, params }),
+    ({ params }) => this.fetchAllPages(params)
   );
-
-  /**
-   * Fetches every page of the list endpoint.
-   *
-   * @param params the request parameters.
-   * @returns all fetched items.
-   */
-  @action
-  fetchAll = async (
-    params: FetchPageParams = {}
-  ): Promise<PaginatedResponse<T>> => {
-    const limit = params.limit ?? Pagination.defaultLimit;
-    const response = await this.fetchPage({ ...params, limit });
-
-    invariant(
-      response[PAGINATION_SYMBOL],
-      "Pagination information not available in response"
-    );
-
-    const pages = Math.ceil(response[PAGINATION_SYMBOL].total / limit);
-    const fetchPages = [];
-    for (let page = 1; page < pages; page++) {
-      fetchPages.push(
-        this.fetchPage({ ...params, offset: page * limit, limit })
-      );
-    }
-
-    const results = flatten([
-      response,
-      ...(fetchPages.length ? await Promise.all(fetchPages) : []),
-    ]);
-
-    if (params.withRelations) {
-      await Promise.all(
-        this.orderedData.map((integration) => integration.loadRelations())
-      );
-    }
-
-    return results;
-  };
-
-  /**
-   * Fetches every page of the list endpoint unless the same params were
-   * fetched completely before, and joins a call with the same params that is
-   * in flight. Websocket events keep the fetched models current after that.
-   * Use for reference lists that are loaded on mount.
-   *
-   * @param params the request parameters.
-   * @returns a promise that resolves when every page is in the store.
-   */
-  fetchAllIfNeeded = async (params: FetchPageParams = {}): Promise<void> => {
-    if (this.queries.get(FETCH_ALL, params).isComplete) {
-      return;
-    }
-
-    await this.queries.run(FETCH_ALL, params, async () => {
-      const results = await this.fetchAll(params);
-      return { ids: results.map((item) => item.id), total: results.length };
-    });
-  };
-
-  /**
-   * Fetches the first page of the list unless the same params loaded before
-   * or a request for them is in flight. Use for lists that are loaded on
-   * mount and need only one page.
-   *
-   * @param params the request parameters.
-   * @returns a promise that resolves when the page is in the store.
-   */
-  fetchPageIfNeeded = async (params: FetchPageParams = {}): Promise<void> => {
-    const query = this.fetchPage.query?.(params);
-    if (query?.status === QueryStatus.Loaded || query?.isFetching) {
-      return;
-    }
-    await this.fetchPage(params);
-  };
 
   /**
    * Whether a single model is in the store, or its fetch failed. A model added
@@ -622,16 +568,6 @@ export default abstract class Store<T extends Model> {
       !!this.get(id) ||
       this.queries.get(`/${this.apiEndpoint}.info`, { id }).isSettled
     );
-  }
-
-  /**
-   * Gets the state of a request to this store's list endpoint.
-   *
-   * @param params the request parameters, pagination params are ignored.
-   * @returns the query state, in the loading state if it was never requested.
-   */
-  listQuery(params?: FetchPageParams): Query {
-    return this.queries.get(`/${this.apiEndpoint}.list`, params);
   }
 
   @computed
@@ -680,23 +616,29 @@ export default abstract class Store<T extends Model> {
    * Creates a function that fetches pages of a list endpoint with default
    * params, and exposes the state of its query.
    *
-   * @param endpoint the API endpoint.
+   * @param endpoint the endpoint or a resolver for lists with multiple routes.
    * @param defaults the params that each call's params are merged over.
-   * @param related returns the stores that related models in the response are
-   * added to, read on each call as other stores may not exist yet.
-   * @returns the fetch function.
+   * @param related the related stores, resolved after store initialization.
+   * @returns the tracked fetch function.
    */
-  protected listFetch(
-    endpoint: string,
+  protected listFetch<P extends FetchPageParams = FetchPageParams>(
+    endpoint?: string | ((params: FetchPageParams) => ListRequest),
     defaults: FetchPageParams = {},
     related: () => RelatedStore[] = () => []
-  ): FetchPage<T> {
-    return Object.assign(
-      (params?: FetchPageParams) =>
-        this.fetchPaginated(endpoint, { ...defaults, ...params }, related()),
-      {
-        query: (params?: FetchPageParams) =>
-          this.queries.get(endpoint, { ...defaults, ...params }),
+  ): FetchPage<T, P> {
+    return this.trackedList(
+      (options) => {
+        const params = { ...defaults, ...options };
+        return typeof endpoint === "function"
+          ? endpoint(params)
+          : { endpoint: endpoint ?? `/${this.apiEndpoint}.list`, params };
+      },
+      async (request) => {
+        if (!endpoint && !this.actions.includes(RPCAction.List)) {
+          throw new Error(`Cannot list ${this.modelName}`);
+        }
+
+        return this.fetchPaginated(request, related());
       }
     );
   }
@@ -731,54 +673,106 @@ export default abstract class Store<T extends Model> {
     return model;
   }
 
-  /**
-   * Fetch a page of items from the API and add them to the store, along with
-   * any related models in the response that belong to other stores. Items are
-   * read from the response data directly when it is an array, otherwise from
-   * the key of each store.
-   *
-   * @param endpoint the API endpoint to request.
-   * @param params the request parameters.
-   * @param related the stores that related models in the response are added to.
-   * @returns the fetched items, with pagination information attached.
-   */
-  protected async fetchPaginated(
-    endpoint: string,
-    params?: FetchPageParams,
-    related: RelatedStore[] = []
+  private listRequests = new KeyedCoalescedFetch<PaginatedResponse<T>>();
+
+  private trackedList(
+    resolve: (params?: FetchPageParams) => ListRequest,
+    request: (list: ListRequest) => Promise<PaginatedResponse<T>>
+  ): FetchPage<T> {
+    const query = (options?: FetchPageParams) => {
+      const { endpoint, params } = resolve(options);
+      return this.queries.get(endpoint, params);
+    };
+
+    const fetch = action((options?: FetchPageParams) => {
+      const list = resolve(options);
+      const { endpoint, params } = list;
+
+      // Pages share query state, but only identical pages can share a response.
+      const key = Queries.requestKey(endpoint, params);
+      return this.listRequests.run(key, async () => {
+        this.queries.start(endpoint, params);
+        try {
+          const items = await request(list);
+          this.queries.resolve(endpoint, params, {
+            ids: items.map((item) => item.id),
+            total:
+              endpoint === FETCH_ALL
+                ? items.length
+                : items[PAGINATION_SYMBOL]?.total,
+          });
+          return items;
+        } catch (err) {
+          this.queries.reject(endpoint, params, toError(err));
+          throw err;
+        }
+      });
+    });
+
+    return Object.assign(fetch, {
+      query,
+      ifNeeded: async (params?: FetchPageParams) => {
+        if (query(params).status === QueryStatus.Loaded) {
+          return;
+        }
+        await fetch(params);
+      },
+    });
+  }
+
+  private async fetchAllPages(
+    params: FetchPageParams
   ): Promise<PaginatedResponse<T>> {
-    this.queries.start(endpoint, params);
+    const limit = params.limit ?? Pagination.defaultLimit;
+    const response = await this.fetchPage({ ...params, limit });
 
-    try {
-      const res = await client.post(endpoint, params);
-      invariant(res?.data, "Data not available");
+    invariant(
+      response[PAGINATION_SYMBOL],
+      "Pagination information not available in response"
+    );
 
-      let response: PaginatedResponse<T> = [];
+    const pages = Math.ceil(response[PAGINATION_SYMBOL].total / limit);
+    const fetchPages = [];
+    for (let page = 1; page < pages; page++) {
+      fetchPages.push(
+        this.fetchPage({ ...params, offset: page * limit, limit })
+      );
+    }
 
-      runInAction(() => {
-        this.addPolicies(res.policies);
+    const results = flatten([
+      response,
+      ...(fetchPages.length ? await Promise.all(fetchPages) : []),
+    ]);
 
-        related.forEach((store) => {
-          res.data[store.responseKey]?.forEach(
-            (item: PartialExcept<Model, "id">) => store.add(item)
-          );
-        });
+    if (params.withRelations) {
+      await Promise.all(this.orderedData.map((item) => item.loadRelations()));
+    }
 
-        const items = Array.isArray(res.data)
-          ? res.data
-          : res.data[this.responseKey];
-        response = items.map(this.add);
-        this.queries.resolve(endpoint, params, {
-          ids: response.map((item) => item.id),
-          total: res.pagination?.total,
-        });
+    return results;
+  }
+
+  private async fetchPaginated(
+    { endpoint, params }: ListRequest,
+    related: RelatedStore[]
+  ): Promise<PaginatedResponse<T>> {
+    const res = await client.post(endpoint, params);
+    invariant(res?.data, "Data not available");
+
+    return runInAction(() => {
+      this.addPolicies(res.policies);
+
+      related.forEach((store) => {
+        res.data[store.responseKey]?.forEach(
+          (item: PartialExcept<Model, "id">) => store.add(item)
+        );
       });
 
+      const items = Array.isArray(res.data)
+        ? res.data
+        : res.data[this.responseKey];
+      const response: PaginatedResponse<T> = items.map(this.add);
       response[PAGINATION_SYMBOL] = res.pagination;
       return response;
-    } catch (err) {
-      this.queries.reject(endpoint, params, toError(err));
-      throw err;
-    }
+    });
   }
 }

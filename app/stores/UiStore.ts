@@ -525,13 +525,12 @@ class UiStore {
   @computed
   get readyToShow() {
     const { auth, collections, stars, userMemberships } = this.rootStore;
-    const allCollections = collections.listQuery();
 
     return (
       !auth.user ||
-      ((allCollections.isComplete || !!allCollections.error) &&
-        stars.listQuery().isSettled &&
-        userMemberships.listQuery().isSettled)
+      (collections.fetchAll.query().isSettled &&
+        stars.fetchPage.query().isSettled &&
+        userMemberships.fetchPage.query().isSettled)
     );
   }
 

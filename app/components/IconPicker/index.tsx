@@ -176,7 +176,7 @@ const IconPicker = ({
 
   React.useEffect(() => {
     if (open) {
-      void emojis.fetchAllIfNeeded();
+      void emojis.fetchAll.ifNeeded();
     }
   }, [open, emojis]);
 

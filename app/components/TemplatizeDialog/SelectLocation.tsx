@@ -26,8 +26,8 @@ const SelectLocation = ({ defaultCollectionId, onSelect }: Props) => {
   const can = usePolicy(team);
 
   const { loading, error } = useRequest(
-    collections.fetchAllIfNeeded,
-    !collections.listQuery().isComplete
+    collections.fetchAll.ifNeeded,
+    !collections.fetchAll.query().isComplete
   );
 
   const workspaceOption: Option | null = can.createTemplate

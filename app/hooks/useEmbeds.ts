@@ -21,8 +21,8 @@ export default function useEmbeds(loadIfMissing = false) {
 
   useEffect(() => {
     if (loadIfMissing) {
-      integrations
-        .fetchAllIfNeeded({ type: IntegrationType.Embed })
+      integrations.fetchAll
+        .ifNeeded({ type: IntegrationType.Embed })
         .catch((err) =>
           Logger.error("Failed to fetch embed integrations", toError(err))
         );

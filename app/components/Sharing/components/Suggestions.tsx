@@ -195,7 +195,7 @@ export const Suggestions = observer(function Suggestions({
     (u) => !pendingIdSet.has(u.id)
   );
 
-  const { isFetching } = users.listQuery({ query });
+  const { isFetching } = users.fetchPage.query({ query });
   if (isFetching && isEmpty && neverRenderedList.current) {
     return <Placeholder />;
   }

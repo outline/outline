@@ -81,7 +81,7 @@ const useSettingsConfig = () => {
   const { t } = useTranslation();
 
   useEffect(() => {
-    void integrations.fetchAllIfNeeded();
+    void integrations.fetchAll.ifNeeded();
   }, [integrations]);
 
   const config = useComputed(() => {

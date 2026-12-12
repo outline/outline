@@ -1,4 +1,5 @@
 import { isEqual } from "es-toolkit/compat";
+import { observer } from "mobx-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { toError } from "@shared/utils/error";
@@ -8,9 +9,8 @@ import DelayedMount from "~/components/DelayedMount";
 import PlaceholderList from "~/components/List/Placeholder";
 import { Waypoint } from "~/components/Waypoint";
 import useCurrentUser from "~/hooks/useCurrentUser";
-import { useListQuery } from "~/hooks/useListQuery";
 import usePrevious from "~/hooks/usePrevious";
-import type { FetchPage } from "~/stores/base/Store";
+import type { FetchPage, FetchPageParams } from "~/stores/base/Store";
 import { dateToHeading } from "~/utils/date";
 
 /**
@@ -37,15 +37,13 @@ interface Props<
    * Function to fetch paginated data. Should return a promise resolving to an array of items
    * @param options Pagination and other query options
    */
-  fetch?: ((
-    // oxlint-disable-next-line no-explicit-any
-    options: Record<string, any> | undefined
-  ) => Promise<unknown[] | undefined> | undefined) &
-    Pick<FetchPage<unknown>, "query">;
+  fetch?: {
+    (options: FetchPageParams): Promise<unknown[] | undefined> | undefined;
+    query?: FetchPage<T>["query"];
+  };
 
   /** Additional options to pass to the fetch function */
-  // oxlint-disable-next-line no-explicit-any
-  options?: Record<string, any>;
+  options?: FetchPageParams;
 
   /** Optional header content to display above the list */
   heading?: React.ReactNode;
@@ -130,7 +128,7 @@ const PaginatedList = <T extends PaginatedItem>({
 }: Props<T>): React.JSX.Element | null => {
   const user = useCurrentUser({ rejectOnEmpty: false });
   const { t } = useTranslation();
-  const query = useListQuery(fetch, options);
+  const query = fetch?.query?.(options);
 
   const [error, setError] = React.useState<Error | undefined>();
   const [isFetchingMore, setIsFetchingMore] = React.useState(false);
@@ -138,7 +136,7 @@ const PaginatedList = <T extends PaginatedItem>({
   // The mount effect starts the fetch, so start in the fetching state.
   const [isFetching, setIsFetching] = React.useState(!!fetch);
   const [isFetchingInitial, setIsFetchingInitial] = React.useState(
-    !items?.length
+    () => !items.length
   );
   const [fetchCounter, setFetchCounter] = React.useState(0);
   const [renderCount, setRenderCount] = React.useState(Pagination.defaultLimit);
@@ -272,8 +270,8 @@ const PaginatedList = <T extends PaginatedItem>({
 
   // When the store tracks this query, wait until it has loaded once, so that
   // items fetched by other requests are not shown as this list.
-  const showLoading = fetch?.query
-    ? !query.isSettled
+  const showLoading = query
+    ? !query.isSettled && (isFetching || query.isFetching)
     : isFetching &&
       !isFetchingMore &&
       (!items?.length || (fetchCounter <= 1 && isFetchingInitial));
@@ -366,4 +364,4 @@ const PaginatedList = <T extends PaginatedItem>({
   );
 };
 
-export default PaginatedList;
+export default observer(PaginatedList);

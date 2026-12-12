@@ -119,15 +119,17 @@ describe("Store list queries", () => {
     });
     await stores.collections.fetchArchived();
 
-    expect(stores.collections.listQuery().isSettled).toBe(false);
+    expect(stores.collections.fetchArchived.query().isSettled).toBe(true);
+    expect(stores.collections.fetchPage.query().isSettled).toBe(false);
 
     post.mockResolvedValueOnce({
       data: [{ id: "active", name: "Active" }],
       pagination: { offset: 0, limit: 25, total: 1 },
     });
-    await stores.collections.fetchAllIfNeeded();
+    await stores.collections.fetchAll.ifNeeded();
 
-    expect(stores.collections.listQuery().isComplete).toBe(true);
+    expect(stores.collections.fetchPage.query().isComplete).toBe(true);
+    expect(stores.collections.fetchAll.query().isComplete).toBe(true);
   });
 
   it("should merge concurrent fetches of a model and report its status", async () => {
@@ -160,15 +162,15 @@ describe("Store list queries", () => {
     post.mockResolvedValueOnce(response).mockResolvedValueOnce(response);
 
     await Promise.all([
-      stores.collections.fetchAllIfNeeded(),
-      stores.collections.fetchAllIfNeeded(),
+      stores.collections.fetchAll.ifNeeded(),
+      stores.collections.fetchAll.ifNeeded(),
     ]);
     stores.collections.add({ id: "added", name: "Added" });
-    await stores.collections.fetchAllIfNeeded();
+    await stores.collections.fetchAll.ifNeeded();
     expect(post).toHaveBeenCalledTimes(1);
 
     stores.collections.clear();
-    await stores.collections.fetchAllIfNeeded();
+    await stores.collections.fetchAll.ifNeeded();
     expect(post).toHaveBeenCalledTimes(2);
   });
 
@@ -179,14 +181,72 @@ describe("Store list queries", () => {
     });
     await stores.documents.fetchRecentlyUpdated({ limit: 25, offset: 0 });
 
-    expect(stores.documents.fetchRecentlyUpdated.query?.().status).toBe(
+    expect(stores.documents.fetchRecentlyUpdated.query().status).toBe(
       QueryStatus.Loaded
     );
-    expect(stores.documents.fetchPopular.query?.().isSettled).toBe(false);
+    expect(stores.documents.fetchPopular.query().isSettled).toBe(false);
     expect(post).toHaveBeenCalledWith("/documents.list", {
       limit: 25,
       offset: 0,
     });
+  });
+
+  it("should apply the same defaults to a named request and its query", async () => {
+    const { fetchPopular, fetchRecentlyUpdated } = stores.documents;
+    const params = { collectionId: "collection" };
+    post.mockResolvedValueOnce({ data: [] });
+
+    await fetchPopular.ifNeeded(params);
+    await fetchPopular.ifNeeded(params);
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith("/documents.list", {
+      ...params,
+      sort: "popularityScore",
+      direction: "DESC",
+    });
+    expect(fetchPopular.query(params).isSettled).toBe(true);
+    expect(fetchRecentlyUpdated.query(params).isSettled).toBe(false);
+  });
+
+  it("should track group memberships by the resolved endpoint and ID", async () => {
+    const { fetchPage } = stores.groupMemberships;
+    post.mockResolvedValueOnce({ data: [] });
+    await fetchPage({ documentId: "first" });
+    await fetchPage.ifNeeded({ documentId: "first" });
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith("/documents.group_memberships", {
+      id: "first",
+    });
+    expect(fetchPage.query({ documentId: "first" }).isSettled).toBe(true);
+    expect(fetchPage.query({ documentId: "second" }).isSettled).toBe(false);
+    expect(fetchPage.query({ collectionId: "first" }).isSettled).toBe(false);
+    expect(fetchPage.query().isSettled).toBe(false);
+  });
+
+  it("should retry a failed full list even if its first page loaded", async () => {
+    const { fetchPage, fetchAll } = stores.collections;
+    const first = {
+      data: [{ id: "first", name: "First" }],
+      pagination: { offset: 0, limit: 1, total: 2 },
+    };
+    post
+      .mockResolvedValueOnce(first)
+      .mockRejectedValueOnce(new Error("Failed"));
+    await expect(fetchAll.ifNeeded({ limit: 1 })).rejects.toThrow("Failed");
+
+    expect(fetchPage.query().status).toBe(QueryStatus.Loaded);
+    expect(fetchAll.query().status).toBe(QueryStatus.Error);
+    expect(fetchAll.query().isComplete).toBe(false);
+
+    post.mockResolvedValueOnce(first).mockResolvedValueOnce({
+      data: [{ id: "second", name: "Second" }],
+      pagination: { offset: 1, limit: 1, total: 2 },
+    });
+    await fetchAll.ifNeeded({ limit: 1 });
+    expect(fetchAll.query().isComplete).toBe(true);
+    expect(stores.collections.get("second")?.name).toBe("Second");
   });
 
   it("should fetch a first page only when it is not loaded or in flight", async () => {
@@ -196,19 +256,43 @@ describe("Store list queries", () => {
     });
 
     await Promise.all([
-      stores.collections.fetchPageIfNeeded(),
-      stores.collections.fetchPageIfNeeded(),
+      stores.collections.fetchPage.ifNeeded(),
+      stores.collections.fetchPage.ifNeeded(),
     ]);
-    await stores.collections.fetchPageIfNeeded();
+    await stores.collections.fetchPage.ifNeeded();
     expect(post).toHaveBeenCalledTimes(1);
   });
 
-  it("should record a failed request as settled", async () => {
-    post.mockRejectedValueOnce(new Error("Failed"));
-    await expect(stores.collections.fetchPage()).rejects.toThrow("Failed");
+  it("should share query state without merging different pages or limits", async () => {
+    const { fetchPage } = stores.collections;
+    post
+      .mockResolvedValueOnce({ data: [{ id: "first" }] })
+      .mockResolvedValueOnce({ data: [{ id: "second" }] })
+      .mockResolvedValueOnce({ data: [{ id: "first" }, { id: "second" }] });
 
-    const query = stores.collections.listQuery();
-    expect(query?.status).toBe(QueryStatus.Error);
-    expect(query?.isFetching).toBe(false);
+    const pages = await Promise.all([
+      fetchPage({ offset: 0, limit: 1 }),
+      fetchPage({ offset: 1, limit: 1 }),
+      fetchPage({ offset: 0, limit: 2 }),
+    ]);
+    expect(pages.map((page) => page.map((item) => item.id))).toEqual([
+      ["first"],
+      ["second"],
+      ["first", "second"],
+    ]);
+    expect(fetchPage.query().isSettled).toBe(true);
+  });
+
+  it("should let an ifNeeded caller await the failure of a pending page", async () => {
+    post.mockRejectedValueOnce(new Error("Failed"));
+    const { fetchPage } = stores.collections;
+    const first = fetchPage();
+    const joined = fetchPage.ifNeeded();
+    await expect(first).rejects.toThrow("Failed");
+    await expect(joined).rejects.toThrow("Failed");
+    expect(post).toHaveBeenCalledTimes(1);
+
+    expect(fetchPage.query().status).toBe(QueryStatus.Error);
+    expect(fetchPage.query().isFetching).toBe(false);
   });
 });
