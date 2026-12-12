@@ -89,6 +89,13 @@ export default class UsersStore extends Store<User> {
     await this.actionOnUser("activate", user);
   };
 
+  signout = (user: User) =>
+    client.post(`/users.signout`, {
+      id: user.id,
+    });
+
+  signoutAll = () => client.post(`/users.signoutAll`);
+
   @action
   invite = async (
     invites: {

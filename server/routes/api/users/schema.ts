@@ -195,6 +195,12 @@ export const UsersSuspendSchema = BaseSchema.extend({
 
 export type UsersSuspendReq = z.infer<typeof UsersSuspendSchema>;
 
+export const UsersSignoutSchema = BaseSchema.extend({
+  body: BaseIdSchema,
+});
+
+export type UsersSignoutReq = z.infer<typeof UsersSignoutSchema>;
+
 export const UsersResendInviteSchema = BaseSchema.extend({
   body: BaseIdSchema,
 });
