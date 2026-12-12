@@ -94,7 +94,11 @@ export default class NotificationsProcessor extends BaseProcessor {
   }
 
   async documentAddUser(event: DocumentUserEvent) {
-    if (!event.data?.isNew || event.userId === event.actorId) {
+    if (
+      !event.data?.isNew ||
+      event.data.notify === false ||
+      event.userId === event.actorId
+    ) {
       return;
     }
     await new DocumentAddUserNotificationsTask().schedule(event);
@@ -108,7 +112,7 @@ export default class NotificationsProcessor extends BaseProcessor {
   }
 
   async documentAddGroup(event: DocumentGroupEvent) {
-    if (!event.data.isNew) {
+    if (!event.data.isNew || event.data.notify === false) {
       return;
     }
     await new DocumentAddGroupNotificationsTask().schedule(event);
@@ -135,7 +139,11 @@ export default class NotificationsProcessor extends BaseProcessor {
   }
 
   async collectionAddUser(event: CollectionUserEvent) {
-    if (!event.data?.isNew || event.userId === event.actorId) {
+    if (
+      !event.data?.isNew ||
+      event.data.notify === false ||
+      event.userId === event.actorId
+    ) {
       return;
     }
 

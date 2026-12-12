@@ -341,6 +341,7 @@ export type CollectionUserEvent = BaseEvent<UserMembership> & {
   /** Only present when the membership was created or updated. */
   data?: {
     isNew?: boolean;
+    notify?: boolean;
   };
 };
 
@@ -359,6 +360,7 @@ export type DocumentUserEvent = BaseEvent<UserMembership> & {
   /** Only present when the membership was created or updated. */
   data?: {
     isNew?: boolean;
+    notify?: boolean;
   };
 };
 
@@ -388,6 +390,7 @@ export type DocumentGroupEvent = BaseEvent<GroupMembership> & {
   modelId: string;
   data: {
     isNew?: boolean;
+    notify?: boolean;
     membershipId: string;
   };
 };

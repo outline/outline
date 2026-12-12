@@ -439,13 +439,13 @@ class GroupMembership extends ParanoidModel<
   }
 
   private async insertEvent(
-    ctx: HookContextFields,
+    ctx: HookContext,
     name: string,
     data: Record<string, unknown>
   ) {
     const hookContext = {
       ...ctx,
-      event: { name, data, publish: true },
+      event: { name, data: { ...ctx.event?.data, ...data }, publish: true },
     } as HookContext;
 
     if (this.collectionId) {

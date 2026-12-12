@@ -897,6 +897,31 @@ describe("#collections.add_user", () => {
     expect(membership.permission).toEqual(CollectionPermission.Admin);
   });
 
+  it("should record notify in the event data", async () => {
+    const admin = await buildAdmin();
+    const collection = await buildCollection({
+      teamId: admin.teamId,
+      userId: admin.id,
+      permission: null,
+    });
+    const anotherUser = await buildUser({ teamId: admin.teamId });
+
+    const res = await server.post("/api/collections.add_user", admin, {
+      body: { id: collection.id, userId: anotherUser.id, notify: false },
+    });
+
+    expect(res.status).toEqual(200);
+    const event = await Event.findOne({
+      where: {
+        name: "collections.add_user",
+        collectionId: collection.id,
+        userId: anotherUser.id,
+      },
+      rejectOnEmpty: true,
+    });
+    expect(event.data).toMatchObject({ isNew: true, notify: false });
+  });
+
   it("should add user to collection with manage permission", async () => {
     const user = await buildUser();
     const collection = await buildCollection({

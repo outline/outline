@@ -147,6 +147,8 @@ export const CollectionsAddUserSchema = BaseSchema.extend({
     permission: z.enum(CollectionPermission).optional(),
     /** Whether the user is an owner of the collection, owners can manage it */
     owner: z.boolean().optional(),
+    /** Whether to notify the added user, defaults to true */
+    notify: z.boolean().default(true),
   }),
 }).refine(
   (req) =>
