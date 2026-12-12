@@ -4,6 +4,7 @@ import { Op } from "sequelize";
 import { CollectionPermission, DocumentPermission } from "@shared/types";
 import type { User } from "@server/models";
 import {
+  Collection,
   Document,
   Group,
   GroupMembership,
@@ -172,4 +173,99 @@ export const getDocumentPermission = async ({
   );
 
   return orderedPermissions[0];
+};
+
+/**
+ * Returns the user's highest permission to a collection, from its workspace-wide
+ * permission and from their user and group memberships.
+ *
+ * @param params Input parameters.
+ * @param params.user The user to check.
+ * @param params.collectionId The collection to check.
+ * @param params.skipMembershipId The membership to skip, such as the one being added.
+ * @returns The highest permission, if the user has any.
+ */
+export const getCollectionPermission = async ({
+  user,
+  collectionId,
+  skipMembershipId,
+}: {
+  user: User;
+  collectionId: string;
+  skipMembershipId?: string;
+}): Promise<CollectionPermission | undefined> => {
+  const skip = skipMembershipId ? { id: { [Op.ne]: skipMembershipId } } : {};
+
+  const [collection, userMemberships, groupMemberships] = await Promise.all([
+    Collection.unscoped().findByPk(collectionId, {
+      attributes: ["id", "permission"],
+    }),
+    UserMembership.findAll({
+      attributes: ["id", "permission"],
+      where: { userId: user.id, collectionId, ...skip },
+    }),
+    GroupMembership.findAll({
+      attributes: ["id", "permission"],
+      where: { collectionId, ...skip },
+      include: [
+        {
+          model: Group.filterByMember(user.id),
+          as: "group",
+          required: true,
+          attributes: [],
+        },
+      ],
+    }),
+  ]);
+
+  const permissions = compact([
+    // Guests do not get the workspace-wide permission.
+    user.isGuest ? null : collection?.permission,
+    ...userMemberships.map((m) => m.permission as CollectionPermission),
+    ...groupMemberships.map((m) => m.permission as CollectionPermission),
+  ]);
+
+  return orderBy(
+    permissions,
+    (permission) => CollectionPermissionPriority[permission],
+    "desc"
+  )[0];
+};
+
+/**
+ * Determines whether the user's access to a collection goes up with the new
+ * permission.
+ *
+ * @param params Input parameters.
+ * @param params.user The user to check.
+ * @param params.collectionId The collection to check.
+ * @param params.permission The new permission given to the user.
+ * @param params.skipMembershipId The membership that gives the new permission.
+ * @returns Whether the new permission is higher than the user's existing access.
+ */
+export const isElevatedCollectionPermission = async ({
+  user,
+  collectionId,
+  permission,
+  skipMembershipId,
+}: {
+  user: User;
+  collectionId: string;
+  permission: CollectionPermission;
+  skipMembershipId?: string;
+}) => {
+  const existing = await getCollectionPermission({
+    user,
+    collectionId,
+    skipMembershipId,
+  });
+
+  if (!existing) {
+    return true;
+  }
+
+  return (
+    CollectionPermissionPriority[existing] <
+    CollectionPermissionPriority[permission]
+  );
 };
