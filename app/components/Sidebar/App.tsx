@@ -139,7 +139,12 @@ function AppSidebar() {
         </Overflow>
         <Scrollable flex shadow ref={setScrollArea}>
           <SidebarScrollProvider value={scrollArea}>
-            <DynamicContent column auto $visible={ui.readyToShow}>
+            <DynamicContent
+              column
+              auto
+              shrink={false}
+              $visible={ui.readyToShow}
+            >
               <SidebarNavigationProvider>
                 {sectionOrder.map((section) => (
                   <DraggableSection key={section} section={section}>
