@@ -8,7 +8,8 @@ import {
   td,
   tr,
 } from "@shared/test/editor";
-import { hasTableSelectionChanged } from "./table";
+import { hasCellSelectionBackground, hasTableSelectionChanged } from "./table";
+import type { NodeAttrMark } from "../types";
 
 /**
  * Document layout:
@@ -90,5 +91,32 @@ describe("hasTableSelectionChanged", () => {
     );
     const t = selected.tr.setSelection(TextSelection.create(selected.doc, 4));
     expect(hasTableSelectionChanged(t, selected, selected.apply(t))).toBe(true);
+  });
+});
+
+describe("hasCellSelectionBackground", () => {
+  const background = (color: string): { marks: NodeAttrMark[] } => ({
+    marks: [{ type: "background", attrs: { color } }],
+  });
+  // The cells start at positions 2, 9 and 16.
+  const cells = doc([
+    table([
+      tr([
+        td("one", background("#fdea9bb3")),
+        td("two", background("yellow")),
+        td("three"),
+      ]),
+    ]),
+  ]);
+
+  it("matches a preset in every cell, also when stored as hex", () => {
+    const selection = CellSelection.create(cells, 2, 9);
+    expect(hasCellSelectionBackground(selection, "yellow")).toBe(true);
+    expect(hasCellSelectionBackground(selection, "red")).toBe(false);
+  });
+
+  it("is false when a selected cell has no background", () => {
+    const selection = CellSelection.create(cells, 2, 16);
+    expect(hasCellSelectionBackground(selection, "yellow")).toBe(false);
   });
 });

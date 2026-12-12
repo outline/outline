@@ -19,30 +19,20 @@ import {
 import { hasTableRole } from "../queries/table";
 import { EditorStyleHelper } from "../styles/EditorStyleHelper";
 import Node from "./Node";
-import { presetColors, rgbaToHex } from "@shared/utils/color";
-import { parseToRgb, transparentize } from "polished";
-import type { RgbaColor } from "polished/lib/types/color";
+import { cellBackgroundPresets, findPreset } from "@shared/utils/color";
 
 export default class TableCell extends Node {
-  /** The default opacity of the table cell background */
-  static opacity = 0.7;
-
-  /** Preset colors with opacity applied, used for table cell backgrounds */
-  static presetColors = presetColors.map((preset) => ({
-    hex: rgbaToHex(
-      parseToRgb(transparentize(1 - TableCell.opacity, preset.hex)) as RgbaColor
-    ),
-    name: preset.name,
-  }));
+  /** Preset colors for table cell backgrounds, each with a value per theme */
+  static presetColors = cellBackgroundPresets;
 
   /**
    * Checks if a color is one of the table cell preset colors.
    *
-   * @param color - A hex color string to check.
-   * @returns true if the color matches a preset color's hex value.
+   * @param color - A stored color to check.
+   * @returns true if the color is a preset.
    */
   static isPresetColor(color: string): boolean {
-    return TableCell.presetColors.some((c) => c.hex === color);
+    return !!findPreset(TableCell.presetColors, color);
   }
 
   get name() {

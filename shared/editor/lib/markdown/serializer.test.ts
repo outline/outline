@@ -76,6 +76,31 @@ describe("tables", () => {
   });
 });
 
+describe("marks without syntax", () => {
+  it("does not escape inline code with a text color", () => {
+    const doc = Node.fromJSON(schema, {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "a*b",
+              marks: [
+                { type: "code_inline" },
+                { type: "text_color", attrs: { color: "red" } },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(serializer.serialize(doc).trim()).toEqual("`a*b`");
+  });
+});
+
 describe("code fences", () => {
   it("serializes code blocks containing backtick runs with a longer fence", () => {
     const doc = Node.fromJSON(schema, {

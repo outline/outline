@@ -2,7 +2,12 @@ import type { Attrs, Node, Schema } from "prosemirror-model";
 import { TableMap, type MutableAttrs } from "prosemirror-tables";
 import { Decoration, type EditorView } from "prosemirror-view";
 import { isBrowser } from "../../utils/browser";
-import { isNearWhite, toHexColor, validateColorHex } from "../../utils/color";
+import {
+  cellBackgroundPresets,
+  findMatchingPreset,
+  findPreset,
+  validateColorHex,
+} from "../../utils/color";
 import type { TableFilter, TableLayout, NodeAttrMark } from "../types";
 import { readableColor } from "polished";
 
@@ -26,6 +31,20 @@ const narrowColumnWidth = 100;
 
 /** The largest colspan or rowspan of a cell. Larger spans make the table map too big to build. */
 const maxCellSpan = 1000;
+
+/**
+ * Returns the value that identifies a stored cell background: the value of a
+ * preset, also when earlier versions stored it as hex, or the color itself.
+ *
+ * @param color the stored color.
+ * @returns the preset value, or the color when it is not a preset.
+ */
+export const cellBackgroundValue = (color: string): string =>
+  findPreset(cellBackgroundPresets, color)?.value ?? color;
+
+/** Whether a stored value is a cell background: a preset or a custom hex color. */
+const isCellBackground = (color: string) =>
+  !!findPreset(cellBackgroundPresets, color) || validateColorHex(color);
 
 /**
  * Validates an alignment attribute value.
@@ -91,7 +110,7 @@ export const isValidCellMarks = (
       return false;
     }
     if (type === "background") {
-      return typeof attrs?.color === "string" && validateColorHex(attrs.color);
+      return typeof attrs?.color === "string" && isCellBackground(attrs.color);
     }
     return true;
   });
@@ -102,14 +121,14 @@ export const isValidCellMarks = (
  * a spreadsheet or word processor, so that it is retained when pasting.
  *
  * @param dom DOM node to read the background from
- * @returns The background in hex notation, or null when there is none worth keeping
+ * @returns The matching preset background, or null when it is not a preset color
  */
 function getCellBackground(dom: HTMLElement): string | null {
   const background = dom.style.backgroundColor;
-  if (!background || isNearWhite(background)) {
+  if (!background) {
     return null;
   }
-  return toHexColor(background);
+  return findMatchingPreset(cellBackgroundPresets, background)?.value ?? null;
 }
 
 /**
@@ -145,12 +164,12 @@ export function getCellAttrs(dom: HTMLElement | string): Attrs {
           ? "right"
           : null,
     marks:
-      bgColor && validateColorHex(bgColor)
+      bgColor && isCellBackground(bgColor)
         ? [
             {
               type: "background",
               attrs: {
-                color: bgColor,
+                color: cellBackgroundValue(bgColor),
               },
             },
           ]
@@ -194,14 +213,20 @@ export function setCellAttrs(node: Node): Attrs {
       (mark: NodeAttrMark) =>
         mark?.type === "background" &&
         typeof mark.attrs?.color === "string" &&
-        validateColorHex(mark.attrs.color)
+        isCellBackground(mark.attrs.color)
     );
     if (backgroundMark) {
       const color = backgroundMark.attrs!.color as string;
-      attrs["data-bgcolor"] = color;
+      const preset = findPreset(cellBackgroundPresets, color);
+      attrs["data-bgcolor"] = preset?.value ?? color;
+
+      // Presets suit the theme text color, so they reset one that is inherited
+      // from a containing cell. Other colors pick a readable one.
       attrs.style =
         ((attrs.style as string) ?? "") +
-        `--cell-bg-color: ${color}; --cell-text-color: ${readableColor(color)};`;
+        (preset
+          ? `--cell-bg-color: var(${preset.variable}, ${preset.light}); --cell-text-color: initial;`
+          : `--cell-bg-color: ${color}; --cell-text-color: ${readableColor(color)};`);
     }
   }
 

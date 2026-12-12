@@ -1,6 +1,7 @@
 import { createGlobalStyle } from "styled-components";
 import { breakpoints, depths, s } from ".";
 import { EditorStyleHelper } from "../editor/styles/EditorStyleHelper";
+import { presetColorVariables } from "../utils/color";
 import { normalize } from "./normalize";
 
 type Props = {
@@ -40,6 +41,7 @@ export default createGlobalStyle<Props>`
 
     --line-height-p: var(--line-height-body);
     --line-height-h: 1.25;
+    ${(props) => presetColorVariables(props.theme.isDark)}
   }
 
   body,
