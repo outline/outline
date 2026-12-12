@@ -157,6 +157,11 @@ export function UserSignoutDialog({ users, onSubmit }: BulkProps) {
         })
       );
     }
+    toast.success(
+      users.length === 1
+        ? t("{{ userName }} has been signed out", { userName: users[0].name })
+        : t("{{ count }} user signed out", { count: succeeded })
+    );
     onSubmit();
   };
 
