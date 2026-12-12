@@ -32,6 +32,7 @@
     "test:app": "TZ=UTC vitest run --project app",
     "test:shared": "TZ=UTC vitest run --project shared-node --project shared-jsdom",
     "test:server": "TZ=UTC vitest run --project \"server*\"",
+    "test:changed": "TZ=UTC vitest run --changed origin/main",
     "test:watch": "TZ=UTC vitest",
     "vite:dev": "vite",
     "vite:build": "vite build",
