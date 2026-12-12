@@ -71,6 +71,28 @@ describe("teamUpdater", () => {
     });
   });
 
+  describe("session length", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("should require the advanced security entitlement to set", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Community);
+      const team = await buildTeam();
+      const user = await buildAdmin({ teamId: team.id });
+
+      await expect(
+        withContext(user, (ctx) =>
+          teamUpdater(ctx, {
+            params: { preferences: { [TeamPreference.SessionLengthDays]: 7 } },
+            user,
+            team,
+          })
+        )
+      ).rejects.toThrow();
+    });
+  });
+
   describe("preferences", () => {
     it("should update preference when value changes", async () => {
       const team = await buildTeam();

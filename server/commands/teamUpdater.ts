@@ -1,4 +1,5 @@
 import { has, isEqual } from "es-toolkit/compat";
+import { TeamPreferenceDefaults } from "@shared/constants";
 import { TeamPreference } from "@shared/types";
 import env from "@server/env";
 import { ValidationError } from "@server/errors";
@@ -106,15 +107,21 @@ const teamUpdater = async (ctx: Context, { params, user, team }: Props) => {
   }
 
   if (preferences) {
-    const shareExpiryDays = preferences[TeamPreference.DefaultShareExpiryDays];
+    const gated = [
+      [TeamPreference.DefaultShareExpiryDays, "setDefaultShareExpiry"],
+      [TeamPreference.SessionLengthDays, "setSessionLength"],
+    ] as const;
 
-    // Removing the default stays possible after losing the entitlement.
-    if (
-      shareExpiryDays &&
-      shareExpiryDays !==
-        team.getPreference(TeamPreference.DefaultShareExpiryDays)
-    ) {
-      authorize(user, "setDefaultShareExpiry", team);
+    // Returning to the default stays possible after losing the entitlement.
+    for (const [key, ability] of gated) {
+      const value = preferences[key];
+      if (
+        has(preferences, key) &&
+        value !== TeamPreferenceDefaults[key] &&
+        value !== team.getPreference(key)
+      ) {
+        authorize(user, ability, team);
+      }
     }
 
     for (const key of Object.values(TeamPreference)) {

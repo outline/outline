@@ -212,7 +212,7 @@ export type UserEvent = BaseEvent<User> &
         data?: {
           name: string;
           /** What caused the sign out, absent on events from older versions. */
-          reason?: "manual" | "sso_revoked";
+          reason?: "manual" | "sso_revoked" | "admin";
         };
       }
     | {

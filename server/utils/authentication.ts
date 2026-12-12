@@ -1,5 +1,4 @@
 import querystring from "node:querystring";
-import { addMonths } from "date-fns";
 import { pick } from "es-toolkit/compat";
 import httpErrors from "http-errors";
 import { toError } from "@shared/utils/error";
@@ -129,7 +128,7 @@ export async function signIn(
   );
 
   const domain = getCookieDomain(ctx.request.hostname, env.isCloudHosted);
-  const expires = addMonths(new Date(), 3);
+  const expires = team.sessionExpiresAt;
 
   // set a cookie for which service we last signed in with. This is
   // only used to display a UI hint for the user for next time

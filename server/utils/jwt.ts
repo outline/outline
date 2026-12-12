@@ -81,6 +81,15 @@ export async function getUserForJWT(
     throw AuthenticationError("Invalid token");
   }
 
+  if (
+    payload.type === "session" &&
+    user.team.isSessionExpired(
+      payload.iat ? new Date(payload.iat * 1000) : undefined
+    )
+  ) {
+    throw AuthenticationError("Expired token");
+  }
+
   if (user.isSuspended) {
     const suspendingAdmin = user.suspendedById
       ? await User.findByPk(user.suspendedById)

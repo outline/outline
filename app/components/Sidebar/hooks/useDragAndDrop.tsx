@@ -2,6 +2,7 @@ import fractionalIndex from "fractional-index";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { PersonalCollectionId } from "@shared/constants";
 import { errToString } from "@shared/utils/error";
 import Icon from "@shared/components/Icon";
 import {
@@ -244,22 +245,29 @@ export function useDragDocument(
  * Hook for shared logic that allows dropping documents on a collection to move
  * them to the top of it.
  *
- * @param collection The collection to move documents to.
+ * @param collection The collection to move documents to, or undefined for the
+ * personal collection when it does not exist yet.
  * @param expandNode A function to expand the collection.
  */
 export function useDropToChangeCollection(
-  collection: Collection,
+  collection: Collection | undefined,
   expandNode: () => void
 ) {
   const { t } = useTranslation();
-  const { documents, collections, dialogs, policies } = useStores();
+  const { auth, documents, collections, dialogs, policies } = useStores();
   const can = usePolicy(collection);
   const [startHover, cancelHover] = useHoverTimer(expandNode);
+  const target = collection ?? {
+    id: PersonalCollectionId,
+    displayName: t("Personal"),
+    permission: undefined,
+  };
 
   const result = useDropRef<DragObject, { isOver: boolean; canDrop: boolean }>({
     accept: "document",
     drop: async (item, monitor) => {
-      if (monitor.didDrop()) {
+      // Nested targets handle drops over them, even when they reject the item.
+      if (monitor.didDrop() || !monitor.isOver({ shallow: true })) {
         return;
       }
 
@@ -269,20 +277,20 @@ export function useDropToChangeCollection(
 
       if (
         prevCollection &&
-        prevCollection.permission !== collection.permission &&
+        (prevCollection.permission ?? null) !== (target.permission ?? null) &&
         !document?.isDraft
       ) {
         dialogs.openModal({
           title: t("Change permissions?"),
           content: (
-            <ConfirmMoveDialog item={item} collection={collection} index={0} />
+            <ConfirmMoveDialog item={item} collection={target} index={0} />
           ),
         });
       } else {
         try {
           await documents.move({
             documentId: id,
-            collectionId: collection.id,
+            collectionId: target.id,
             index: 0,
           });
           expandNode();
@@ -293,7 +301,7 @@ export function useDropToChangeCollection(
                 "You do not have permission to move {{ documentName }} to the {{ collectionName }} collection",
                 {
                   documentName: item.title,
-                  collectionName: collection.displayName,
+                  collectionName: target.displayName,
                 }
               )
             );
@@ -303,10 +311,15 @@ export function useDropToChangeCollection(
         }
       }
     },
-    canDrop: (item) => can.createDocument && !!policies.abilities(item.id).move,
+    canDrop: (item) =>
+      (collection
+        ? can.createDocument
+        : !!auth.team &&
+          policies.abilities(auth.team.id).createPersonalCollection) &&
+      !!policies.abilities(item.id).move,
     hover: (_, monitor) => {
       if (
-        collection.hasDocuments &&
+        collection?.hasDocuments &&
         monitor.canDrop() &&
         monitor.isOver({ shallow: true })
       ) {
