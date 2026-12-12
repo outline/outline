@@ -980,6 +980,71 @@ describe("#documents.export", () => {
     });
     expect(res.status).toEqual(403);
   });
+  it("should return a Word document with accept=docx", async () => {
+    const user = await buildUser();
+    const attachment = await buildAttachment({
+      teamId: user.teamId,
+      userId: user.id,
+      contentType: "image/png",
+    });
+    const document = await buildDocument({
+      title: "Word Export",
+      userId: user.id,
+      teamId: user.teamId,
+      text: `Hello **world**\n\n![diagram](${attachment.redirectUrl})`,
+    });
+    vi.spyOn(FileStorage, "getFileStream").mockImplementation(async () =>
+      Readable.from([
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+          "base64"
+        ),
+      ])
+    );
+
+    const res = await server.post("/api/documents.export", user, {
+      body: { id: document.id },
+      headers: { accept: ExportContentType.Docx },
+    });
+
+    expect(res.status).toEqual(200);
+    expect(res.headers.get("content-type")).toEqual(ExportContentType.Docx);
+    expect(res.headers.get("content-disposition")).toContain(
+      `filename="word-export.docx"`
+    );
+
+    const entries = await readZipResponse(res);
+    expect(entries["word/document.xml"]).toContain("Word Export");
+    expect(entries["word/document.xml"]).toContain("world");
+    expect(entries["word/document.xml"]).toContain("<w:drawing>");
+  });
+
+  it("should not export a Word document with child documents", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+
+    const res = await server.post("/api/documents.export", user, {
+      body: { id: document.id, includeChildDocuments: true },
+      headers: { accept: ExportContentType.Docx },
+    });
+
+    expect(res.status).toEqual(400);
+  });
+
+  it("should not export a Word document without download permission", async () => {
+    const user = await buildUser();
+    const document = await buildDocument();
+
+    const res = await server.post("/api/documents.export", user, {
+      body: { id: document.id },
+      headers: { accept: ExportContentType.Docx },
+    });
+
+    expect(res.status).toEqual(403);
+  });
 });
 
 describe("#documents.list", () => {

@@ -153,6 +153,20 @@ router.post(
     authorize(user, "listRevisions", document);
     authorize(user, "download", document);
 
+    if (accept?.includes(ExportContentType.Docx)) {
+      ctx.set("Content-Type", ExportContentType.Docx);
+      ctx.set(
+        "Content-Disposition",
+        contentDisposition(`${slugify(revision.title)}.docx`, {
+          type: "attachment",
+        })
+      );
+      ctx.body = await DocumentHelper.toDocx(revision, {
+        baseUrl: user.team.url,
+      });
+      return;
+    }
+
     let contentType: string;
     let content: string;
 

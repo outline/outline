@@ -112,6 +112,7 @@
     "date-fns": "^4.4.0",
     "dd-trace": "^5.138.0",
     "diff": "^9.0.0",
+    "docx": "^9.16.2",
     "email-providers": "^2.28.0",
     "emoji-regex": "^10.6.0",
     "es-toolkit": "^1.53.2",

@@ -105,6 +105,16 @@ class Attachment extends IdModel<
   }
 
   /**
+   * Get part of the contents of this attachment as a readable stream.
+   *
+   * @param range the bytes to read, the end is inclusive.
+   * @returns the stream, or null if the file is not available.
+   */
+  getStream(range: { start: number; end: number }) {
+    return FileStorage.getFileStream(this.key, range);
+  }
+
+  /**
    * Get the contents of this attachment as a buffer.
    */
   get buffer() {

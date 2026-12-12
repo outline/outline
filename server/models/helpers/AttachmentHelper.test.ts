@@ -181,4 +181,36 @@ describe("AttachmentHelper", () => {
       expect(getFileStream).not.toHaveBeenCalled();
     });
   });
+
+  describe("readBuffer", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("should read only up to one byte past the limit", async () => {
+      const attachment = await buildAttachment();
+      const getFileStream = vi
+        .spyOn(FileStorage, "getFileStream")
+        .mockImplementation(async () => Readable.from([Buffer.from("abcd")]));
+
+      const data = await AttachmentHelper.readBuffer(attachment, 3);
+
+      expect(getFileStream).toHaveBeenCalledWith(attachment.key, {
+        start: 0,
+        end: 3,
+      });
+      expect(data.toString()).toBe("abcd");
+    });
+
+    it("should return an empty buffer when the read fails", async () => {
+      const attachment = await buildAttachment();
+      vi.spyOn(FileStorage, "getFileStream").mockRejectedValue(
+        new Error("missing")
+      );
+
+      const data = await AttachmentHelper.readBuffer(attachment, 3);
+
+      expect(data.length).toBe(0);
+    });
+  });
 });
