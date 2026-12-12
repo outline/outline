@@ -50,7 +50,9 @@ const cronHandler = async (ctx: Context<T.CronSchemaReq>) => {
 
     if (shouldSchedule) {
       // Stagger different tasks so they don't all hit the database at once
-      const taskDelay = CronTask.getStaggerDelay(name, cronConfig.interval);
+      const taskDelay =
+        (cronConfig.startDelay ?? 0) +
+        CronTask.getStaggerDelay(name, cronConfig.interval);
 
       if (partitionWindow && partitionWindow > 0) {
         // Split the task into partitions to spread work across time window

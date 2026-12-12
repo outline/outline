@@ -27,6 +27,12 @@ export type TaskSchedule = {
    */
   limit?: number;
   /**
+   * An optional time (in milliseconds) to wait after the scheduler triggers
+   * before the task starts. Use it to keep tasks that are heavy on the database
+   * from running at the same time. It does not change the number of partitions.
+   */
+  startDelay?: number;
+  /**
    * An optional time window (in milliseconds) over which to spread the START time
    * of this task when triggered by cron.
    *
