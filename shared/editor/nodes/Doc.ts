@@ -1,4 +1,3 @@
-import { isNull } from "es-toolkit/compat";
 import type { NodeSpec } from "prosemirror-model";
 import { PlaceholderPlugin } from "../plugins/PlaceholderPlugin";
 import Node from "./Node";
@@ -24,18 +23,20 @@ export default class Doc extends Node<DocOptions> {
 
   get plugins() {
     return [
-      new PlaceholderPlugin([
-        {
-          condition: ({ $start, parent, node, state, isDocEmpty }) =>
-            isDocEmpty &&
-            !isNull(parent) &&
-            parent.type === state.doc.type &&
-            parent.childCount === 1 &&
-            node.childCount === 0 &&
-            $start.index($start.depth - 1) === 0,
-          text: this.options.placeholder,
-        },
-      ]),
+      new PlaceholderPlugin(({ doc }) => {
+        const node = doc.firstChild;
+        if (
+          doc.childCount !== 1 ||
+          node?.type.name !== "paragraph" ||
+          node.childCount !== 0
+        ) {
+          return [];
+        }
+
+        return [
+          PlaceholderPlugin.decoration(node, 0, this.options.placeholder),
+        ];
+      }),
     ];
   }
 }
