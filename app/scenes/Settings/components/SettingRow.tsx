@@ -1,9 +1,20 @@
+import { observer } from "mobx-react";
+import { PadlockIcon } from "outline-icons";
 import { transparentize } from "polished";
 import * as React from "react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import styled from "styled-components";
+import { Plan } from "@shared/types";
+import type { PlanFeature } from "@shared/types";
 import { breakpoint } from "@shared/styles/breakpoint";
+import { PlanHelper } from "@shared/utils/PlanHelper";
+import { UrlHelper } from "@shared/utils/UrlHelper";
 import Flex from "~/components/Flex";
 import Text from "~/components/Text";
+import useCurrentTeam from "~/hooks/useCurrentTeam";
+import { usePlanName } from "~/hooks/usePlanName";
+import isCloudHosted from "~/utils/isCloudHosted";
 
 type Props = {
   children?: React.ReactNode;
@@ -13,6 +24,8 @@ type Props = {
   visible?: boolean;
   border?: boolean;
   compact?: boolean;
+  /** The plan feature needed for this setting. Without it, the row shows an upsell. */
+  entitlement?: PlanFeature;
 };
 
 const Row = styled(Flex)<{ $border?: boolean; $compact?: boolean }>`
@@ -109,6 +122,7 @@ const SettingRow: React.FC<Props> = ({
   name,
   label,
   border,
+  entitlement,
   children,
 }: Props) => {
   if (visible === false) {
@@ -126,10 +140,54 @@ const SettingRow: React.FC<Props> = ({
             {description}
           </Text>
         )}
+        {entitlement && <Upsell feature={entitlement} />}
       </Column>
       <Column>{children}</Column>
     </Row>
   );
 };
+
+const Upsell = observer(function Upsell({ feature }: { feature: PlanFeature }) {
+  const { t } = useTranslation();
+  const team = useCurrentTeam();
+  const plan = PlanHelper.getMinimumPlan(feature) ?? Plan.Enterprise;
+  const planName = usePlanName(plan);
+
+  if (team.hasEntitlement(feature)) {
+    return null;
+  }
+
+  return (
+    <UpsellText as="p" type="tertiary" size="small">
+      <PadlockIcon size={18} />
+      {t("Available on {{ planName }}", { planName })}
+      {" · "}
+      {isCloudHosted ? (
+        <Link to="/settings/billing">{t("View plans")}</Link>
+      ) : (
+        <a href={UrlHelper.pricing} target="_blank" rel="noopener noreferrer">
+          {t("View plans")}
+        </a>
+      )}
+    </UpsellText>
+  );
+});
+
+const UpsellText = styled(Text)`
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+
+  > svg {
+    flex-shrink: 0;
+    margin-inline-start: -3px;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+`;
 
 export default SettingRow;

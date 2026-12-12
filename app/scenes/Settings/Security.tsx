@@ -8,7 +8,12 @@ import { toast } from "sonner";
 import { errToString } from "@shared/utils/error";
 import { TeamValidation } from "@shared/validations";
 import type { TeamPreferences, UserRole } from "@shared/types";
-import { CommentingAccess, TeamPreference, EmailDisplay } from "@shared/types";
+import {
+  CommentingAccess,
+  TeamPreference,
+  EmailDisplay,
+  PlanFeature,
+} from "@shared/types";
 import Button from "~/components/Button";
 import ConfirmationDialog from "~/components/ConfirmationDialog";
 import Heading from "~/components/Heading";
@@ -398,26 +403,26 @@ function Security() {
             onChange={handleSharingChange}
           />
         </SettingRow>
-        {can.setDefaultShareExpiry && (
-          <SettingRow
-            label={t("Default link expiration")}
-            name={TeamPreference.DefaultShareExpiryDays}
-            description={t(
-              "New public links will expire after this period. Existing links are not affected."
+        <SettingRow
+          label={t("Default link expiration")}
+          name={TeamPreference.DefaultShareExpiryDays}
+          description={t(
+            "New public links will expire after this period. Existing links are not affected."
+          )}
+          entitlement={PlanFeature.AdvancedSecurity}
+        >
+          <InputSelect
+            value={String(
+              team.getPreference(TeamPreference.DefaultShareExpiryDays)
             )}
-          >
-            <InputSelect
-              value={String(
-                team.getPreference(TeamPreference.DefaultShareExpiryDays)
-              )}
-              options={defaultShareExpiryOptions}
-              onChange={handleDefaultShareExpiryChange}
-              label={t("Default link expiration")}
-              labelHidden
-              short
-            />
-          </SettingRow>
-        )}
+            options={defaultShareExpiryOptions}
+            onChange={handleDefaultShareExpiryChange}
+            label={t("Default link expiration")}
+            labelHidden
+            disabled={!can.setDefaultShareExpiry}
+            short
+          />
+        </SettingRow>
         <SettingRow
           label={t("Viewer document exports")}
           name={TeamPreference.ViewersCanExport}
@@ -520,26 +525,26 @@ function Security() {
 
       {can.update && (
         <SettingsSection title={t("Sessions")}>
-          {can.setSessionLength && (
-            <SettingRow
-              label={t("Session length")}
-              name={TeamPreference.SessionLengthDays}
-              description={t(
-                "Users must sign in again after this period. A shorter period also applies to existing sessions."
+          <SettingRow
+            label={t("Session length")}
+            name={TeamPreference.SessionLengthDays}
+            description={t(
+              "Users must sign in again after this period. A shorter period also applies to existing sessions."
+            )}
+            entitlement={PlanFeature.AdvancedSecurity}
+          >
+            <InputSelect
+              value={String(
+                team.getPreference(TeamPreference.SessionLengthDays)
               )}
-            >
-              <InputSelect
-                value={String(
-                  team.getPreference(TeamPreference.SessionLengthDays)
-                )}
-                options={sessionLengthOptions}
-                onChange={handleSessionLengthChange}
-                label={t("Session length")}
-                labelHidden
-                short
-              />
-            </SettingRow>
-          )}
+              options={sessionLengthOptions}
+              onChange={handleSessionLengthChange}
+              label={t("Session length")}
+              labelHidden
+              disabled={!can.setSessionLength}
+              short
+            />
+          </SettingRow>
           <SettingRow
             label={t("Sign out all users")}
             name="signoutAll"
