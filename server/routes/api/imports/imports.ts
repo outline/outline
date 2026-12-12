@@ -32,28 +32,23 @@ async function resolveImportDestination(
   ctx: Context<T.ImportsCreateReq>
 ): Promise<{ collectionId: string | null; documentId: string | null }> {
   const { user } = ctx.auth;
-  const { transaction } = ctx;
   const { collectionId, documentId } = ctx.input.body;
 
   if (collectionId) {
-    const collection = await Collection.findByPk(collectionId, {
-      userId: user.id,
-      transaction,
+    const collection = await Collection.findByPkWithCtx(ctx, collectionId, {
       rejectOnEmpty: true,
     });
     authorize(user, "createDocument", collection);
-    return { collectionId, documentId: null };
+    return { collectionId: collection.id, documentId: null };
   }
 
   if (documentId) {
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
-      transaction,
+    const document = await Document.findByPkWithCtx(ctx, documentId, {
       rejectOnEmpty: true,
     });
     authorize(user, "createChildDocument", document);
 
-    return { collectionId: null, documentId };
+    return { collectionId: null, documentId: document.id };
   }
 
   return { collectionId: null, documentId: null };

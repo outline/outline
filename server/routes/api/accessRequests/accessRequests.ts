@@ -23,11 +23,8 @@ router.post(
   async (ctx: Context<T.AccessRequestsCreateReq>) => {
     const { documentId } = ctx.input.body;
     const { user } = ctx.auth;
-    const { transaction } = ctx;
 
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
-      transaction,
+    const document = await Document.findByPkWithCtx(ctx, documentId, {
       rejectOnEmpty: true,
     });
 
@@ -65,7 +62,7 @@ router.post(
     if (id) {
       accessRequest = await AccessRequest.findByPk(id);
     } else if (documentId) {
-      const document = await Document.findByPk(documentId);
+      const document = await Document.findByPkWithCtx(ctx, documentId);
       accessRequest = document
         ? await AccessRequest.findPendingForUser({
             documentId: document.id,
@@ -102,11 +99,13 @@ router.post(
       lock: { level: transaction.LOCK.NO_KEY_UPDATE, of: AccessRequest },
     });
 
-    const document = await Document.findByPk(accessRequest.documentId, {
-      userId: user.id,
-      transaction,
-      rejectOnEmpty: true,
-    });
+    const document = await Document.findByPkWithCtx(
+      ctx,
+      accessRequest.documentId,
+      {
+        rejectOnEmpty: true,
+      }
+    );
     authorize(user, "manageUsers", document);
     authorize(user, "read", accessRequest.user);
 
@@ -154,11 +153,13 @@ router.post(
       lock: { level: transaction.LOCK.NO_KEY_UPDATE, of: AccessRequest },
     });
 
-    const document = await Document.findByPk(accessRequest.documentId, {
-      userId: user.id,
-      transaction,
-      rejectOnEmpty: true,
-    });
+    const document = await Document.findByPkWithCtx(
+      ctx,
+      accessRequest.documentId,
+      {
+        rejectOnEmpty: true,
+      }
+    );
     authorize(user, "manageUsers", document);
     authorize(user, "read", accessRequest.user);
 

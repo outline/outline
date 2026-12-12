@@ -365,7 +365,7 @@ describe("#accessRequests.approve", () => {
     const team = await buildTeam();
     const requester = await buildUser({ teamId: team.id });
     const admin = await buildAdmin({ teamId: team.id });
-    const nonManager = await buildUser();
+    const nonManager = await buildUser({ teamId: team.id });
     const document = await buildDocument({
       createdById: admin.id,
       teamId: team.id,
@@ -470,7 +470,7 @@ describe("#accessRequests.approve", () => {
     const team = await buildTeam();
     const requester = await buildUser({ teamId: team.id });
     const admin = await buildAdmin({ teamId: team.id });
-    const nonManager = await buildUser();
+    const nonManager = await buildUser({ teamId: team.id });
     const document = await buildDocument({
       createdById: admin.id,
       teamId: team.id,
@@ -582,7 +582,7 @@ describe("#accessRequests.dismiss", () => {
     const team = await buildTeam();
     const requester = await buildUser({ teamId: team.id });
     const admin = await buildAdmin({ teamId: team.id });
-    const nonManager = await buildUser();
+    const nonManager = await buildUser({ teamId: team.id });
     const document = await buildDocument({
       userId: admin.id,
       teamId: team.id,

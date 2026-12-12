@@ -178,10 +178,8 @@ export default async function documentUpdater(
   // hooks can attach a collection that has no membership data. Reload in
   // those cases so that policies stay accurate.
   if (publish || document.collection !== collection) {
-    return await Document.findByPk(document.id, {
-      userId: user.id,
+    return await Document.findByPkWithCtx(ctx, document.id, {
       rejectOnEmpty: true,
-      transaction,
     });
   }
 

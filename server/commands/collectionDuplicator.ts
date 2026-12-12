@@ -76,9 +76,7 @@ export default async function collectionDuplicator(
   }
 
   // we must reload the collection to get memberships for policy presenter
-  return Collection.findByPk(duplicated.id, {
-    userId: user.id,
-    transaction,
+  return Collection.findByPkWithCtx(ctx, duplicated.id, {
     rejectOnEmpty: true,
   });
 }

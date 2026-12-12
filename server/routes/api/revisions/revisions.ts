@@ -40,15 +40,17 @@ router.post(
         rejectOnEmpty: true,
       });
 
-      const document = await Document.findByPk(revision.documentId, {
-        userId: user.id,
-        includeContent: false,
-        includeViews: false,
-      });
+      const document = await Document.findByPkWithCtx(
+        ctx,
+        revision.documentId,
+        {
+          includeContent: false,
+          includeViews: false,
+        }
+      );
       authorize(user, "listRevisions", document);
     } else if (documentId) {
-      const document = await Document.findByPk(documentId, {
-        userId: user.id,
+      const document = await Document.findByPkWithCtx(ctx, documentId, {
         includeViews: false,
       });
       authorize(user, "listRevisions", document);
@@ -78,8 +80,7 @@ router.post(
     const revision = await Revision.findByPk(id, {
       rejectOnEmpty: true,
     });
-    const document = await Document.findByPk(revision.documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, revision.documentId, {
       includeContent: false,
       includeViews: false,
     });
@@ -114,8 +115,7 @@ router.post(
         level: transaction.LOCK.NO_KEY_UPDATE,
       },
     });
-    const document = await Document.findByPk(revision.documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, revision.documentId, {
       includeContent: false,
       includeViews: false,
     });
@@ -144,8 +144,7 @@ router.post(
       rejectOnEmpty: true,
     });
 
-    const document = await Document.findByPk(revision.documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, revision.documentId, {
       rejectOnEmpty: true,
       includeContent: false,
       includeViews: false,
@@ -297,8 +296,7 @@ router.post(
     const { direction, documentId, sort } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, documentId, {
       paranoid: false,
       includeContent: false,
       includeViews: false,

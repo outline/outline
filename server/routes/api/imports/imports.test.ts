@@ -290,7 +290,7 @@ describe("#imports.create", () => {
         },
       });
 
-      expect(res.status).toEqual(403);
+      expect(res.status).toEqual(404);
     });
 
     it("rejects a draft document destination", async () => {

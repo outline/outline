@@ -36,17 +36,13 @@ router.post(
     };
 
     if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-        transaction: ctx.transaction,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "read", collection);
 
       where.collectionId = collection.id;
     } else {
       // documentId will be available here
-      const document = await Document.findByPk(documentId!, {
-        userId: user.id,
+      const document = await Document.findByPkWithCtx(ctx, documentId!, {
         includeContent: false,
       });
       authorize(user, "read", document);
@@ -82,16 +78,13 @@ router.post(
     };
 
     if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "read", collection);
 
       where.collectionId = collection.id;
     } else {
       // documentId will be available here
-      const document = await Document.findByPk(documentId!, {
-        userId: user.id,
+      const document = await Document.findByPkWithCtx(ctx, documentId!, {
         includeContent: false,
       });
       authorize(user, "read", document);
@@ -129,17 +122,13 @@ router.post(
     let collection: Collection | null = null;
 
     if (documentId) {
-      document = await Document.findByPk(documentId, {
-        userId: user.id,
-      });
+      document = await Document.findByPkWithCtx(ctx, documentId);
 
       authorize(user, "subscribe", document);
     }
 
     if (collectionId) {
-      collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-      });
+      collection = await Collection.findByPkWithCtx(ctx, collectionId);
 
       authorize(user, "subscribe", collection);
     }

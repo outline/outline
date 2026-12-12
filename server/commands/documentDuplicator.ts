@@ -137,10 +137,9 @@ async function duplicateRoots(
     if (!originalCollections.has(collectionId)) {
       originalCollections.set(
         collectionId,
-        await Collection.findByPk(collectionId, {
-          attributes: {
-            include: ["documentStructure"],
-          },
+        await Collection.findByPkWithCtx(ctx, collectionId, {
+          includeDocumentStructure: true,
+          includeMemberships: false,
         })
       );
     }
@@ -226,8 +225,7 @@ async function duplicateRoots(
     const original =
       item.original.dataValues.content !== undefined
         ? item.original
-        : await Document.findByPk(item.original.id, {
-            transaction: ctx.transaction,
+        : await Document.findByPkWithCtx(ctx, item.original.id, {
             rejectOnEmpty: true,
           });
 

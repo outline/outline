@@ -540,7 +540,7 @@ describe("#revisions.export", () => {
     expect(res.status).toEqual(401);
   });
 
-  it("should require authorization with incorrect token", async () => {
+  it("should return 404 for a document in another team", async () => {
     const admin = await buildAdmin();
     const document = await buildDocument({
       teamId: admin.teamId,
@@ -556,7 +556,7 @@ describe("#revisions.export", () => {
         id: revision.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 
   it("should not allow viewer to export when disabled for team", async () => {

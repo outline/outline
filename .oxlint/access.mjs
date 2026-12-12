@@ -33,12 +33,13 @@ function isAllowedFile(context, paths) {
 
 const FIND_METHODS = new Set(["findAll", "count", "findAndCountAll"]);
 const SCOPE_METHODS = new Set(["scope", "unscoped"]);
-const GATED_MODELS = new Set(["Document", "Template", "Collection"]);
+const TEAM_LOOKUP_MODELS = new Set(["Document", "Collection"]);
+const GATED_MODELS = new Set([...TEAM_LOOKUP_MODELS, "Template"]);
 
 /** Returns true if the node is a gated model or a scoped gated model. */
-function isGatedModel(node) {
+function isGatedModel(node, models = GATED_MODELS) {
   if (node?.type === "Identifier") {
-    return GATED_MODELS.has(node.name);
+    return models.has(node.name);
   }
 
   return (
@@ -46,7 +47,7 @@ function isGatedModel(node) {
     node.callee.type === "MemberExpression" &&
     !node.callee.computed &&
     SCOPE_METHODS.has(node.callee.property.name) &&
-    isGatedModel(node.callee.object)
+    isGatedModel(node.callee.object, models)
   );
 }
 
@@ -96,9 +97,11 @@ const plugin = {
         type: "problem",
         docs: {
           description:
-            "Disallow Sequelize list queries on gated models. Use the `WithCtx` methods, or `unsafe` methods for reads that are not for a user.",
+            "Require context-aware list queries and lookups in API routes and commands.",
         },
         messages: {
+          lookup:
+            "Use `findByPkWithCtx` to restrict the lookup to the authenticated team, then authorize the action. For public shares, use `unsafeFindByPk`.",
           forbidden:
             "Use `findAllWithCtx` or `countWithCtx` so that the query only returns rows the user can read. For a read that is not for a user, use `unsafeFindAll` or `unsafeCount`.",
         },
@@ -114,9 +117,22 @@ const plugin = {
           return {};
         }
 
+        const requiresTeamLookup =
+          /(?:^|\/)server\/(?:routes\/api|commands)\//.test(
+            (context.filename ?? context.getFilename()).replaceAll("\\", "/")
+          );
+
         return {
           CallExpression(node) {
             const { callee } = node;
+            if (
+              requiresTeamLookup &&
+              isProperty(callee, "findByPk") &&
+              isGatedModel(callee.object, TEAM_LOOKUP_MODELS)
+            ) {
+              context.report({ node: callee, messageId: "lookup" });
+            }
+
             if (
               callee.type === "MemberExpression" &&
               !callee.computed &&

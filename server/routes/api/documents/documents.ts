@@ -128,7 +128,7 @@ const router = new Router();
  */
 async function expandDocumentIdLeaves(
   filter: Filter,
-  context: { user: User } | { teamId: string }
+  context: Context | { teamId: string }
 ): Promise<Filter> {
   const documentIds = uniq(collectEqValues(filter, "documentId"));
   if (documentIds.length === 0) {
@@ -138,11 +138,9 @@ async function expandDocumentIdLeaves(
   const expandedIds = new Map<string, string[]>();
   await Promise.all(
     documentIds.map(async (documentId) => {
-      if ("user" in context) {
-        const document = await Document.findByPk(documentId, {
-          userId: context.user.id,
-        });
-        authorize(context.user, "read", document);
+      if ("auth" in context) {
+        const document = await Document.findByPkWithCtx(context, documentId);
+        authorize(context.auth.user, "read", document);
         expandedIds.set(documentId, [
           documentId,
           ...(await document.findAllChildDocumentIds()),
@@ -266,8 +264,7 @@ router.post(
         ? extractTopLevelEqValue(filter, "collectionId")
         : undefined;
     if (explicitCollectionId && sort === "index") {
-      collection = await Collection.findByPk(explicitCollectionId, {
-        userId: user.id,
+      collection = await Collection.findByPkWithCtx(ctx, explicitCollectionId, {
         includeDocumentStructure: true,
       });
       authorize(user, "readDocument", collection);
@@ -435,9 +432,7 @@ router.post(
 
     // if a specific collection is passed then we need to check auth to view it
     if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "readDocument", collection);
     }
 
@@ -564,9 +559,7 @@ router.post(
     const { user } = ctx.auth;
 
     if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "readDocument", collection);
     }
 
@@ -637,7 +630,7 @@ router.post(
       const [scopedDocument, backlinkIds] = await Promise.all([
         // reload with membership scope if user is authenticated
         user
-          ? Document.findByPk(document.id, {
+          ? Document.unsafeFindByPk(document.id, {
               userId: user.id,
               rejectOnEmpty: true,
             })
@@ -668,7 +661,7 @@ router.post(
 
       document = await documentLoader({
         id: id!, // validation ensures id will be present here
-        user,
+        ctx,
       });
       serializedDocument = await presentDocument(ctx, document);
     }
@@ -695,8 +688,7 @@ router.post(
     const { id, startDate, endDate } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const document = await Document.findByPk(id, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, id, {
       includeContent: false,
     });
     authorize(user, "listViews", document);
@@ -733,8 +725,7 @@ router.post(
   async (ctx: Context<T.DocumentsUsersReq>) => {
     const { id, userId, query } = ctx.input.body;
     const actor = ctx.auth.user;
-    const document = await Document.findByPk(id, {
-      userId: actor.id,
+    const document = await Document.findByPkWithCtx(ctx, id, {
       includeContent: false,
     });
     authorize(actor, "read", document);
@@ -818,8 +809,7 @@ router.post(
   async (ctx: Context<T.DocumentsChildrenReq>) => {
     const { id } = ctx.input.body;
     const { user } = ctx.auth;
-    const document = await Document.findByPk(id, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, id, {
       includeContent: false,
     });
 
@@ -828,9 +818,13 @@ router.post(
     let documentTree: NavigationNode | undefined;
 
     if (document.collectionId) {
-      const collection = await Collection.findByPk(document.collectionId, {
-        includeDocumentStructure: true,
-      });
+      const collection = await Collection.findByPkWithCtx(
+        ctx,
+        document.collectionId,
+        {
+          includeDocumentStructure: true,
+        }
+      );
       [documentTree] =
         (await collection?.structureFor(user, { documentId: document.id })) ??
         [];
@@ -854,7 +848,7 @@ router.post(
 
     const document = await documentLoader({
       id,
-      user,
+      ctx,
       // We need the collaborative state to generate HTML, but not for the
       // formats that are written from markdown.
       includeState: !(
@@ -1089,11 +1083,8 @@ router.post(
   async (ctx: Context<T.DocumentsRestoreReq>) => {
     const { id, collectionId, revisionId } = ctx.input.body;
     const { user } = ctx.auth;
-    const { transaction } = ctx;
-    const document = await Document.findByPk(id, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, id, {
       paranoid: false,
-      transaction,
     });
     authorize(user, "read", document);
 
@@ -1133,7 +1124,7 @@ router.post(
     }
 
     const resolvedFilter = filter
-      ? await expandDocumentIdLeaves(filter, { user })
+      ? await expandDocumentIdLeaves(filter, ctx)
       : undefined;
 
     const documents =
@@ -1232,10 +1223,10 @@ router.post(
             : undefined,
           // reload with membership scope if user is authenticated
           user && collection
-            ? Collection.findByPk(collection.id, { userId: user.id })
+            ? Collection.unsafeFindByPk(collection.id, { userId: user.id })
             : collection,
           user && document
-            ? Document.findByPk(document.id, { userId: user.id })
+            ? Document.unsafeFindByPk(document.id, { userId: user.id })
             : document,
         ]);
 
@@ -1267,7 +1258,7 @@ router.post(
       }
 
       const resolvedFilter = filter
-        ? await expandDocumentIdLeaves(filter, { user })
+        ? await expandDocumentIdLeaves(filter, ctx)
         : undefined;
 
       response = await SearchProviderManager.getProvider().searchForUser(user, {
@@ -1333,20 +1324,14 @@ router.post(
     const { user } = ctx.auth;
     const { transaction } = ctx;
 
-    const original = await Document.findByPk(id, {
-      userId: user.id,
-      transaction,
-    });
+    const original = await Document.findByPkWithCtx(ctx, id);
 
     authorize(user, "update", original);
 
     let collection: Collection | null = null;
 
     if (collectionId) {
-      collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-        transaction,
-      });
+      collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "createTemplate", collection);
     } else {
       authorize(user, "createTemplate", user.team);
@@ -1399,11 +1384,9 @@ router.post(
     const { user } = ctx.auth;
     let collection: Collection | null | undefined;
 
-    let document = await Document.findByPk(id, {
-      userId: user.id,
+    let document = await Document.findByPkWithCtx(ctx, id, {
       includeState: true,
       paranoid: !updatingDeprecatedReason,
-      transaction,
     });
     collection = document?.collection;
     authorize(
@@ -1459,7 +1442,6 @@ router.post(
   validate(T.DocumentsDuplicateSchema),
   transaction(),
   async (ctx: Context<T.DocumentsDuplicateReq>) => {
-    const { transaction } = ctx;
     const {
       id,
       title,
@@ -1471,10 +1453,7 @@ router.post(
     } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const document = await Document.findByPk(id, {
-      userId: user.id,
-      transaction,
-    });
+    const document = await Document.findByPkWithCtx(ctx, id);
     authorize(user, "duplicate", document);
 
     if (comments) {
@@ -1484,10 +1463,7 @@ router.post(
     let collection: Collection | null | undefined;
 
     if (parentDocumentId) {
-      const parent = await Document.findByPk(parentDocumentId, {
-        userId: user.id,
-        transaction,
-      });
+      const parent = await Document.findByPkWithCtx(ctx, parentDocumentId);
       authorize(user, "update", parent);
 
       if (!parent.publishedAt) {
@@ -1503,17 +1479,11 @@ router.post(
       // The copy is nested under the parent, so it belongs to the parent's
       // collection.
       collection = parent.collectionId
-        ? await Collection.findByPk(parent.collectionId, {
-            userId: user.id,
-            transaction,
-          })
+        ? await Collection.findByPkWithCtx(ctx, parent.collectionId)
         : undefined;
     } else {
       collection = collectionId
-        ? await Collection.findByPk(collectionId, {
-            userId: user.id,
-            transaction,
-          })
+        ? await Collection.findByPkWithCtx(ctx, collectionId)
         : document?.collection;
 
       // The copy is created in the destination collection, so create permission
@@ -1549,21 +1519,14 @@ router.post(
   validate(T.DocumentsMoveSchema),
   transaction(),
   async (ctx: Context<T.DocumentsMoveReq>) => {
-    const { transaction } = ctx;
     const { id, parentDocumentId, index } = ctx.input.body;
     let collectionId = ctx.input.body.collectionId;
     const { user } = ctx.auth;
-    const document = await Document.findByPk(id, {
-      userId: user.id,
-      transaction,
-    });
+    const document = await Document.findByPkWithCtx(ctx, id);
     authorize(user, "move", document);
 
     if (parentDocumentId) {
-      const parent = await Document.findByPk(parentDocumentId, {
-        userId: user.id,
-        transaction,
-      });
+      const parent = await Document.findByPkWithCtx(ctx, parentDocumentId);
       authorize(user, "update", parent);
       collectionId = parent.collectionId;
 
@@ -1571,10 +1534,7 @@ router.post(
         throw InvalidRequestError("Cannot move document inside a draft");
       }
     } else if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-        transaction,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "updateDocument", collection);
     } else {
       throw InvalidRequestError("collectionId is required to move a document");
@@ -1607,12 +1567,9 @@ router.post(
   async (ctx: Context<T.DocumentsArchiveReq>) => {
     const { id, reason } = ctx.input.body;
     const { user } = ctx.auth;
-    const { transaction } = ctx;
 
-    const document = await Document.findByPk(id, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, id, {
       rejectOnEmpty: true,
-      transaction,
     });
     authorize(user, "archive", document);
 
@@ -1636,15 +1593,12 @@ router.post(
   validate(T.DocumentsDeleteSchema),
   transaction(),
   async (ctx: Context<T.DocumentsDeleteReq>) => {
-    const { transaction } = ctx;
     const { id, permanent, reason } = ctx.input.body;
     const { user } = ctx.auth;
 
     if (permanent) {
-      const document = await Document.findByPk(id, {
-        userId: user.id,
+      const document = await Document.findByPkWithCtx(ctx, id, {
         paranoid: false,
-        transaction,
       });
       authorize(user, "permanentDelete", document);
 
@@ -1658,10 +1612,7 @@ router.post(
         },
       });
     } else {
-      const document = await Document.findByPk(id, {
-        userId: user.id,
-        transaction,
-      });
+      const document = await Document.findByPkWithCtx(ctx, id);
 
       authorize(user, "delete", document);
 
@@ -1688,9 +1639,7 @@ router.post(
     const { id, detach } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const document = await Document.findByPk(id, {
-      userId: user.id,
-    });
+    const document = await Document.findByPkWithCtx(ctx, id);
     authorize(user, "unpublish", document);
 
     await document.unpublishWithCtx(ctx, { detach });
@@ -1882,10 +1831,8 @@ router.post(
     }
 
     const [document, user] = await Promise.all([
-      Document.findByPk(id, {
-        userId: actor.id,
+      Document.findByPkWithCtx(ctx, id, {
         rejectOnEmpty: true,
-        transaction,
       }),
       User.findByPk(userId, {
         rejectOnEmpty: true,
@@ -2014,10 +1961,8 @@ router.post(
     const { id, userId } = ctx.input.body;
 
     const [document, user] = await Promise.all([
-      Document.findByPk(id, {
-        userId: actor.id,
+      Document.findByPkWithCtx(ctx, id, {
         rejectOnEmpty: true,
-        transaction,
       }),
       User.findByPk(userId, {
         rejectOnEmpty: true,
@@ -2067,10 +2012,8 @@ router.post(
     const { user } = ctx.auth;
 
     const [document, group] = await Promise.all([
-      Document.findByPk(id, {
-        userId: user.id,
+      Document.findByPkWithCtx(ctx, id, {
         rejectOnEmpty: true,
-        transaction,
       }),
       Group.findByPk(groupId, {
         rejectOnEmpty: true,
@@ -2124,10 +2067,8 @@ router.post(
     const { id, groupId } = ctx.input.body;
 
     const [document, group] = await Promise.all([
-      Document.findByPk(id, {
-        userId: user.id,
+      Document.findByPkWithCtx(ctx, id, {
         rejectOnEmpty: true,
-        transaction,
       }),
       Group.findByPk(groupId, {
         rejectOnEmpty: true,
@@ -2170,7 +2111,7 @@ router.post(
     const { id, query, permission } = ctx.input.body;
     const { user: actor } = ctx.auth;
 
-    const document = await Document.findByPk(id, { userId: actor.id });
+    const document = await Document.findByPkWithCtx(ctx, id);
     authorize(actor, "update", document);
 
     let where: WhereOptions<UserMembership> = {
@@ -2230,7 +2171,7 @@ router.post(
     const { id, query, permission } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const document = await Document.findByPk(id, { userId: user.id });
+    const document = await Document.findByPkWithCtx(ctx, id);
     authorize(user, "update", document);
 
     let where: WhereOptions<GroupMembership> = {

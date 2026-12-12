@@ -57,7 +57,6 @@ import { DocumentPreferenceDefaults } from "@shared/constants";
 import { withTrailingNode } from "@shared/editor/lib/trailingNode";
 import { toError } from "@shared/utils/error";
 import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
-import { UrlHelper } from "@shared/utils/UrlHelper";
 import slugify from "@server/utils/slugify";
 import { DeprecationValidation, DocumentValidation } from "@shared/validations";
 import { InvalidRequestError, ValidationError } from "@server/errors";
@@ -134,6 +133,11 @@ type AdditionalFindOptions = {
   /** Whether to reject the query if no document is found. */
   rejectOnEmpty?: boolean | Error;
 };
+
+type TeamLookupOptions = Omit<
+  FindOptions<Document> & AdditionalFindOptions,
+  "userId" | "transaction"
+>;
 
 // Documents that are visible by default: published, not a template, and not
 // created as part of a trial.
@@ -327,6 +331,9 @@ class Document extends ArchivableModel<
   InferAttributes<Document>,
   Partial<InferCreationAttributes<Document>>
 > {
+  /** Explicitly looks up a document without a team constraint for public shares. */
+  static readonly unsafeFindByPk = Document.findByPk.bind(Document);
+
   @SimpleLength({
     min: 10,
     max: 10,
@@ -967,12 +974,48 @@ class Document extends ArchivableModel<
   }
 
   /**
-   * Overrides the standard findByPk behavior to allow also querying by urlId
-   * and loading memberships for a user passed in by `userId`
+   * Finds a document in the actor’s team and loads their memberships.
+   * Callers must still authorize the requested action.
    *
-   * @param id uuid or urlId
-   * @param options FindOptions
-   * @returns A promise resolving to a document instance or null
+   * @param ctx the authenticated context and transaction.
+   * @param id the UUID or slug.
+   * @param options additional filters and loading options.
+   * @returns the matching document or null.
+   * @throws if rejectOnEmpty is set and no document matches.
+   */
+  static async findByPkWithCtx(
+    ctx: Context,
+    id: Identifier,
+    options: TeamLookupOptions & { rejectOnEmpty: true | Error }
+  ): Promise<Document>;
+  static async findByPkWithCtx(
+    ctx: Context,
+    id: Identifier,
+    options?: TeamLookupOptions
+  ): Promise<Document | null>;
+  static async findByPkWithCtx(
+    ctx: Context,
+    id: Identifier,
+    options: TeamLookupOptions = {}
+  ): Promise<Document | null> {
+    return this.findByIdentifier(
+      id,
+      {
+        ...options,
+        userId: ctx.auth.user.id,
+        transaction: ctx.transaction,
+      },
+      ctx
+    );
+  }
+
+  /**
+   * Finds a document by UUID or slug without a team constraint.
+   *
+   * @param id the UUID or slug.
+   * @param options the loading options.
+   * @returns the matching document or null.
+   * @throws if rejectOnEmpty is set and no document matches.
    */
   static async findByPk(
     id: Identifier,
@@ -987,77 +1030,7 @@ class Document extends ArchivableModel<
     options: (NonNullFindOptions<Document> | FindOptions<Document>) &
       AdditionalFindOptions = {}
   ): Promise<Document | null> {
-    if (typeof id !== "string") {
-      if (options.rejectOnEmpty) {
-        throw options.rejectOnEmpty instanceof Error
-          ? options.rejectOnEmpty
-          : new EmptyResultError(
-              `Document doesn't exist with id: ${String(id)}`
-            );
-      }
-      return null;
-    }
-
-    const {
-      includeViews = true,
-      includeState = false,
-      includeContent = true,
-      userId,
-      ...rest
-    } = options;
-
-    let contentScope = includeState ? "withState" : "withoutState";
-    if (!includeContent) {
-      contentScope = "withoutContent";
-    }
-
-    // allow default preloading of collection membership if `userId` is passed in find options
-    // almost every endpoint needs the collection membership to determine policy permissions.
-    const scope = this.scope([
-      "withDrafts",
-      contentScope,
-      ...((includeViews
-        ? [
-            {
-              method: ["withViews", userId],
-            },
-          ]
-        : []) as ScopeOptions[]),
-      {
-        method: ["withMembership", userId, rest.paranoid],
-      },
-    ]);
-
-    let document: Document | null = null;
-    const match = id.match(UrlHelper.SLUG_URL_REGEX);
-
-    if (isUUID(id)) {
-      document = await scope.findOne({
-        ...rest,
-        where: {
-          id,
-          template: false,
-        },
-        rejectOnEmpty: false,
-      });
-    } else if (match) {
-      document = await scope.findOne({
-        ...rest,
-        where: {
-          urlId: match[1],
-          template: false,
-        },
-        rejectOnEmpty: false,
-      });
-    }
-
-    if (!document && rest.rejectOnEmpty) {
-      throw rest.rejectOnEmpty instanceof Error
-        ? rest.rejectOnEmpty
-        : new EmptyResultError(`Document doesn't exist with id: ${id}`);
-    }
-
-    return document;
+    return this.findByIdentifier(id, options);
   }
 
   // instance methods
@@ -1880,6 +1853,59 @@ class Document extends ArchivableModel<
     // The change is compared with the locked owners, not the loaded owners.
     this.set("ownerIds", ownerIds, { raw: true });
     return ownerIds;
+  }
+
+  private static async findByIdentifier(
+    id: Identifier,
+    options: FindOptions<Document> & AdditionalFindOptions,
+    ctx?: Context
+  ): Promise<Document | null> {
+    const where = this.lookupWhere(id, ctx, options.where);
+    const {
+      includeViews = true,
+      includeState = false,
+      includeContent = true,
+      userId,
+      ...rest
+    } = options;
+
+    let contentScope = includeState ? "withState" : "withoutState";
+    if (!includeContent) {
+      contentScope = "withoutContent";
+    }
+
+    // allow default preloading of collection membership if `userId` is passed in find options
+    // almost every endpoint needs the collection membership to determine policy permissions.
+    const scope = this.scope([
+      "withDrafts",
+      contentScope,
+      ...((includeViews
+        ? [
+            {
+              method: ["withViews", userId],
+            },
+          ]
+        : []) as ScopeOptions[]),
+      {
+        method: ["withMembership", userId, rest.paranoid],
+      },
+    ]);
+
+    const document = where
+      ? await scope.findOne({
+          ...rest,
+          where: { ...where, template: false },
+          rejectOnEmpty: false,
+        })
+      : null;
+
+    if (!document && rest.rejectOnEmpty) {
+      throw rest.rejectOnEmpty instanceof Error
+        ? rest.rejectOnEmpty
+        : new EmptyResultError(`Document doesn't exist with id: ${String(id)}`);
+    }
+
+    return document;
   }
 }
 

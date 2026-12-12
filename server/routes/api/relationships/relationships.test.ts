@@ -86,15 +86,15 @@ describe("#relationships.info", () => {
     expect(body.message).toEqual("Resource not found");
   });
 
-  it("should fail with status 403 forbidden when user cannot read the document", async () => {
+  it("should return 404 for a document in another team", async () => {
     const res = await server.post("/api/relationships.info", anotherUser, {
       body: {
         id: relationship.id,
       },
     });
     const body = await res.json();
-    expect(res.status).toEqual(403);
-    expect(body.message).toEqual("Authorization error");
+    expect(res.status).toEqual(404);
+    expect(body.message).toEqual("Resource not found");
   });
 
   it("should succeed with status 200 ok when user can read the document", async () => {

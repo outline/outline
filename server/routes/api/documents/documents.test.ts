@@ -238,6 +238,7 @@ describe("#documents.info", () => {
       teamId: user.teamId,
     });
     const document = await buildDocument({
+      teamId: user.teamId,
       collectionId: collection.id,
     });
     const res = await server.post("/api/documents.info", user, {
@@ -604,7 +605,7 @@ describe("#documents.info", () => {
     expect(res.status).toEqual(401);
   });
 
-  it("should require authorization with incorrect token", async () => {
+  it("should return 404 for a document in another team", async () => {
     const document = await buildDocument();
     const user = await buildUser();
     const res = await server.post("/api/documents.info", user, {
@@ -612,7 +613,7 @@ describe("#documents.info", () => {
         id: document.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 
   it("should require a valid shareId", async () => {
@@ -718,6 +719,7 @@ describe("#documents.export", () => {
       teamId: user.teamId,
     });
     const document = await buildDocument({
+      teamId: user.teamId,
       collectionId: collection.id,
     });
     const res = await server.post("/api/documents.export", user, {
@@ -970,7 +972,7 @@ describe("#documents.export", () => {
     expect(res.status).toEqual(401);
   });
 
-  it("should require authorization with incorrect token", async () => {
+  it("should return 404 for a document in another team", async () => {
     const document = await buildDocument();
     const user = await buildUser();
     const res = await server.post("/api/documents.export", user, {
@@ -978,7 +980,7 @@ describe("#documents.export", () => {
         id: document.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
   it("should return a Word document with accept=docx", async () => {
     const user = await buildUser();
@@ -1035,10 +1037,18 @@ describe("#documents.export", () => {
   });
 
   it("should not export a Word document without download permission", async () => {
-    const user = await buildUser();
-    const document = await buildDocument();
+    const team = await buildTeam();
+    team.setPreference(TeamPreference.ViewersCanExport, false);
+    await team.save();
 
-    const res = await server.post("/api/documents.export", user, {
+    const viewer = await buildViewer({ teamId: team.id });
+    const author = await buildUser({ teamId: team.id });
+    const document = await buildDocument({
+      teamId: team.id,
+      userId: author.id,
+    });
+
+    const res = await server.post("/api/documents.export", viewer, {
       body: { id: document.id },
       headers: { accept: ExportContentType.Docx },
     });
@@ -5993,7 +6003,10 @@ describe("#documents.restore", () => {
 
     expect(archiveRes.status).toEqual(200);
 
-    const anotherCollection = await buildCollection();
+    const anotherCollection = await buildCollection({
+      teamId: user.teamId,
+      permission: null,
+    });
 
     const res = await server.post("/api/documents.restore", user, {
       body: {
@@ -9425,7 +9438,7 @@ describe("#documents.remove_user", () => {
     expect(res.status).toEqual(401);
   });
 
-  it("should require authorization", async () => {
+  it("should return 404 for a document in another team", async () => {
     const document = await buildDocument();
     const user = await buildUser();
     const anotherUser = await buildUser({
@@ -9437,7 +9450,7 @@ describe("#documents.remove_user", () => {
         userId: anotherUser.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 
   it("should remove user from document", async () => {
@@ -9574,7 +9587,7 @@ describe("#documents.add_group", () => {
     expect(res.status).toEqual(401);
   });
 
-  it("should require authorization", async () => {
+  it("should return 404 for a document in another team", async () => {
     const document = await buildDocument();
     const user = await buildUser();
     const group = await buildGroup({
@@ -9586,7 +9599,7 @@ describe("#documents.add_group", () => {
         groupId: group.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 
   it("should require group in team", async () => {
@@ -9757,7 +9770,7 @@ describe("#documents.remove_group", () => {
     expect(res.status).toEqual(401);
   });
 
-  it("should require authorization", async () => {
+  it("should return 404 for a document in another team", async () => {
     const document = await buildDocument();
     const user = await buildUser();
     const group = await buildGroup({
@@ -9769,7 +9782,7 @@ describe("#documents.remove_group", () => {
         groupId: group.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 
   it("should require group in team", async () => {

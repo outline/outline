@@ -27,7 +27,6 @@ router.post(
   validate(T.StarsCreateSchema),
   transaction(),
   async (ctx: Context<T.StarsCreateReq>) => {
-    const { transaction } = ctx;
     const { documentId, collectionId, index } = ctx.input.body;
     const { user } = ctx.auth;
 
@@ -35,18 +34,12 @@ router.post(
     let collection: Collection | null = null;
 
     if (documentId) {
-      document = await Document.findByPk(documentId, {
-        userId: user.id,
-        transaction,
-      });
+      document = await Document.findByPkWithCtx(ctx, documentId);
       authorize(user, "star", document);
     }
 
     if (collectionId) {
-      collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-        transaction,
-      });
+      collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "star", collection);
     }
 
