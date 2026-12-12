@@ -120,6 +120,14 @@ describe("applyStatementTimeoutToTransactions", () => {
     ]);
   });
 
+  it("should cancel a statement that exceeds the transaction timeout", async () => {
+    await expect(
+      instance.transaction((transaction) =>
+        instance.query("SELECT pg_sleep(5)", { transaction })
+      )
+    ).rejects.toMatchObject({ parent: { code: "57014" } });
+  });
+
   it("should set the lock timeout in the transaction", async () => {
     const rows = await instance.transaction(showLockTimeout);
 

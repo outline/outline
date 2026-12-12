@@ -8,6 +8,7 @@ import validate from "@server/middlewares/validate";
 import { Event, User, Collection, Document } from "@server/models";
 import { authorize } from "@server/policies";
 import { presentEvent } from "@server/presenters";
+import { sequelize } from "@server/storage/database";
 import type { Context } from "@server/types";
 import pagination from "../middlewares/pagination";
 import * as T from "./schema";
@@ -77,19 +78,22 @@ router.post(
       where = { ...where, collectionId };
     }
 
-    const loadedEvents = await Event.findAll({
-      where,
-      order: [[sort, direction]],
-      include: [
-        {
-          model: User,
-          as: "actor",
-          paranoid: false,
-        },
-      ],
-      offset: ctx.state.pagination.offset,
-      limit: ctx.state.pagination.limit,
-    });
+    const loadedEvents = await sequelize.transaction((transaction) =>
+      Event.findAll({
+        transaction,
+        where,
+        order: [[sort, direction]],
+        include: [
+          {
+            model: User,
+            as: "actor",
+            paranoid: false,
+          },
+        ],
+        offset: ctx.state.pagination.offset,
+        limit: ctx.state.pagination.limit,
+      })
+    );
 
     ctx.body = {
       pagination: ctx.state.pagination,
