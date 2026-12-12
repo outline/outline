@@ -183,15 +183,17 @@ export class DocumentHelper {
       return Buffer.from(DocumentHelper.toState(document));
     }
 
-    const ydoc = new Y.Doc();
-    try {
-      Y.applyUpdate(ydoc, document.state);
-      return ProsemirrorHelper.flatten(
-        Node.fromJSON(schema, yDocToProsemirrorJSON(ydoc, "default")).toJSON()
-      );
-    } finally {
-      ydoc.destroy();
-    }
+    const content = (() => {
+      const ydoc = new Y.Doc();
+      try {
+        Y.applyUpdate(ydoc, document.state);
+        return yDocToProsemirrorJSON(ydoc, "default");
+      } finally {
+        ydoc.destroy();
+      }
+    })();
+
+    return ProsemirrorHelper.flatten(Node.fromJSON(schema, content));
   }
 
   /**

@@ -30,6 +30,15 @@ the same box as the web server or separately.
 
 At least one worker process is required to process the [queues](../server/queues).
 
+### Idle document flattening rollout
+
+Idle Flatten consumers coordinate through a PostgreSQL advisory lock. During a
+mixed-version rollout, drain or stop every worker running a pre-lock Flatten
+consumer before starting the new worker. Alternatively, first deploy only the
+lock acquisition without the dedicated queue, then move the consumers once all
+replicas run the lock-aware version. Queue concurrency alone does not coordinate
+consumers across replicas.
+
 ## Collaboration
 
 The collaboration server coordinates all realtime editing and updating of documents,

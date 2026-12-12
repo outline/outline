@@ -173,11 +173,15 @@ export class ProsemirrorHelper extends SharedProsemirrorHelper {
   /**
    * Returns YJS state for the input content that has no edit history.
    *
-   * @param content The content of the document
+   * @param content The content of the document, either as JSON or a parsed node.
    * @returns The content as a YJS state update
    */
-  static flatten(content: ProsemirrorData) {
-    const ydoc = ProsemirrorHelper.toYDoc(content);
+  static flatten(content: ProsemirrorData | Node) {
+    const node =
+      content instanceof Node
+        ? content
+        : ProsemirrorHelper.toProsemirror(content);
+    const ydoc = prosemirrorToYDoc(withTrailingNode(node), "default");
     try {
       return ProsemirrorHelper.toState(ydoc);
     } finally {
