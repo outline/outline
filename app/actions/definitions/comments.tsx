@@ -1,5 +1,11 @@
 import copy from "copy-to-clipboard";
-import { CopyIcon, DoneIcon, SmileyIcon, TrashIcon } from "outline-icons";
+import {
+  CopyIcon,
+  DoneIcon,
+  LinkIcon,
+  SmileyIcon,
+  TrashIcon,
+} from "outline-icons";
 import { toast } from "sonner";
 import type Comment from "~/models/Comment";
 import CommentDeleteDialog from "~/components/CommentDeleteDialog";
@@ -103,7 +109,7 @@ export const copyCommentLinkActionFactory = ({
     name: ({ t }) => t("Copy link"),
     analyticsName: "Copy comment link",
     section: ActiveDocumentSection,
-    icon: <CopyIcon />,
+    icon: <LinkIcon />,
     keywords: "clipboard",
     perform: ({ stores, t }) => {
       const document = stores.documents.get(comment.documentId);
