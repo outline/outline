@@ -180,8 +180,8 @@ describe("Asana.unfurl", () => {
       name: "Launch",
       description: null,
       color: "#5ec5dc",
-      owner: { name: "Ada" },
-      dueDate: "2026-02-01",
+      lead: { name: "Ada" },
+      targetDate: "2026-02-01",
       state: { type: "yellow", color: "#f1bd6c" },
       progress: 0.25,
     });

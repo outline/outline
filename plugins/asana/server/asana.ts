@@ -309,8 +309,7 @@ export class Asana {
       name: project.name,
       color: AsanaUtils.getColor(project.color),
       description: project.notes?.slice(0, Asana.maxDescriptionLength) || null,
-      lead: null,
-      owner: project.owner
+      lead: project.owner
         ? {
             name: project.owner.name ?? t("Unknown", opts(actor)),
             avatarUrl: project.owner.photo?.image_60x60 ?? "",
@@ -326,8 +325,7 @@ export class Asana {
         ? counts.num_completed_tasks / counts.num_tasks
         : 0,
       createdAt: project.created_at,
-      targetDate: null,
-      dueDate: project.due_on ?? null,
+      targetDate: project.due_on ?? null,
     } satisfies UnfurlProject;
   }
 

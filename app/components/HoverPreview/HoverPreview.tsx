@@ -202,12 +202,10 @@ const HoverPreviewDesktop = observer(
                   name={data.name}
                   color={data.color}
                   lead={data.lead}
-                  owner={data.owner}
                   labels={data.labels}
                   description={data.description}
                   state={data.state}
                   targetDate={data.targetDate}
-                  dueDate={data.dueDate}
                 />
               ) : (
                 <HoverPreviewLink

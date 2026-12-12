@@ -26,11 +26,9 @@ type Props = Pick<
   | "name"
   | "color"
   | "lead"
-  | "owner"
   | "labels"
   | "state"
   | "targetDate"
-  | "dueDate"
   | "description"
 > & {
   ref?: React.Ref<HTMLDivElement>;
@@ -41,12 +39,10 @@ function HoverPreviewProject({
   name,
   color,
   lead,
-  owner,
   labels,
   state,
   description,
   targetDate,
-  dueDate,
   ref,
 }: Props) {
   const { t } = useTranslation();
@@ -77,7 +73,7 @@ function HoverPreviewProject({
               )}
               <StateName>{state.name}</StateName>
 
-              {(lead || owner || targetDate || dueDate) && (
+              {(lead || targetDate) && (
                 <>
                   <Divider />
 
@@ -91,30 +87,11 @@ function HoverPreviewProject({
                     </MetadataRow>
                   )}
 
-                  {owner && (
-                    <MetadataRow>
-                      <MetadataLabel>{t("Owner")}</MetadataLabel>
-                      <Flex align="center" gap={6}>
-                        <Avatar src={owner.avatarUrl} size={AvatarSize.Toast} />
-                        <Text size="small">{owner.name}</Text>
-                      </Flex>
-                    </MetadataRow>
-                  )}
-
                   {targetDate && (
                     <MetadataRow>
                       <MetadataLabel>{t("Target date")}</MetadataLabel>
                       <Text size="small">
                         <Time dateTime={targetDate} addSuffix />
-                      </Text>
-                    </MetadataRow>
-                  )}
-
-                  {dueDate && (
-                    <MetadataRow>
-                      <MetadataLabel>{t("Due date")}</MetadataLabel>
-                      <Text size="small">
-                        <Time dateTime={dueDate} addSuffix />
                       </Text>
                     </MetadataRow>
                   )}
