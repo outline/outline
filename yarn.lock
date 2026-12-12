@@ -14484,7 +14484,7 @@ __metadata:
     rate-limiter-flexible: "npm:^11.6.2"
     react: "npm:^19.3.1"
     react-avatar-editor: "npm:^15.2.0"
-    react-colorful: "npm:^5.8.2"
+    react-colorful: "npm:^5.9.0"
     react-day-picker: "npm:^10.0.2"
     react-dom: "npm:^19.3.1"
     react-dropzone: "npm:^20.2.1"
@@ -15918,13 +15918,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-colorful@npm:^5.8.2":
-  version: 5.8.2
-  resolution: "react-colorful@npm:5.8.2"
+"react-colorful@npm:^5.9.0":
+  version: 5.9.0
+  resolution: "react-colorful@npm:5.9.0"
   peerDependencies:
     react: ">=16.8.0"
     react-dom: ">=16.8.0"
-  checksum: 10c0/7ff97483b090194a3a07de239cbc13f99dfcdcdccbf71d38e5a99ff21b9112be01c4c57c85156bdf043ce8569db204b37fbcaab11215fc4239d6dce8dcd4d226
+  checksum: 10c0/ee14419c86f9df8a5abb9f1f65ad3046e4c9a592f5ac93f56fdb9b4c31ebe551dacfbaacec7301bf76f79c3d1885f83de84555ebab93fd1ea83e745a62ddb373
   languageName: node
   linkType: hard
 
