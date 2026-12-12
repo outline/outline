@@ -72,6 +72,10 @@ export default class UploadIntegrationLogoTask extends BaseTask<Props> {
     const user = integration
       ? await User.findByPk(integration.userId, { rejectOnEmpty: true })
       : undefined;
-    return createContext({ user: user ?? undefined });
+    return createContext({
+      user: user ?? undefined,
+      authType: context.authType,
+      ip: context.ip,
+    });
   }
 }

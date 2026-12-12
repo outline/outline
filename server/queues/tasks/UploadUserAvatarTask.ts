@@ -83,6 +83,6 @@ export default class UploadUserAvatarTask extends BaseTask<Props> {
 
   protected async createContext(context: SerializedContext, props: Props) {
     const user = await User.findByPk(props.userId, { rejectOnEmpty: true });
-    return createContext({ user });
+    return createContext({ user, authType: context.authType, ip: context.ip });
   }
 }

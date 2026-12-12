@@ -49,6 +49,6 @@ export default class UploadTeamAvatarTask extends BaseTask<Props> {
       where: { teamId: props.teamId },
       rejectOnEmpty: true,
     });
-    return createContext({ user });
+    return createContext({ user, authType: context.authType, ip: context.ip });
   }
 }

@@ -132,12 +132,18 @@ export default class DocumentImportTask extends BaseTask<Props> {
   }
 
   protected async createContext(context: SerializedContext, props: Props) {
-    if (!context.actorId) {
+    // Jobs queued before tasks carried a context store the actor in props.
+    const actorId =
+      context.actorId ??
+      ("userId" in props && typeof props.userId === "string"
+        ? props.userId
+        : undefined);
+    if (!actorId) {
       return super.createContext(context, props);
     }
 
     // documentCreator authorizes against the actor's team.
-    const user = await User.scope("withTeam").findByPk(context.actorId, {
+    const user = await User.scope("withTeam").findByPk(actorId, {
       rejectOnEmpty: true,
     });
     return createContext({ user, authType: context.authType, ip: context.ip });
