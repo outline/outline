@@ -276,7 +276,7 @@ describe("#batch", () => {
       new Error("canceling statement due to lock timeout"),
       { code: "55P03", sql: "" }
     );
-    vi.spyOn(DocumentModel, "findByPk").mockRejectedValueOnce(
+    vi.spyOn(DocumentModel, "findByPkWithCtx").mockRejectedValueOnce(
       new DatabaseError(parent)
     );
 
@@ -300,7 +300,7 @@ describe("#batch", () => {
   });
 
   it("should hide the details of an unexpected error", async () => {
-    vi.spyOn(DocumentModel, "findByPk").mockRejectedValueOnce(
+    vi.spyOn(DocumentModel, "findByPkWithCtx").mockRejectedValueOnce(
       new Error("secret internals")
     );
 

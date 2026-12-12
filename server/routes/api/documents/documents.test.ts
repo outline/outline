@@ -1037,10 +1037,18 @@ describe("#documents.export", () => {
   });
 
   it("should not export a Word document without download permission", async () => {
-    const user = await buildUser();
-    const document = await buildDocument();
+    const team = await buildTeam();
+    team.setPreference(TeamPreference.ViewersCanExport, false);
+    await team.save();
 
-    const res = await server.post("/api/documents.export", user, {
+    const viewer = await buildViewer({ teamId: team.id });
+    const author = await buildUser({ teamId: team.id });
+    const document = await buildDocument({
+      teamId: team.id,
+      userId: author.id,
+    });
+
+    const res = await server.post("/api/documents.export", viewer, {
       body: { id: document.id },
       headers: { accept: ExportContentType.Docx },
     });
