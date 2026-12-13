@@ -73,33 +73,28 @@ export default class SharesStore extends Store<Share> {
       return share;
     }
 
-    this.isFetching = true;
-    try {
-      const res = await client.post(`/${this.apiEndpoint}.info`, {
-        id,
-      });
-      invariant(res?.data, "Data should be available");
+    const res = await client.post(`/${this.apiEndpoint}.info`, {
+      id,
+    });
+    invariant(res?.data, "Data should be available");
 
-      res.data.shares.map(this.add);
+    res.data.shares.map(this.add);
 
-      if (res.data.collection) {
-        this.rootStore.collections.add(res.data.collection);
-      }
-
-      if (res.data.document) {
-        this.rootStore.documents.add(res.data.document);
-      }
-
-      this.sharedCache.set(id, {
-        sharedTree: res.data.sharedTree,
-        team: res.data.team,
-      });
-      this.addPolicies(res.policies);
-
-      return this.data.get(id)!;
-    } finally {
-      this.isFetching = false;
+    if (res.data.collection) {
+      this.rootStore.collections.add(res.data.collection);
     }
+
+    if (res.data.document) {
+      this.rootStore.documents.add(res.data.document);
+    }
+
+    this.sharedCache.set(id, {
+      sharedTree: res.data.sharedTree,
+      team: res.data.team,
+    });
+    this.addPolicies(res.policies);
+
+    return this.data.get(id)!;
   }
 
   @action
@@ -113,20 +108,14 @@ export default class SharesStore extends Store<Share> {
     if (share && this.rootStore.policies.get(share.id)) {
       return share;
     }
-    this.isFetching = true;
+    const res = await client.post(`/${this.apiEndpoint}.info`, params);
 
-    try {
-      const res = await client.post(`/${this.apiEndpoint}.info`, params);
-
-      if (isUndefined(res)) {
-        return;
-      }
-      invariant(res?.data, "Data should be available");
-      this.addPolicies(res.policies);
-      return res.data.shares.map(this.add);
-    } finally {
-      this.isFetching = false;
+    if (isUndefined(res)) {
+      return;
     }
+    invariant(res?.data, "Data should be available");
+    this.addPolicies(res.policies);
+    return res.data.shares.map(this.add);
   }
 
   /**

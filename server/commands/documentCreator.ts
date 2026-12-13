@@ -72,18 +72,14 @@ export async function authorizeDocumentCreate(
   parentDocument?: Document | null;
 }> {
   const { user } = ctx.auth;
-  const { transaction } = ctx;
 
   if (parentDocumentId) {
-    const parentDocument = await Document.findByPk(parentDocumentId, {
-      userId: user.id,
-      transaction,
-    });
+    const parentDocument = await Document.findByPkWithCtx(
+      ctx,
+      parentDocumentId
+    );
     const collection = parentDocument?.collectionId
-      ? await Collection.findByPk(parentDocument.collectionId, {
-          userId: user.id,
-          transaction,
-        })
+      ? await Collection.findByPkWithCtx(ctx, parentDocument.collectionId)
       : undefined;
     authorize(user, "createChildDocument", parentDocument, { collection });
     return { collection, parentDocument };
@@ -93,10 +89,7 @@ export async function authorizeDocumentCreate(
     const collection =
       collectionId === PersonalCollectionId
         ? await personalCollectionLoader(ctx)
-        : await Collection.findByPk(collectionId, {
-            userId: user.id,
-            transaction,
-          });
+        : await Collection.findByPkWithCtx(ctx, collectionId);
     authorize(user, "createDocument", collection);
     return { collection };
   }
@@ -124,7 +117,6 @@ export async function authorizeDocumentPublish(
   collectionId?: string | null
 ): Promise<Collection | null | undefined> {
   const { user } = ctx.auth;
-  const { transaction } = ctx;
   let collection = document.collection;
 
   if (document.isDraft) {
@@ -136,17 +128,11 @@ export async function authorizeDocumentPublish(
       collectionId,
       "collectionId is required to publish a draft without collection"
     );
-    collection = await Collection.findByPk(collectionId!, {
-      userId: user.id,
-      transaction,
-    });
+    collection = await Collection.findByPkWithCtx(ctx, collectionId!);
   }
 
   const parentDocument = document.parentDocumentId
-    ? await Document.findByPk(document.parentDocumentId, {
-        userId: user.id,
-        transaction,
-      })
+    ? await Document.findByPkWithCtx(ctx, document.parentDocumentId)
     : null;
 
   // The parent only grants access when it is in the destination collection.
@@ -290,10 +276,8 @@ export default async function documentCreator(
   // reload to get all of the data needed to present (user, collection etc)
   // we need to specify publishedAt to bypass default scope that only returns
   // published documents
-  const reloaded = await Document.findByPk(document.id, {
-    userId: user.id,
+  const reloaded = await Document.findByPkWithCtx(ctx, document.id, {
     rejectOnEmpty: true,
-    transaction,
   });
 
   // Owners are assigned after authorizing, as ownership grants permissions.

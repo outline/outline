@@ -42,18 +42,22 @@ async function documentMover(
   };
 
   // Load the current and the next collection upfront and lock them
-  const collection = await Collection.findByPk(document.collectionId!, {
-    includeDocumentStructure: true,
-    transaction,
-    lock: Transaction.LOCK.NO_KEY_UPDATE,
-    paranoid: false,
-  });
+  const collection = await Collection.findByPkWithCtx(
+    ctx,
+    document.collectionId!,
+    {
+      includeMemberships: false,
+      includeDocumentStructure: true,
+      lock: Transaction.LOCK.NO_KEY_UPDATE,
+      paranoid: false,
+    }
+  );
 
   let newCollection = collection;
   if (collectionChanged && collectionId) {
-    newCollection = await Collection.findByPk(collectionId, {
+    newCollection = await Collection.findByPkWithCtx(ctx, collectionId, {
+      includeMemberships: false,
       includeDocumentStructure: true,
-      transaction,
       lock: Transaction.LOCK.NO_KEY_UPDATE,
     });
   } else if (!collectionId) {
@@ -133,11 +137,9 @@ async function documentMover(
 
     if (collectionId) {
       // Reload the collection to get relationship data
-      newCollection = await Collection.findByPk(collectionId, {
-        userId: user.id,
+      newCollection = await Collection.findByPkWithCtx(ctx, collectionId, {
         includeDocumentStructure: true,
         rejectOnEmpty: true,
-        transaction,
       });
 
       result.collections.push(newCollection);

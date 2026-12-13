@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { truncate } from "es-toolkit/compat";
 import { t } from "i18next";
 import { z } from "zod";
+import { dateToReadable } from "@shared/utils/date";
 import { DocumentValidation } from "@shared/validations";
 import env from "@server/env";
 import type { User } from "@server/models";
@@ -229,12 +230,11 @@ export class Granola {
   }
 
   /**
-   * Converts a note to a document title, Markdown text, creation date, and
-   * source link.
+   * Converts a note to a document title, Markdown text, and source link.
    *
    * @param note the note to convert.
    * @param user the user that the document is written for.
-   * @returns the title, text, creation date, and source link.
+   * @returns the title, text, and source link.
    */
   public static toDocument(note: GranolaNote, user: User) {
     const { lng } = opts(user);
@@ -249,7 +249,19 @@ export class Granola {
       .filter(Boolean)
       .join(", ");
 
+    // Date mentions store a local "yyyy-MM-ddTHH:mm" value, "sv-SE" formats in that shape.
+    const date = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: user.timezone ?? "UTC",
+      dateStyle: "short",
+      timeStyle: "short",
+    })
+      .format(
+        new Date(note.calendar_event?.scheduled_start_time ?? note.created_at)
+      )
+      .replace(" ", "T");
+
     const lines = [
+      `**${t("Date", { lng })}:** @[${dateToReadable(date, user.language)}](mention://date/${date})`,
       attendees ? `**${t("Attendees", { lng })}:** ${attendees}` : undefined,
       (note.summary_markdown ?? note.summary_text ?? "").replace(
         transcriptFooter,
@@ -260,7 +272,6 @@ export class Granola {
     return {
       title,
       text: lines.filter((line) => line !== undefined).join("\n\n"),
-      createdAt: new Date(note.created_at),
       // Only an https link is stored, it is rendered as a link to the source.
       externalUrl: note.web_url?.startsWith("https://")
         ? note.web_url

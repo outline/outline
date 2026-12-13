@@ -6,6 +6,7 @@ import type Comment from "~/models/Comment";
 import { DropdownMenu } from "~/components/Menu/DropdownMenu";
 import { OverflowMenuButton } from "~/components/Menu/OverflowMenuButton";
 import {
+  copyCommentActionFactory,
   copyCommentLinkActionFactory,
   deleteCommentActionFactory,
   resolveCommentActionFactory,
@@ -17,26 +18,36 @@ import { ActionSeparator, createAction } from "~/actions";
 import { ActiveDocumentSection } from "~/actions/sections";
 import { useMenuAction } from "~/hooks/useMenuAction";
 
-type Props = {
+type ActionProps = {
   /** The comment to associate with the menu */
   comment: Comment;
-  /** CSS class name */
-  className?: string;
   /** Callback when the "Edit" is selected in the menu */
   onEdit: () => void;
   /** Callback when the comment has been deleted */
   onDelete: () => void;
   /** Callback when the comment has been updated */
   onUpdate: (attrs: { resolved: boolean }) => void;
+  /** Returns the text the user selected in the comment, if any */
+  getSelectedText?: () => string;
 };
 
-function CommentMenu({
+/**
+ * Builds the root menu action with the standard comment actions.
+ *
+ * @param props.comment the comment to act on.
+ * @param props.onEdit callback when "Edit" is selected.
+ * @param props.onDelete callback when the comment has been deleted.
+ * @param props.onUpdate callback when the comment has been updated.
+ * @param props.getSelectedText returns the selected text to copy, if any.
+ * @returns the root menu action.
+ */
+export function useCommentMenuAction({
   comment,
   onEdit,
   onDelete,
   onUpdate,
-  className,
-}: Props) {
+  getSelectedText,
+}: ActionProps) {
   const { t } = useTranslation();
   const can = usePolicy(comment);
 
@@ -60,14 +71,25 @@ function CommentMenu({
       viewCommentReactionsActionFactory({
         comment,
       }),
+      copyCommentActionFactory({ comment, getSelectedText }),
       copyCommentLinkActionFactory({ comment }),
       ActionSeparator,
       deleteCommentActionFactory({ comment, onDelete }),
     ],
-    [t, comment, can.update, onEdit, onUpdate, onDelete]
+    [t, comment, can.update, onEdit, onUpdate, onDelete, getSelectedText]
   );
 
-  const rootAction = useMenuAction(actions);
+  return useMenuAction(actions);
+}
+
+type Props = ActionProps & {
+  /** CSS class name */
+  className?: string;
+};
+
+function CommentMenu({ className, ...rest }: Props) {
+  const { t } = useTranslation();
+  const rootAction = useCommentMenuAction(rest);
 
   return (
     <DropdownMenu

@@ -75,8 +75,11 @@ describe("GranolaNoteTask", () => {
     expect(documents[0].title).toEqual("Weekly sync");
     expect(documents[0].publishedAt).toBeTruthy();
     expect(documents[0].createdById).toEqual(user.id);
-    expect(documents[0].createdAt.toISOString()).toEqual(
-      "2026-01-27T15:30:00.000Z"
+    expect(documents[0].updatedAt.getTime()).toBeGreaterThan(
+      new Date(note.created_at).getTime()
+    );
+    expect(JSON.stringify(documents[0].content)).toContain(
+      '"modelId":"2026-01-27T15:30"'
     );
     expect(documents[0].sourceMetadata?.externalId).toEqual(note.id);
     expect(documents[0].sourceMetadata?.externalUrl).toEqual(note.web_url);

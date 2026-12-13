@@ -759,8 +759,15 @@ describe("#shares.create", () => {
   });
 
   it("should require authorization", async () => {
-    const document = await buildDocument();
     const user = await buildUser();
+    const collection = await buildCollection({
+      teamId: user.teamId,
+      permission: null,
+    });
+    const document = await buildDocument({
+      teamId: user.teamId,
+      collectionId: collection.id,
+    });
     const res = await server.post("/api/shares.create", user, {
       body: {
         documentId: document.id,
@@ -778,7 +785,7 @@ describe("#shares.create", () => {
         documentId: otherDocument.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 
   it("should not allow creating a published share for a document in another team", async () => {
@@ -791,7 +798,7 @@ describe("#shares.create", () => {
         published: true,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 
   it("should not allow creating a share for a collection in another team", async () => {
@@ -803,7 +810,7 @@ describe("#shares.create", () => {
         collectionId: otherCollection.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 
   it("should not allow creating a share with both a collectionId and documentId", async () => {

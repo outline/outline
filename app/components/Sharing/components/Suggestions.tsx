@@ -24,6 +24,7 @@ import useStores from "~/hooks/useStores";
 import useThrottledCallback from "~/hooks/useThrottledCallback";
 import { GroupMembersPopover } from "./GroupMembersPopover";
 import { InviteIcon, ListItem } from "./ListItem";
+import { stopPropagation } from "~/utils/events";
 
 type Suggestion = IAvatar & {
   id: string;
@@ -165,7 +166,7 @@ export const Suggestions = observer(function Suggestions({
       return {
         title: suggestion.name,
         subtitle: (
-          <span onClick={(ev) => ev.stopPropagation()}>
+          <span onClick={stopPropagation}>
             <GroupMembersPopover group={suggestion}>
               <StyledButtonLink>
                 {t("{{ count }} member", {
@@ -195,7 +196,8 @@ export const Suggestions = observer(function Suggestions({
     (u) => !pendingIdSet.has(u.id)
   );
 
-  if (users.isFetching && isEmpty && neverRenderedList.current) {
+  const { isFetching } = users.fetchPage.query({ query });
+  if (isFetching && isEmpty && neverRenderedList.current) {
     return <Placeholder />;
   }
 

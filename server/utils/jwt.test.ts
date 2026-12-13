@@ -1,6 +1,9 @@
-import { subMinutes } from "date-fns";
+import { subDays, subMinutes } from "date-fns";
 import JWT from "jsonwebtoken";
-import { buildAdmin, buildUser } from "@server/test/factories";
+import { vi } from "vitest";
+import { Plan, TeamPreference } from "@shared/types";
+import { Team } from "@server/models";
+import { buildAdmin, buildTeam, buildUser } from "@server/test/factories";
 import { getUserForEmailSigninToken, getUserForJWT } from "./jwt";
 import type { AppContext } from "@server/types";
 
@@ -167,5 +170,50 @@ describe("getUserForJWT", () => {
 
     const result = await getUserForJWT(token, ["transfer"]);
     expect(result.user.id).toEqual(user.id);
+  });
+
+  describe("session length", () => {
+    const buildSession = async (daysAgo: number) => {
+      const team = await buildTeam();
+      team.setPreference(TeamPreference.SessionLengthDays, 7);
+      await team.save();
+      const user = await buildUser({ teamId: team.id });
+      const iat = Math.floor(subDays(new Date(), daysAgo).getTime() / 1000);
+      return JWT.sign({ id: user.id, type: "session", iat }, user.jwtSecret);
+    };
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("should reject a session older than the session length", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Business);
+      const token = await buildSession(8);
+
+      await expect(getUserForJWT(token)).rejects.toThrow("Expired token");
+    });
+
+    it("should allow a session within the session length", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Business);
+      const token = await buildSession(6);
+
+      const result = await getUserForJWT(token);
+      expect(result.user).toBeTruthy();
+    });
+
+    it("should ignore the session length without the entitlement", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Community);
+      const token = await buildSession(8);
+
+      const result = await getUserForJWT(token);
+      expect(result.user).toBeTruthy();
+    });
+
+    it("should reject a session older than three months without the entitlement", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Community);
+      const token = await buildSession(100);
+
+      await expect(getUserForJWT(token)).rejects.toThrow("Expired token");
+    });
   });
 });

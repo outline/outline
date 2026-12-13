@@ -29,18 +29,11 @@ router.post(
   async (ctx: Context<T.PinsCreateReq>) => {
     const { documentId, collectionId, index } = ctx.input.body;
     const { user } = ctx.auth;
-    const { transaction } = ctx;
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
-      transaction,
-    });
+    const document = await Document.findByPkWithCtx(ctx, documentId);
     authorize(user, "read", document);
 
     if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-        transaction,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "pin", collection);
       authorize(user, "pin", document);
 
@@ -74,8 +67,7 @@ router.post(
     const { user } = ctx.auth;
     const { documentId, collectionId } = ctx.input.body;
 
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, documentId, {
       includeContent: false,
     });
     authorize(user, "read", document);
@@ -111,9 +103,7 @@ router.post(
     const { user } = ctx.auth;
 
     if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "read", collection);
     }
 
@@ -171,10 +161,7 @@ router.post(
       rejectOnEmpty: true,
     });
 
-    const document = await Document.findByPk(pin.documentId, {
-      userId: user.id,
-      transaction,
-    });
+    const document = await Document.findByPkWithCtx(ctx, pin.documentId);
 
     if (pin.collectionId) {
       authorize(user, "pin", document);
@@ -207,10 +194,7 @@ router.post(
       rejectOnEmpty: true,
     });
 
-    const document = await Document.findByPk(pin.documentId, {
-      userId: user.id,
-      transaction,
-    });
+    const document = await Document.findByPkWithCtx(ctx, pin.documentId);
 
     if (pin.collectionId) {
       authorize(user, "unpin", document);

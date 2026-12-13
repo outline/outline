@@ -19,7 +19,8 @@ import { CollectionTab } from "./Navigation";
 import lazyWithRetry from "@shared/utils/lazyWithRetry";
 import history from "~/utils/history";
 import RegisterKeyDown from "~/components/RegisterKeyDown";
-import { useCallback } from "react";
+import { preloadEditor } from "~/routes/scenes";
+import { Suspense, useCallback } from "react";
 
 const ShareButton = lazyWithRetry(() => import("./ShareButton"));
 
@@ -55,7 +56,9 @@ function Actions({ collection, isEditing, sidebarContext }: Props) {
     <>
       {(!isEditing || !user?.separateEditMode) && !collection.isPersonal && (
         <Action>
-          <ShareButton collection={collection} />
+          <Suspense fallback={null}>
+            <ShareButton collection={collection} />
+          </Suspense>
         </Action>
       )}
       {!isEditing && user?.separateEditMode && (
@@ -83,6 +86,8 @@ function Actions({ collection, isEditing, sidebarContext }: Props) {
               disabled={!collection}
               icon={<PlusIcon />}
               neutral={isEditing}
+              onPointerEnter={preloadEditor}
+              onFocus={preloadEditor}
             >
               {t("New doc")}
             </Button>

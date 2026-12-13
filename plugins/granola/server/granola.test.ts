@@ -93,14 +93,17 @@ describe("Granola.findRule", () => {
 
 describe("Granola.toDocument", () => {
   it("includes the metadata and summary", async () => {
-    const user = await buildUser();
-    const { title, text, createdAt, externalUrl } = Granola.toDocument(
+    const user = await buildUser({ timezone: "America/New_York" });
+    const { title, text, externalUrl } = Granola.toDocument(
       {
         id: "not_1",
         title: null,
         web_url: "https://notes.granola.ai/d/1",
         created_at: "2026-01-27T15:30:00Z",
-        calendar_event: { event_title: "Weekly sync" },
+        calendar_event: {
+          event_title: "Weekly sync",
+          scheduled_start_time: "2026-01-27T15:00:00Z",
+        },
         attendees: [
           { name: "Ada", email: "ada@example.com" },
           { email: "b@example.com" },
@@ -112,11 +115,10 @@ describe("Granola.toDocument", () => {
     );
 
     expect(title).toEqual("Weekly sync");
-    expect(createdAt.toISOString()).toEqual("2026-01-27T15:30:00.000Z");
+    expect(text).toContain("(mention://date/2026-01-27T10:00)");
     expect(text).toContain("Ada, b@example.com");
     expect(text).not.toContain("notes.granola.ai");
     expect(externalUrl).toEqual("https://notes.granola.ai/d/1");
-    expect(text).not.toContain("Date");
     expect(text.endsWith("- Ship it")).toBe(true);
   });
 

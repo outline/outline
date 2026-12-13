@@ -1,9 +1,16 @@
 import copy from "copy-to-clipboard";
-import { CopyIcon, DoneIcon, SmileyIcon, TrashIcon } from "outline-icons";
+import {
+  CopyIcon,
+  DoneIcon,
+  LinkIcon,
+  SmileyIcon,
+  TrashIcon,
+} from "outline-icons";
 import { toast } from "sonner";
 import type Comment from "~/models/Comment";
 import CommentDeleteDialog from "~/components/CommentDeleteDialog";
 import ViewReactionsDialog from "~/components/Reactions/ViewReactionsDialog";
+import { ProsemirrorHelper } from "~/models/helpers/ProsemirrorHelper";
 import { createAction } from "..";
 import { dialogActionFactory } from "./common";
 import { ActiveDocumentSection } from "../sections";
@@ -74,6 +81,25 @@ export const unresolveCommentActionFactory = ({
     },
   });
 
+export const copyCommentActionFactory = ({
+  comment,
+  getSelectedText,
+}: {
+  comment: Comment;
+  getSelectedText?: () => string;
+}) =>
+  createAction({
+    name: ({ t }) => t("Copy"),
+    analyticsName: "Copy comment",
+    section: ActiveDocumentSection,
+    icon: <CopyIcon />,
+    keywords: "clipboard",
+    perform: ({ t }) => {
+      copy(getSelectedText?.() || ProsemirrorHelper.toPlainText(comment));
+      toast.message(t("Copied to clipboard"));
+    },
+  });
+
 export const copyCommentLinkActionFactory = ({
   comment,
 }: {
@@ -83,7 +109,7 @@ export const copyCommentLinkActionFactory = ({
     name: ({ t }) => t("Copy link"),
     analyticsName: "Copy comment link",
     section: ActiveDocumentSection,
-    icon: <CopyIcon />,
+    icon: <LinkIcon />,
     keywords: "clipboard",
     perform: ({ stores, t }) => {
       const document = stores.documents.get(comment.documentId);

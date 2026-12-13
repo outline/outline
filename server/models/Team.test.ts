@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { addDays, addMonths } from "date-fns";
+import { Plan, TeamPreference } from "@shared/types";
 import { TeamValidation } from "@shared/validations";
 import { Team, TeamDomain } from "@server/models";
 import {
@@ -234,6 +236,44 @@ describe("Team", () => {
 
       const result = await team.publicAvatarUrl();
       expect(result).toEqual(attachment.canonicalUrl);
+    });
+  });
+
+  describe("getSessionExpiresAt", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("should use the session length with the advanced security entitlement", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Business);
+      const team = await buildTeam();
+      team.setPreference(TeamPreference.SessionLengthDays, 365);
+      const issuedAt = new Date("2026-07-01T00:00:00.000Z");
+
+      expect(team.getSessionExpiresAt(issuedAt)).toEqual(
+        addDays(issuedAt, 365)
+      );
+    });
+
+    it("should use three calendar months for the default session length", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Business);
+      const team = await buildTeam();
+      const issuedAt = new Date("2026-07-01T00:00:00.000Z");
+
+      expect(team.getSessionExpiresAt(issuedAt)).toEqual(
+        new Date("2026-10-01T00:00:00.000Z")
+      );
+    });
+
+    it("should use three months without the entitlement", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Community);
+      const team = await buildTeam();
+      team.setPreference(TeamPreference.SessionLengthDays, 365);
+      const issuedAt = new Date("2026-07-01T00:00:00.000Z");
+
+      expect(team.getSessionExpiresAt(issuedAt)).toEqual(
+        addMonths(issuedAt, 3)
+      );
     });
   });
 });

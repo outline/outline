@@ -9,10 +9,12 @@ import type {
   DestroyOptions,
   FindOptions,
   FindOrCreateOptions,
+  Identifier,
   ModelStatic,
   NonAttribute,
   SaveOptions,
   ScopeOptions,
+  WhereOptions,
 } from "sequelize";
 import { DataTypes, Op, UniqueConstraintError } from "sequelize";
 import {
@@ -24,6 +26,8 @@ import {
   BeforeSave,
   Model as SequelizeModel,
 } from "sequelize-typescript";
+import isUUID from "validator/lib/isUUID";
+import { UrlHelper } from "@shared/utils/UrlHelper";
 import Logger from "@server/logging/Logger";
 import type { Replace, Context } from "@server/types";
 import { toHookContext, type HookContextFields } from "@server/context";
@@ -635,6 +639,46 @@ class Model<
     ) {
       this.previousChangeset = previous;
     }
+  }
+
+  /**
+   * Resolves a UUID or slug for a document, collection, or template. Context
+   * lookups must match the actor’s team and any caller filters.
+   *
+   * @param id the UUID or slug to look up.
+   * @param ctx the authenticated context for a team lookup.
+   * @param where additional filters for a team lookup.
+   * @returns the lookup condition, or undefined for an invalid identifier.
+   */
+  protected static lookupWhere<T>(
+    id: Identifier,
+    ctx?: Context,
+    where?: WhereOptions<T>
+  ) {
+    if (typeof id !== "string") {
+      return;
+    }
+
+    let key: { id: string } | { urlId: string };
+    if (isUUID(id)) {
+      key = { id };
+    } else {
+      const urlId = id.match(UrlHelper.SLUG_URL_REGEX)?.[1];
+      if (!urlId) {
+        return;
+      }
+      key = { urlId };
+    }
+
+    if (!ctx) {
+      return key;
+    }
+
+    return {
+      ...key,
+      teamId: ctx.auth.user.teamId,
+      ...(where && { [Op.and]: [where] }),
+    };
   }
 
   /**

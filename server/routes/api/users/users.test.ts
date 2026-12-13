@@ -1,7 +1,8 @@
 import { faker } from "@faker-js/faker";
 import { EmailDisplay, Plan, TeamPreference, UserRole } from "@shared/types";
 import ConfirmUpdateEmail from "@server/emails/templates/ConfirmUpdateEmail";
-import { GroupUser, Team, TeamDomain } from "@server/models";
+import SignoutAllUsersTask from "@server/queues/tasks/SignoutAllUsersTask";
+import { Event, GroupUser, Team, TeamDomain } from "@server/models";
 import {
   buildTeam,
   buildAdmin,
@@ -1539,6 +1540,77 @@ describe("#users.suspend", () => {
     const body = await res.json();
     expect(res.status).toEqual(403);
     expect(body).toMatchSnapshot();
+  });
+});
+
+describe("#users.signout", () => {
+  it("should rotate the user's JWT secret", async () => {
+    const team = await buildTeam();
+    const admin = await buildAdmin({ teamId: team.id });
+    const user = await buildUser({ teamId: team.id });
+    const jwtSecret = user.jwtSecret;
+
+    const res = await server.post("/api/users.signout", admin, {
+      body: {
+        id: user.id,
+      },
+    });
+    expect(res.status).toEqual(200);
+
+    await user.reload();
+    expect(user.jwtSecret).not.toEqual(jwtSecret);
+    const event = await Event.findOne({
+      where: { name: "users.signout", userId: user.id },
+    });
+    expect(event?.actorId).toEqual(admin.id);
+  });
+
+  it("should not allow signing out a user in another team", async () => {
+    const admin = await buildAdmin();
+    const user = await buildUser();
+    const jwtSecret = user.jwtSecret;
+
+    const res = await server.post("/api/users.signout", admin, {
+      body: {
+        id: user.id,
+      },
+    });
+    expect(res.status).toEqual(403);
+
+    await user.reload();
+    expect(user.jwtSecret).toEqual(jwtSecret);
+  });
+
+  it("should require admin", async () => {
+    const team = await buildTeam();
+    const actor = await buildUser({ teamId: team.id });
+    const user = await buildUser({ teamId: team.id });
+
+    const res = await server.post("/api/users.signout", actor, {
+      body: {
+        id: user.id,
+      },
+    });
+    expect(res.status).toEqual(403);
+  });
+});
+
+describe("#users.signoutAll", () => {
+  it("should schedule a task to sign out the team", async () => {
+    const admin = await buildAdmin();
+    const schedule = vi.spyOn(SignoutAllUsersTask.prototype, "schedule");
+
+    const res = await server.post("/api/users.signoutAll", admin);
+    expect(res.status).toEqual(200);
+    expect(schedule).toHaveBeenCalledWith(
+      expect.objectContaining({ teamId: admin.teamId, actorId: admin.id })
+    );
+  });
+
+  it("should require admin", async () => {
+    const user = await buildUser();
+    const res = await server.post("/api/users.signoutAll", user);
+    expect(res.status).toEqual(403);
   });
 });
 

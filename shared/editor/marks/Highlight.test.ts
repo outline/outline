@@ -1,4 +1,4 @@
-import { DOMParser } from "prosemirror-model";
+import { DOMParser, DOMSerializer } from "prosemirror-model";
 import { schema } from "@shared/test/editor";
 
 /**
@@ -18,7 +18,7 @@ describe.runIf(typeof document !== "undefined")("highlight parsing", () => {
       `<p><span style="background-color: #FDEA9B">text</span></p>`
     );
     expect(doc.content[0].content[0].marks).toEqual([
-      { type: "highlight", attrs: { color: "#FDEA9B" } },
+      { type: "highlight", attrs: { color: "yellow" } },
     ]);
   });
 
@@ -27,7 +27,7 @@ describe.runIf(typeof document !== "undefined")("highlight parsing", () => {
       `<p><span style="background-color: rgba(253, 234, 155, 0.4)">text</span></p>`
     );
     expect(doc.content[0].content[0].marks).toEqual([
-      { type: "highlight", attrs: { color: "#FDEA9B" } },
+      { type: "highlight", attrs: { color: "yellow" } },
     ]);
   });
 
@@ -45,7 +45,7 @@ describe.runIf(typeof document !== "undefined")("highlight parsing", () => {
     );
     const cell = doc.content[0].content[0].content[0];
     expect(cell.attrs.marks).toEqual([
-      { type: "background", attrs: { color: "#fdea9b" } },
+      { type: "background", attrs: { color: "yellow" } },
     ]);
     expect(cell.content[0].content[0].marks).toBeUndefined();
   });
@@ -64,7 +64,40 @@ describe.runIf(typeof document !== "undefined")("highlight parsing", () => {
     );
     const cell = doc.content[0].content[0].content[0];
     expect(cell.content[0].content[0].marks).toEqual([
-      { type: "highlight", attrs: { color: "#FDEA9B" } },
+      { type: "highlight", attrs: { color: "yellow" } },
     ]);
+  });
+});
+
+describe.runIf(typeof document !== "undefined")("highlight rendering", () => {
+  function renderStyle(color: string | null) {
+    const fragment = DOMSerializer.fromSchema(schema).serializeFragment(
+      schema.nodes.paragraph.create(
+        null,
+        schema.text("text", [schema.marks.highlight.create({ color })])
+      ).content
+    );
+    return (fragment.firstChild as HTMLElement).getAttribute("style");
+  }
+
+  it("renders a preset with its theme variable", () => {
+    expect(renderStyle("yellow")).toEqual(
+      "background-color: var(--highlight-yellow, #F6DFA8);"
+    );
+  });
+
+  it("renders a preset that an earlier version stored as hex", () => {
+    expect(renderStyle("#FDEA9B")).toEqual(renderStyle("yellow"));
+    expect(renderStyle("#fdea9b")).toEqual(renderStyle("yellow"));
+  });
+
+  it("renders a highlight without a color as the first preset", () => {
+    expect(renderStyle(null)).toEqual(renderStyle("yellow"));
+  });
+
+  it("renders an existing custom color", () => {
+    expect(renderStyle("#123456")).toEqual(
+      "background-color: rgba(18, 52, 86, 0.4);"
+    );
   });
 });

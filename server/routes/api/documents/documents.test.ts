@@ -238,6 +238,7 @@ describe("#documents.info", () => {
       teamId: user.teamId,
     });
     const document = await buildDocument({
+      teamId: user.teamId,
       collectionId: collection.id,
     });
     const res = await server.post("/api/documents.info", user, {
@@ -604,7 +605,7 @@ describe("#documents.info", () => {
     expect(res.status).toEqual(401);
   });
 
-  it("should require authorization with incorrect token", async () => {
+  it("should return 404 for a document in another team", async () => {
     const document = await buildDocument();
     const user = await buildUser();
     const res = await server.post("/api/documents.info", user, {
@@ -612,7 +613,7 @@ describe("#documents.info", () => {
         id: document.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 
   it("should require a valid shareId", async () => {
@@ -718,6 +719,7 @@ describe("#documents.export", () => {
       teamId: user.teamId,
     });
     const document = await buildDocument({
+      teamId: user.teamId,
       collectionId: collection.id,
     });
     const res = await server.post("/api/documents.export", user, {
@@ -970,7 +972,7 @@ describe("#documents.export", () => {
     expect(res.status).toEqual(401);
   });
 
-  it("should require authorization with incorrect token", async () => {
+  it("should return 404 for a document in another team", async () => {
     const document = await buildDocument();
     const user = await buildUser();
     const res = await server.post("/api/documents.export", user, {
@@ -978,6 +980,79 @@ describe("#documents.export", () => {
         id: document.id,
       },
     });
+    expect(res.status).toEqual(404);
+  });
+  it("should return a Word document with accept=docx", async () => {
+    const user = await buildUser();
+    const attachment = await buildAttachment({
+      teamId: user.teamId,
+      userId: user.id,
+      contentType: "image/png",
+    });
+    const document = await buildDocument({
+      title: "Word Export",
+      userId: user.id,
+      teamId: user.teamId,
+      text: `Hello **world**\n\n![diagram](${attachment.redirectUrl})`,
+    });
+    vi.spyOn(FileStorage, "getFileStream").mockImplementation(async () =>
+      Readable.from([
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+          "base64"
+        ),
+      ])
+    );
+
+    const res = await server.post("/api/documents.export", user, {
+      body: { id: document.id },
+      headers: { accept: ExportContentType.Docx },
+    });
+
+    expect(res.status).toEqual(200);
+    expect(res.headers.get("content-type")).toEqual(ExportContentType.Docx);
+    expect(res.headers.get("content-disposition")).toContain(
+      `filename="word-export.docx"`
+    );
+
+    const entries = await readZipResponse(res);
+    expect(entries["word/document.xml"]).toContain("Word Export");
+    expect(entries["word/document.xml"]).toContain("world");
+    expect(entries["word/document.xml"]).toContain("<w:drawing>");
+  });
+
+  it("should not export a Word document with child documents", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+
+    const res = await server.post("/api/documents.export", user, {
+      body: { id: document.id, includeChildDocuments: true },
+      headers: { accept: ExportContentType.Docx },
+    });
+
+    expect(res.status).toEqual(400);
+  });
+
+  it("should not export a Word document without download permission", async () => {
+    const team = await buildTeam();
+    team.setPreference(TeamPreference.ViewersCanExport, false);
+    await team.save();
+
+    const viewer = await buildViewer({ teamId: team.id });
+    const author = await buildUser({ teamId: team.id });
+    const document = await buildDocument({
+      teamId: team.id,
+      userId: author.id,
+    });
+
+    const res = await server.post("/api/documents.export", viewer, {
+      body: { id: document.id },
+      headers: { accept: ExportContentType.Docx },
+    });
+
     expect(res.status).toEqual(403);
   });
 });
@@ -5636,6 +5711,65 @@ describe("#documents.viewed", () => {
 });
 
 describe("#documents.move", () => {
+  it("should create the personal collection for the personal collectionId", async () => {
+    const team = await buildTeam();
+    team.setPreference(TeamPreference.PersonalDocs, true);
+    await team.save();
+    const user = await buildUser({ teamId: team.id });
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: team.id,
+    });
+
+    const res = await server.post("/api/documents.move", user, {
+      body: { id: document.id, collectionId: "personal" },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+
+    const collection = await Collection.findOne({
+      where: { teamId: team.id, ownerId: user.id },
+      rejectOnEmpty: true,
+    });
+    expect(body.data.documents[0].collectionId).toEqual(collection.id);
+    await document.reload();
+    expect(document.collectionId).toEqual(collection.id);
+  });
+
+  it("should use the existing personal collection for the personal collectionId", async () => {
+    const user = await buildUser();
+    const personal = await buildPersonalCollection(user);
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+
+    const res = await server.post("/api/documents.move", user, {
+      body: { id: document.id, collectionId: "personal" },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+    expect(body.data.documents[0].collectionId).toEqual(personal.id);
+    expect(await Collection.count({ where: { ownerId: user.id } })).toEqual(1);
+  });
+
+  it("should not create the personal collection when turned off", async () => {
+    const team = await buildTeam();
+    team.setPreference(TeamPreference.PersonalDocs, false);
+    await team.save();
+    const user = await buildUser({ teamId: team.id });
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: team.id,
+    });
+
+    const res = await server.post("/api/documents.move", user, {
+      body: { id: document.id, collectionId: "personal" },
+    });
+    expect(res.status).toEqual(403);
+    expect(await Collection.count({ where: { ownerId: user.id } })).toEqual(0);
+  });
+
   it("should fail if attempting to nest doc within itself", async () => {
     const user = await buildUser();
     const document = await buildDocument({
@@ -5928,7 +6062,10 @@ describe("#documents.restore", () => {
 
     expect(archiveRes.status).toEqual(200);
 
-    const anotherCollection = await buildCollection();
+    const anotherCollection = await buildCollection({
+      teamId: user.teamId,
+      permission: null,
+    });
 
     const res = await server.post("/api/documents.restore", user, {
       body: {
@@ -7281,6 +7418,48 @@ describe("#documents.create", () => {
 });
 
 describe("#documents.update", () => {
+  it("should publish a draft to the personal collection for the personal collectionId", async () => {
+    const team = await buildTeam();
+    team.setPreference(TeamPreference.PersonalDocs, true);
+    await team.save();
+    const user = await buildUser({ teamId: team.id });
+    const document = await buildDraftDocument({
+      userId: user.id,
+      teamId: team.id,
+      collectionId: null,
+    });
+
+    const res = await server.post("/api/documents.update", user, {
+      body: { id: document.id, collectionId: "personal", publish: true },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+
+    const collection = await Collection.findOne({
+      where: { teamId: team.id, ownerId: user.id },
+      rejectOnEmpty: true,
+    });
+    expect(body.data.collectionId).toEqual(collection.id);
+    expect(body.data.publishedAt).toBeTruthy();
+  });
+
+  it("should not create the personal collection when not publishing", async () => {
+    const user = await buildUser();
+    const document = await buildDraftDocument({
+      userId: user.id,
+      teamId: user.teamId,
+      collectionId: null,
+    });
+
+    const res = await server.post("/api/documents.update", user, {
+      body: { id: document.id, collectionId: "personal", title: "Updated" },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+    expect(body.data.collectionId).toBeFalsy();
+    expect(await Collection.count({ where: { ownerId: user.id } })).toEqual(0);
+  });
+
   describe("deprecatedReason", () => {
     it.each(["archived", "deleted"])(
       "should update the reason for an %s document without changing attribution",
@@ -9360,7 +9539,7 @@ describe("#documents.remove_user", () => {
     expect(res.status).toEqual(401);
   });
 
-  it("should require authorization", async () => {
+  it("should return 404 for a document in another team", async () => {
     const document = await buildDocument();
     const user = await buildUser();
     const anotherUser = await buildUser({
@@ -9372,7 +9551,7 @@ describe("#documents.remove_user", () => {
         userId: anotherUser.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 
   it("should remove user from document", async () => {
@@ -9509,7 +9688,7 @@ describe("#documents.add_group", () => {
     expect(res.status).toEqual(401);
   });
 
-  it("should require authorization", async () => {
+  it("should return 404 for a document in another team", async () => {
     const document = await buildDocument();
     const user = await buildUser();
     const group = await buildGroup({
@@ -9521,7 +9700,7 @@ describe("#documents.add_group", () => {
         groupId: group.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 
   it("should require group in team", async () => {
@@ -9692,7 +9871,7 @@ describe("#documents.remove_group", () => {
     expect(res.status).toEqual(401);
   });
 
-  it("should require authorization", async () => {
+  it("should return 404 for a document in another team", async () => {
     const document = await buildDocument();
     const user = await buildUser();
     const group = await buildGroup({
@@ -9704,7 +9883,7 @@ describe("#documents.remove_group", () => {
         groupId: group.id,
       },
     });
-    expect(res.status).toEqual(403);
+    expect(res.status).toEqual(404);
   });
 
   it("should require group in team", async () => {
@@ -9936,6 +10115,58 @@ describe("#documents.memberships", () => {
 });
 
 describe("#documents.duplicate", () => {
+  it("should create the personal collection for the personal collectionId", async () => {
+    const team = await buildTeam();
+    team.setPreference(TeamPreference.PersonalDocs, true);
+    await team.save();
+    const user = await buildUser({ teamId: team.id });
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: team.id,
+    });
+
+    const res = await server.post("/api/documents.duplicate", user, {
+      body: { id: document.id, collectionId: "personal", publish: true },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+
+    const collection = await Collection.findOne({
+      where: { teamId: team.id, ownerId: user.id },
+      rejectOnEmpty: true,
+    });
+    expect(body.data.documents[0].collectionId).toEqual(collection.id);
+    await document.reload();
+    expect(document.collectionId).not.toEqual(collection.id);
+  });
+
+  it("should accept the personal collectionId with a parent in the personal collection", async () => {
+    const user = await buildUser();
+    const personal = await buildPersonalCollection(user);
+    const parent = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+      collectionId: personal.id,
+    });
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+
+    const res = await server.post("/api/documents.duplicate", user, {
+      body: {
+        id: document.id,
+        collectionId: "personal",
+        parentDocumentId: parent.id,
+        publish: true,
+      },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+    expect(body.data.documents[0].collectionId).toEqual(personal.id);
+    expect(body.data.documents[0].parentDocumentId).toEqual(parent.id);
+  });
+
   it("should require authentication", async () => {
     const res = await server.post("/api/documents.duplicate");
     expect(res.status).toEqual(401);

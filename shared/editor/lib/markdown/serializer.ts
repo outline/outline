@@ -105,7 +105,9 @@ export interface BlockMapEntry {
 
 // ::- This is an object used to track state and expose
 // methods related to markdown serialization. Instances are passed to
-// node and mark serialization methods (see `toMarkdown`).
+// node and mark serialization methods (see `toMarkdown`). Block nodes must
+// write a leading blank line separately from their opener, so that list
+// indentation and blockquote prefixes apply to the opener.
 export class MarkdownSerializerState {
   inTable = false;
   inList = false;
@@ -319,7 +321,14 @@ export class MarkdownSerializerState {
         return;
       }
 
-      let marks = node ? node.marks : [];
+      // Marks without Markdown syntax, such as text color, are dropped so they
+      // do not change how the marks around them are written.
+      let marks = node
+        ? node.marks.filter((m) => {
+            const spec = this.markSpec(m.type.name);
+            return spec.open !== "" || spec.close !== "";
+          })
+        : [];
 
       // Remove marks from `hard_break` that are the last node inside
       // that mark to prevent parser edge cases with new lines just
@@ -541,9 +550,9 @@ export class MarkdownSerializerState {
             cellState.append("\n");
           }
 
-          if (
-            !(cellNode.content.size === 0 && cellNode.type.name === "paragraph")
-          ) {
+          if (!(
+            cellNode.content.size === 0 && cellNode.type.name === "paragraph"
+          )) {
             cellState.closed = false;
             cellState.render(cellNode, row, j);
           }

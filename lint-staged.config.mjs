@@ -16,7 +16,7 @@ export default {
   // TypeScript files
   "**/*.[tj]s?(x)": [
     (f) => `oxfmt ${f.join(" ")}`,
-    (f) => (f.length > 20 ? `yarn lint --fix` : oxlint(f)),
+    oxlint,
     () => `yarn build:i18n`,
     checkTranslations,
     () => "git add shared/i18n/locales/en_US/translation.json",

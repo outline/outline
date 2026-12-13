@@ -32,6 +32,8 @@ import { useDocumentMenuAction } from "~/hooks/useDocumentMenuAction";
 import { ContextMenu } from "./Menu/ContextMenu";
 import { useDocumentActiveModels } from "~/hooks/useDocumentActiveModels";
 import { useRovingTabIndex } from "~/hooks/useRovingTabIndex";
+import useClickIntent from "~/hooks/useClickIntent";
+import { preloadEditor } from "~/routes/scenes";
 import { DocumentIcon } from "~/components/Icons/DocumentIcon";
 
 type Props = {
@@ -71,6 +73,7 @@ function DocumentListItem(props: Props) {
   }
 
   const { focused, ...rovingTabIndex } = useRovingTabIndex(itemRef, false);
+  const { handleMouseEnter, handleMouseLeave } = useClickIntent(preloadEditor);
 
   const {
     document,
@@ -192,6 +195,8 @@ function DocumentListItem(props: Props) {
       onClick={handleLinkClick}
       onMouseDown={handleLinkMouseDown}
       onPointerEnter={handlePointerEnter}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
       onFocusCapture={handleFocusCapture}
     >
       <Flex gap={4} auto>

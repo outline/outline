@@ -34,7 +34,7 @@ function GitLab() {
   const appName = env.APP_NAME;
 
   React.useEffect(() => {
-    void integrations.fetchAllIfNeeded({
+    void integrations.fetchAll.ifNeeded({
       service: IntegrationService.GitLab,
       withRelations: true,
     });

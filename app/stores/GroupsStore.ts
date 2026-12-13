@@ -3,7 +3,7 @@ import naturalSort from "@shared/utils/naturalSort";
 import Group from "~/models/Group";
 import type { PaginationParams } from "~/types";
 import type RootStore from "./RootStore";
-import Store, { type PaginatedResponse } from "./base/Store";
+import Store from "./base/Store";
 
 type FetchPageParams = PaginationParams & { query?: string };
 
@@ -17,10 +17,9 @@ export default class GroupsStore extends Store<Group> {
     return naturalSort(Array.from(this.data.values()), "name");
   }
 
-  fetchPage = async (
-    params: FetchPageParams | undefined
-  ): Promise<PaginatedResponse<Group>> =>
-    this.fetchPaginated("/groups.list", params, [this.rootStore.groupUsers]);
+  fetchPage = this.listFetch<FetchPageParams>("/groups.list", {}, () => [
+    this.rootStore.groupUsers,
+  ]);
 
   /**
    * Returns groups that are in the given collection, optionally filtered by a query.

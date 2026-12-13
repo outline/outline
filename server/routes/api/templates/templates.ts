@@ -29,7 +29,6 @@ router.post(
       ctx.input.body;
     const editorVersion = ctx.headers["x-editor-version"] as string | undefined;
 
-    const { transaction } = ctx;
     const { user } = ctx.auth;
 
     if (publish && (!data || ProsemirrorDataHelper.isEmpty(data))) {
@@ -38,10 +37,7 @@ router.post(
 
     let collection;
     if (collectionId) {
-      collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-        transaction,
-      });
+      collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "createTemplate", collection);
     } else {
       authorize(user, "createTemplate", user.team);
@@ -61,10 +57,8 @@ router.post(
       editorVersion,
     });
 
-    template = await Template.findByPk(template.id, {
-      userId: user.id,
+    template = await Template.findByPkWithCtx(ctx, template.id, {
       rejectOnEmpty: true,
-      transaction,
     });
 
     ctx.body = {
@@ -110,9 +104,7 @@ router.post(
     // if a specific collection is passed then we need to check auth to view it
     if (collectionId) {
       where[Op.and].push({ collectionId });
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "readDocument", collection);
     }
 
@@ -159,8 +151,7 @@ router.post(
     const { id } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const template = await Template.findByPk(id, {
-      userId: user.id,
+    const template = await Template.findByPkWithCtx(ctx, id, {
       rejectOnEmpty: true,
     });
     authorize(user, "read", template);
@@ -180,12 +171,9 @@ router.post(
   async (ctx: Context<T.TemplatesDeleteReq>) => {
     const { id } = ctx.input.body;
     const { user } = ctx.auth;
-    const { transaction } = ctx;
 
-    const template = await Template.findByPk(id, {
-      userId: user.id,
+    const template = await Template.findByPkWithCtx(ctx, id, {
       rejectOnEmpty: true,
-      transaction,
     });
     authorize(user, "delete", template);
 
@@ -205,12 +193,9 @@ router.post(
   async (ctx: Context<T.TemplatesInfoReq>) => {
     const { id } = ctx.input.body;
     const { user } = ctx.auth;
-    const { transaction } = ctx;
 
-    const template = await Template.findByPk(id, {
-      userId: user.id,
+    const template = await Template.findByPkWithCtx(ctx, id, {
       rejectOnEmpty: true,
-      transaction,
       paranoid: false,
     });
     authorize(user, "restore", template);
@@ -230,24 +215,21 @@ router.post(
   validate(T.TemplatesDuplicateSchema),
   transaction(),
   async (ctx: Context<T.TemplatesDuplicateReq>) => {
-    const { transaction } = ctx;
     const { id, title, collectionId } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const original = await Template.findByPk(id, {
-      userId: user.id,
+    const original = await Template.findByPkWithCtx(ctx, id, {
       rejectOnEmpty: true,
-      transaction,
     });
     authorize(user, "duplicate", original);
 
     const targetCollectionId =
       collectionId === undefined ? original.collectionId : collectionId;
     if (targetCollectionId) {
-      const collection = await Collection.findByPk(targetCollectionId, {
-        userId: user.id,
-        transaction,
-      });
+      const collection = await Collection.findByPkWithCtx(
+        ctx,
+        targetCollectionId
+      );
       authorize(user, "createTemplate", collection);
     } else {
       authorize(user, "createTemplate", user.team);
@@ -267,10 +249,8 @@ router.post(
     });
 
     // reload to get all of the data needed to present (user, collection etc)
-    template = await Template.findByPk(template.id, {
-      userId: user.id,
+    template = await Template.findByPkWithCtx(ctx, template.id, {
       rejectOnEmpty: true,
-      transaction,
     });
 
     ctx.body = {
@@ -286,25 +266,19 @@ router.post(
   validate(T.TemplatesUpdateSchema),
   transaction(),
   async (ctx: Context<T.TemplatesUpdateReq>) => {
-    const { transaction } = ctx;
     const { id, data, publish, ...updatedFields } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const template = await Template.findByPk(id, {
-      userId: user.id,
+    const template = await Template.findByPkWithCtx(ctx, id, {
       rejectOnEmpty: true,
-      transaction,
     });
     authorize(user, "update", template);
 
     if (updatedFields.collectionId !== undefined) {
       if (updatedFields.collectionId) {
-        const collection = await Collection.findByPk(
-          updatedFields.collectionId,
-          {
-            userId: user.id,
-            transaction,
-          }
+        const collection = await Collection.findByPkWithCtx(
+          ctx,
+          updatedFields.collectionId
         );
         authorize(user, "createTemplate", collection);
       } else {

@@ -79,7 +79,7 @@ allow(User, "delete", User, (actor, user) =>
   )
 );
 
-allow(User, ["activate", "suspend"], User, (actor, user) =>
+allow(User, ["activate", "suspend", "signout"], User, (actor, user) =>
   and(isTeamAdmin(actor, user), user?.id !== actor.id)
 );
 

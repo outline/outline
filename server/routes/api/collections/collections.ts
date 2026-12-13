@@ -65,7 +65,6 @@ router.post(
   validate(T.CollectionsCreateSchema),
   transaction(),
   async (ctx: Context<T.CollectionsCreateReq>) => {
-    const { transaction } = ctx;
     const {
       name,
       color,
@@ -103,9 +102,7 @@ router.post(
     await collection.saveWithCtx(ctx);
 
     // we must reload the collection to get memberships for policy presenter
-    const reloaded = await Collection.findByPk(collection.id, {
-      userId: user.id,
-      transaction,
+    const reloaded = await Collection.findByPkWithCtx(ctx, collection.id, {
       rejectOnEmpty: true,
     });
 
@@ -131,13 +128,10 @@ router.post(
   validate(T.CollectionsDuplicateSchema),
   transaction(),
   async (ctx: Context<T.CollectionsDuplicateReq>) => {
-    const { transaction } = ctx;
     const { id, name } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-      transaction,
+    const collection = await Collection.findByPkWithCtx(ctx, id, {
       rejectOnEmpty: true,
     });
     authorize(user, "duplicate", collection);
@@ -161,8 +155,7 @@ router.post(
   async (ctx: Context<T.CollectionsInfoReq>) => {
     const { id } = ctx.input.body;
     const { user } = ctx.auth;
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
+    const collection = await Collection.findByPkWithCtx(ctx, id, {
       includeArchivedBy: true,
       rejectOnEmpty: true,
     });
@@ -183,9 +176,7 @@ router.post(
   async (ctx: Context<T.CollectionsDocumentsReq>) => {
     const { id } = ctx.input.body;
     const { user } = ctx.auth;
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-    });
+    const collection = await Collection.findByPkWithCtx(ctx, id);
 
     authorize(user, "readDocument", collection);
 
@@ -252,7 +243,7 @@ router.post(
     const { user } = ctx.auth;
 
     const [collection, group] = await Promise.all([
-      Collection.findByPk(id, { userId: user.id, transaction }),
+      Collection.findByPkWithCtx(ctx, id),
       Group.findByPk(groupId, { transaction }),
     ]);
     authorize(user, "manageUsers", collection);
@@ -301,10 +292,7 @@ router.post(
     const { transaction } = ctx;
 
     const [collection, group] = await Promise.all([
-      Collection.findByPk(id, {
-        userId: user.id,
-        transaction,
-      }),
+      Collection.findByPkWithCtx(ctx, id),
       Group.findByPk(groupId, {
         transaction,
       }),
@@ -340,9 +328,7 @@ router.post(
     const { id, query, permission } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-    });
+    const collection = await Collection.findByPkWithCtx(ctx, id);
     authorize(user, "read", collection);
 
     let where: WhereOptions<GroupMembership> = {
@@ -408,7 +394,7 @@ router.post(
     const { id, userId, permission, owner } = ctx.input.body;
 
     const [collection, user] = await Promise.all([
-      Collection.findByPk(id, { userId: actor.id, transaction }),
+      Collection.findByPkWithCtx(ctx, id),
       User.findByPk(userId, { transaction }),
     ]);
     authorize(actor, "manageUsers", collection);
@@ -491,7 +477,7 @@ router.post(
     const { id, userId } = ctx.input.body;
 
     const [collection, user] = await Promise.all([
-      Collection.findByPk(id, { userId: actor.id, transaction }),
+      Collection.findByPkWithCtx(ctx, id),
       User.findByPk(userId, { transaction }),
     ]);
     authorize(actor, "manageUsers", collection);
@@ -523,9 +509,7 @@ router.post(
     const { id, query, permission } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-    });
+    const collection = await Collection.findByPkWithCtx(ctx, id);
     authorize(user, "read", collection);
 
     let where: WhereOptions<UserMembership> = {
@@ -583,14 +567,10 @@ router.post(
   transaction(),
   async (ctx: Context<T.CollectionsExportReq>) => {
     const { id, format, includeAttachments } = ctx.input.body;
-    const { transaction } = ctx;
     const { user } = ctx.auth;
     const { team } = user;
 
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-      transaction,
-    });
+    const collection = await Collection.findByPkWithCtx(ctx, id);
     authorize(user, "export", collection);
 
     const fileOperation = await FileOperation.createExport(ctx, {
@@ -668,10 +648,8 @@ router.post(
       );
 
     const { user } = ctx.auth;
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
+    const collection = await Collection.findByPkWithCtx(ctx, id, {
       includeArchivedBy: updatingDeprecatedReason,
-      transaction,
     });
     authorize(
       user,
@@ -898,14 +876,10 @@ router.post(
   validate(T.CollectionsDeleteSchema),
   transaction(),
   async (ctx: Context<T.CollectionsDeleteReq>) => {
-    const { transaction } = ctx;
     const { id, reason } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-      transaction,
-    });
+    const collection = await Collection.findByPkWithCtx(ctx, id);
 
     authorize(user, "delete", collection);
 
@@ -927,13 +901,10 @@ router.post(
   validate(T.CollectionsArchiveSchema),
   transaction(),
   async (ctx: Context<T.CollectionsArchiveReq>) => {
-    const { transaction } = ctx;
     const { id, reason } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-      transaction,
+    const collection = await Collection.findByPkWithCtx(ctx, id, {
       rejectOnEmpty: true,
     });
 
@@ -962,11 +933,9 @@ router.post(
     const { id } = ctx.input.body;
     const { user } = ctx.auth;
 
-    let collection = await Collection.findByPk(id, {
-      userId: user.id,
+    let collection = await Collection.findByPkWithCtx(ctx, id, {
       includeDocumentStructure: true,
       rejectOnEmpty: true,
-      transaction,
     });
 
     authorize(user, "restore", collection);
@@ -1012,8 +981,8 @@ router.post(
     const { id, index } = ctx.input.body;
     const { user } = ctx.auth;
 
-    let collection = await Collection.findByPk(id, {
-      transaction,
+    let collection = await Collection.findByPkWithCtx(ctx, id, {
+      includeMemberships: false,
       lock: transaction.LOCK.NO_KEY_UPDATE,
     });
     authorize(user, "move", collection);

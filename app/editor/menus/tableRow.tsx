@@ -26,7 +26,9 @@ import type {
 } from "@shared/editor/types";
 import { ArrowDownIcon, ArrowUpIcon } from "~/components/Icons/ArrowIcon";
 import CircleIcon from "~/components/Icons/CircleIcon";
-import CellBackgroundColorPicker from "../components/CellBackgroundColorPicker";
+import { presetSwatch } from "@shared/utils/color";
+import { cellBackgroundValue } from "@shared/editor/lib/table";
+import { colorLabel } from "./colorLabel";
 import TableCell from "@shared/editor/nodes/TableCell";
 import { DottedCircleIcon } from "~/components/Icons/DottedCircleIcon";
 
@@ -35,7 +37,7 @@ import { DottedCircleIcon } from "~/components/Icons/DottedCircleIcon";
  *
  * @param state - the current editor state.
  * @param rowIndex - the row index.
- * @returns a set of hex color strings.
+ * @returns a set of preset values and custom hex colors.
  */
 function getRowColors(state: EditorState, rowIndex: number): Set<string> {
   const colors = new Set<string>();
@@ -50,7 +52,7 @@ function getRowColors(state: EditorState, rowIndex: number): Set<string> {
       (mark: NodeAttrMark) => mark.type === "background"
     );
     if (backgroundMark && backgroundMark.attrs.color) {
-      colors.add(backgroundMark.attrs.color);
+      colors.add(cellBackgroundValue(backgroundMark.attrs.color));
     }
   });
 
@@ -108,8 +110,6 @@ export default function tableRowMenuItems(ctx: SelectionContext): MenuItem[] {
     rowAlignments.size === 1 && rowAlignments.has(alignment);
   const rowColors = getRowColors(state, index);
   const hasBackground = rowColors.size > 0;
-  const activeColor =
-    rowColors.size === 1 ? rowColors.values().next().value : null;
   const customColor =
     rowColors.size === 1
       ? [...rowColors].find((c) => !TableCell.isPresetColor(c))
@@ -149,7 +149,13 @@ export default function tableRowMenuItems(ctx: SelectionContext): MenuItem[] {
         rowColors.size > 1 ? (
           <CircleIcon color="rainbow" />
         ) : rowColors.size === 1 ? (
-          <CircleIcon color={rowColors.values().next().value} />
+          <CircleIcon
+            retainColor
+            color={presetSwatch(
+              TableCell.presetColors,
+              rowColors.values().next().value
+            )}
+          />
         ) : (
           <PaletteIcon />
         ),
@@ -163,10 +169,10 @@ export default function tableRowMenuItems(ctx: SelectionContext): MenuItem[] {
         },
         ...TableCell.presetColors.map((preset) => ({
           name: "toggleRowBackgroundAndCollapseSelection",
-          label: preset.name,
-          icon: <CircleIcon retainColor color={preset.hex} />,
-          active: () => rowColors.size === 1 && rowColors.has(preset.hex),
-          attrs: { color: preset.hex },
+          label: colorLabel(preset.value),
+          icon: <CircleIcon retainColor color={preset.swatch} />,
+          active: () => rowColors.size === 1 && rowColors.has(preset.value),
+          attrs: { color: preset.value },
         })),
         ...(customColor
           ? [
@@ -179,24 +185,6 @@ export default function tableRowMenuItems(ctx: SelectionContext): MenuItem[] {
               },
             ]
           : []),
-        {
-          icon: <CircleIcon retainColor color="rainbow" />,
-          label: "Custom",
-          children: [
-            {
-              content: (
-                <CellBackgroundColorPicker
-                  activeColor={activeColor}
-                  command="toggleRowBackground"
-                />
-              ),
-              preventCloseCondition: () =>
-                !!document.activeElement?.matches(
-                  ".ProseMirror.ProseMirror-focused"
-                ),
-            },
-          ],
-        },
       ],
     },
     {

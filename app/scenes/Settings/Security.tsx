@@ -8,7 +8,13 @@ import { toast } from "sonner";
 import { errToString } from "@shared/utils/error";
 import { TeamValidation } from "@shared/validations";
 import type { TeamPreferences, UserRole } from "@shared/types";
-import { CommentingAccess, TeamPreference, EmailDisplay } from "@shared/types";
+import {
+  CommentingAccess,
+  TeamPreference,
+  EmailDisplay,
+  PlanFeature,
+} from "@shared/types";
+import Button from "~/components/Button";
 import ConfirmationDialog from "~/components/ConfirmationDialog";
 import Heading from "~/components/Heading";
 import type { Option } from "~/components/InputSelect";
@@ -24,7 +30,7 @@ import SettingRow from "./components/SettingRow";
 import { SettingsSection } from "./components/SettingsSection";
 
 function Security() {
-  const { dialogs } = useStores();
+  const { dialogs, users } = useStores();
   const team = useCurrentTeam();
   const { t } = useTranslation();
   const can = usePolicy(team);
@@ -105,6 +111,26 @@ function Security() {
         label: count === 0 ? t("Never") : t("{{ count }} days", { count }),
         value: String(count),
       })),
+    [t]
+  );
+
+  const sessionLengthOptions: Option[] = React.useMemo(
+    () =>
+      TeamValidation.sessionLengthDays.map((days): Option => {
+        const labels: Record<number, string> = {
+          7: t("1 week"),
+          14: t("2 weeks"),
+          30: t("1 month"),
+          90: t("3 months"),
+          180: t("6 months"),
+          365: t("1 year"),
+        };
+        return {
+          type: "item",
+          label: labels[days] ?? t("{{ count }} days", { count: days }),
+          value: String(days),
+        };
+      }),
     [t]
   );
 
@@ -236,6 +262,17 @@ function Security() {
     [saveData, team.preferences]
   );
 
+  const handleSessionLengthChange = React.useCallback(
+    async (days: string) => {
+      const preferences = {
+        ...team.preferences,
+        [TeamPreference.SessionLengthDays]: Number(days),
+      };
+      await saveData({ preferences });
+    },
+    [saveData, team.preferences]
+  );
+
   const handleInviteRequiredChange = React.useCallback(
     async (checked: boolean) => {
       const inviteRequired = checked;
@@ -270,6 +307,27 @@ function Security() {
     },
     [data, saveData, t, dialogs, team.signinMethods]
   );
+
+  const handleSignoutAll = React.useCallback(() => {
+    dialogs.openModal({
+      title: t("Sign out all users"),
+      content: (
+        <ConfirmationDialog
+          onSubmit={async () => {
+            await users.signoutAll();
+            toast.success(t("All other users will be signed out shortly"));
+          }}
+          submitText={t("Sign out")}
+          savingText={`${t("Signing out")}…`}
+          danger
+        >
+          {t(
+            "Are you sure you want to sign out all users? Everyone except you will be signed out on all devices and must sign in again. API keys are not affected."
+          )}
+        </ConfirmationDialog>
+      ),
+    });
+  }, [dialogs, users, t]);
 
   return (
     <Scene title={t("Security")} icon={<ShieldIcon />}>
@@ -345,26 +403,26 @@ function Security() {
             onChange={handleSharingChange}
           />
         </SettingRow>
-        {can.setDefaultShareExpiry && (
-          <SettingRow
-            label={t("Default link expiration")}
-            name={TeamPreference.DefaultShareExpiryDays}
-            description={t(
-              "New public links will expire after this period. Existing links are not affected."
+        <SettingRow
+          label={t("Default link expiration")}
+          name={TeamPreference.DefaultShareExpiryDays}
+          description={t(
+            "New public links will expire after this period. Existing links are not affected."
+          )}
+          entitlement={PlanFeature.AdvancedSecurity}
+        >
+          <InputSelect
+            value={String(
+              team.getPreference(TeamPreference.DefaultShareExpiryDays)
             )}
-          >
-            <InputSelect
-              value={String(
-                team.getPreference(TeamPreference.DefaultShareExpiryDays)
-              )}
-              options={defaultShareExpiryOptions}
-              onChange={handleDefaultShareExpiryChange}
-              label={t("Default link expiration")}
-              labelHidden
-              short
-            />
-          </SettingRow>
-        )}
+            options={defaultShareExpiryOptions}
+            onChange={handleDefaultShareExpiryChange}
+            label={t("Default link expiration")}
+            labelHidden
+            disabled={!can.setDefaultShareExpiry}
+            short
+          />
+        </SettingRow>
         <SettingRow
           label={t("Viewer document exports")}
           name={TeamPreference.ViewersCanExport}
@@ -464,6 +522,44 @@ function Security() {
           </SettingRow>
         )}
       </SettingsSection>
+
+      {can.update && (
+        <SettingsSection title={t("Sessions")}>
+          <SettingRow
+            label={t("Session length")}
+            name={TeamPreference.SessionLengthDays}
+            description={t(
+              "Users must sign in again after this period. A shorter period also applies to existing sessions."
+            )}
+            entitlement={PlanFeature.AdvancedSecurity}
+          >
+            <InputSelect
+              value={String(
+                team.getPreference(TeamPreference.SessionLengthDays)
+              )}
+              options={sessionLengthOptions}
+              onChange={handleSessionLengthChange}
+              label={t("Session length")}
+              labelHidden
+              disabled={!can.setSessionLength}
+              short
+            />
+          </SettingRow>
+          <SettingRow
+            label={t("Sign out all users")}
+            name="signoutAll"
+            description={t(
+              "Sign out everyone except you from all devices. Use this if you think that a session was compromised."
+            )}
+          >
+            <span>
+              <Button onClick={handleSignoutAll} neutral>
+                {t("Sign out all users")}…
+              </Button>
+            </span>
+          </SettingRow>
+        </SettingsSection>
+      )}
     </Scene>
   );
 }

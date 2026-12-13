@@ -20,18 +20,12 @@ export default function useEmbeds(loadIfMissing = false) {
   const team = useCurrentTeam({ rejectOnEmpty: false });
 
   useEffect(() => {
-    async function fetchEmbedIntegrations() {
-      try {
-        await integrations.fetchAll({
-          type: IntegrationType.Embed,
-        });
-      } catch (err) {
-        Logger.error("Failed to fetch embed integrations", toError(err));
-      }
-    }
-
-    if (!integrations.isLoaded && !integrations.isFetching && loadIfMissing) {
-      void fetchEmbedIntegrations();
+    if (loadIfMissing) {
+      integrations.fetchAll
+        .ifNeeded({ type: IntegrationType.Embed })
+        .catch((err) =>
+          Logger.error("Failed to fetch embed integrations", toError(err))
+        );
     }
   }, [integrations, loadIfMissing]);
 

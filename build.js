@@ -14,6 +14,9 @@ const {
 const { writeFile } = require("fs/promises");
 const path = require("path");
 
+// Watch builds are for development, so map them back to the source for debuggers.
+const isWatch = process.argv.includes("--watch");
+
 const getDirectories = (source) =>
   readdirSync(source, { withFileTypes: true })
     .filter((dirent) => dirent.isDirectory())
@@ -52,7 +55,7 @@ async function build() {
   // startup costs far more than the compilation itself.
   console.log("Compiling…");
   await execAsync(
-    `node_modules/.bin/swc ./server ./shared ./plugins -d ./build --extensions .ts,.tsx --ignore "**/*.test.ts,**/*.test.tsx,**/__mocks__/**,plugins/*/client/**" --quiet`
+    `node_modules/.bin/swc ./server ./shared ./plugins -d ./build --extensions .ts,.tsx --ignore "**/*.test.ts,**/*.test.tsx,**/__mocks__/**,plugins/*/client/**" --quiet${isWatch ? " --source-maps inline" : ""}`
   );
 
   // Copy static files
@@ -228,7 +231,10 @@ async function watchSources(command) {
 
     const start = performance.now();
     try {
-      const { code } = await swc.transformFile(file);
+      const { code } = await swc.transformFile(file, {
+        sourceMaps: "inline",
+        sourceFileName: path.resolve(file),
+      });
       mkdirSync(path.dirname(dest), { recursive: true });
       await writeFile(dest, code);
       console.log(
@@ -314,7 +320,7 @@ async function watchSources(command) {
   console.log("Watching for changes…");
 }
 
-if (process.argv.includes("--watch")) {
+if (isWatch) {
   // Arguments after "--" are the command to run, e.g. the server.
   const separator = process.argv.indexOf("--");
   const command = separator === -1 ? [] : process.argv.slice(separator + 1);

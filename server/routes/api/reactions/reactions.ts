@@ -23,9 +23,7 @@ router.post(
     const comment = await Comment.findByPk(commentId, {
       rejectOnEmpty: true,
     });
-    const document = await Document.findByPk(comment.documentId, {
-      userId: user.id,
-    });
+    const document = await Document.findByPkWithCtx(ctx, comment.documentId);
 
     authorize(user, "readReaction", comment);
     authorize(user, "read", document);

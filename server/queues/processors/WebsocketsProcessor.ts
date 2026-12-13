@@ -1117,7 +1117,10 @@ export default class WebsocketsProcessor {
    */
   private async getShareEventOperator(socketio: Server, share: Share) {
     const rooms: string[] = [];
-    const collectionId = share.collectionId ?? share.document?.collectionId;
+    // Drafts are not shared through the collection.
+    const collectionId =
+      share.collectionId ??
+      (share.document?.isDraft ? undefined : share.document?.collectionId);
 
     if (collectionId) {
       rooms.push(`collection-${collectionId}`);

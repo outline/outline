@@ -16,7 +16,7 @@ import auth from "@server/middlewares/authentication";
 import { rateLimiter } from "@server/middlewares/rateLimiter";
 import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
-import { GroupUser, User, Team } from "@server/models";
+import { Event, GroupUser, User, Team } from "@server/models";
 import {
   buildWhere,
   combineFilters,
@@ -25,6 +25,7 @@ import {
 } from "@server/models/helpers/Filters";
 import { UserFlag } from "@server/models/User";
 import { can, authorize } from "@server/policies";
+import SignoutAllUsersTask from "@server/queues/tasks/SignoutAllUsersTask";
 import { presentUser, presentPolicies } from "@server/presenters";
 import type { Context } from "@server/types";
 import { AuthenticationType } from "@server/types";
@@ -466,6 +467,57 @@ router.post(
         includeDetails,
       }),
       policies: presentPolicies(actor, [user]),
+    };
+  }
+);
+
+router.post(
+  "users.signout",
+  auth(),
+  validate(T.UsersSignoutSchema),
+  transaction(),
+  async (ctx: Context<T.UsersSignoutReq>) => {
+    const { transaction } = ctx;
+    const actor = ctx.auth.user;
+    const user = await User.findByPk(ctx.input.body.id, {
+      rejectOnEmpty: true,
+      transaction,
+      lock: transaction.LOCK.NO_KEY_UPDATE,
+    });
+    authorize(actor, "signout", user);
+
+    await user.rotateJwtSecret({ transaction });
+    await Event.createFromContext(ctx, {
+      name: "users.signout",
+      userId: user.id,
+      data: {
+        name: user.name,
+        reason: "admin",
+      },
+    });
+
+    ctx.body = {
+      success: true,
+    };
+  }
+);
+
+router.post(
+  "users.signoutAll",
+  rateLimiter(RateLimiterStrategy.TenPerHour),
+  auth({ role: UserRole.Admin }),
+  async (ctx: Context) => {
+    const actor = ctx.auth.user;
+    authorize(actor, "update", actor.team);
+
+    await new SignoutAllUsersTask().schedule({
+      teamId: actor.teamId,
+      actorId: actor.id,
+      ip: ctx.request.ip,
+    });
+
+    ctx.body = {
+      success: true,
     };
   }
 );

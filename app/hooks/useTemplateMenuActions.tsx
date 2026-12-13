@@ -41,7 +41,7 @@ export function useTemplateMenuActions({
 
   useEffect(() => {
     if (onSelectTemplate) {
-      void templatesStore.fetchAllIfNeeded();
+      void templatesStore.fetchAll.ifNeeded();
     }
   }, [onSelectTemplate, templatesStore]);
 

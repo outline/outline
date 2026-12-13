@@ -15,6 +15,7 @@ import useCurrentTeam from "~/hooks/useCurrentTeam";
 import useMobile from "~/hooks/useMobile";
 import isCloudHosted from "~/utils/isCloudHosted";
 import Flex from "@shared/components/Flex";
+import { stopPropagation } from "~/utils/events";
 
 const WEBHOOK_EVENTS = {
   attachments: [
@@ -285,7 +286,7 @@ function WebhookSubscriptionForm({ handleSubmit, webhookSubscription }: Props) {
                           type="checkbox"
                           defaultValue={group}
                           {...registerProps}
-                          onClick={(e) => e.stopPropagation()}
+                          onClick={stopPropagation}
                           ref={(el) => {
                             groupCheckboxRefs.current[group] = el;
                             registerRef(el);

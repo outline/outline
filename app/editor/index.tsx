@@ -14,8 +14,13 @@ import {
   Node as ProsemirrorNode,
   DOMParser as ProsemirrorDOMParser,
 } from "prosemirror-model";
-import type { Plugin, Transaction } from "prosemirror-state";
-import { EditorState, Selection, TextSelection } from "prosemirror-state";
+import type { Transaction } from "prosemirror-state";
+import {
+  EditorState,
+  Plugin,
+  Selection,
+  TextSelection,
+} from "prosemirror-state";
 import type { MarkdownParser } from "prosemirror-markdown";
 import {
   AddMarkStep,
@@ -346,6 +351,10 @@ export class Editor extends React.PureComponent<
 
     if (prevProps.readOnly && !this.props.readOnly) {
       this.setEditable();
+    } else if (prevProps.cacheOnly && !this.props.cacheOnly) {
+      // Readers also need the sync plugin, without editing commands or undo.
+      this.reconfigureExtensions();
+      this.forceUpdate();
     } else if (!prevProps.readOnly && this.props.readOnly) {
       // pass readOnly changes through to underlying editor instance
       this.view.update({
@@ -413,7 +422,7 @@ export class Editor extends React.PureComponent<
     this.cachedPasteParser = undefined;
     this.nodeViews = this.createNodeViews();
 
-    this.widgets = this.createWidgets();
+    this.widgets = this.props.cacheOnly ? {} : this.createWidgets();
 
     if (this.props.readOnly) {
       this.keymaps = [];
@@ -533,12 +542,20 @@ export class Editor extends React.PureComponent<
   }
 
   private createStatePlugins() {
+    // A preview must not change, including through changes appended by plugins.
+    const plugins = this.props.cacheOnly
+      ? [
+          ...this.plugins,
+          new Plugin({ filterTransaction: (tr) => !tr.docChanged }),
+        ]
+      : this.plugins;
+
     if (this.props.readOnly) {
-      return [...this.plugins, anchorPlugin()];
+      return [...plugins, anchorPlugin()];
     }
 
     return [
-      ...this.plugins,
+      ...plugins,
       ...this.keymaps,
       anchorPlugin(),
       dropCursor({
@@ -729,10 +746,9 @@ export class Editor extends React.PureComponent<
 
     // Changing the plugins recreates every plugin view, so only do it once.
     if (this.extensions.readOnly) {
-      this.addEditingExtensions();
+      this.reconfigureExtensions();
     }
 
-    this.syncObservableState();
     Array.from(this.nodeRenderers).forEach((view) =>
       view.setProp("isEditable", true)
     );
@@ -740,23 +756,25 @@ export class Editor extends React.PureComponent<
   }
 
   /**
-   * Add the extensions, keymaps, input rules and commands that were skipped in
-   * read-only mode.
+   * Install the extensions skipped during preview or read-only mode.
    */
-  private addEditingExtensions() {
-    this.extensions.setEditable(this.props.extensions, this);
+  private reconfigureExtensions() {
+    this.extensions.reconfigure(this);
     this.plugins = this.createPlugins();
     this.rulePlugins = this.createRulePlugins();
     this.cachedSerializer = undefined;
     this.cachedParser = undefined;
     this.cachedPasteParser = undefined;
     this.widgets = this.createWidgets();
-    this.keymaps = this.createKeymaps();
-    this.inputRules = this.createInputRules();
+    if (!this.props.readOnly) {
+      this.keymaps = this.createKeymaps();
+      this.inputRules = this.createInputRules();
+    }
 
     this.view.updateState(
       this.view.state.reconfigure({ plugins: this.createStatePlugins() })
     );
+    this.syncObservableState();
     this.commands = this.createCommands();
     this.selectionToolbarMenus = this.extensions.selectionToolbarMenus;
   }
@@ -1108,7 +1126,7 @@ export class Editor extends React.PureComponent<
   };
 
   private handleEditorInit = () => {
-    if (!this.props.onInit || this.isInitialized) {
+    if (this.props.cacheOnly || !this.props.onInit || this.isInitialized) {
       return;
     }
 
@@ -1216,7 +1234,6 @@ export class Editor extends React.PureComponent<
             />
 
             {this.widgets &&
-              !this.props.cacheOnly &&
               Object.values(this.widgets).map((Widget, index) => (
                 <Widget
                   key={String(index)}

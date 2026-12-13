@@ -5,7 +5,7 @@ import Membership from "~/models/Membership";
 import type { PaginationParams } from "~/types";
 import { client } from "~/utils/ApiClient";
 import type RootStore from "./RootStore";
-import Store, { type PaginatedResponse, RPCAction } from "./base/Store";
+import Store, { RPCAction } from "./base/Store";
 
 export default class MembershipsStore extends Store<Membership> {
   actions = [RPCAction.Create, RPCAction.Delete];
@@ -26,12 +26,11 @@ export default class MembershipsStore extends Store<Membership> {
     this.rootStore.policies.removeForMembership(id);
   }
 
-  fetchPage = async (
-    params: (PaginationParams & { id?: string }) | undefined
-  ): Promise<PaginatedResponse<Membership>> =>
-    this.fetchPaginated("/collections.memberships", params, [
-      this.rootStore.users,
-    ]);
+  fetchPage = this.listFetch<PaginationParams & { id?: string }>(
+    "/collections.memberships",
+    {},
+    () => [this.rootStore.users]
+  );
 
   @override
   async create({

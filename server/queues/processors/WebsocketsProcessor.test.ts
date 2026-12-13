@@ -4,8 +4,10 @@ import { GroupMembership } from "@server/models";
 import {
   buildAdmin,
   buildCollection,
+  buildDocument,
   buildGroup,
   buildGroupUser,
+  buildShare,
   buildUser,
 } from "@server/test/factories";
 import WebsocketsProcessor from "./WebsocketsProcessor";
@@ -74,6 +76,57 @@ describe("WebsocketsProcessor", () => {
       await perform();
 
       expect(socketio.in).toHaveBeenCalledWith(`user-${user.id}`);
+    });
+  });
+
+  describe("shares.create", () => {
+    const setup = async (publishedAt: Date | null) => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        teamId: user.teamId,
+        userId: user.id,
+      });
+      const document = await buildDocument({
+        teamId: user.teamId,
+        userId: user.id,
+        collectionId: collection.id,
+        publishedAt,
+      });
+      const share = await buildShare({
+        teamId: user.teamId,
+        userId: user.id,
+        documentId: document.id,
+      });
+      const emit = vi.fn();
+      const except = vi.fn(() => ({ emit }));
+      const socketio = { to: vi.fn(() => ({ except })) };
+
+      await processor.perform(
+        {
+          name: "shares.create",
+          teamId: user.teamId,
+          actorId: user.id,
+          ip: null,
+          documentId: document.id,
+          modelId: share.id,
+        },
+        socketio as unknown as Server
+      );
+
+      return { user, collection, socketio, emit };
+    };
+
+    it("should send published document shares to the collection", async () => {
+      const { collection, socketio, emit } = await setup(new Date());
+
+      expect(socketio.to).toHaveBeenCalledWith([`collection-${collection.id}`]);
+      expect(emit).toHaveBeenCalled();
+    });
+
+    it("should not send draft shares to the collection", async () => {
+      const { user, socketio } = await setup(null);
+
+      expect(socketio.to).toHaveBeenCalledWith([`user-${user.id}`]);
     });
   });
 });

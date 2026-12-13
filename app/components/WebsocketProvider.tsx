@@ -479,7 +479,10 @@ function useCollectionHandlers() {
       action((event: WebsocketEntityDeletedEvent) => {
         const collectionId = event.modelId;
         const deletedAt = new Date().toISOString();
-        const deletedDocuments = documents.inCollection(collectionId);
+        const deletedDocuments = [
+          ...documents.inCollection(collectionId),
+          ...documents.archivedInCollection(collectionId),
+        ];
         deletedDocuments.forEach((doc) => {
           if (!doc.publishedAt) {
             // draft is to be detached from collection, not deleted

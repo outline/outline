@@ -4,7 +4,7 @@ import Notification from "~/models/Notification";
 import type { PaginationParams } from "~/types";
 import { client } from "~/utils/ApiClient";
 import type RootStore from "./RootStore";
-import Store, { type PaginatedResponse, RPCAction } from "./base/Store";
+import Store, { RPCAction } from "./base/Store";
 
 export default class NotificationsStore extends Store<Notification> {
   actions = [RPCAction.List, RPCAction.Update];
@@ -14,10 +14,9 @@ export default class NotificationsStore extends Store<Notification> {
     makeObservable(this);
   }
 
-  fetchPage = async (
-    options: ({ archived?: boolean } & PaginationParams) | undefined
-  ): Promise<PaginatedResponse<Notification>> =>
-    this.fetchPaginated("/notifications.list", options);
+  fetchPage = this.listFetch<PaginationParams & { archived?: boolean }>(
+    "/notifications.list"
+  );
 
   /**
    * Mark all notifications as read.

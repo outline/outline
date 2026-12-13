@@ -10,6 +10,10 @@ export enum TaskPriority {
   High = 10,
 }
 
+/**
+ * Base class for background tasks. Props are persisted in the queue, so when
+ * they change, `perform` must still accept props queued by older versions.
+ */
 export abstract class BaseTask<T extends object> {
   /**
    * Schedule this task type to be processed asynchronously by a worker.

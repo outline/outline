@@ -994,7 +994,7 @@ describe("update_document", () => {
     expect(document.text).toContain("Updated content");
   });
 
-  it("returns the resulting content when patching", async () => {
+  it("does not return content when patching by default", async () => {
     const { user, accessToken } = await buildOAuthUser();
     const collection = await buildCollection({
       teamId: user.teamId,
@@ -1012,6 +1012,36 @@ describe("update_document", () => {
       editMode: "patch",
       findText: "original",
       text: "patched",
+    });
+    const data = JSON.parse(res?.result?.content?.[0]?.text ?? "{}");
+
+    expect(res?.result?.isError).toBeUndefined();
+    expect(data.success).toBe(true);
+    expect(res?.result?.content?.length).toEqual(1);
+
+    await document.reload();
+    expect(document.text).toContain("the patched sentence");
+  });
+
+  it("returns the resulting content when includeContent is true", async () => {
+    const { user, accessToken } = await buildOAuthUser();
+    const collection = await buildCollection({
+      teamId: user.teamId,
+      userId: user.id,
+    });
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      collectionId: collection.id,
+      text: "the original sentence",
+    });
+
+    const res = await callMcpTool(server, accessToken, "update_document", {
+      id: document.id,
+      editMode: "patch",
+      findText: "original",
+      text: "patched",
+      includeContent: true,
     });
 
     expect(res?.result?.isError).toBeUndefined();

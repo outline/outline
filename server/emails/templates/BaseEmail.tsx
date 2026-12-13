@@ -337,7 +337,8 @@ export default abstract class BaseEmail<
   /**
    * beforeSend hook allows async loading additional data that was not passed
    * through the serialized worker props. If false is returned then the email
-   * send is aborted.
+   * send is aborted. Emails controlled by a subscription must reload the
+   * recipient here and return false when they are missing or unsubscribed.
    *
    * @param props Props in email constructor
    * @returns A promise resolving to additional data

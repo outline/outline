@@ -2409,7 +2409,7 @@ table {
 
   td[data-bgcolor],
   th[data-bgcolor] {
-    color: var(--cell-text-color);
+    color: var(--cell-text-color, ${props.theme.text});
     background: linear-gradient(var(--cell-bg-color), var(--cell-bg-color)), linear-gradient(${props.theme.background}, ${props.theme.background});
 
     p, a, p a {

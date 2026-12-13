@@ -26,16 +26,19 @@ router.post(
     const relationship = await Relationship.findByPk(id, {
       rejectOnEmpty: true,
     });
-    const document = await Document.findByPk(relationship.documentId, {
-      userId: user.id,
-      rejectOnEmpty: true,
-    });
+    const document = await Document.findByPkWithCtx(
+      ctx,
+      relationship.documentId,
+      {
+        rejectOnEmpty: true,
+      }
+    );
     authorize(user, "read", document);
 
-    const reverseDocument = await Document.findByPk(
+    const reverseDocument = await Document.findByPkWithCtx(
+      ctx,
       relationship.reverseDocumentId,
       {
-        userId: user.id,
         rejectOnEmpty: true,
       }
     );
@@ -72,8 +75,7 @@ router.post(
       );
     }
 
-    const anchorDocument = await Document.findByPk(anchorId, {
-      userId: user.id,
+    const anchorDocument = await Document.findByPkWithCtx(ctx, anchorId, {
       includeContent: false,
       rejectOnEmpty: true,
     });

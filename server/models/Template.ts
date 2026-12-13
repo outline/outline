@@ -1,4 +1,3 @@
-import isUUID from "validator/lib/isUUID";
 import type {
   CountOptions,
   Identifier,
@@ -26,7 +25,6 @@ import {
 } from "sequelize-typescript";
 import slugify from "@server/utils/slugify";
 import type { ProsemirrorData } from "@shared/types";
-import { UrlHelper } from "@shared/utils/UrlHelper";
 import { DocumentValidation } from "@shared/validations";
 import { generateUrlId } from "@server/utils/url";
 import type { Context } from "@server/types";
@@ -44,6 +42,11 @@ type AdditionalFindOptions = {
   includeState?: boolean;
   rejectOnEmpty?: boolean | Error;
 };
+
+type TeamLookupOptions = Omit<
+  FindOptions<Template> & AdditionalFindOptions,
+  "userId" | "transaction"
+>;
 
 @DefaultScope(() => ({
   include: [
@@ -272,38 +275,71 @@ class Template extends ParanoidModel<
   }
 
   /**
-   * Overrides the standard findByPk behavior to allow also querying by urlId
+   * Finds a template in the actor’s team and loads their memberships.
+   * Callers must still authorize the requested action.
    *
-   * @param id uuid or urlId
-   * @param options FindOptions
-   * @returns A promise resolving to a template instance or null
+   * @param ctx the authenticated context and transaction.
+   * @param id the UUID or slug.
+   * @param options additional filters and loading options.
+   * @returns the matching template or null.
+   * @throws if rejectOnEmpty is set and no template matches.
+   */
+  static async findByPkWithCtx(
+    ctx: Context,
+    id: Identifier,
+    options: TeamLookupOptions & { rejectOnEmpty: true | Error }
+  ): Promise<Template>;
+  static async findByPkWithCtx(
+    ctx: Context,
+    id: Identifier,
+    options?: TeamLookupOptions
+  ): Promise<Template | null>;
+  static async findByPkWithCtx(
+    ctx: Context,
+    id: Identifier,
+    options: TeamLookupOptions = {}
+  ): Promise<Template | null> {
+    return this.findByIdentifier(
+      id,
+      {
+        ...options,
+        userId: ctx.auth.user.id,
+        transaction: ctx.transaction,
+      },
+      ctx
+    );
+  }
+
+  /**
+   * Finds a template by UUID or slug without a team constraint.
+   *
+   * @param id the UUID or slug.
+   * @param options the loading options.
+   * @returns the matching template or null.
+   * @throws if rejectOnEmpty is set and no template matches.
    */
   static async findByPk(
     id: Identifier,
     options?: NonNullFindOptions<Template> & AdditionalFindOptions
   ): Promise<Template>;
-
   static async findByPk(
     id: Identifier,
     options?: FindOptions<Template> & AdditionalFindOptions
   ): Promise<Template | null>;
-
   static async findByPk(
     id: Identifier,
     options: (NonNullFindOptions<Template> | FindOptions<Template>) &
       AdditionalFindOptions = {}
   ): Promise<Template | null> {
-    if (typeof id !== "string") {
-      if (options.rejectOnEmpty) {
-        throw options.rejectOnEmpty instanceof Error
-          ? options.rejectOnEmpty
-          : new EmptyResultError(
-              `Template doesn't exist with id: ${String(id)}`
-            );
-      }
-      return null;
-    }
+    return this.findByIdentifier(id, options);
+  }
 
+  private static async findByIdentifier(
+    id: Identifier,
+    options: FindOptions<Template> & AdditionalFindOptions,
+    ctx?: Context
+  ): Promise<Template | null> {
+    const where = this.lookupWhere(id, ctx, options.where);
     const { includeState, userId, ...rest } = options;
 
     // allow default preloading of collection membership if `userId` is passed in find options
@@ -315,31 +351,18 @@ class Template extends ParanoidModel<
       },
     ]);
 
-    let template: Template | null = null;
-    const match = id.match(UrlHelper.SLUG_URL_REGEX);
-
-    if (isUUID(id)) {
-      template = await scope.findOne({
-        where: {
-          id,
-        },
-        ...rest,
-        rejectOnEmpty: false,
-      });
-    } else if (match) {
-      template = await scope.findOne({
-        where: {
-          urlId: match[1],
-        },
-        ...rest,
-        rejectOnEmpty: false,
-      });
-    }
+    const template = where
+      ? await scope.findOne({
+          ...rest,
+          where: { ...where, template: true },
+          rejectOnEmpty: false,
+        })
+      : null;
 
     if (!template && rest.rejectOnEmpty) {
       throw rest.rejectOnEmpty instanceof Error
         ? rest.rejectOnEmpty
-        : new EmptyResultError(`Template doesn't exist with id: ${id}`);
+        : new EmptyResultError(`Template doesn't exist with id: ${String(id)}`);
     }
 
     return template;

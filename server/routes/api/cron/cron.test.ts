@@ -1,5 +1,8 @@
 import env from "@server/env";
 import { BaseTask } from "@server/queues/tasks/base/BaseTask";
+import RollupDocumentInsightsTask from "@server/queues/tasks/RollupDocumentInsightsTask";
+import RollupWeeklyDocumentInsightsTask from "@server/queues/tasks/RollupWeeklyDocumentInsightsTask";
+import UpdateDocumentsPopularityScoreTask from "@server/queues/tasks/UpdateDocumentsPopularityScoreTask";
 import { getTestServer } from "@server/test/support";
 
 const server = getTestServer();
@@ -126,6 +129,35 @@ describe("GET /api/utils.gc", () => {
     const body = await res.json();
     expect(res.status).toEqual(400);
     expect(body.message).toBe("limit: Too small: expected number to be >0");
+  });
+});
+
+describe("cron scheduling", () => {
+  it("should not overlap the document insight and popularity tasks", async () => {
+    const schedule = vi.mocked(BaseTask.prototype.schedule);
+    schedule.mockClear();
+
+    for (const period of ["hourly", "daily"]) {
+      const res = await server.post(`/api/cron.${period}`, {
+        body: { token: env.UTILS_SECRET },
+      });
+      expect(res.status).toEqual(200);
+    }
+
+    const getDelays = (TaskClass: new () => BaseTask<never>) =>
+      schedule.mock.calls
+        .filter((_, i) => schedule.mock.contexts[i] instanceof TaskClass)
+        .map(([, options]) => Number(options?.delay));
+
+    const popularity = getDelays(UpdateDocumentsPopularityScoreTask);
+    const daily = getDelays(RollupDocumentInsightsTask);
+    const weekly = getDelays(RollupWeeklyDocumentInsightsTask);
+
+    expect(popularity).toHaveLength(60);
+    expect(daily).toHaveLength(30);
+    expect(weekly).toHaveLength(30);
+    expect(Math.min(...daily)).toBeGreaterThan(Math.max(...popularity));
+    expect(Math.min(...weekly)).toBeGreaterThan(Math.max(...daily));
   });
 });
 
