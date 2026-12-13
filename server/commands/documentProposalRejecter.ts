@@ -81,6 +81,9 @@ export default async function documentProposalRejecter(
   );
   if (remaining.length === 0) {
     await proposal.destroy({ transaction });
+  } else {
+    proposal.changed("updatedAt", true);
+    await proposal.save({ transaction });
   }
 
   await Event.createFromContext(

@@ -70,9 +70,9 @@ export function proposalTools(server: McpServer, scopes: string[]) {
           const ctx = buildAPIContext(context);
           const { user } = ctx.auth;
 
-          const document = await Document.findByPk(input.id, {
-            userId: user.id,
-            includeState: true,
+          const document = await Document.findByPkWithCtx(ctx, input.id, {
+            includeContent: false,
+            includeViews: false,
             rejectOnEmpty: true,
           });
           authorize(user, "createProposal", document);

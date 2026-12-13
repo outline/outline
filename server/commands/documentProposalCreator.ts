@@ -46,7 +46,7 @@ type Props = {
 export default async function documentProposalCreator(
   ctx: Context,
   {
-    document,
+    document: { id: documentId },
     proposalId,
     sessionId,
     title,
@@ -63,12 +63,12 @@ export default async function documentProposalCreator(
   // Serialize concurrent submits and accepts for the same document by taking
   // the document row lock first — proposal lookup, sequence reservation, and
   // fork computation below all rely on this exclusivity.
-  await Document.unscoped().findOne({
-    attributes: ["id"],
-    where: { id: document.id },
+  const document = await Document.unscoped().findOne({
+    attributes: ["id", "teamId", "state", "content", "text"],
+    where: { id: documentId },
     transaction,
-    lock: transaction.LOCK.UPDATE,
-    paranoid: false,
+    lock: transaction.LOCK.NO_KEY_UPDATE,
+    rejectOnEmpty: true,
   });
 
   let proposal: Proposal | null;
@@ -160,16 +160,14 @@ export default async function documentProposalCreator(
     )
   );
 
-  const preVector = Y.encodeStateVector(fork);
-  const fragment = fork.get("default", Y.XmlFragment) as Y.XmlFragment;
-  if (!fragment.doc) {
-    throw new Error("fragment.doc not found");
-  }
-  updateYFragment(fragment.doc, fragment, normalizedNode, {
+  // A state vector does not filter deletions. Capture only this edit so that
+  // accepting it cannot reapply a deletion withdrawn from an earlier patch.
+  const updates: Uint8Array[] = [];
+  fork.on("update", (update) => updates.push(update));
+  updateYFragment(fork, fork.getXmlFragment("default"), normalizedNode, {
     mapping: new Map(),
     isOMark: new Map(),
   });
-  const update = Y.encodeStateAsUpdate(fork, preVector);
 
   const patch = await ProposalPatch.create(
     {
@@ -178,7 +176,7 @@ export default async function documentProposalCreator(
       teamId: document.teamId,
       userId: user.id,
       sequence,
-      updateData: Buffer.from(update),
+      updateData: Buffer.from(Y.mergeUpdates(updates)),
       status: ProposalPatchStatus.Pending,
     },
     { transaction }

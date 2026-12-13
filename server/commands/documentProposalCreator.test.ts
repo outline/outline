@@ -1,5 +1,5 @@
 import { TextEditMode, ProposalPatchStatus } from "@shared/types";
-import { Event, ProposalPatch } from "@server/models";
+import { Document, Event, ProposalPatch } from "@server/models";
 import { ProposalHelper } from "@server/models/helpers/ProposalHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import { buildDocument, buildUser } from "@server/test/factories";
@@ -137,7 +137,12 @@ describe("documentProposalCreator", () => {
       })
     );
 
-    const fork = ProposalHelper.rehydrateFork(document.state!, [patch]);
+    const saved = await Document.findByPk(document.id, {
+      includeState: true,
+      rejectOnEmpty: true,
+    });
+    assert.isOk(saved.state);
+    const fork = ProposalHelper.rehydrateFork(saved.state, [patch]);
     const mentions = ProsemirrorHelper.parseMentions(
       ProposalHelper.toNode(fork)
     );

@@ -1,6 +1,7 @@
 import { observer } from "mobx-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { mergeRefs } from "react-merge-refs";
 import { toast } from "sonner";
 import styled from "styled-components";
 import CodeWordBreak from "@shared/editor/extensions/CodeWordBreak";
@@ -12,12 +13,14 @@ import { s } from "@shared/styles";
 import type Document from "~/models/Document";
 import type Proposal from "~/models/Proposal";
 import Button from "~/components/Button";
+import { useDocumentContext } from "~/components/DocumentContext";
 import type { Props as EditorProps } from "~/components/Editor";
 import Editor from "~/components/Editor";
 import Flex from "~/components/Flex";
 import Text from "~/components/Text";
 import Time from "~/components/Time";
 import { type Editor as TEditor } from "~/editor";
+import { useComputed } from "~/hooks/useComputed";
 import useCurrentUser from "~/hooks/useCurrentUser";
 import usePolicy from "~/hooks/usePolicy";
 import useQuery from "~/hooks/useQuery";
@@ -51,6 +54,12 @@ type Props = Omit<EditorProps, "extensions" | "defaultValue"> & {
 function ProposalViewer(props: Props, ref: React.Ref<TEditor>) {
   const { document, proposal, children } = props;
   const { proposals } = useStores();
+  const { setEditor } = useDocumentContext();
+  const editorRef = React.useMemo(
+    () => mergeRefs([ref, setEditor]),
+    [ref, setEditor]
+  );
+  const documentUpdatedAt = useComputed(() => document.updatedAt, [document]);
   const { t } = useTranslation();
   const user = useCurrentUser();
   const can = usePolicy(document);
@@ -78,7 +87,7 @@ function ProposalViewer(props: Props, ref: React.Ref<TEditor>) {
     return () => {
       stale = true;
     };
-  }, [proposals, proposal.id, proposal.updatedAt, t]);
+  }, [proposals, proposal.id, proposal.updatedAt, documentUpdatedAt, t]);
 
   // A diff loaded for a previously selected proposal is never shown.
   const diff = loadedDiff?.proposalId === proposal.id ? loadedDiff.diff : null;
@@ -162,7 +171,7 @@ function ProposalViewer(props: Props, ref: React.Ref<TEditor>) {
       {diff && loadedDiff && (
         <Editor
           key={`${loadedDiff.version}-${showChanges ? "changes" : "no-changes"}`}
-          ref={ref}
+          ref={editorRef}
           defaultValue={diff.proposedDoc}
           extensions={extensions}
           readOnly
