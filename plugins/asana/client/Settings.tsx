@@ -32,7 +32,7 @@ function Asana() {
   const appName = env.APP_NAME;
 
   React.useEffect(() => {
-    void integrations.fetchAllIfNeeded({
+    void integrations.fetchAll.ifNeeded({
       service: IntegrationService.Asana,
       withRelations: true,
     });
