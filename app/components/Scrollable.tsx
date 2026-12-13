@@ -99,8 +99,10 @@ function Scrollable({
       onScroll={handleScroll}
       $flex={flex}
       $hiddenScrollbars={hiddenScrollbars}
-      $topShadowVisible={topShadowVisible && !fadeTop}
-      $bottomShadowVisible={bottomShadowVisible && !fadeBottom}
+      $topShadow={trackTop && !fadeTop}
+      $bottomShadow={trackBottom && !fadeBottom}
+      $topShadowVisible={topShadowVisible}
+      $bottomShadowVisible={bottomShadowVisible}
       $overflow={overflow}
       {...rest}
     >
@@ -145,9 +147,26 @@ const Fade = styled.div<{
   z-index: 1;
 `;
 
+// Sticky pseudo-elements draw above children with a background, which cover an inset box-shadow.
+const shadowLine = css`
+  content: "";
+  display: block;
+  position: sticky;
+  z-index: 2;
+  flex-shrink: 0;
+  height: 1px;
+  pointer-events: none;
+  /* Extends the line across the padding without changing the layout. */
+  border-image: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.1)) fill 0 /
+    0 / 0 100vw;
+  transition: opacity 100ms ease-in-out;
+`;
+
 const Wrapper = styled.div<{
   $flex?: boolean;
   $fadeTo?: string;
+  $topShadow?: boolean;
+  $bottomShadow?: boolean;
   $topShadowVisible?: boolean;
   $bottomShadowVisible?: boolean;
   $hiddenScrollbars?: boolean;
@@ -161,22 +180,28 @@ const Wrapper = styled.div<{
   overflow-x: ${(props) => (props.$overflow ? props.$overflow : "hidden")};
   overscroll-behavior: none;
   -webkit-overflow-scrolling: touch;
-  box-shadow: ${(props) => {
-    if (props.$topShadowVisible && props.$bottomShadowVisible) {
-      return "0 1px inset rgba(0,0,0,.1), 0 -1px inset rgba(0,0,0,.1)";
-    }
 
-    if (props.$topShadowVisible) {
-      return "0 1px inset rgba(0,0,0,.1)";
-    }
+  ${(props) =>
+    props.$topShadow &&
+    css`
+      &::before {
+        ${shadowLine}
+        top: 0;
+        margin-bottom: -1px;
+        opacity: ${props.$topShadowVisible ? 1 : 0};
+      }
+    `}
 
-    if (props.$bottomShadowVisible) {
-      return "0 -1px inset rgba(0,0,0,.1)";
-    }
-
-    return "none";
-  }};
-  transition: box-shadow 100ms ease-in-out;
+  ${(props) =>
+    props.$bottomShadow &&
+    css`
+      &::after {
+        ${shadowLine}
+        bottom: 0;
+        margin-top: -1px;
+        opacity: ${props.$bottomShadowVisible ? 1 : 0};
+      }
+    `}
 
   ${(props) => props.$hiddenScrollbars && hideScrollbars()}
 `;
