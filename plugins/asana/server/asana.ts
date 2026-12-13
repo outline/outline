@@ -123,12 +123,23 @@ export class Asana {
    * @returns the workspaces.
    */
   public static async getWorkspaces(accessToken: string) {
-    // shortcut: first 100 workspaces, paginate if a user ever belongs to more.
-    return Asana.request(
-      accessToken,
-      "/workspaces?limit=100&opt_fields=name",
-      z.array(WorkspaceSchema)
-    );
+    const workspaces: z.infer<typeof WorkspaceSchema>[] = [];
+    let offset: string | undefined;
+
+    for (let page = 0; page < Asana.maxPages; page++) {
+      const res = await Asana.requestPage(
+        accessToken,
+        `/workspaces?limit=100&opt_fields=name${offset ? `&offset=${encodeURIComponent(offset)}` : ""}`,
+        z.array(WorkspaceSchema)
+      );
+      workspaces.push(...res.data);
+      offset = res.next_page?.offset;
+      if (!offset) {
+        break;
+      }
+    }
+
+    return workspaces;
   }
 
   /**
@@ -193,6 +204,8 @@ export class Asana {
   private static timeout = 10 * Second.ms;
 
   private static maxDescriptionLength = 10_000;
+
+  private static maxPages = 10;
 
   private static async unfurlTask(
     accessToken: string,
@@ -362,6 +375,14 @@ export class Asana {
     path: string,
     schema: z.ZodType<T>
   ): Promise<T> {
+    return (await Asana.requestPage(accessToken, path, schema)).data;
+  }
+
+  private static async requestPage<T>(
+    accessToken: string,
+    path: string,
+    schema: z.ZodType<T>
+  ) {
     const res = await fetch(`${AsanaUtils.apiUrl}${path}`, {
       timeout: Asana.timeout,
       headers: {
@@ -374,6 +395,11 @@ export class Asana {
       throw new Error(`Error in Asana API request; status: ${res.status}`);
     }
 
-    return z.object({ data: schema }).parse(await res.json()).data;
+    return z
+      .object({
+        data: schema,
+        next_page: z.object({ offset: z.string() }).nullish(),
+      })
+      .parse(await res.json());
   }
 }

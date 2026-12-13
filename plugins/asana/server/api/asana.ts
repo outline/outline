@@ -10,6 +10,8 @@ import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
 import { Integration, IntegrationAuthentication } from "@server/models";
 import { authorize } from "@server/policies";
+import { sequelize } from "@server/storage/database";
+import { LockHelper } from "@server/storage/LockHelper";
 import type { Context } from "@server/types";
 import { verifyOAuthStateNonce } from "@server/utils/oauth";
 import { AsanaOAuthNonceCookie, AsanaUtils } from "../../shared/AsanaUtils";
@@ -81,6 +83,11 @@ router.get(
       };
 
       // Connecting the same Asana user again refreshes its list of workspaces.
+      await LockHelper.acquire(
+        sequelize,
+        `asana:${user.teamId}:${oauth.data.gid}`,
+        transaction
+      );
       const existing = (await Integration.findOne({
         where: {
           service: IntegrationService.Asana,

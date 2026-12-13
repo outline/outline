@@ -92,7 +92,7 @@ describe("#asana.callback", () => {
       expect(res.headers.get("location")).not.toContain("error");
     };
 
-    await connect("1", ["10"]);
+    await Promise.all([connect("1", ["10"]), connect("1", ["10"])]);
     await connect("2", ["11"]);
     await connect("1", ["10", "12"]);
 

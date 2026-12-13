@@ -73,6 +73,29 @@ function mockTask(data: object, allowedToken: string) {
   return tokens;
 }
 
+describe("Asana.getWorkspaces", () => {
+  it("should follow pagination", async () => {
+    server.use(
+      http.get(`${api}/workspaces`, ({ request }) => {
+        const offset = new URL(request.url).searchParams.get("offset");
+        return HttpResponse.json(
+          offset === "next"
+            ? { data: [{ gid: "11", name: "B" }], next_page: null }
+            : {
+                data: [{ gid: "10", name: "A" }],
+                next_page: { offset: "next", path: "", uri: "" },
+              }
+        );
+      })
+    );
+
+    expect(await Asana.getWorkspaces("token")).toEqual([
+      { gid: "10", name: "A" },
+      { gid: "11", name: "B" },
+    ]);
+  });
+});
+
 describe("Asana.unfurl", () => {
   it("should unfurl a task with the connection of its workspace", async () => {
     const user = await buildUser();
