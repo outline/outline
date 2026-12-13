@@ -851,7 +851,8 @@ export class DocumentHelper {
   /**
    * Updates the collaborative state of a document to match the given content.
    * Documents without state are not changed, as state is derived from content
-   * when they are first opened.
+   * when they are first opened. Normalize `doc` with `withTrailingNode`, and
+   * hold a row lock on the document from reading state through the save.
    *
    * @param document The document to update.
    * @param doc The new content of the document.

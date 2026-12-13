@@ -262,7 +262,9 @@ export function getHostname(url: string | undefined): string | undefined {
 export const creatingUrlPrefix = "creating#";
 
 /**
- * Returns true if the given string is a link to outside the application.
+ * Returns true if the given string is a link to outside the application. Also
+ * true for unresolved relative paths, so it does not prove a url can be
+ * downloaded.
  *
  * @param url The url to check.
  * @returns True if the url is external, false otherwise.

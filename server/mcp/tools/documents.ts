@@ -738,6 +738,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
       },
       withTracing("update_document", async (input, context) => {
         try {
+          // Mirror the REST cross-field validation before any mutation.
           if (
             (input.editMode === undefined ||
               input.editMode === TextEditMode.Replace) &&
