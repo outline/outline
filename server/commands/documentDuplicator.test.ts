@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { MentionType } from "@shared/types";
+import { MentionType, NavigationNodeType } from "@shared/types";
 import { createContext } from "@server/context";
 import env from "@server/env";
 import { Document } from "@server/models";
@@ -120,6 +120,76 @@ describe("documentDuplicator", () => {
     expect(childTitles[0]).toBe(child1.title);
     expect(childTitles[1]).toBe(child2.title);
     expect(childTitles[2]).toBe(child3.title);
+  });
+
+  it("should copy links below the duplicated documents with recursive=true", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({
+      teamId: user.teamId,
+      userId: user.id,
+      sort: { field: "index", direction: "asc" },
+    });
+    const original = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+      collectionId: collection.id,
+    });
+    const child1 = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+      collectionId: collection.id,
+      parentDocumentId: original.id,
+      title: "doc 1.1",
+    });
+    const child2 = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+      collectionId: collection.id,
+      parentDocumentId: original.id,
+      title: "doc 1.2",
+    });
+    await collection.reload();
+
+    const link = (title: string) => ({
+      id: randomUUID(),
+      type: NavigationNodeType.Link,
+      title,
+      url: "https://example.com",
+      children: [],
+    });
+    const linkA = link("link A");
+    const linkB = link("link B");
+    await collection.addLinkToStructure(linkA, original.id, 1);
+    await collection.addLinkToStructure(linkB, original.id, undefined);
+
+    const response = await withContext(user, (ctx) =>
+      documentDuplicator(ctx, {
+        document: original,
+        collection,
+        recursive: true,
+      })
+    );
+
+    await collection.reload();
+    const originalChildren = collection.getDocumentTree(original.id)!.children;
+    const duplicateChildren = collection.getDocumentTree(
+      response[0].id
+    )!.children;
+
+    // The link between the two documents keeps its position.
+    expect(originalChildren.map((child) => child.title)).toEqual([
+      child2.title,
+      "link A",
+      child1.title,
+      "link B",
+    ]);
+    expect(duplicateChildren.map((child) => child.title)).toEqual(
+      originalChildren.map((child) => child.title)
+    );
+    expect(duplicateChildren[1].type).toEqual(NavigationNodeType.Link);
+    expect(duplicateChildren[1].id).not.toEqual(linkA.id);
+    expect(duplicateChildren[3].id).not.toEqual(linkB.id);
+    expect(originalChildren[1].id).toEqual(linkA.id);
   });
 
   it("should only duplicate the actor's own drafts with recursive=true", async () => {
