@@ -16,7 +16,7 @@ import auth from "@server/middlewares/authentication";
 import { rateLimiter } from "@server/middlewares/rateLimiter";
 import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
-import { GroupUser, User, Team } from "@server/models";
+import { Event, GroupUser, User, Team } from "@server/models";
 import {
   buildWhere,
   combineFilters,
@@ -25,6 +25,7 @@ import {
 } from "@server/models/helpers/Filters";
 import { UserFlag } from "@server/models/User";
 import { can, authorize } from "@server/policies";
+import SignoutAllUsersTask from "@server/queues/tasks/SignoutAllUsersTask";
 import { presentUser, presentPolicies } from "@server/presenters";
 import type { Context } from "@server/types";
 import { AuthenticationType } from "@server/types";
@@ -318,54 +319,6 @@ router.post(
 
 // Admin specific
 
-/**
- * Promote a user to an admin.
- *
- * @deprecated Use `users.update_role` instead.
- */
-router.post(
-  "users.promote",
-  auth({ role: UserRole.Admin }),
-  validate(T.UsersPromoteSchema),
-  transaction(),
-  (ctx: Context<T.UsersPromoteReq>) => {
-    const forward = ctx as unknown as Context<T.UsersChangeRoleReq>;
-    forward.input = {
-      ...ctx.input,
-      body: {
-        id: ctx.input.body.id,
-        role: UserRole.Admin,
-      },
-    };
-
-    return updateRole(forward);
-  }
-);
-
-/**
- * Demote a user to another role.
- *
- * @deprecated Use `users.update_role` instead.
- */
-router.post(
-  "users.demote",
-  auth({ role: UserRole.Admin }),
-  validate(T.UsersDemoteSchema),
-  transaction(),
-  (ctx: Context<T.UsersDemoteReq>) => {
-    const forward = ctx as unknown as Context<T.UsersChangeRoleReq>;
-    forward.input = {
-      ...ctx.input,
-      body: {
-        id: ctx.input.body.id,
-        role: ctx.input.body.to,
-      },
-    };
-
-    return updateRole(forward);
-  }
-);
-
 router.post(
   "users.update_role",
   auth({ role: UserRole.Admin }),
@@ -386,9 +339,10 @@ async function updateRole(ctx: Context<T.UsersChangeRoleReq>) {
   });
   authorize(actor, "update", user);
 
-  await Team.findByPk(user.teamId, {
+  const team = await Team.findByPk(user.teamId, {
     transaction,
     lock: transaction.LOCK.NO_KEY_UPDATE,
+    rejectOnEmpty: true,
   });
 
   let name;
@@ -410,6 +364,12 @@ async function updateRole(ctx: Context<T.UsersChangeRoleReq>) {
   }
   if (role === UserRole.Guest) {
     authorize(actor, "addGuest", actor.team);
+
+    if (user.email && (await team.isTeamDomain(user.email, { transaction }))) {
+      throw ValidationError(
+        "Users with an email on a workspace domain cannot be added as guests"
+      );
+    }
   }
 
   await user.updateWithCtx(ctx, { role }, { name });
@@ -512,6 +472,57 @@ router.post(
 );
 
 router.post(
+  "users.signout",
+  auth(),
+  validate(T.UsersSignoutSchema),
+  transaction(),
+  async (ctx: Context<T.UsersSignoutReq>) => {
+    const { transaction } = ctx;
+    const actor = ctx.auth.user;
+    const user = await User.findByPk(ctx.input.body.id, {
+      rejectOnEmpty: true,
+      transaction,
+      lock: transaction.LOCK.NO_KEY_UPDATE,
+    });
+    authorize(actor, "signout", user);
+
+    await user.rotateJwtSecret({ transaction });
+    await Event.createFromContext(ctx, {
+      name: "users.signout",
+      userId: user.id,
+      data: {
+        name: user.name,
+        reason: "admin",
+      },
+    });
+
+    ctx.body = {
+      success: true,
+    };
+  }
+);
+
+router.post(
+  "users.signoutAll",
+  rateLimiter(RateLimiterStrategy.TenPerHour),
+  auth({ role: UserRole.Admin }),
+  async (ctx: Context) => {
+    const actor = ctx.auth.user;
+    authorize(actor, "update", actor.team);
+
+    await new SignoutAllUsersTask().schedule({
+      teamId: actor.teamId,
+      actorId: actor.id,
+      ip: ctx.request.ip,
+    });
+
+    ctx.body = {
+      success: true,
+    };
+  }
+);
+
+router.post(
   "users.invite",
   rateLimiter(RateLimiterStrategy.FiftyPerHour),
   auth(),
@@ -534,8 +545,10 @@ router.post(
       data: {
         sent: response.sent,
         unsent: response.unsent,
-        users: response.users.map((user) =>
-          presentUser(user, { includeEmail: !!can(user, "readEmail", user) })
+        users: response.users.map((invitee) =>
+          presentUser(invitee, {
+            includeEmail: !!can(user, "readEmail", invitee),
+          })
         ),
       },
     };

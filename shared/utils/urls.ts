@@ -15,21 +15,6 @@ export function cdnPath(path: string): string {
 }
 
 /**
- * Extracts the file name from a given url.
- *
- * @param url The url to extract the file name from.
- * @returns The file name.
- */
-export function fileNameFromUrl(url: string) {
-  try {
-    const parsed = new URL(url);
-    return parsed.pathname.split("/").pop();
-  } catch (_err) {
-    return;
-  }
-}
-
-/**
  * Returns true if the given string is a link to inside the application.
  *
  * @param url The url to check.
@@ -277,7 +262,9 @@ export function getHostname(url: string | undefined): string | undefined {
 export const creatingUrlPrefix = "creating#";
 
 /**
- * Returns true if the given string is a link to outside the application.
+ * Returns true if the given string is a link to outside the application. Also
+ * true for unresolved relative paths, so it does not prove a url can be
+ * downloaded.
  *
  * @param url The url to check.
  * @returns True if the url is external, false otherwise.
@@ -508,6 +495,9 @@ export function removeUrlFragment(url: string): string {
  * @returns The url with the suffix removed from the end of its pathname.
  */
 export function removeUrlPathSuffix(url: string, suffix: string): string {
+  if (!suffix) {
+    return url;
+  }
   try {
     const parsed = new URL(url);
     if (parsed.pathname.endsWith(suffix)) {

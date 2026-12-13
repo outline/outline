@@ -2,7 +2,7 @@ import type { Schema } from "prosemirror-model";
 import type { Node } from "prosemirror-model";
 import { HeadingSlugger } from "../editor/lib/headingToSlug";
 import textBetween from "../editor/lib/textBetween";
-import type { ProsemirrorData } from "../types";
+import type { ProsemirrorData, ProsemirrorMark } from "../types";
 import { hashString } from "./string";
 import { TextHelper } from "./TextHelper";
 import env from "../env";
@@ -52,6 +52,45 @@ export const attachmentPublicRegex =
 
 export class ProsemirrorHelper {
   /**
+   * Maps every mark in the document, including marks stored in node attrs.
+   * Mark lists left empty are omitted, matching the schema default.
+   *
+   * @param doc the prosemirror document or JSON data.
+   * @param fn returns the replacement for a mark, or undefined to remove it.
+   * @returns the document data with marks mapped.
+   */
+  static mapMarks(
+    doc: Node | ProsemirrorData,
+    fn: (mark: ProsemirrorMark) => ProsemirrorMark | undefined
+  ): ProsemirrorData {
+    const json = "toJSON" in doc ? (doc.toJSON() as ProsemirrorData) : doc;
+    const mapAll = (marks: ProsemirrorMark[]) =>
+      marks.flatMap((mark) => fn(mark) ?? []);
+
+    function mapMarksInner(node: ProsemirrorData) {
+      // Node.toJSON shares attrs with the node, so replace them rather than mutate.
+      if (node.marks) {
+        const remaining = mapAll(node.marks);
+        if (remaining.length) {
+          node.marks = remaining;
+        } else {
+          delete node.marks;
+        }
+      }
+      if (node.attrs?.marks) {
+        const remaining = mapAll(node.attrs.marks as ProsemirrorMark[]);
+        node.attrs = {
+          ...node.attrs,
+          marks: remaining.length ? remaining : undefined,
+        };
+      }
+      node.content?.forEach(mapMarksInner);
+      return node;
+    }
+    return mapMarksInner(json);
+  }
+
+  /**
    * Remove specific mark types from all nodes in the document. Mark lists left
    * empty are omitted, matching the schema default.
    *
@@ -60,34 +99,10 @@ export class ProsemirrorHelper {
    * @returns the document data with specified marks removed.
    */
   static removeMarks(doc: Node | ProsemirrorData, marks: string[]) {
-    const json = "toJSON" in doc ? (doc.toJSON() as ProsemirrorData) : doc;
     const markSet = new Set(marks);
-
-    function removeMarksInner(node: ProsemirrorData) {
-      // Node.toJSON shares attrs with the node, so replace them rather than mutate.
-      if (node.marks) {
-        const remaining = node.marks.filter((mark) => !markSet.has(mark.type));
-        if (remaining.length) {
-          node.marks = remaining;
-        } else {
-          delete node.marks;
-        }
-      }
-      if (node.attrs?.marks) {
-        const remaining = (node.attrs.marks as { type: string }[]).filter(
-          (mark) => !markSet.has(mark.type)
-        );
-        node.attrs = {
-          ...node.attrs,
-          marks: remaining.length ? remaining : undefined,
-        };
-      }
-      if (node.content) {
-        node.content.forEach(removeMarksInner);
-      }
-      return node;
-    }
-    return removeMarksInner(json);
+    return ProsemirrorHelper.mapMarks(doc, (mark) =>
+      markSet.has(mark.type) ? undefined : mark
+    );
   }
 
   /**
@@ -502,7 +517,8 @@ export class ProsemirrorHelper {
    * @returns The ProsemirrorData with absolute URLs for attachments
    */
   static attachmentsToAbsoluteUrls(data: ProsemirrorData): ProsemirrorData {
-    const regex = new RegExp("^" + attachmentRedirectRegex.source);
+    // No "g" flag, as test() would then keep lastIndex between nodes.
+    const regex = new RegExp("^" + attachmentRedirectRegex.source, "i");
 
     function replace(node: ProsemirrorData) {
       if (
@@ -586,6 +602,13 @@ export class ProsemirrorHelper {
    * text of leaf nodes such as mentions. Stops at the first text found.
    */
   private static hasText(node: Node): boolean {
+    if (node.type.spec.leafText) {
+      return !!String(node.type.spec.leafText(node)).trim();
+    }
+    if (node.isText) {
+      return !!node.text?.trim();
+    }
+
     let found = false;
 
     node.descendants((child: Node) => {

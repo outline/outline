@@ -21,5 +21,9 @@ export default function parseCollectionSlug(url: string) {
 
   const split = parsed.split("/");
   const indexOfCollection = split.indexOf("collection");
-  return split[indexOfCollection + 1] ?? undefined;
+  if (indexOfCollection === -1) {
+    return undefined;
+  }
+  const slug = split[indexOfCollection + 1];
+  return slug ? slug : undefined;
 }

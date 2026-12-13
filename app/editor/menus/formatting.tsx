@@ -23,10 +23,8 @@ import {
   CollapseIcon,
 } from "outline-icons";
 import { v4 as uuidv4 } from "uuid";
-import CellBackgroundColorPicker from "../components/CellBackgroundColorPicker";
-import HighlightColorPicker from "../components/HighlightColorPicker";
+import { colorLabel } from "./colorLabel";
 
-import { getDocumentHighlightColors } from "@shared/editor/queries/getDocumentHighlightColors";
 import { getMarksBetween } from "@shared/editor/queries/getMarksBetween";
 import { isInList } from "@shared/editor/queries/isInList";
 import { isListActive } from "@shared/editor/queries/isListActive";
@@ -40,17 +38,24 @@ import {
 import { metaDisplay } from "@shared/utils/keyboard";
 import { t } from "i18next";
 import CircleIcon from "~/components/Icons/CircleIcon";
+import TextColorIcon from "~/components/Icons/TextColorIcon";
 import {
   getColorSetForSelectedCells,
-  getDocumentTableBackgroundColors,
+  hasCellSelectionBackground,
   hasNodeAttrMarkCellSelection,
-  hasNodeAttrMarkWithAttrsCellSelection,
   isMergedCellSelection,
   isMultipleCellSelection,
 } from "@shared/editor/queries/table";
 import type { CellSelection } from "prosemirror-tables";
 import TableCell from "@shared/editor/nodes/TableCell";
 import Highlight from "@shared/editor/marks/Highlight";
+import TextColor from "@shared/editor/marks/TextColor";
+import {
+  findPreset,
+  presetSwatch,
+  type ThemedPresetColor,
+} from "@shared/utils/color";
+import type { Mark, MarkType } from "prosemirror-model";
 import { DottedCircleIcon } from "~/components/Icons/DottedCircleIcon";
 
 /**
@@ -74,13 +79,16 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
 
   // With a cursor rather than a range the highlight that matters is the one
   // that will be applied to the text typed next, which is not in the document.
-  const highlight = isEmpty
-    ? (state.storedMarks || state.selection.$from.marks()).find(
-        (mark) => mark.type === schema.marks.highlight
-      )
-    : getMarksBetween(state.selection.from, state.selection.to, state).find(
-        ({ mark }) => mark.type === schema.marks.highlight
-      )?.mark;
+  const findMark = (type: MarkType) =>
+    isEmpty
+      ? (state.storedMarks || state.selection.$from.marks()).find(
+          (mark) => mark.type === type
+        )
+      : getMarksBetween(state.selection.from, state.selection.to, state).find(
+          ({ mark }) => mark.type === type
+        )?.mark;
+  const highlight = findMark(schema.marks.highlight);
+  const textColor = findMark(schema.marks.text_color);
 
   const cellSelectionHasBackground = isTableCell
     ? hasNodeAttrMarkCellSelection(
@@ -281,90 +289,75 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
           <CircleIcon color="rainbow" />
         ) : getColorSetForSelectedCells(state.selection).size === 1 ? (
           <CircleIcon
-            color={
+            retainColor
+            color={presetSwatch(
+              TableCell.presetColors,
               getColorSetForSelectedCells(state.selection).values().next().value
-            }
+            )}
           />
         ) : (
           <PaletteIcon />
         ),
       visible: !isInCode && isTableCell,
-      children: (): MenuItem[] => {
-        const documentTableColors = getDocumentTableBackgroundColors(state);
-
-        const nonPresetDocumentColors = documentTableColors.filter(
-          (color: string) =>
-            !TableCell.isPresetColor(color) && !selectedCellsColorSet.has(color)
-        );
-
-        return [
-          {
-            name: "toggleCellSelectionBackgroundAndCollapseSelection",
-            label: t("None"),
-            icon: <DottedCircleIcon retainColor color="transparent" />,
-            active: () => (cellSelectionHasBackground ? false : true),
-            attrs: { color: null },
-          },
-          ...TableCell.presetColors.map((preset) => ({
-            name: "toggleCellSelectionBackgroundAndCollapseSelection",
-            label: preset.name,
-            icon: <CircleIcon retainColor color={preset.hex} />,
-            active: () =>
-              hasNodeAttrMarkWithAttrsCellSelection(
-                state.selection as CellSelection,
-                "background",
-                { color: preset.hex }
-              ),
-            attrs: { color: preset.hex },
-          })),
-          ...(selectedCellsColorSet.size === 1 &&
-          !TableCell.isPresetColor(selectedCellsColorSet.values().next().value)
-            ? [
-                {
-                  name: "toggleCellSelectionBackgroundAndCollapseSelection",
-                  label: selectedCellsColorSet.values().next().value,
-                  icon: (
-                    <CircleIcon
-                      retainColor
-                      color={selectedCellsColorSet.values().next().value}
-                    />
-                  ),
-                  active: () => true,
-                  attrs: { color: selectedCellsColorSet.values().next().value },
-                },
-              ]
-            : []),
-          ...nonPresetDocumentColors.map((color: string) => ({
-            name: "toggleCellSelectionBackgroundAndCollapseSelection",
-            label: color,
-            icon: <CircleIcon retainColor color={color} />,
-            active: () => selectedCellsColorSet.has(color),
-            attrs: { color },
-          })),
-          {
-            icon: <CircleIcon retainColor color="rainbow" />,
-            label: "Custom",
-            children: [
+      children: (): MenuItem[] => [
+        {
+          name: "toggleCellSelectionBackgroundAndCollapseSelection",
+          label: t("None"),
+          icon: <DottedCircleIcon retainColor color="transparent" />,
+          active: () => (cellSelectionHasBackground ? false : true),
+          attrs: { color: null },
+        },
+        ...TableCell.presetColors.map((preset) => ({
+          name: "toggleCellSelectionBackgroundAndCollapseSelection",
+          label: colorLabel(preset.value),
+          icon: <CircleIcon retainColor color={preset.swatch} />,
+          active: () =>
+            hasCellSelectionBackground(
+              state.selection as CellSelection,
+              preset.value
+            ),
+          attrs: { color: preset.value },
+        })),
+        ...(selectedCellsColorSet.size === 1 &&
+        !TableCell.isPresetColor(selectedCellsColorSet.values().next().value)
+          ? [
               {
-                content: (
-                  <CellBackgroundColorPicker
-                    command="toggleCellSelectionBackground"
-                    activeColor={
-                      selectedCellsColorSet.size === 1
-                        ? selectedCellsColorSet.values().next().value
-                        : ""
-                    }
+                name: "toggleCellSelectionBackgroundAndCollapseSelection",
+                label: selectedCellsColorSet.values().next().value,
+                icon: (
+                  <CircleIcon
+                    retainColor
+                    color={selectedCellsColorSet.values().next().value}
                   />
                 ),
-                preventCloseCondition: () =>
-                  !!document.activeElement?.matches(
-                    ".ProseMirror.ProseMirror-focused"
-                  ),
+                active: () => true,
+                attrs: { color: selectedCellsColorSet.values().next().value },
               },
-            ],
-          },
-        ];
-      },
+            ]
+          : []),
+      ],
+    },
+    {
+      group: MenuItemGroup.inline,
+      tooltip: t("Text color"),
+      icon: (
+        <TextColorIcon
+          color={
+            textColor?.attrs.color
+              ? presetSwatch(TextColor.presetColors, textColor.attrs.color)
+              : undefined
+          }
+        />
+      ),
+      active: () => !!textColor,
+      visible: !isInCode && !isTableCell,
+      children: (): MenuItem[] =>
+        colorMenuItems({
+          name: "text_color",
+          type: schema.marks.text_color,
+          mark: textColor,
+          presets: TextColor.presetColors,
+        }),
     },
     {
       group: MenuItemGroup.inline,
@@ -372,86 +365,24 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
       shortcut: `${metaDisplay}+⇧+H`,
       icon: highlight ? (
         <CircleIcon
-          color={highlight.attrs.color || Highlight.presetColors[0].hex}
+          retainColor
+          color={presetSwatch(
+            Highlight.presetColors,
+            highlight.attrs.color || Highlight.defaultColor.value
+          )}
         />
       ) : (
         <HighlightIcon />
       ),
       active: () => !!highlight,
       visible: !isInCode && !isTableCell,
-      children: (): MenuItem[] => {
-        const documentHighlightColors = getDocumentHighlightColors(state);
-
-        const currentHighlightColor = highlight?.attrs.color;
-        const nonPresetDocumentColors = documentHighlightColors.filter(
-          (color: string) =>
-            !Highlight.isPresetColor(color) && color !== currentHighlightColor
-        );
-
-        return [
-          ...(highlight
-            ? [
-                {
-                  name: "highlight",
-                  label: t("None"),
-                  icon: <DottedCircleIcon retainColor color="transparent" />,
-                  active: () => false,
-                  attrs: { color: highlight.attrs.color },
-                },
-              ]
-            : []),
-          ...Highlight.presetColors.map((preset) => ({
-            name: "highlight",
-            label: preset.name,
-            icon: <CircleIcon retainColor color={preset.hex} />,
-            active: isMarkActive(schema.marks.highlight, { color: preset.hex }),
-            attrs: { color: preset.hex },
-          })),
-          ...(highlight &&
-          highlight.attrs.color &&
-          !Highlight.isPresetColor(highlight.attrs.color)
-            ? [
-                {
-                  name: "highlight",
-                  label: highlight.attrs.color,
-                  icon: (
-                    <CircleIcon retainColor color={highlight.attrs.color} />
-                  ),
-                  active: isMarkActive(schema.marks.highlight, {
-                    color: highlight.attrs.color,
-                  }),
-                  attrs: { color: highlight.attrs.color },
-                },
-              ]
-            : []),
-          ...nonPresetDocumentColors.map((color: string) => ({
-            name: "highlight",
-            label: color,
-            icon: <CircleIcon retainColor color={color} />,
-            active: () => currentHighlightColor === color,
-            attrs: { color },
-          })),
-          {
-            icon: <CircleIcon retainColor color="rainbow" />,
-            label: "Custom",
-            children: [
-              {
-                content: (
-                  <HighlightColorPicker
-                    activeColor={
-                      highlight?.attrs.color || Highlight.presetColors[0].hex
-                    }
-                  />
-                ),
-                preventCloseCondition: () =>
-                  !!document.activeElement?.matches(
-                    ".ProseMirror.ProseMirror-focused"
-                  ),
-              },
-            ],
-          },
-        ];
-      },
+      children: (): MenuItem[] =>
+        colorMenuItems({
+          name: "highlight",
+          type: schema.marks.highlight,
+          mark: highlight,
+          presets: Highlight.presetColors,
+        }),
     },
     {
       name: "code_inline",
@@ -503,5 +434,73 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
       // Copy acts on the selected text, so it has nothing to do without one.
       visible: isInCode && !isInCodeBlock && (!isMobile || !isEmpty),
     },
+  ];
+}
+
+interface ColorMenuOptions {
+  /** The name of the command that applies the mark. */
+  name: string;
+  /** The color mark type. */
+  type: MarkType;
+  /** The mark in the current selection, if any. */
+  mark: Mark | undefined;
+  /** The preset colors to offer. */
+  presets: ThemedPresetColor[];
+}
+
+/**
+ * Returns menu items to apply, change or remove a color mark.
+ *
+ * @param options - the color mark and the colors to offer.
+ * @returns an array of menu items.
+ */
+function colorMenuItems({
+  name,
+  type,
+  mark,
+  presets,
+}: ColorMenuOptions): MenuItem[] {
+  const current: string | undefined = mark?.attrs.color ?? undefined;
+  // Custom colors can no longer be picked, but existing ones are still shown.
+  const currentPreset = current ? findPreset(presets, current) : undefined;
+  const isCustom = !!current && !currentPreset;
+
+  return [
+    ...(mark
+      ? [
+          {
+            name,
+            label: t("None"),
+            icon: <DottedCircleIcon retainColor color="transparent" />,
+            active: () => false,
+            attrs: { color: current ?? null },
+          },
+        ]
+      : []),
+    ...presets.map((preset) => {
+      // A preset that an earlier version stored as hex matches by that value,
+      // so that it shows as active and toggles off.
+      const color =
+        preset === currentPreset && current ? current : preset.value;
+
+      return {
+        name,
+        label: colorLabel(preset.value),
+        icon: <CircleIcon retainColor color={preset.swatch} />,
+        active: isMarkActive(type, { color }),
+        attrs: { color },
+      };
+    }),
+    ...(current && isCustom
+      ? [
+          {
+            name,
+            label: current,
+            icon: <CircleIcon retainColor color={current} />,
+            active: () => true,
+            attrs: { color: current },
+          },
+        ]
+      : []),
   ];
 }

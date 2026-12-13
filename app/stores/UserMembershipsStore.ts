@@ -1,11 +1,11 @@
 import invariant from "invariant";
-import { action, makeObservable, override, runInAction } from "mobx";
+import { makeObservable, override, runInAction } from "mobx";
 import UserMembership from "~/models/UserMembership";
 import type { PaginationParams } from "~/types";
 import { client } from "~/utils/ApiClient";
 import IndexedStore from "./base/IndexedStore";
 import type RootStore from "./RootStore";
-import { type PaginatedResponse, RPCAction } from "./base/Store";
+import { RPCAction } from "./base/Store";
 
 export default class UserMembershipsStore extends IndexedStore<UserMembership> {
   actions = [
@@ -33,20 +33,15 @@ export default class UserMembershipsStore extends IndexedStore<UserMembership> {
     this.rootStore.policies.removeForMembership(id);
   }
 
-  fetchPage = async (
-    params?: PaginationParams
-  ): Promise<PaginatedResponse<UserMembership>> =>
-    this.fetchPaginated("/userMemberships.list", params, [
-      this.rootStore.documents,
-    ]);
+  fetchPage = this.listFetch("/userMemberships.list", {}, () => [
+    this.rootStore.documents,
+  ]);
 
-  @action
-  fetchDocumentMemberships = async (
-    params: (PaginationParams & { id: string }) | undefined
-  ): Promise<PaginatedResponse<UserMembership>> =>
-    this.fetchPaginated("/documents.memberships", params, [
-      this.rootStore.users,
-    ]);
+  fetchDocumentMemberships = this.listFetch<PaginationParams & { id: string }>(
+    "/documents.memberships",
+    {},
+    () => [this.rootStore.users]
+  );
 
   @override
   async create({

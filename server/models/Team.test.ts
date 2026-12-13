@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
+import { addDays, addMonths } from "date-fns";
+import { Plan, TeamPreference } from "@shared/types";
 import { TeamValidation } from "@shared/validations";
-import { Team } from "@server/models";
+import { Team, TeamDomain } from "@server/models";
 import {
   buildTeam,
   buildCollection,
   buildAttachment,
   buildSubdomain,
+  buildUser,
 } from "@server/test/factories";
 
 describe("Team", () => {
@@ -100,6 +103,28 @@ describe("Team", () => {
       expect(await Team.findAvailableSubdomain(slug)).toEqual(
         `${slug.slice(0, max - 1)}1`
       );
+    });
+  });
+
+  describe("isTeamDomain", () => {
+    it("should return false when the team has no domains", async () => {
+      const team = await buildTeam();
+      expect(await team.isTeamDomain("test@acme.org")).toEqual(false);
+    });
+
+    it("should match emails and domains regardless of case", async () => {
+      const team = await buildTeam();
+      const user = await buildUser({ teamId: team.id });
+      await TeamDomain.create({
+        teamId: team.id,
+        name: "Acme.org",
+        createdById: user.id,
+      });
+
+      expect(await team.isTeamDomain("test@acme.org")).toEqual(true);
+      expect(await team.isTeamDomain("Test@ACME.org")).toEqual(true);
+      expect(await team.isTeamDomain("ACME.ORG")).toEqual(true);
+      expect(await team.isTeamDomain("test@other.org")).toEqual(false);
     });
   });
 
@@ -211,6 +236,44 @@ describe("Team", () => {
 
       const result = await team.publicAvatarUrl();
       expect(result).toEqual(attachment.canonicalUrl);
+    });
+  });
+
+  describe("getSessionExpiresAt", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("should use the session length with the advanced security entitlement", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Business);
+      const team = await buildTeam();
+      team.setPreference(TeamPreference.SessionLengthDays, 365);
+      const issuedAt = new Date("2026-07-01T00:00:00.000Z");
+
+      expect(team.getSessionExpiresAt(issuedAt)).toEqual(
+        addDays(issuedAt, 365)
+      );
+    });
+
+    it("should use three calendar months for the default session length", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Business);
+      const team = await buildTeam();
+      const issuedAt = new Date("2026-07-01T00:00:00.000Z");
+
+      expect(team.getSessionExpiresAt(issuedAt)).toEqual(
+        new Date("2026-10-01T00:00:00.000Z")
+      );
+    });
+
+    it("should use three months without the entitlement", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Community);
+      const team = await buildTeam();
+      team.setPreference(TeamPreference.SessionLengthDays, 365);
+      const issuedAt = new Date("2026-07-01T00:00:00.000Z");
+
+      expect(team.getSessionExpiresAt(issuedAt)).toEqual(
+        addMonths(issuedAt, 3)
+      );
     });
   });
 });

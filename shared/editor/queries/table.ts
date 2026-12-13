@@ -6,7 +6,7 @@ import {
   mergeCells,
   selectedRect,
 } from "prosemirror-tables";
-import { getCellSpan } from "../lib/table";
+import { cellBackgroundValue, getCellSpan } from "../lib/table";
 import { findParentNodeClosestToPos } from "./findParentNode";
 import { ColumnSelection } from "../selection/ColumnSelection";
 import { RowSelection } from "../selection/RowSelection";
@@ -143,6 +143,13 @@ export function getCellsInColumn(index: number) {
   };
 }
 
+/**
+ * Get the positions of the cells in a row, one entry per column. A merged cell
+ * is repeated for every column it spans, so callers can index by column.
+ *
+ * @param index The row index.
+ * @returns A function that returns the cell positions for the given state.
+ */
 export function getCellsInRow(index: number) {
   return (state: EditorState): number[] => {
     if (!isInTable(state)) {
@@ -152,17 +159,8 @@ export function getCellsInRow(index: number) {
     const rect = selectedRect(state);
     const cells = [];
 
-    let previous;
     for (let i = 0; i < rect.map.width; i += 1) {
-      const cell = rect.tableStart + rect.map.map[index * rect.map.width + i];
-      cells.push(cell);
-
-      // Ensure we don't add the same cell multiple times, this can happen
-      // if the row is selected and the table column has merged cells.
-      if (previous === cell) {
-        continue;
-      }
-      previous = cell;
+      cells.push(rect.tableStart + rect.map.map[index * rect.map.width + i]);
     }
 
     return cells;
@@ -649,7 +647,7 @@ export const hasNodeAttrMarkCellSelection = (
  * Returns the set of background colors applied to selected cells.
  *
  * @param selection - The current selection.
- * @returns A set of color strings from background marks on selected cells.
+ * @returns A set of preset values and custom hex colors from background marks on selected cells.
  */
 export function getColorSetForSelectedCells(selection: Selection): Set<string> {
   const colors = new Set<string>();
@@ -662,60 +660,30 @@ export function getColorSetForSelectedCells(selection: Selection): Set<string> {
       (mark: NodeAttrMark) => mark.type === "background"
     );
     if (backgroundMark && backgroundMark.attrs.color) {
-      colors.add(backgroundMark.attrs.color);
+      colors.add(cellBackgroundValue(backgroundMark.attrs.color));
     }
   });
   return colors;
 }
 
 /**
- * Get all unique background colors used in table cells across the entire document.
- *
- * @param state The editor state.
- * @returns An array of unique hex color strings used for table cell backgrounds in the document.
- */
-export function getDocumentTableBackgroundColors(state: EditorState): string[] {
-  const colors = new Set<string>();
-
-  state.doc.descendants((node) => {
-    if (node.type.name === "td" || node.type.name === "th") {
-      const backgroundMark = (node.attrs.marks ?? []).find(
-        (mark: NodeAttrMark) => mark.type === "background"
-      );
-      if (backgroundMark && backgroundMark.attrs.color) {
-        colors.add(backgroundMark.attrs.color);
-      }
-    }
-  });
-
-  return Array.from(colors);
-}
-
-/**
- * Returns true if any cell in the selection has a mark of the given type
- * with matching attributes.
+ * Returns true if every cell in the selection has the given background.
  *
  * @param selection The CellSelection to check.
- * @param type The mark type to look for.
- * @param attrs The attributes to match against.
- * @returns True if any cell has the mark with matching attributes.
+ * @param value The preset value or custom hex color to look for.
+ * @returns True if every cell has the background.
  */
-export const hasNodeAttrMarkWithAttrsCellSelection = (
+export const hasCellSelectionBackground = (
   selection: CellSelection,
-  type: NodeAttrMarkName,
-  attrs: Record<string, unknown>
+  value: string
 ) => {
-  let attrsMatch = true;
+  let matches = true;
   selection.forEachCell((cell) => {
-    const cellMark = getCellAttrMark(cell, type);
-    attrsMatch &&=
-      !!cellMark &&
-      Object.entries(attrs).every(
-        ([key, value]) => (cellMark.attrs ?? {})[key] === value
-      );
+    const color = getCellAttrMark(cell, "background")?.attrs?.color;
+    matches &&= !!color && cellBackgroundValue(color) === value;
   });
 
-  return attrsMatch;
+  return matches;
 };
 
 /**

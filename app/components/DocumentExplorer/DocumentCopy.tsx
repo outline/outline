@@ -8,10 +8,10 @@ import type Document from "~/models/Document";
 import Button from "~/components/Button";
 import Switch from "~/components/Switch";
 import Text from "~/components/Text";
-import useCollectionTrees from "~/hooks/useCollectionTrees";
-import useStores from "~/hooks/useStores";
+import useCurrentTeam from "~/hooks/useCurrentTeam";
 import { FlexContainer, Footer } from "./Components";
 import DocumentExplorer from "./DocumentExplorer";
+import { useDestinationTrees } from "./useDestinationTrees";
 
 type Props = {
   /** The original document to duplicate */
@@ -21,24 +21,15 @@ type Props = {
 
 function DocumentCopy({ document, onSubmit }: Props) {
   const { t } = useTranslation();
-  const { policies } = useStores();
-  const collectionTrees = useCollectionTrees();
+  const team = useCurrentTeam();
+  const items = useDestinationTrees();
   const [publish, setPublish] = React.useState<boolean>(!!document.publishedAt);
   const [copying, setCopying] = React.useState<boolean>(false);
   const [recursive, setRecursive] = React.useState<boolean>(true);
+  const [comments, setComments] = React.useState<boolean>(false);
   const [selectedPath, selectPath] = React.useState<NavigationNode | null>(
     null
   );
-
-  const items = React.useMemo(() => {
-    const nodes = collectionTrees.filter((node) =>
-      node.collectionId
-        ? policies.get(node.collectionId)?.abilities.createDocument
-        : true
-    );
-
-    return nodes;
-  }, [policies, collectionTrees]);
 
   const copy = async (path = selectedPath) => {
     if (!path) {
@@ -51,6 +42,7 @@ function DocumentCopy({ document, onSubmit }: Props) {
       const result = await document.duplicate({
         publish,
         recursive,
+        comments: team.commentingEnabled && comments,
         title: document.title,
         collectionId: path.collectionId,
         ...(path.type === "document" ? { parentDocumentId: path.id } : {}),
@@ -93,6 +85,17 @@ function DocumentCopy({ document, onSubmit }: Props) {
               labelPosition="right"
               checked={recursive}
               onChange={setRecursive}
+            />
+          </Text>
+        )}
+        {team.commentingEnabled && (
+          <Text size="small">
+            <Switch
+              name="comments"
+              label={t("Include comments")}
+              labelPosition="right"
+              checked={comments}
+              onChange={setComments}
             />
           </Text>
         )}

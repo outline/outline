@@ -1,4 +1,4 @@
-import * as RadixSwitch from "@radix-ui/react-switch";
+import * as RadixSwitch from "radix-ui/switch";
 import { darken } from "polished";
 import * as React from "react";
 import styled from "styled-components";

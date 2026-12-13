@@ -1,7 +1,7 @@
 import { traceFunction } from "@server/logging/tracing";
 import { ParamRequiredError, ValidationError } from "@server/errors";
-import { Collection, Revision } from "@server/models";
-import type { Document } from "@server/models";
+import { Transaction } from "sequelize";
+import { Collection, Document, Revision } from "@server/models";
 import { authorize } from "@server/policies";
 import type { Context } from "@server/types";
 
@@ -47,6 +47,18 @@ async function documentRestorer(
     });
     authorize(document, "restore", revision);
 
+    // read the state under a row lock, so the collaboration server cannot
+    // create it from the pre-restore content before this commits
+    const { state } = await Document.unscoped().findOne({
+      attributes: ["id", "state"],
+      where: { id: document.id },
+      transaction,
+      lock: Transaction.LOCK.NO_KEY_UPDATE,
+      paranoid: false,
+      rejectOnEmpty: true,
+    });
+    document.state = state;
+
     await document.restoreFromRevision(revision);
     await document.saveWithCtx(ctx, undefined, { name: "restore" });
     return document;
@@ -58,19 +70,15 @@ async function documentRestorer(
   const destCollectionId = collectionId ?? sourceCollectionId;
 
   const srcCollection = sourceCollectionId
-    ? await Collection.findByPk(sourceCollectionId, {
-        userId: user.id,
+    ? await Collection.findByPkWithCtx(ctx, sourceCollectionId, {
         includeDocumentStructure: true,
         paranoid: false,
-        transaction,
       })
     : undefined;
 
   const destCollection = destCollectionId
-    ? await Collection.findByPk(destCollectionId, {
-        userId: user.id,
+    ? await Collection.findByPkWithCtx(ctx, destCollectionId, {
         includeDocumentStructure: true,
-        transaction,
       })
     : undefined;
 

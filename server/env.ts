@@ -408,6 +408,18 @@ export class Environment {
   );
 
   /**
+   * The number of trusted proxies in front of the app. The client IP is read
+   * this many entries from the end of the proxy IP header, as earlier entries
+   * can be supplied by the client. Defaults to reading the first entry.
+   */
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  public PROXY_MAX_IPS_COUNT = this.toOptionalNumber(
+    environment.PROXY_MAX_IPS_COUNT
+  );
+
+  /**
    * Should the installation send anonymized statistics to the maintainers.
    * Defaults to true.
    */
@@ -529,7 +541,7 @@ export class Environment {
   public RELEASE = this.toOptionalString(environment.RELEASE);
 
   /**
-   * A Google Analytics tracking ID, supports v3 or v4 properties.
+   * A Google Analytics 4 measurement ID.
    */
   @Public
   @IsOptional()

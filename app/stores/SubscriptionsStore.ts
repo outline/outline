@@ -30,8 +30,6 @@ export default class SubscriptionsStore extends Store<Subscription> {
       return subscription;
     }
 
-    this.isFetching = true;
-
     try {
       const res = await client.post(`/${this.apiEndpoint}.info`, options);
       if (!res) {
@@ -44,8 +42,6 @@ export default class SubscriptionsStore extends Store<Subscription> {
         return;
       }
       throw err;
-    } finally {
-      this.isFetching = false;
     }
   }
 

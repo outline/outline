@@ -5,6 +5,7 @@ import Icon from "@shared/components/Icon";
 import { NavigationNodeType, type NavigationNode } from "@shared/types";
 import type Collection from "~/models/Collection";
 import type Document from "~/models/Document";
+import { useComputed } from "~/hooks/useComputed";
 import useStores from "~/hooks/useStores";
 import { sharedModelPath } from "~/utils/routeHelpers";
 import { ExternalLink } from "./ExternalLink";
@@ -14,8 +15,6 @@ import SidebarLink from "./SidebarLink";
 type Props = {
   node: NavigationNode;
   collection?: Collection;
-  activeDocumentId?: string;
-  activeDocument?: Document;
   prefetchDocument?: (documentId: string) => Promise<Document | void>;
   isDraft?: boolean;
   depth: number;
@@ -28,22 +27,27 @@ type Props = {
 function DocumentLink({
   node,
   collection,
-  activeDocument,
-  activeDocumentId,
   prefetchDocument,
   isDraft,
   depth,
   shareId,
   ref,
 }: Props) {
-  const { documents } = useStores();
+  const { documents, ui } = useStores();
   const { t } = useTranslation();
   const expansion = useSidebarExpansion();
 
-  const isActiveDocument = activeDocumentId === node.id;
+  // Scoped to this row so that a navigation re-renders only the affected rows.
+  const isActiveDocument = useComputed(
+    () => ui.activeDocumentId === node.id,
+    [ui, node.id]
+  );
+  const activeChild = useComputed(() => {
+    const active = documents.active;
+    return active?.parentDocumentId === node.id ? active : undefined;
+  }, [documents, node.id]);
 
-  const hasChildDocuments =
-    !!node.children.length || activeDocument?.parentDocumentId === node.id;
+  const hasChildDocuments = !!node.children.length || !!activeChild;
   const document = documents.get(node.id);
 
   // Auto-expand top-level nodes (depth <= 1) on initial render
@@ -78,30 +82,21 @@ function DocumentLink({
     [expanded, expansion, node]
   );
 
-  const nodeChildren = React.useMemo(() => {
-    if (
-      activeDocument?.isDraft &&
-      activeDocument?.isActive &&
-      activeDocument?.parentDocumentId === node.id
-    ) {
-      return [activeDocument?.asNavigationNode, ...node.children];
-    }
-
-    return node.children;
-  }, [
-    activeDocument?.isActive,
-    activeDocument?.isDraft,
-    activeDocument?.parentDocumentId,
-    activeDocument?.asNavigationNode,
-    node,
-  ]);
+  const draftNode =
+    activeChild?.isDraft && activeChild.isActive
+      ? activeChild.asNavigationNode
+      : undefined;
+  const nodeChildren = React.useMemo(
+    () => (draftNode ? [draftNode, ...node.children] : node.children),
+    [draftNode, node]
+  );
 
   const handlePrefetch = React.useCallback(() => {
     void prefetchDocument?.(node.id);
   }, [prefetchDocument, node]);
 
   const title =
-    (activeDocument?.id === node.id ? activeDocument.title : node.title) ||
+    (isActiveDocument && document ? document.title : node.title) ||
     t("Untitled");
 
   const icon = node.icon ?? node.emoji;
@@ -137,8 +132,6 @@ function DocumentLink({
             key={childNode.id}
             collection={collection}
             node={childNode}
-            activeDocumentId={activeDocumentId}
-            activeDocument={activeDocument}
             prefetchDocument={prefetchDocument}
             isDraft={childNode.isDraft}
             depth={depth + 1}

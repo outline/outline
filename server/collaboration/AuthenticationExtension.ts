@@ -7,7 +7,16 @@ import type {
   onDestroyPayload,
 } from "@hocuspocus/server";
 import { uniq } from "es-toolkit";
-import { AuthorizationChanged } from "@shared/collaboration/CloseEvents";
+import semver from "semver";
+import {
+  AuthorizationChanged,
+  DocumentReset,
+  EditorUpdateError,
+} from "@shared/collaboration/CloseEvents";
+import {
+  buildDocumentName,
+  parseDocumentName,
+} from "@shared/collaboration/documentName";
 import { toError } from "@shared/utils/error";
 import { Minute } from "@shared/utils/time";
 import Logger from "@server/logging/Logger";
@@ -24,6 +33,9 @@ import { AuthenticationError, InternalError } from "../errors";
  * Redis channel that carries access changes to collaboration servers.
  */
 const CHANNEL = "collaboration:authorization";
+
+/** The first editor version that can handle the DocumentReset close event. */
+const minimumResetVersion = "17.1.0";
 
 /**
  * Describes which connections are affected by an access change. A connection is
@@ -78,6 +90,7 @@ export default class AuthenticationExtension implements Extension {
     connection,
     token,
     documentName,
+    requestParameters,
   }: onAuthenticatePayload) {
     // allows for different entity types to use this multiplayer provider later
     const [, documentId] = documentName.split(".");
@@ -100,7 +113,23 @@ export default class AuthenticationExtension implements Extension {
 
     // Other spellings of the id would load a second copy of the document that
     // access changes, which match on the canonical name, cannot reach.
-    if (documentName !== `document.${document.id}`) {
+    if (
+      documentName !== buildDocumentName(document.id, document.stateGeneration)
+    ) {
+      // A client of another state generation must connect to the current one.
+      const stateGeneration = parseDocumentName(documentName)?.stateGeneration;
+      if (
+        stateGeneration !== undefined &&
+        documentName === buildDocumentName(document.id, stateGeneration)
+      ) {
+        const clientVersion = semver.valid(
+          requestParameters.get("editorVersion")
+        );
+        throw clientVersion && semver.gte(clientVersion, minimumResetVersion)
+          ? DocumentReset
+          : EditorUpdateError;
+      }
+
       throw AuthenticationError("Invalid document name");
     }
 
@@ -205,7 +234,8 @@ export default class AuthenticationExtension implements Extension {
     }
 
     if (scope.collectionId && affected.length) {
-      const documents = await Document.unscoped().findAll({
+      const documents = await Document.unsafeFindAll({
+        scope: null,
         attributes: ["id"],
         where: {
           id: uniq(affected.map((item) => item.documentId)),

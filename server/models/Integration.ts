@@ -177,13 +177,13 @@ class Integration<T = unknown> extends ParanoidModel<
   public presentSettings(viewer?: User) {
     switch (this.type) {
       case IntegrationType.Embed: {
-        const settings = this
-          .settings as IntegrationSettings<IntegrationType.Embed>;
+        const settings =
+          this.settings as IntegrationSettings<IntegrationType.Embed>;
         return { url: settings?.url, ...this.presentPluginSettings(viewer) };
       }
       case IntegrationType.Analytics: {
-        const settings = this
-          .settings as IntegrationSettings<IntegrationType.Analytics>;
+        const settings =
+          this.settings as IntegrationSettings<IntegrationType.Analytics>;
         return {
           measurementId: settings?.measurementId,
           instanceUrl: settings?.instanceUrl,
@@ -191,8 +191,8 @@ class Integration<T = unknown> extends ParanoidModel<
         };
       }
       case IntegrationType.Post: {
-        const settings = this
-          .settings as IntegrationSettings<IntegrationType.Post>;
+        const settings =
+          this.settings as IntegrationSettings<IntegrationType.Post>;
         return { channel: settings?.channel };
       }
       case IntegrationType.LinkedAccount: {

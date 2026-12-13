@@ -7,7 +7,7 @@ import type { AvatarProps } from "~/components/Avatar";
 import { Avatar, AvatarSize } from "~/components/Avatar";
 import Flex from "~/components/Flex";
 import { s } from "@shared/styles";
-import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+import { VisuallyHidden } from "radix-ui/visually-hidden";
 
 type Props = {
   /** The users to display */

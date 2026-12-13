@@ -6,8 +6,9 @@ import {
   getDataTransferFiles,
   getDataTransferImage,
   dataUrlToFile,
+  getFileNameFromUrl,
 } from "../../utils/files";
-import { fileNameFromUrl, isInternalUrl } from "../../utils/urls";
+import { isInternalUrl } from "../../utils/urls";
 import type { Options } from "../commands/insertFiles";
 import insertFiles from "../commands/insertFiles";
 import FileHelper from "../lib/FileHelper";
@@ -112,7 +113,8 @@ export class UploadPlugin extends Plugin {
               void fetch(imageSrc)
                 .then((response) => response.blob())
                 .then((blob) => {
-                  const fileName = fileNameFromUrl(imageSrc) ?? "pasted-image";
+                  const fileName =
+                    getFileNameFromUrl(imageSrc) || "pasted-image";
 
                   void insertFiles(
                     view,
@@ -125,6 +127,9 @@ export class UploadPlugin extends Plugin {
                     ],
                     options
                   );
+                })
+                .catch(() => {
+                  // The remote image is unreachable or blocks cross-origin requests.
                 });
             }
 

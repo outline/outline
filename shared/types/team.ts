@@ -69,6 +69,8 @@ export enum TeamPreference {
   PersonalDocs = "personalDocs",
   /** The number of days until new public share links expire, 0 for no expiry. */
   DefaultShareExpiryDays = "defaultShareExpiryDays",
+  /** The number of days until users must sign in again. */
+  SessionLengthDays = "sessionLengthDays",
 }
 
 /** Workspace preference values, keyed by preference. */
@@ -89,4 +91,5 @@ export type TeamPreferences = {
   [TeamPreference.DisabledEmbeds]?: string[];
   [TeamPreference.PersonalDocs]?: boolean;
   [TeamPreference.DefaultShareExpiryDays]?: number;
+  [TeamPreference.SessionLengthDays]?: number;
 };

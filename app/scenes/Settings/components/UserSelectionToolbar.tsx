@@ -4,6 +4,7 @@ import {
   deleteUser,
   resendInvite,
   revokeInvite,
+  signoutUser,
   suspendUser,
 } from "~/actions/definitions/users";
 import { ModelSelectionActionToolbar } from "~/components/ModelSelectionActionToolbar";
@@ -20,6 +21,7 @@ import type { Action } from "~/types";
 const toolbarActions: Action[] = [
   resendInvite,
   activateUser,
+  signoutUser,
   suspendUser,
   revokeInvite,
   deleteUser,

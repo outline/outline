@@ -5,6 +5,8 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { mergeRefs } from "react-merge-refs";
 import type { match } from "react-router";
+import styled from "styled-components";
+import { s } from "@shared/styles";
 import { isTouchDevice } from "@shared/utils/browser";
 import { CollectionValidation } from "@shared/validations";
 import type Collection from "~/models/Collection";
@@ -17,7 +19,6 @@ import useBoolean from "~/hooks/useBoolean";
 import { ActionContextProvider } from "~/hooks/useActionContext";
 import DropToImport from "./DropToImport";
 import { NewChildInput } from "./NewChildInput";
-import Relative from "./Relative";
 import SidebarLink from "./SidebarLink";
 import { StaticLink } from "./StaticLink";
 import type { SidebarContextType } from "./SidebarContext";
@@ -241,11 +242,11 @@ function CollectionRow({
     <ActionContextProvider
       value={{ activeModels: [collection], sidebarContext }}
     >
-      <Relative ref={mergedRef}>
+      <StickyRow ref={mergedRef}>
         <DropToImport collectionId={collection.id}>
           {sidebarLinkElement}
         </DropToImport>
-      </Relative>
+      </StickyRow>
       {children(
         isAddingNewChild && onCreateChild ? (
           <NewChildInput
@@ -259,5 +260,13 @@ function CollectionRow({
     </ActionContextProvider>
   );
 }
+
+// Keeps the collection visible while scrolling through its documents.
+const StickyRow = styled.div`
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: ${s("sidebarBackground")};
+`;
 
 export default observer(CollectionRow);

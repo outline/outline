@@ -1,6 +1,7 @@
 import Router from "@koa/router";
 import { Sequelize, Op, Transaction } from "sequelize";
 import pinCreator from "@server/commands/pinCreator";
+import { ValidationError } from "@server/errors";
 import auth from "@server/middlewares/authentication";
 import { rateLimiter } from "@server/middlewares/rateLimiter";
 import { transaction } from "@server/middlewares/transaction";
@@ -28,20 +29,17 @@ router.post(
   async (ctx: Context<T.PinsCreateReq>) => {
     const { documentId, collectionId, index } = ctx.input.body;
     const { user } = ctx.auth;
-    const { transaction } = ctx;
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
-      transaction,
-    });
+    const document = await Document.findByPkWithCtx(ctx, documentId);
     authorize(user, "read", document);
 
     if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-        transaction,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "pin", collection);
       authorize(user, "pin", document);
+
+      if (document.collectionId !== collection.id) {
+        throw ValidationError("Document must belong to the collection");
+      }
     } else {
       authorize(user, "pinToHome", document);
     }
@@ -49,7 +47,7 @@ router.post(
     const pin = await pinCreator({
       ctx,
       user,
-      documentId,
+      documentId: document.id,
       collectionId,
       index,
     });
@@ -69,8 +67,7 @@ router.post(
     const { user } = ctx.auth;
     const { documentId, collectionId } = ctx.input.body;
 
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, documentId, {
       includeContent: false,
     });
     authorize(user, "read", document);
@@ -78,9 +75,8 @@ router.post(
     // There can be only one pin with these props.
     const pin = await Pin.findOne({
       where: {
-        documentId,
+        documentId: document.id,
         collectionId: collectionId ?? null,
-        createdById: user.id,
         teamId: user.teamId,
       },
     });
@@ -107,34 +103,28 @@ router.post(
     const { user } = ctx.auth;
 
     if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "read", collection);
     }
 
-    const [pins, collectionIds] = await Promise.all([
-      Pin.findAll({
-        where: {
-          ...(collectionId
-            ? { collectionId }
-            : { collectionId: { [Op.is]: null } }),
-          teamId: user.teamId,
-        },
-        order: [
-          Sequelize.literal('"pin"."index" collate "C"'),
-          ["updatedAt", "DESC"],
-        ],
-        offset: ctx.state.pagination.offset,
-        limit: ctx.state.pagination.limit,
-      }),
-      user.collectionIds(),
-    ]);
+    const pins = await Pin.findAll({
+      where: {
+        ...(collectionId
+          ? { collectionId }
+          : { collectionId: { [Op.is]: null } }),
+        teamId: user.teamId,
+      },
+      order: [
+        Sequelize.literal('"pin"."index" collate "C"'),
+        ["updatedAt", "DESC"],
+      ],
+      offset: ctx.state.pagination.offset,
+      limit: ctx.state.pagination.limit,
+    });
 
-    const documents = await Document.withMembershipScope(user.id).findAll({
+    const documents = await Document.findAllWithCtx(ctx, {
       where: {
         id: pins.map((pin) => pin.documentId),
-        collectionId: collectionIds,
       },
     });
 
@@ -171,10 +161,7 @@ router.post(
       rejectOnEmpty: true,
     });
 
-    const document = await Document.findByPk(pin.documentId, {
-      userId: user.id,
-      transaction,
-    });
+    const document = await Document.findByPkWithCtx(ctx, pin.documentId);
 
     if (pin.collectionId) {
       authorize(user, "pin", document);
@@ -207,10 +194,7 @@ router.post(
       rejectOnEmpty: true,
     });
 
-    const document = await Document.findByPk(pin.documentId, {
-      userId: user.id,
-      transaction,
-    });
+    const document = await Document.findByPkWithCtx(ctx, pin.documentId);
 
     if (pin.collectionId) {
       authorize(user, "unpin", document);

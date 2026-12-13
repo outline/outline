@@ -6,7 +6,6 @@ import { client } from "~/utils/ApiClient";
 import { AuthorizationError, NotFoundError } from "~/utils/errors";
 import IndexedStore from "./base/IndexedStore";
 import type RootStore from "./RootStore";
-import type { PaginatedResponse } from "./base/Store";
 
 type FetchParams = PaginationParams & { collectionId?: string };
 
@@ -31,8 +30,6 @@ export default class PinsStore extends IndexedStore<Pin> {
       return pin;
     }
 
-    this.isFetching = true;
-
     try {
       const res = await client.post(`/${this.apiEndpoint}.info`, {
         documentId,
@@ -48,13 +45,12 @@ export default class PinsStore extends IndexedStore<Pin> {
         return;
       }
       throw err;
-    } finally {
-      this.isFetching = false;
     }
   }
 
-  fetchPage = async (params?: FetchParams): Promise<PaginatedResponse<Pin>> =>
-    this.fetchPaginated("/pins.list", params, [this.rootStore.documents]);
+  fetchPage = this.listFetch<FetchParams>("/pins.list", {}, () => [
+    this.rootStore.documents,
+  ]);
 
   inCollection = (collectionId: string) =>
     this.orderedData.filter((pin) => pin.collectionId === collectionId);

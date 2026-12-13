@@ -58,7 +58,7 @@ describe("#events.list", () => {
     });
     const res = await server.post("/api/events.list", user, {
       body: {
-        collectionId: collection.id,
+        documentId: document.id,
       },
     });
     const body = await res.json();
@@ -212,7 +212,7 @@ describe("#events.list", () => {
     const res = await server.post("/api/events.list", user, {
       body: {
         actorId: user.id,
-        collectionId: collection.id,
+        documentId: document.id,
       },
     });
     const body = await res.json();
@@ -308,7 +308,7 @@ describe("#events.list", () => {
     const res = await server.post("/api/events.list", user, {
       body: {
         name: "documents.publish",
-        collectionId: collection.id,
+        documentId: document.id,
       },
     });
     const body = await res.json();
@@ -347,7 +347,7 @@ describe("#events.list", () => {
     const res = await server.post("/api/events.list", user, {
       body: {
         events: ["documents.publish"],
-        collectionId: collection.id,
+        documentId: document.id,
       },
     });
     const body = await res.json();
@@ -484,37 +484,40 @@ describe("#events.list", () => {
     expect(eventIds).toContain(draftEvent.id);
   });
 
-  it("should allow non-admins to list events when collectionId is specified", async () => {
-    const user = await buildUser();
+  it("should not allow non-admins to list events by collectionId alone", async () => {
+    const author = await buildUser();
+    const user = await buildUser({ teamId: author.teamId });
+    const admin = await buildAdmin({ teamId: author.teamId });
     const collection = await buildCollection({
-      userId: user.id,
-      teamId: user.teamId,
+      userId: author.id,
+      teamId: author.teamId,
     });
-    const document = await buildDocument({
-      userId: user.id,
+    const draft = await buildDocument({
+      userId: author.id,
       collectionId: collection.id,
-      teamId: user.teamId,
+      teamId: author.teamId,
+      publishedAt: null,
     });
-
     const event = await buildEvent({
-      name: "documents.publish",
-      documentId: document.id,
+      name: "documents.delete",
+      documentId: draft.id,
       collectionId: collection.id,
-      teamId: user.teamId,
-      actorId: user.id,
+      teamId: author.teamId,
+      actorId: author.id,
+      data: { title: draft.title },
     });
 
-    // user lists events for their collection
     const res = await server.post("/api/events.list", user, {
-      body: {
-        collectionId: collection.id,
-      },
+      body: { collectionId: collection.id },
     });
+    expect(res.status).toEqual(403);
 
-    const body = await res.json();
-    expect(res.status).toEqual(200);
-    expect(body.data.length).toEqual(1);
-    expect(body.data[0].id).toEqual(event.id);
+    const adminRes = await server.post("/api/events.list", admin, {
+      body: { collectionId: collection.id },
+    });
+    const body = await adminRes.json();
+    expect(adminRes.status).toEqual(200);
+    expect(body.data.map((e: { id: string }) => e.id)).toContain(event.id);
   });
 
   describe("audit log coverage", () => {

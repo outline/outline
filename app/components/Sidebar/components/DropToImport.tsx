@@ -1,4 +1,4 @@
-import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+import { VisuallyHidden } from "radix-ui/visually-hidden";
 import invariant from "invariant";
 import { observer } from "mobx-react";
 import { useCallback, useSyncExternalStore } from "react";

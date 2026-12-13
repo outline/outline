@@ -2,7 +2,7 @@ import Router from "@koa/router";
 import { randomUUID } from "node:crypto";
 import { difference } from "es-toolkit";
 import { compact, truncate } from "es-toolkit/compat";
-import type { WhereOptions } from "sequelize";
+import type { FindOptions, WhereOptions } from "sequelize";
 import { Sequelize, Op } from "sequelize";
 import type { Filter } from "@shared/helpers/FilterHelper";
 import {
@@ -69,7 +69,6 @@ router.post(
   validate(T.CollectionsCreateSchema),
   transaction(),
   async (ctx: Context<T.CollectionsCreateReq>) => {
-    const { transaction } = ctx;
     const {
       name,
       color,
@@ -107,9 +106,7 @@ router.post(
     await collection.saveWithCtx(ctx);
 
     // we must reload the collection to get memberships for policy presenter
-    const reloaded = await Collection.findByPk(collection.id, {
-      userId: user.id,
-      transaction,
+    const reloaded = await Collection.findByPkWithCtx(ctx, collection.id, {
       rejectOnEmpty: true,
     });
 
@@ -135,13 +132,10 @@ router.post(
   validate(T.CollectionsDuplicateSchema),
   transaction(),
   async (ctx: Context<T.CollectionsDuplicateReq>) => {
-    const { transaction } = ctx;
     const { id, name } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-      transaction,
+    const collection = await Collection.findByPkWithCtx(ctx, id, {
       rejectOnEmpty: true,
     });
     authorize(user, "duplicate", collection);
@@ -165,8 +159,7 @@ router.post(
   async (ctx: Context<T.CollectionsInfoReq>) => {
     const { id } = ctx.input.body;
     const { user } = ctx.auth;
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
+    const collection = await Collection.findByPkWithCtx(ctx, id, {
       includeArchivedBy: true,
       rejectOnEmpty: true,
     });
@@ -187,16 +180,12 @@ router.post(
   async (ctx: Context<T.CollectionsDocumentsReq>) => {
     const { id } = ctx.input.body;
     const { user } = ctx.auth;
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-    });
+    const collection = await Collection.findByPkWithCtx(ctx, id);
 
     authorize(user, "readDocument", collection);
 
-    const documentStructure = await collection.getCachedDocumentStructure();
-
     ctx.body = {
-      data: documentStructure || [],
+      data: await collection.structureFor(user),
     };
   }
 );
@@ -400,14 +389,14 @@ router.post(
     const { user } = ctx.auth;
 
     const [collection, group] = await Promise.all([
-      Collection.findByPk(id, { userId: user.id, transaction }),
+      Collection.findByPkWithCtx(ctx, id),
       Group.findByPk(groupId, { transaction }),
     ]);
     authorize(user, "manageUsers", collection);
     authorize(user, "read", group);
 
     let membership = await GroupMembership.findOneForUpdate(
-      { collectionId: id, groupId },
+      { collectionId: collection.id, groupId },
       { transaction }
     );
 
@@ -419,7 +408,7 @@ router.post(
     } else {
       membership = await GroupMembership.create(
         {
-          collectionId: id,
+          collectionId: collection.id,
           groupId,
           permission: permission ?? CollectionPermission.ReadWrite,
           createdById: user.id,
@@ -449,10 +438,7 @@ router.post(
     const { transaction } = ctx;
 
     const [collection, group] = await Promise.all([
-      Collection.findByPk(id, {
-        userId: user.id,
-        transaction,
-      }),
+      Collection.findByPkWithCtx(ctx, id),
       Group.findByPk(groupId, {
         transaction,
       }),
@@ -488,13 +474,11 @@ router.post(
     const { id, query, permission } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-    });
+    const collection = await Collection.findByPkWithCtx(ctx, id);
     authorize(user, "read", collection);
 
     let where: WhereOptions<GroupMembership> = {
-      collectionId: id,
+      collectionId: collection.id,
     };
     let groupWhere;
 
@@ -556,7 +540,7 @@ router.post(
     const { id, userId, permission, owner } = ctx.input.body;
 
     const [collection, user] = await Promise.all([
-      Collection.findByPk(id, { userId: actor.id, transaction }),
+      Collection.findByPkWithCtx(ctx, id),
       User.findByPk(userId, { transaction }),
     ]);
     authorize(actor, "manageUsers", collection);
@@ -569,7 +553,7 @@ router.post(
       await collection.addOwner(ctx, userId);
 
       const ownerMembership = await UserMembership.findOne({
-        where: { collectionId: id, userId },
+        where: { collectionId: collection.id, userId },
         transaction,
         rejectOnEmpty: true,
       });
@@ -585,7 +569,7 @@ router.post(
     }
 
     let membership = await UserMembership.findOneForUpdate(
-      { collectionId: id, userId },
+      { collectionId: collection.id, userId },
       { transaction }
     );
 
@@ -597,7 +581,7 @@ router.post(
     } else {
       membership = await UserMembership.create(
         {
-          collectionId: id,
+          collectionId: collection.id,
           userId,
           permission: permission || user.defaultCollectionPermission,
           createdById: actor.id,
@@ -639,7 +623,7 @@ router.post(
     const { id, userId } = ctx.input.body;
 
     const [collection, user] = await Promise.all([
-      Collection.findByPk(id, { userId: actor.id, transaction }),
+      Collection.findByPkWithCtx(ctx, id),
       User.findByPk(userId, { transaction }),
     ]);
     authorize(actor, "manageUsers", collection);
@@ -671,13 +655,11 @@ router.post(
     const { id, query, permission } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-    });
+    const collection = await Collection.findByPkWithCtx(ctx, id);
     authorize(user, "read", collection);
 
     let where: WhereOptions<UserMembership> = {
-      collectionId: id,
+      collectionId: collection.id,
     };
     let userWhere;
 
@@ -731,14 +713,10 @@ router.post(
   transaction(),
   async (ctx: Context<T.CollectionsExportReq>) => {
     const { id, format, includeAttachments } = ctx.input.body;
-    const { transaction } = ctx;
     const { user } = ctx.auth;
     const { team } = user;
 
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-      transaction,
-    });
+    const collection = await Collection.findByPkWithCtx(ctx, id);
     authorize(user, "export", collection);
 
     const fileOperation = await FileOperation.createExport(ctx, {
@@ -816,10 +794,8 @@ router.post(
       );
 
     const { user } = ctx.auth;
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
+    const collection = await Collection.findByPkWithCtx(ctx, id, {
       includeArchivedBy: updatingDeprecatedReason,
-      transaction,
     });
     authorize(
       user,
@@ -939,12 +915,9 @@ router.post(
     } = ctx.input.body;
     const { user } = ctx.auth;
     const { transaction } = ctx;
-    const collectionIds = await user.collectionIds({ transaction });
-
     const where: WhereOptions<Collection> & {
       [Op.and]: WhereOptions<Collection>[];
     } = {
-      teamId: user.teamId,
       [Op.and]: [
         {
           deletedAt: {
@@ -975,42 +948,50 @@ router.post(
       where[Op.and].push({ archivedAt: { [Op.eq]: null } });
     }
 
-    // Admins can restore any archived collection, including private ones they
-    // are not a member of, so they must be able to see them listed.
-    if (!user.isAdmin || !(includeListOnly || includeArchived)) {
-      where[Op.and].push({ id: collectionIds });
-    } else {
-      where[Op.and].push({
-        ownerId: { [Op.or]: [{ [Op.is]: null }, { [Op.eq]: user.id }] },
-      });
-    }
-
     if (filter) {
       where[Op.and].push(buildWhere<Collection>(filter));
     }
 
-    const [collections, total] = await Promise.all([
-      Collection.scope([
-        // Named scopes replace the default scope, so it must be applied
-        // explicitly to keep the documentStructure column out of the result.
-        "defaultScope",
-        { method: ["withMembership", user.id] },
-        ...(includeArchived ? ["withArchivedBy"] : []),
-      ]).findAll({
-        where,
-        order: [
-          Sequelize.literal('"collection"."index" collate "C"'),
-          ["updatedAt", "DESC"],
-        ],
-        offset: ctx.state.pagination.offset,
-        limit: ctx.state.pagination.limit,
-        transaction,
-      }),
-      Collection.count({
-        where,
-        transaction,
-      }),
-    ]);
+    // Admins can restore any archived collection, including private ones they
+    // are not a member of, so they must be able to see them listed.
+    const isAdminListing = user.isAdmin && (includeListOnly || includeArchived);
+    if (isAdminListing) {
+      where[Op.and].push({
+        teamId: user.teamId,
+        ownerId: { [Op.or]: [{ [Op.is]: null }, { [Op.eq]: user.id }] },
+      });
+    }
+
+    const findOptions: FindOptions<Collection> = {
+      where,
+      order: [
+        Sequelize.literal('"collection"."index" collate "C"'),
+        ["updatedAt", "DESC"],
+      ],
+      offset: ctx.state.pagination.offset,
+      limit: ctx.state.pagination.limit,
+      transaction,
+    };
+
+    const [collections, total] = isAdminListing
+      ? await Promise.all([
+          Collection.unsafeFindAll({
+            ...findOptions,
+            scope: [
+              "defaultScope",
+              { method: ["withMembership", user.id] },
+              ...(includeArchived ? ["withArchivedBy"] : []),
+            ],
+          }),
+          Collection.unsafeCount({ where, transaction }),
+        ])
+      : await Promise.all([
+          Collection.findAllWithCtx(ctx, {
+            ...findOptions,
+            includeArchivedBy: includeArchived,
+          }),
+          Collection.countWithCtx(ctx, { where }),
+        ]);
 
     const nullIndex = collections.findIndex(
       (collection) => collection.index === null
@@ -1041,14 +1022,10 @@ router.post(
   validate(T.CollectionsDeleteSchema),
   transaction(),
   async (ctx: Context<T.CollectionsDeleteReq>) => {
-    const { transaction } = ctx;
     const { id, reason } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-      transaction,
-    });
+    const collection = await Collection.findByPkWithCtx(ctx, id);
 
     authorize(user, "delete", collection);
 
@@ -1070,13 +1047,10 @@ router.post(
   validate(T.CollectionsArchiveSchema),
   transaction(),
   async (ctx: Context<T.CollectionsArchiveReq>) => {
-    const { transaction } = ctx;
     const { id, reason } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const collection = await Collection.findByPk(id, {
-      userId: user.id,
-      transaction,
+    const collection = await Collection.findByPkWithCtx(ctx, id, {
       rejectOnEmpty: true,
     });
 
@@ -1105,11 +1079,9 @@ router.post(
     const { id } = ctx.input.body;
     const { user } = ctx.auth;
 
-    let collection = await Collection.findByPk(id, {
-      userId: user.id,
+    let collection = await Collection.findByPkWithCtx(ctx, id, {
       includeDocumentStructure: true,
       rejectOnEmpty: true,
-      transaction,
     });
 
     authorize(user, "restore", collection);
@@ -1155,8 +1127,8 @@ router.post(
     const { id, index } = ctx.input.body;
     const { user } = ctx.auth;
 
-    let collection = await Collection.findByPk(id, {
-      transaction,
+    let collection = await Collection.findByPkWithCtx(ctx, id, {
+      includeMemberships: false,
       lock: transaction.LOCK.NO_KEY_UPDATE,
     });
     authorize(user, "move", collection);
@@ -1220,10 +1192,10 @@ async function loadCollectionForLink(
   const { transaction } = ctx;
   await authorizeLinkLocation(ctx, collectionId, parentDocumentId);
 
-  return Collection.findByPk(collectionId, {
+  return Collection.findByPkWithCtx(ctx, collectionId, {
+    includeMemberships: false,
     includeDocumentStructure: true,
     rejectOnEmpty: true,
-    transaction,
     lock: transaction.LOCK.NO_KEY_UPDATE,
   });
 }
@@ -1248,9 +1220,9 @@ async function loadCollectionForExistingLink(
 
   // Locked before the lookup, so that the link cannot move to a parent that
   // was not authorized.
-  const collection = await Collection.findByPk(collectionId, {
+  const collection = await Collection.findByPkWithCtx(ctx, collectionId, {
+    includeMemberships: false,
     includeDocumentStructure: true,
-    transaction,
     lock: transaction.LOCK.NO_KEY_UPDATE,
   });
 

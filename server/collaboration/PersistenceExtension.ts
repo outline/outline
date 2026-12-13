@@ -2,19 +2,24 @@ import type {
   onStoreDocumentPayload,
   onLoadDocumentPayload,
   afterLoadDocumentPayload,
+  onDisconnectPayload,
   Connection,
   Extension,
 } from "@hocuspocus/server";
 import * as Y from "yjs";
-import { Day } from "@shared/utils/time";
+import { DocumentReset } from "@shared/collaboration/CloseEvents";
+import { parseDocumentName } from "@shared/collaboration/documentName";
+import { Day, Minute } from "@shared/utils/time";
 import { toError } from "@shared/utils/error";
 import Logger from "@server/logging/Logger";
 import { trace } from "@server/logging/tracing";
 import Document from "@server/models/Document";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
+import FlattenDocumentStateTask from "@server/queues/tasks/FlattenDocumentStateTask";
 import { sequelize } from "@server/storage/database";
 import Redis from "@server/storage/redis";
 import documentCollaborativeUpdater from "../commands/documentCollaborativeUpdater";
+import { APIUpdateExtension } from "./APIUpdateExtension";
 import type { withContext } from "./types";
 
 @trace()
@@ -31,11 +36,15 @@ export default class PersistenceExtension implements Extension {
   /** Attribution captured synchronously with each document update. */
   private lastEditors = new WeakMap<Y.Doc, Promise<CollaborativeEdit>>();
 
+  /** Rooms that changed since they were loaded, from any origin. */
+  private changedDocuments = new WeakSet<Y.Doc>();
+
   async onLoadDocument({
     documentName,
     ...data
   }: withContext<onLoadDocumentPayload>) {
     const [, documentId] = documentName.split(".");
+    const stateGeneration = parseDocumentName(documentName)?.stateGeneration;
     const fieldName = "default";
 
     // Check if the given field already exists in the given y-doc. This is import
@@ -46,12 +55,18 @@ export default class PersistenceExtension implements Extension {
 
     // First, try to find the document without a lock to check if it has state
     const documentWithoutLock = await Document.unscoped().findOne({
-      attributes: ["state"],
+      attributes: ["state", "stateGeneration"],
       rejectOnEmpty: true,
       where: {
         id: documentId,
       },
     });
+
+    // The generation can change after the connection was accepted. State of
+    // another generation must not load into this room.
+    if (documentWithoutLock.stateGeneration !== stateGeneration) {
+      throw DocumentReset;
+    }
 
     // If the document already has state, we can return it without needing a transaction
     if (documentWithoutLock.state) {
@@ -126,6 +141,7 @@ export default class PersistenceExtension implements Extension {
     const [, documentId] = documentName.split(".");
     document.on("update", (_update: Uint8Array, origin?: Connection) => {
       this.unsavedDocumentNames.add(documentName);
+      this.changedDocuments.add(document);
       const context:
         | withContext<afterLoadDocumentPayload>["context"]
         | undefined = origin?.context;
@@ -218,8 +234,9 @@ export default class PersistenceExtension implements Extension {
     }
 
     try {
-      await documentCollaborativeUpdater({
+      const { reset } = await documentCollaborativeUpdater({
         documentId,
+        stateGeneration: parseDocumentName(documentName)?.stateGeneration ?? 0,
         ydoc: snapshot,
         collaborators: {
           ids: sessionCollaboratorIds,
@@ -230,6 +247,25 @@ export default class PersistenceExtension implements Extension {
       });
 
       this.persistFailureCounts.delete(documentName);
+
+      // The state in this room is no longer current, clients must discard it
+      // and connect to the room of the current generation.
+      if (reset) {
+        document
+          .getConnections()
+          .forEach((connection) => connection.close(DocumentReset));
+
+        // Rooms on other instances are closed by the update notification.
+        APIUpdateExtension.notifyUpdate(
+          documentId,
+          editingUserId ?? context?.user?.id
+        ).catch((err) => {
+          Logger.warn("Unable to notify reset of document", {
+            documentId,
+            message: toError(err).message,
+          });
+        });
+      }
     } catch (err) {
       const failures = (this.persistFailureCounts.get(documentName) ?? 0) + 1;
       const giveUp = failures >= PersistenceExtension.maxPersistFailures;
@@ -253,6 +289,35 @@ export default class PersistenceExtension implements Extension {
     } finally {
       snapshot.destroy();
     }
+  }
+
+  /**
+   * Schedule the state to be flattened when the last connection to a room
+   * that changed leaves this instance.
+   *
+   * @param data the disconnect payload.
+   * @returns a promise resolving when the task is scheduled.
+   */
+  async onDisconnect({
+    document,
+    documentName,
+    clientsCount,
+    context,
+  }: withContext<onDisconnectPayload>) {
+    const { documentId } = parseDocumentName(documentName) ?? {};
+    if (
+      clientsCount > 0 ||
+      !documentId ||
+      !context.user ||
+      !this.changedDocuments.has(document)
+    ) {
+      return;
+    }
+
+    await new FlattenDocumentStateTask().scheduleOptional(
+      { documentId, actorId: context.user.id },
+      { delay: Minute.ms }
+    );
   }
 }
 

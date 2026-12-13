@@ -114,7 +114,7 @@ export default async function documentUpdater(
   // predicate, so a document modified since that revision matches no row.
   if (transaction) {
     const locked = await Document.unscoped().findOne({
-      attributes: ["id"],
+      attributes: ["id", "stateGeneration"],
       where: {
         id: document.id,
         ...(lastRevision !== undefined && { revisionCount: lastRevision }),
@@ -126,6 +126,16 @@ export default async function documentUpdater(
 
     if (!locked && lastRevision !== undefined) {
       throw DocumentConflictError();
+    }
+
+    // The text was applied to state read before the lock, which must not be
+    // saved over state of a later generation.
+    if (
+      locked &&
+      text !== undefined &&
+      locked.stateGeneration !== document.stateGeneration
+    ) {
+      throw DocumentConflictError("Document was modified during the update");
     }
   }
 
@@ -168,10 +178,8 @@ export default async function documentUpdater(
   // hooks can attach a collection that has no membership data. Reload in
   // those cases so that policies stay accurate.
   if (publish || document.collection !== collection) {
-    return await Document.findByPk(document.id, {
-      userId: user.id,
+    return await Document.findByPkWithCtx(ctx, document.id, {
       rejectOnEmpty: true,
-      transaction,
     });
   }
 

@@ -136,9 +136,9 @@ export function documentTools(server: McpServer, scopes: string[]) {
               authorize(user, "readDocument", collection);
               collectionId = collection.id;
 
-              if (collection.documentStructure) {
-                indexMap = buildSiblingIndexMap(collection.documentStructure);
-              }
+              indexMap = buildSiblingIndexMap(
+                await collection.structureFor(user)
+              );
             }
 
             if (query) {
@@ -204,7 +204,10 @@ export function documentTools(server: McpServer, scopes: string[]) {
                 ...filteredResults.map((r) => r.document),
               ];
               const [breadcrumbs, shareUrls] = await Promise.all([
-                getBreadcrumbsForDocuments(matchedDocuments, user),
+                getBreadcrumbsForDocuments(
+                  buildAPIContext(extra),
+                  matchedDocuments
+                ),
                 getPublicShareUrlsForDocuments(
                   user.team,
                   matchedDocuments.map((doc) => doc.id)
@@ -303,7 +306,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
             const documents = results.map((result) => result.document);
 
             const [breadcrumbs, shareUrls] = await Promise.all([
-              getBreadcrumbsForDocuments(documents, user),
+              getBreadcrumbsForDocuments(buildAPIContext(extra), documents),
               getPublicShareUrlsForDocuments(
                 user.team,
                 documents.map((document) => document.id)
@@ -372,10 +375,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
             });
             authorize(user, "readDocument", collection);
 
-            const documentStructure =
-              await collection.getCachedDocumentStructure();
-
-            const tree = (documentStructure ?? []).map((node) =>
+            const tree = (await collection.structureFor(user)).map((node) =>
               presentNavigationNode(user.team, node)
             );
             return success(tree);
@@ -728,10 +728,17 @@ export function documentTools(server: McpServer, scopes: string[]) {
             .describe(
               "The complete list of IDs of users responsible for the document, replacing any existing owners. Pass an empty array to remove all owners. Owners must be members or admins of the workspace, use list_users to find user IDs."
             ),
+          includeContent: z
+            .boolean()
+            .optional()
+            .describe(
+              "Set to true to return the full resulting document content in the response, for example to verify a patch. Defaults to false."
+            ),
         }),
       },
       withTracing("update_document", async (input, context) => {
         try {
+          // Mirror the REST cross-field validation before any mutation.
           if (
             (input.editMode === undefined ||
               input.editMode === TextEditMode.Replace) &&
@@ -835,10 +842,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
             );
           }
 
-          // A patch only rewrites part of the document, so the resulting
-          // content is echoed back for the caller to verify what was applied.
-          // Other modes have nothing to report beyond the write succeeding.
-          if (input.editMode !== TextEditMode.Patch) {
+          if (!input.includeContent) {
             const breadcrumb = await getDocumentBreadcrumb(updated, user);
             return success({
               success: true,

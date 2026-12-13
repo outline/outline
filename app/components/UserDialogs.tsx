@@ -142,6 +142,53 @@ export function UserSuspendDialog({ users, onSubmit }: BulkProps) {
   );
 }
 
+export function UserSignoutDialog({ users, onSubmit }: BulkProps) {
+  const { t } = useTranslation();
+  const { users: usersStore } = useStores();
+
+  const handleSubmit = async () => {
+    const succeeded = await performBatch(users, (user) =>
+      usersStore.signout(user)
+    );
+    if (succeeded < users.length) {
+      throw new Error(
+        t("Could not sign out {{ count }} user", {
+          count: users.length - succeeded,
+        })
+      );
+    }
+    toast.success(
+      users.length === 1
+        ? t("{{ userName }} has been signed out", { userName: users[0].name })
+        : t("{{ count }} user signed out", { count: succeeded })
+    );
+    onSubmit();
+  };
+
+  return (
+    <ConfirmationDialog
+      onSubmit={handleSubmit}
+      submitText={t("Sign out")}
+      savingText={`${t("Signing out")}…`}
+      danger
+    >
+      {users.length === 1
+        ? t(
+            "Are you sure you want to sign out {{ userName }}? They will be immediately signed out on all devices.",
+            {
+              userName: users[0].name,
+            }
+          )
+        : t(
+            "Are you sure you want to sign out {{ count }} user? They will be immediately signed out on all devices.",
+            {
+              count: users.length,
+            }
+          )}
+    </ConfirmationDialog>
+  );
+}
+
 export function UserChangeNameDialog({ user, onSubmit }: Props) {
   const { t } = useTranslation();
   const [name, setName] = React.useState<string>(user.name);

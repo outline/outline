@@ -9,6 +9,7 @@ import {
   deleteUser,
   resendInvite,
   revokeInvite,
+  signoutUser,
   suspendUser,
 } from "~/actions/definitions/users";
 import { useMenuAction } from "~/hooks/useMenuAction";
@@ -30,6 +31,7 @@ export function useUserMenuActions() {
       ActionSeparator,
       revokeInvite,
       activateUser,
+      signoutUser,
       suspendUser,
       ActionSeparator,
       deleteUser,

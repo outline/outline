@@ -17,6 +17,11 @@ export const undraggableOnDesktop = () =>
   Desktop.isElectron() ? "-webkit-app-region: no-drag;" : "";
 
 /**
+ * The width of the sidebar on mobile. It leaves a strip of the page visible to tap and close.
+ */
+export const mobileSidebarWidth = "min(100vw - 56px, 360px)";
+
+/**
  * Mixin to make an element fade when the desktop app is backgrounded.
  *
  * @returns string of CSS

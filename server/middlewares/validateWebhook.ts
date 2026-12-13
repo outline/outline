@@ -13,7 +13,7 @@ export default function validateWebhook({
   hmacSign?: boolean;
 }) {
   return async function validateWebhookMiddleware(ctx: Context, next: Next) {
-    const { body } = ctx.request;
+    const { rawBody } = ctx.request;
     const signatureFromHeader = getSignatureFromHeader(ctx);
 
     if (!signatureFromHeader) {
@@ -31,12 +31,19 @@ export default function validateWebhook({
       return;
     }
 
-    const computedSignature = hmacSign
-      ? crypto
-          .createHmac("sha256", key)
-          .update(JSON.stringify(body))
-          .digest("hex")
-      : key;
+    let computedSignature = key;
+    if (hmacSign) {
+      // The signature covers the exact bytes sent, not the parsed body.
+      if (rawBody === undefined) {
+        ctx.status = 401;
+        ctx.body = "Invalid signature";
+        return;
+      }
+      computedSignature = crypto
+        .createHmac("sha256", key)
+        .update(rawBody)
+        .digest("hex");
+    }
 
     if (!safeEqual(computedSignature, signatureFromHeader)) {
       ctx.status = 401;

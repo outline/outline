@@ -2,8 +2,15 @@ import { WarningIcon } from "outline-icons";
 import { Trans } from "react-i18next";
 import Notice from "~/components/Notice";
 import useQuery from "~/hooks/useQuery";
+import useStores from "~/hooks/useStores";
 
-function Message({ notice }: { notice: string }) {
+function Message({
+  notice,
+  providerName,
+}: {
+  notice: string;
+  providerName?: string;
+}) {
   switch (notice) {
     case "invalid-code":
       return (
@@ -68,6 +75,16 @@ function Message({ notice }: { notice: string }) {
           try again in a few minutes.
         </Trans>
       );
+    case "provider-unavailable":
+      if (providerName) {
+        return (
+          <Trans
+            defaults="{{ providerName }} returned an error. This is a temporary problem with {{ providerName }}, please try again in a few minutes."
+            values={{ providerName }}
+          />
+        );
+      }
+    // falls through
     case "auth-error":
     case "state-mismatch":
       return (
@@ -127,7 +144,13 @@ function Message({ notice }: { notice: string }) {
 
 export function Notices() {
   const query = useQuery();
+  const { auth } = useStores();
   const notice = query.get("notice");
+
+  // Resolve the name from config so that query text is never displayed.
+  const providerName = auth.config?.providers.find(
+    (provider) => provider.id === query.get("provider")
+  )?.name;
 
   if (!notice) {
     return null;
@@ -135,7 +158,7 @@ export function Notices() {
 
   return (
     <Notice icon={<WarningIcon color="currentcolor" />}>
-      <Message notice={notice} />
+      <Message notice={notice} providerName={providerName} />
     </Notice>
   );
 }

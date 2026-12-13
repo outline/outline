@@ -36,8 +36,22 @@ import { isArray } from "es-toolkit/compat";
 import { NoticeTypes } from "@shared/editor/nodes/Notice";
 import type { ProsemirrorData, ProsemirrorDoc } from "@shared/types";
 import { MentionType } from "@shared/types";
+import type { ColorValue } from "@shared/utils/color";
 import Logger from "@server/logging/Logger";
 import type { Block } from "../../shared/types";
+
+/** Notion colors and the palette color they import as. */
+const notionColors: Record<string, ColorValue> = {
+  gray: "gray",
+  brown: "orange",
+  orange: "orange",
+  yellow: "yellow",
+  green: "green",
+  blue: "blue",
+  purple: "purple",
+  pink: "pink",
+  red: "red",
+};
 
 export type NotionPage = PageObjectResponse & {
   children: Block[];
@@ -281,7 +295,7 @@ export class NotionConverter {
 
   private static rich_text = (item: RichTextItemResponse) => {
     const annotationToMark: Record<
-      keyof RichTextItemResponse["annotations"],
+      Exclude<keyof RichTextItemResponse["annotations"], "color">,
       string
     > = {
       bold: "strong",
@@ -289,7 +303,6 @@ export class NotionConverter {
       italic: "em",
       underline: "underline",
       strikethrough: "strikethrough",
-      color: "highlight",
     };
 
     const mapAttrs = () =>
@@ -378,6 +391,7 @@ export class NotionConverter {
         text: item.text.content,
         marks: [
           ...mapAttrs(),
+          NotionConverter.colorMark(item.annotations.color),
           ...(item.text.link
             ? [{ type: "link", attrs: { href: item.text.link.url } }]
             : []),
@@ -387,6 +401,24 @@ export class NotionConverter {
 
     return undefined;
   };
+
+  /**
+   * Maps a Notion text or background color to the mark of the palette color.
+   *
+   * @param color the Notion color, such as "red" or "red_background".
+   * @returns the mark, or undefined for the default color and colors without a preset.
+   */
+  private static colorMark(color: string) {
+    const isBackground = color.endsWith("_background");
+    const name = notionColors[color.replace(/_background$/, "")];
+
+    return name
+      ? {
+          type: isBackground ? "highlight" : "text_color",
+          attrs: { color: name },
+        }
+      : undefined;
+  }
 
   private static rich_text_to_plaintext = (item: RichTextItemResponse) =>
     item.plain_text;

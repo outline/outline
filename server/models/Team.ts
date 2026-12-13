@@ -1,8 +1,12 @@
 import crypto from "node:crypto";
 import { URL } from "node:url";
-import { addDays, subMinutes } from "date-fns";
+import { addDays, addMonths, subMinutes } from "date-fns";
 import type { InferAttributes, InferCreationAttributes } from "sequelize";
-import { type FindOptions, type SaveOptions } from "sequelize";
+import {
+  type FindOptions,
+  type SaveOptions,
+  type Transaction,
+} from "sequelize";
 import { Op } from "sequelize";
 import {
   Column,
@@ -295,6 +299,44 @@ class Team extends ParanoidModel<
   }
 
   /**
+   * Returns the expiry for a session created now.
+   */
+  get sessionExpiresAt(): Date {
+    return this.getSessionExpiresAt(new Date());
+  }
+
+  /**
+   * Returns the expiry for a session issued at the given time. This is three
+   * months unless the team sets another session length.
+   *
+   * @param issuedAt the time the session was issued.
+   * @returns the time the session expires.
+   */
+  getSessionExpiresAt(issuedAt: Date): Date {
+    const days = this.getPreference(TeamPreference.SessionLengthDays);
+
+    if (
+      typeof days !== "number" ||
+      days === TeamPreferenceDefaults[TeamPreference.SessionLengthDays] ||
+      !this.entitlements.includes(PlanFeature.AdvancedSecurity)
+    ) {
+      return addMonths(issuedAt, 3);
+    }
+
+    return addDays(issuedAt, days);
+  }
+
+  /**
+   * Returns whether a session issued at the given time has expired.
+   *
+   * @param issuedAt the time the session was issued, if known.
+   * @returns true if the session must not be used.
+   */
+  isSessionExpired(issuedAt: Date | undefined): boolean {
+    return !issuedAt || this.getSessionExpiresAt(issuedAt) < new Date();
+  }
+
+  /**
    * Returns whether the team has email login enabled. For self-hosted installs
    * this also considers whether SMTP connection details have been configured.
    *
@@ -456,7 +498,7 @@ class Team extends ParanoidModel<
   };
 
   public collectionIds = async (paranoid = true) => {
-    const models = await Collection.findAll({
+    const models = await Collection.unsafeFindAll({
       attributes: ["id"],
       where: {
         teamId: this.id,
@@ -491,6 +533,29 @@ class Team extends ParanoidModel<
     return (
       allowedDomains.length === 0 ||
       allowedDomains.map((d: TeamDomain) => d.name).includes(domain)
+    );
+  };
+
+  /**
+   * Find whether the passed domain or email matches one of the team's domains.
+   * Unlike isDomainAllowed, this returns false if no domains are set.
+   *
+   * @param domainOrEmail The domain or email to check.
+   * @param options Options such as the transaction to query with.
+   * @returns True if the domain matches a team domain.
+   */
+  public isTeamDomain = async function (
+    this: Team,
+    domainOrEmail: string,
+    options?: { transaction?: Transaction | null }
+  ): Promise<boolean> {
+    const allowedDomains = (await this.$get("allowedDomains", options)) || [];
+    const domain = isEmail(domainOrEmail)
+      ? parseEmail(domainOrEmail).domain
+      : domainOrEmail.toLowerCase();
+
+    return allowedDomains.some(
+      (d: TeamDomain) => d.name.toLowerCase() === domain
     );
   };
 

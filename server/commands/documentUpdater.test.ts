@@ -2463,4 +2463,31 @@ describe("documentUpdater", () => {
       expect(blockIds(result)).toEqual([listId, toggleId]);
     });
   });
+
+  it("does not save text over state of a later generation", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+    });
+    const loaded = await Document.findByPk(document.id, {
+      includeState: true,
+      rejectOnEmpty: true,
+    });
+    await Document.unscoped().update(
+      { stateGeneration: 1 },
+      { where: { id: document.id }, hooks: false, silent: true }
+    );
+
+    await expect(
+      withContext(user, (ctx) =>
+        documentUpdater(ctx, { document: loaded, text: "Stale edit" })
+      )
+    ).rejects.toThrow("Document was modified during the update");
+
+    const reloaded = await Document.findByPk(document.id, {
+      rejectOnEmpty: true,
+    });
+    expect(reloaded.text).toEqual(document.text);
+  });
 });

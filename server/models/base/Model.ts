@@ -3,14 +3,18 @@ import { isUndefined, omitBy } from "es-toolkit";
 import { isArray, isObject, pick } from "es-toolkit/compat";
 import type {
   Attributes,
+  CountOptions,
   CreateOptions,
   CreationAttributes,
   DestroyOptions,
   FindOptions,
   FindOrCreateOptions,
+  Identifier,
   ModelStatic,
   NonAttribute,
   SaveOptions,
+  ScopeOptions,
+  WhereOptions,
 } from "sequelize";
 import { DataTypes, Op, UniqueConstraintError } from "sequelize";
 import {
@@ -22,6 +26,8 @@ import {
   BeforeSave,
   Model as SequelizeModel,
 } from "sequelize-typescript";
+import isUUID from "validator/lib/isUUID";
+import { UrlHelper } from "@shared/utils/UrlHelper";
 import Logger from "@server/logging/Logger";
 import type { Replace, Context } from "@server/types";
 import { toHookContext, type HookContextFields } from "@server/context";
@@ -50,6 +56,13 @@ type EventOptions = EventOverrideOptions & {
 };
 
 export type HookContext = HookContextFields & { event?: EventOptions };
+
+/** A scope for a query. `null` removes the default scope. */
+type ModelScope =
+  | string
+  | ScopeOptions
+  | readonly (string | ScopeOptions)[]
+  | null;
 
 class Model<
   // oxlint-disable-next-line @typescript-eslint/no-explicit-any -- Sequelize's Attributes<M> resolves to never under object default; load-bearing for static helpers like saveWithCtx<M extends Model>.
@@ -179,16 +192,23 @@ class Model<
       return [existing as M, false];
     }
 
-    // Record not found, try to create it
+    const attributes = Object.assign(
+      {},
+      options.defaults,
+      options.where
+    ) as CreationAttributes<M>;
+
+    // Record not found, try to create it. A savepoint keeps the outer
+    // transaction usable if the insert fails on a unique constraint.
     try {
-      const created = await this.create(
-        Object.assign(
-          {},
-          options.defaults,
-          options.where
-        ) as CreationAttributes<M>,
-        { ...hookContext, transaction }
-      );
+      const created = transaction
+        ? await this.sequelize!.transaction({ transaction }, (savepoint) =>
+            this.create(attributes, {
+              ...hookContext,
+              transaction: savepoint,
+            })
+          )
+        : await this.create(attributes, hookContext);
       return [created as M, true];
     } catch (err) {
       // Handle race condition: another request created the record first
@@ -230,6 +250,42 @@ class Model<
       },
     };
     return this.destroy(hookContext);
+  }
+
+  /**
+   * Finds rows without an access check. Use it only for reads that are not
+   * returned or copied for a user, such as locks and background work.
+   *
+   * @param options the find options, and a scope where `null` removes the
+   * default scope.
+   * @returns a promise that resolves to the rows.
+   */
+  public static unsafeFindAll<M extends Model>(
+    this: ModelStatic<M>,
+    options: FindOptions<Attributes<M>> & { scope?: ModelScope } = {}
+  ): Promise<M[]> {
+    const { scope, ...findOptions } = options;
+    const model = scope === undefined ? this : this.scope(scope ?? undefined);
+    return model.findAll(findOptions);
+  }
+
+  /**
+   * Counts rows without an access check. Use it only for counts that are not
+   * shown to a user.
+   *
+   * @param options the count options, and a scope where `null` removes the
+   * default scope.
+   * @returns a promise that resolves to the number of rows.
+   */
+  public static unsafeCount<M extends Model>(
+    this: ModelStatic<M>,
+    options: Omit<CountOptions<Attributes<M>>, "group"> & {
+      scope?: ModelScope;
+    } = {}
+  ): Promise<number> {
+    const { scope, ...countOptions } = options;
+    const model = scope === undefined ? this : this.scope(scope ?? undefined);
+    return model.count(countOptions);
   }
 
   /**
@@ -583,6 +639,46 @@ class Model<
     ) {
       this.previousChangeset = previous;
     }
+  }
+
+  /**
+   * Resolves a UUID or slug for a document, collection, or template. Context
+   * lookups must match the actor’s team and any caller filters.
+   *
+   * @param id the UUID or slug to look up.
+   * @param ctx the authenticated context for a team lookup.
+   * @param where additional filters for a team lookup.
+   * @returns the lookup condition, or undefined for an invalid identifier.
+   */
+  protected static lookupWhere<T>(
+    id: Identifier,
+    ctx?: Context,
+    where?: WhereOptions<T>
+  ) {
+    if (typeof id !== "string") {
+      return;
+    }
+
+    let key: { id: string } | { urlId: string };
+    if (isUUID(id)) {
+      key = { id };
+    } else {
+      const urlId = id.match(UrlHelper.SLUG_URL_REGEX)?.[1];
+      if (!urlId) {
+        return;
+      }
+      key = { urlId };
+    }
+
+    if (!ctx) {
+      return key;
+    }
+
+    return {
+      ...key,
+      teamId: ctx.auth.user.teamId,
+      ...(where && { [Op.and]: [where] }),
+    };
   }
 
   /**

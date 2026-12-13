@@ -1,5 +1,5 @@
 import type { NodeSelection } from "prosemirror-state";
-import * as Toolbar from "@radix-ui/react-toolbar";
+import * as Toolbar from "radix-ui/toolbar";
 import { clamp } from "es-toolkit";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styled from "styled-components";

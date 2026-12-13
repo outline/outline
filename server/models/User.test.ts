@@ -55,6 +55,23 @@ describe("user model", () => {
     });
   });
 
+  describe("findByEmail", () => {
+    it("should match email case-insensitively within the workspace only", async () => {
+      const email = faker.internet.email().toLowerCase();
+      const user = await buildUser({ email: email.toUpperCase() });
+      const otherTeamUser = await buildUser();
+
+      const found = await User.findByEmail(createContext({ user }), email);
+      expect(found?.id).toEqual(user.id);
+
+      const notFound = await User.findByEmail(
+        createContext({ user: otherTeamUser }),
+        email
+      );
+      expect(notFound).toBeNull();
+    });
+  });
+
   describe("create", () => {
     it("should not allow URLs in name", async () => {
       await expect(
@@ -175,6 +192,29 @@ describe("user model", () => {
 
       expect(error).toBeFalsy();
       expect(user.deletedAt).toBeTruthy();
+    });
+  });
+
+  describe("suspend", () => {
+    it("should prevent suspending the last active admin", async () => {
+      const admin = await buildAdmin();
+      await buildAdmin({
+        teamId: admin.teamId,
+        suspendedAt: new Date(),
+      });
+
+      await expect(admin.update({ suspendedAt: new Date() })).rejects.toThrow(
+        "At least one admin is required"
+      );
+    });
+
+    it("should allow suspending an admin when another admin is active", async () => {
+      const admin = await buildAdmin();
+      await buildAdmin({ teamId: admin.teamId });
+
+      await admin.update({ suspendedAt: new Date() });
+      await admin.reload();
+      expect(admin.suspendedAt).toBeTruthy();
     });
   });
 

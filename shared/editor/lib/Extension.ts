@@ -40,10 +40,25 @@ export default class Extension<TOptions extends object = object> {
     return "";
   }
 
+  /**
+   * Prosemirror plugins for this extension. Plugins that repair the document
+   * must use `RepairPlugin`. Other plugins that change the document in
+   * `appendTransaction` must only respond to changes that pass
+   * `isLocalDocChange`, otherwise each client is attributed as an editor.
+   *
+   * @returns the plugins.
+   */
   get plugins(): Plugin[] {
     return [];
   }
 
+  /**
+   * Markdown-it rules for this extension. Token transforms must stay linear:
+   * build an output array or use a stack pass, not repeated `splice` calls or
+   * a scan of all tokens per item.
+   *
+   * @returns the rule plugins.
+   */
   get rulePlugins(): PluginSimple[] {
     return [];
   }

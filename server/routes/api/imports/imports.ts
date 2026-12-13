@@ -2,12 +2,12 @@ import Router from "@koa/router";
 import { randomUUID } from "node:crypto";
 import { truncate } from "es-toolkit/compat";
 import type { WhereOptions } from "sequelize";
-import type { IntegrationType } from "@shared/types";
-import { ImportState, UserRole } from "@shared/types";
+import { ImportState, IntegrationType, UserRole } from "@shared/types";
 import { ImportValidation } from "@shared/validations";
 import auth from "@server/middlewares/authentication";
 import { rateLimiter } from "@server/middlewares/rateLimiter";
 import { transaction } from "@server/middlewares/transaction";
+import { ValidationError } from "@server/errors";
 import validate from "@server/middlewares/validate";
 import { Attachment, Collection, Document, Integration } from "@server/models";
 import Import from "@server/models/Import";
@@ -32,28 +32,23 @@ async function resolveImportDestination(
   ctx: Context<T.ImportsCreateReq>
 ): Promise<{ collectionId: string | null; documentId: string | null }> {
   const { user } = ctx.auth;
-  const { transaction } = ctx;
   const { collectionId, documentId } = ctx.input.body;
 
   if (collectionId) {
-    const collection = await Collection.findByPk(collectionId, {
-      userId: user.id,
-      transaction,
+    const collection = await Collection.findByPkWithCtx(ctx, collectionId, {
       rejectOnEmpty: true,
     });
     authorize(user, "createDocument", collection);
-    return { collectionId, documentId: null };
+    return { collectionId: collection.id, documentId: null };
   }
 
   if (documentId) {
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
-      transaction,
+    const document = await Document.findByPkWithCtx(ctx, documentId, {
       rejectOnEmpty: true,
     });
     authorize(user, "createChildDocument", document);
 
-    return { collectionId: null, documentId };
+    return { collectionId: null, documentId: document.id };
   }
 
   return { collectionId: null, documentId: null };
@@ -113,6 +108,13 @@ router.post(
       rejectOnEmpty: true,
     });
     authorize(user, "read", integration);
+
+    if (
+      integration.type !== IntegrationType.Import ||
+      integration.service !== body.service
+    ) {
+      throw ValidationError("Integration does not match the import service");
+    }
 
     const name = integration.settings.externalWorkspace.name;
 

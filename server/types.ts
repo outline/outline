@@ -212,7 +212,7 @@ export type UserEvent = BaseEvent<User> &
         data?: {
           name: string;
           /** What caused the sign out, absent on events from older versions. */
-          reason?: "manual" | "sso_revoked";
+          reason?: "manual" | "sso_revoked" | "admin";
         };
       }
     | {
@@ -474,6 +474,10 @@ export type CommentEvent =
       modelId: string;
       documentId: string;
       actorId: string;
+      data?: {
+        /** Set when the comment was copied from another document. */
+        source?: "duplicate";
+      };
     })
   | CommentUpdateEvent
   | (BaseEvent<Comment> & {

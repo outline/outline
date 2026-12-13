@@ -45,4 +45,9 @@ describe("#parseCollectionSlug", () => {
       "test-ANzZwgv2RG"
     );
   });
+
+  it("should return undefined when the collection segment is missing", () => {
+    expect(parseCollectionSlug("https://example.com/about")).toBeUndefined();
+    expect(parseCollectionSlug("/collection/")).toBeUndefined();
+  });
 });

@@ -235,9 +235,10 @@ export class SearchIndex {
   }
 
   /**
-   * Performs a fuzzy search across indexed titles and content. Titles that the
-   * query prefixes are always ordered ahead of purely fuzzy matches, with the
-   * fuzzy score breaking ties within each tier.
+   * Performs a fuzzy search across indexed titles and content. Archived
+   * documents are always ordered after active ones, and titles that the query
+   * prefixes ahead of purely fuzzy matches, with the fuzzy score breaking ties
+   * within each tier.
    *
    * @param query the search query.
    * @returns the matching documents ordered by relevance.
@@ -257,7 +258,12 @@ export class SearchIndex {
         score: result.score ?? 1,
         ranking: getTitleRanking(result.item.title, trimmed),
       }))
-      .sort((a, b) => a.ranking - b.ranking || a.score - b.score)
+      .sort(
+        (a, b) =>
+          Number(!!a.document.isArchived) - Number(!!b.document.isArchived) ||
+          a.ranking - b.ranking ||
+          a.score - b.score
+      )
       .slice(0, resultLimit)
       .map(({ document, score }) => ({
         document,

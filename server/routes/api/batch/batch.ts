@@ -8,6 +8,7 @@ import {
   setError,
 } from "@server/logging/tracer";
 import { traceFunction } from "@server/logging/tracing";
+import { reportRequestError } from "@server/onerror";
 import auth from "@server/middlewares/authentication";
 import {
   defaultRateLimiter,
@@ -56,11 +57,6 @@ const BatchConcurrency = 2;
 
 /** Methods that run alone, so that their effects apply in request order. */
 const sequentialMethods = new Set<string>(["documents.move"]);
-
-interface HttpError extends Error {
-  status?: number;
-  id?: string;
-}
 
 interface RouteResponse {
   data?: unknown;
@@ -193,8 +189,9 @@ async function dispatch(
       policies: captured.body?.policies,
     };
   } catch (err) {
-    const error: HttpError = toError(err);
-    setError(error);
+    const original = toError(err);
+    setError(original);
+    const error = reportRequestError(original, ctx);
     return {
       status: typeof error.status === "number" ? error.status : 500,
       ok: false,

@@ -515,7 +515,7 @@ export default class TableHeader extends Node {
                 const index = Number(
                   targetAddColumn.getAttribute("data-index")
                 );
-                addColumnBefore({ index })(view.state, view.dispatch);
+                addColumnBefore({ index })(view.state, view.dispatch, view);
                 return true;
               }
 

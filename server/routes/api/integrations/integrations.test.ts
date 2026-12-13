@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { IntegrationSettings } from "@shared/types";
 import { IntegrationService, IntegrationType } from "@shared/types";
 import type { User } from "@server/models";
@@ -32,6 +33,26 @@ describe("#integrations.update", () => {
     expect(integration.events).toEqual(events);
   });
 
+  it("should not allow an admin to update another user's linked account", async () => {
+    const user = await buildUser();
+    const admin = await buildAdmin({ teamId: user.teamId });
+    const integration = await buildIntegration({
+      userId: user.id,
+      teamId: user.teamId,
+      service: IntegrationService.Figma,
+      type: IntegrationType.LinkedAccount,
+      settings: {},
+    });
+
+    const res = await server.post("/api/integrations.update", admin, {
+      body: { id: integration.id, settings: { url: "https://example.com" } },
+    });
+
+    expect(res.status).toEqual(403);
+    await integration.reload();
+    expect(integration.settings).toEqual({});
+  });
+
   it("should allow updating integration events", async () => {
     const team = await buildTeam();
     const user = await buildAdmin({ teamId: team.id });
@@ -63,6 +84,16 @@ describe("#integrations.update", () => {
       },
     });
     expect(res.status).toEqual(403);
+  });
+
+  it("should return 404 for an unknown id", async () => {
+    const admin = await buildAdmin();
+    const res = await server.post("/api/integrations.update", admin, {
+      body: {
+        id: randomUUID(),
+      },
+    });
+    expect(res.status).toEqual(404);
   });
 
   it("should succeed with status 200 ok when diagram integration settings are updated", async () => {

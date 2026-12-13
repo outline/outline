@@ -1,5 +1,4 @@
 import passport from "@outlinewiki/koa-passport";
-import { addMonths } from "date-fns";
 import Koa from "koa";
 import bodyParser from "koa-body";
 import Router from "@koa/router";
@@ -44,7 +43,7 @@ router.get("/redirect", async (ctx: AppContext) => {
   // Transfer tokens are only accepted here, to be exchanged for a session.
   const { user, service } = await getUserForJWT(token, ["transfer"]);
 
-  const expires = addMonths(new Date(), 3);
+  const expires = user.team.sessionExpiresAt;
   const jwtToken = user.getSessionToken(expires, service);
 
   // ensure that the lastActiveAt on user is updated to prevent replay requests

@@ -516,13 +516,21 @@ class UiStore {
     }
   };
 
+  /**
+   * Whether the sidebar requests have settled, so it can show without a
+   * layout shift. A failed request also counts, so the sidebar is not hidden.
+   *
+   * @returns true when the sidebar can show.
+   */
   @computed
   get readyToShow() {
+    const { auth, collections, stars, userMemberships } = this.rootStore;
+
     return (
-      !this.rootStore.auth.user ||
-      (this.rootStore.collections.isLoaded &&
-        this.rootStore.stars.isLoaded &&
-        this.rootStore.userMemberships.isLoaded)
+      !auth.user ||
+      (collections.fetchAll.query().isSettled &&
+        stars.fetchPage.query().isSettled &&
+        userMemberships.fetchPage.query().isSettled)
     );
   }
 

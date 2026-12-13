@@ -113,8 +113,9 @@ export default function useDocumentSidebar() {
   const panel = ui.getRightSidebar(pane);
   // A history panel outside of a history route is closed by the effect below,
   // so it is treated as closed here – otherwise the sidebar renders open for a
-  // frame and then animates away again.
-  const isOpen = panel !== null && (panel !== "history" || isHistoryRoute);
+  // frame and then animates away again. A history route is open before the
+  // effect sets the panel, so that loading one does not animate the sidebar in.
+  const isOpen = isHistoryRoute || (panel !== null && panel !== "history");
   const wasOpenRef = React.useRef(isOpen);
 
   React.useEffect(() => {
@@ -156,7 +157,8 @@ export default function useDocumentSidebar() {
     pane,
   ]);
 
-  React.useEffect(() => {
+  // A layout effect, so that a sidebar open on load is in the first paint.
+  React.useLayoutEffect(() => {
     if (isOpen) {
       setSidebar(
         <DocumentSidebarContent skipInitialAnimation={wasOpenRef.current} />
@@ -167,7 +169,8 @@ export default function useDocumentSidebar() {
     wasOpenRef.current = isOpen;
   }, [isOpen, setSidebar]);
 
-  React.useEffect(
+  // A layout effect, so that it runs before the setup of a replacement instance.
+  React.useLayoutEffect(
     () => () => {
       setSidebar(null);
     },

@@ -127,10 +127,7 @@ export default class NotificationsProcessor extends BaseProcessor {
 
   async collectionCreated(event: CollectionEvent) {
     // never send notifications when batch importing
-    if (
-      !!event.changes?.attributes.apiImportId ||
-      !!event.changes?.attributes.importId
-    ) {
+    if (event.changes?.attributes.apiImportId) {
       return;
     }
 
@@ -162,6 +159,14 @@ export default class NotificationsProcessor extends BaseProcessor {
   }
 
   async commentCreated(event: CommentEvent) {
+    // never send notifications for comments copied with a duplicated document
+    if (
+      event.name === "comments.create" &&
+      event.data?.source === "duplicate"
+    ) {
+      return;
+    }
+
     await new CommentCreatedNotificationsTask().schedule(event);
   }
 

@@ -377,7 +377,7 @@ export default class TableRow extends Node {
                 event.stopImmediatePropagation();
                 const index = Number(targetAddRow.getAttribute("data-index"));
 
-                addRowBefore({ index })(view.state, view.dispatch);
+                addRowBefore({ index })(view.state, view.dispatch, view);
                 return true;
               }
 

@@ -14,7 +14,11 @@ import { useTranslation } from "react-i18next";
 import { useHistory } from "react-router-dom";
 import { toast } from "sonner";
 import * as Y from "yjs";
-import { EditorUpdateError } from "@shared/collaboration/CloseEvents";
+import {
+  DocumentReset,
+  EditorUpdateError,
+} from "@shared/collaboration/CloseEvents";
+import { buildDocumentName } from "@shared/collaboration/documentName";
 import History from "@shared/editor/extensions/History";
 import EDITOR_VERSION from "@shared/editor/version";
 import { ProsemirrorDataHelper } from "@shared/utils/ProsemirrorDataHelper";
@@ -46,21 +50,63 @@ type Props = EditorProps & {
   ref?: Ref<SharedEditor>;
 };
 
-function MultiplayerEditor({ onSynced, ref, ...props }: Props) {
+type CollaborativeEditorProps = Props & {
+  /** The generation of the collaborative state to connect to. */
+  stateGeneration: number;
+  /** Called with the current generation when the server resets the state. */
+  onReset: (stateGeneration: number) => void;
+};
+
+/**
+ * A collaborative editor for a document. It mounts again with a new Y.Doc
+ * when the server replaces the collaborative state of the document.
+ *
+ * @param props the editor props.
+ * @returns the editor.
+ */
+function MultiplayerEditor(props: Props) {
+  const { documents } = useStores();
+  const [stateGeneration, setStateGeneration] = useState(
+    () => documents.get(props.id)?.stateGeneration ?? 0
+  );
+
+  return (
+    <CollaborativeEditor
+      key={stateGeneration}
+      {...props}
+      stateGeneration={stateGeneration}
+      onReset={setStateGeneration}
+    />
+  );
+}
+
+function CollaborativeEditor({
+  onSynced,
+  ref,
+  stateGeneration,
+  onReset,
+  ...props
+}: CollaborativeEditorProps) {
   const documentId = props.id;
   const history = useHistory();
   const { t } = useTranslation();
   const currentUser = useCurrentUser();
   const retryCount = useRef(0);
-  const { presence, auth, ui } = useStores();
+  const { presence, auth, ui, documents } = useStores();
   const documentContext = useDocumentContext();
   const [editorVersionBehind, setEditorVersionBehind] = useState(false);
+  const [isResetting, setResetting] = useState(false);
   const [showCursorNames, setShowCursorNames] = useState(false);
   const [remoteProvider, setRemoteProvider] = useState<CollaborationProvider>();
   const [hasLocalPersistence, setHasLocalPersistence] = useState(true);
   const [isLocalSynced, setLocalSynced] = useState(false);
   const [isRemoteSynced, setRemoteSynced] = useState(false);
   const [ydoc] = useState(() => new Y.Doc());
+
+  // Only the initial content can be a preview. Later prop updates must not
+  // switch a live editor back into cache mode.
+  const [hasPreview] = useState(() => hasContent(props.defaultValue));
+  const showCache = hasPreview && !isLocalSynced && !isRemoteSynced;
   const token = auth.collaborationToken;
   const isIdle = useIdle();
   const isVisible = usePageVisibility();
@@ -74,7 +120,7 @@ function MultiplayerEditor({ onSynced, ref, ...props }: Props) {
     // callbacks below do not update state afterwards.
     let isActive = true;
     const debug = env.ENVIRONMENT === "development";
-    const name = `document.${documentId}`;
+    const name = buildDocumentName(documentId, stateGeneration);
     const localProvider =
       typeof indexedDB !== "undefined"
         ? new IndexeddbPersistence(name, ydoc)
@@ -112,8 +158,17 @@ function MultiplayerEditor({ onSynced, ref, ...props }: Props) {
     window.addEventListener("wheel", finishObserving);
     window.addEventListener("scroll", syncScrollPosition, { passive: true });
 
-    provider.on("authenticationFailed", () => {
+    provider.on("authenticationFailed", ({ reason }: { reason: string }) => {
       provider.shouldConnect = false;
+
+      // These are followed by their close event, which is handled below.
+      if (
+        reason === DocumentReset.reason ||
+        reason === EditorUpdateError.reason
+      ) {
+        return;
+      }
+
       retryCount.current++;
 
       void sleep(retryCount.current * 1000 - 1000).then(() =>
@@ -177,8 +232,9 @@ function MultiplayerEditor({ onSynced, ref, ...props }: Props) {
         if (debug) {
           Logger.debug("collaboration", "local synced");
         }
-        // only set local storage to "synced" if it's loaded a non-empty doc
-        setLocalSynced(!!ydoc.get("default")._start);
+
+        // Only a non-empty local document can replace the preview.
+        setLocalSynced(ydoc.getXmlFragment("default").length > 0);
       })
       .catch(() => {
         // IndexedDB exists but is unusable, e.g. Firefox private browsing.
@@ -193,6 +249,39 @@ function MultiplayerEditor({ onSynced, ref, ...props }: Props) {
     });
 
     provider.on("close", (ev: ConnectionMessageEvent) => {
+      // The local state is not current. Load the current generation, which
+      // mounts the editor again with a new Y.Doc.
+      if ("code" in ev.event && ev.event.code === DocumentReset.code) {
+        provider.shouldConnect = false;
+
+        // Edits made to this Y.Doc are discarded, so stop editing until the
+        // new generation mounts.
+        setResetting(true);
+
+        const handleResetFailed = () => {
+          if (isActive) {
+            toast.error(
+              t("The document could not be loaded – please reload the page")
+            );
+          }
+        };
+
+        void documents
+          .fetch(documentId, { force: true })
+          .then((document) => {
+            if (!isActive) {
+              return;
+            }
+            if (document.stateGeneration === stateGeneration) {
+              handleResetFailed();
+              return;
+            }
+            onReset(document.stateGeneration);
+          })
+          .catch(handleResetFailed);
+        return;
+      }
+
       if ("code" in ev.event) {
         // Note other close code are handled internally by the library
         if (ev.event.code === EditorUpdateError.code) {
@@ -255,7 +344,21 @@ function MultiplayerEditor({ onSynced, ref, ...props }: Props) {
     ydoc,
     currentUser.id,
     auth,
+    documents,
+    stateGeneration,
+    onReset,
   ]);
+
+  // Remove the local state of earlier generations, it can not be used again.
+  useEffect(() => {
+    if (typeof indexedDB === "undefined") {
+      return;
+    }
+
+    for (let generation = 0; generation < stateGeneration; generation++) {
+      indexedDB.deleteDatabase(buildDocumentName(documentId, generation));
+    }
+  }, [documentId, stateGeneration]);
 
   const user = useMemo(
     () => ({
@@ -340,45 +443,21 @@ function MultiplayerEditor({ onSynced, ref, ...props }: Props) {
     return null;
   }
 
-  // while the collaborative document is loading, we render a version of the
-  // document from the last text cache in read-only mode if we have it.
-  const isLocalReady = !hasLocalPersistence || isLocalSynced;
-  const showCache =
-    !isLocalReady && !isRemoteSynced && hasContent(props.defaultValue);
-
+  // The sync plugin replaces the preview with a remote transaction. Keep it
+  // detached until sync so the preview never becomes a local Yjs edit.
   return (
-    <>
-      {showCache && (
-        <Editor
-          editorStyle={props.editorStyle}
-          embedsDisabled={props.embedsDisabled}
-          defaultValue={props.defaultValue}
-          extensions={props.extensions}
-          scrollTo={props.scrollTo}
-          headingPrefix={props.headingPrefix}
-          cacheOnly
-          readOnly
-          ref={ref}
-        />
-      )}
-      <Editor
-        {...props}
-        readOnly={props.readOnly || editorVersionBehind}
-        value={undefined}
-        defaultValue={undefined}
-        extensions={extensions}
-        ref={showCache ? undefined : ref}
-        style={
-          showCache
-            ? {
-                height: 0,
-                opacity: 0,
-              }
-            : undefined
-        }
-        className={showCursorNames ? "show-cursor-names" : undefined}
-      />
-    </>
+    <Editor
+      {...props}
+      ref={ref}
+      cacheOnly={showCache}
+      readOnly={
+        showCache || props.readOnly || editorVersionBehind || isResetting
+      }
+      value={undefined}
+      defaultValue={showCache ? props.defaultValue : undefined}
+      extensions={showCache ? props.extensions : extensions}
+      className={showCursorNames ? "show-cursor-names" : undefined}
+    />
   );
 }
 
