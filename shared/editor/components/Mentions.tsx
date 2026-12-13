@@ -446,7 +446,7 @@ export const MentionIssue = observer((props: IssuePrProps) => {
           <Text>
             <Backticks content={issue.title} />
           </Text>
-          <Text type="tertiary">{issue.id}</Text>
+          {issue.id && <Text type="tertiary">{issue.id}</Text>}
         </Flex>
       </Flex>
     </a>

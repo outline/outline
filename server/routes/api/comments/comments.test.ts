@@ -296,6 +296,29 @@ describe("#comments.list", () => {
     expect(body.pagination.total).toEqual(1);
   });
 
+  it("should not return comments in a private collection for an admin who is not a member", async () => {
+    const admin = await buildAdmin();
+    const collection = await buildCollection({
+      teamId: admin.teamId,
+      permission: null,
+    });
+    const document = await buildDocument({
+      teamId: admin.teamId,
+      collectionId: collection.id,
+    });
+    await buildComment({
+      userId: document.createdById,
+      documentId: document.id,
+    });
+    const res = await server.post("/api/comments.list", admin, {
+      body: {
+        collectionId: collection.id,
+      },
+    });
+
+    expect(res.status).toEqual(403);
+  });
+
   it("should return unresolved comments for a parentCommentId", async () => {
     const team = await buildTeam();
     const user = await buildUser({ teamId: team.id });
@@ -929,6 +952,7 @@ describe("#comments.create", () => {
 
       await documentCollaborativeUpdater({
         documentId: document.id,
+        stateGeneration: 0,
         ydoc,
         collaborators: { ids: [user.id] },
         isLastConnection: true,
@@ -974,10 +998,12 @@ describe("#comments.create", () => {
           anchorNodeId: "unknown-hash",
         },
       });
+      const body = await res.json();
 
-      // The "was not found" message is transformed to a 404 by the API error
-      // handler, matching the behavior of a missing anchorText.
-      expect(res.status).toEqual(404);
+      expect(res.status).toEqual(400);
+      expect(body.message).toEqual(
+        "anchorNodeId was not found in the document"
+      );
     });
 
     it("should create state when the document has no collaborative state", async () => {
@@ -1031,8 +1057,12 @@ describe("#comments.create", () => {
           anchorNodeId: imageNodeId(),
         },
       });
+      const body = await res.json();
 
-      expect(res.status).toEqual(404);
+      expect(res.status).toEqual(400);
+      expect(body.message).toEqual(
+        "anchorNodeId was not found in the document"
+      );
     });
   });
 });

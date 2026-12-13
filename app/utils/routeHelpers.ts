@@ -1,10 +1,15 @@
 import queryString from "query-string";
-import { sharedModelPath as sharedModelPathBase } from "@shared/utils/routeHelpers";
+import {
+  settingsPath,
+  sharedModelPath as sharedModelPathBase,
+} from "@shared/utils/routeHelpers";
 import type Collection from "~/models/Collection";
 import type Comment from "~/models/Comment";
 import type Document from "~/models/Document";
 import env from "~/env";
 import Desktop from "~/utils/Desktop";
+
+export { settingsPath };
 
 /**
  * Returns the path to the home screen.
@@ -70,16 +75,6 @@ export function debugPath(): string {
  */
 export function debugChangesetsPath(): string {
   return "/debug/changesets";
-}
-
-/**
- * Returns the path to a settings screen.
- *
- * @param args optional path segments appended to the settings path.
- * @returns the settings path.
- */
-export function settingsPath(...args: string[]): string {
-  return "/settings" + (args.length > 0 ? `/${args.join("/")}` : "");
 }
 
 /**

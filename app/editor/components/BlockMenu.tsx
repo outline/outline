@@ -32,7 +32,7 @@ function useTemplateMenuItem(isActive: boolean): MenuItem | undefined {
 
   useEffect(() => {
     if (isActive && user) {
-      void templatesStore.fetchAllIfNeeded();
+      void templatesStore.fetchAll.ifNeeded();
     }
   }, [isActive, user, templatesStore]);
 

@@ -7,7 +7,7 @@ version: 2
 updates:
   - package-ecosystem: "npm" # See documentation for possible values
     directory: "/" # Location of package manifests
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 20
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -29,6 +29,3 @@ updates:
       aws:
         patterns:
           - "@aws-sdk/*"
-      radix-ui:
-        patterns:
-          - "@radix-ui/*"

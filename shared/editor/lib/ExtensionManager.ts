@@ -28,19 +28,15 @@ export default class ExtensionManager {
   }
 
   /**
-   * Leave read-only mode by creating the extensions that it skipped. Existing
-   * instances are kept, so the schema, node views and plugins do not change.
+   * Add plugins after a cached preview or when editing starts. Reuse existing
+   * extensions so the schema and node views stay the same.
    *
-   * @param extensions the extensions that were passed to the constructor.
-   * @param editor the editor to bind the new extensions to.
+   * @param editor the editor with the updated extensions and read-only mode.
    */
-  setEditable(
-    extensions: (AnyExtensionClass | AnyExtension)[] = [],
-    editor?: Editor
-  ) {
-    this.readOnly = false;
+  reconfigure(editor: Editor) {
+    this.readOnly = editor.props.readOnly ?? false;
     this.extensions = this.createExtensions(
-      extensions,
+      editor.props.extensions ?? [],
       editor,
       this.extensions
     );
@@ -114,8 +110,7 @@ export default class ExtensionManager {
         .filter((extension) => extension.type === "node")
         .map((extension: Node) => [
           extension.name,
-          (...args: Parameters<Node["toMarkdown"]>) =>
-            extension.toMarkdown(...args),
+          extension.toMarkdown.bind(extension),
         ])
     );
 
@@ -124,8 +119,7 @@ export default class ExtensionManager {
         .filter((extension) => extension.type === "mark")
         .map((extension: Mark) => [
           extension.name,
-          (...args: Parameters<Mark["toMarkdown"]>) =>
-            extension.toMarkdown(...args),
+          extension.toMarkdown.bind(extension),
         ])
     );
 

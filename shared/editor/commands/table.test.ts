@@ -1,5 +1,6 @@
 import type { Node } from "prosemirror-model";
-import type { Command, EditorState } from "prosemirror-state";
+import type { Command, EditorState, Transaction } from "prosemirror-state";
+import type { EditorView } from "prosemirror-view";
 import {
   createEditorStateWithSelection,
   doc,
@@ -9,7 +10,10 @@ import {
 } from "@shared/test/editor";
 import { canMergeCells, getRowIndex } from "../queries/table";
 import {
+  addColumnAfter,
+  addColumnBefore,
   addRowAfter,
+  addRowBefore,
   deleteRows,
   mergeCellsAndCollapse,
   selectColumn,
@@ -239,4 +243,49 @@ describe("merged cells", () => {
     expect(merged.childCount).toBe(2);
     expect(merged.textContent).toBe("AB");
   });
+});
+
+/**
+ * Creates a minimal stand-in for an EditorView whose dispatch also applies a
+ * further document change, as a plugin view reacting to an update would.
+ */
+function createDivergingView(initial: EditorState) {
+  const view = {
+    state: initial,
+    dispatch(tx: Transaction) {
+      view.state = view.state.apply(tx);
+      view.state = view.state.apply(view.state.tr.insertText("!", 1));
+    },
+  };
+  return view;
+}
+
+describe("table insert commands with a view", () => {
+  const commands: [string, Command][] = [
+    ["addRowBefore", addRowBefore({ index: 0 })],
+    ["addRowAfter", addRowAfter({ index: 0 })],
+    ["addColumnBefore", addColumnBefore({ index: 0 })],
+    ["addColumnAfter", addColumnAfter({ index: 0 })],
+  ];
+
+  it.each(commands)(
+    "%s reads the view state between chained steps",
+    (_name, command) => {
+      const testDoc = doc([
+        table([tr([td("a"), td("b")]), tr([td("c"), td("d")])]),
+      ]);
+      const view = createDivergingView(
+        createEditorStateWithSelection(testDoc, 4)
+      );
+      const editorView: Pick<EditorView, "state" | "dispatch"> = view;
+
+      expect(() =>
+        command(
+          view.state,
+          view.dispatch,
+          editorView as EditorView
+        )
+      ).not.toThrow();
+    }
+  );
 });

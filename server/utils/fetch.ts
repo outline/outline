@@ -134,7 +134,8 @@ class FilteringHttpsProxyAgent extends HttpsProxyAgent<string> {
 
 /**
  * Wrapper around fetch that filters requests to private IP addresses, and sends
- * requests through a proxy when one is configured in the environment.
+ * requests through a proxy when one is configured in the environment. Callers
+ * that read an untrusted body must enforce a size limit while reading it.
  *
  * @param url The url to fetch
  * @param init The fetch init object

@@ -45,26 +45,12 @@ router.post(
     const { transaction } = ctx;
     const anchored = !!(anchorText || anchorNodeId);
 
-    if (anchored) {
-      // Acquire the row lock on the document directly when anchoring so a
-      // concurrent inline comment can't overwrite our state update.
-      await Document.unscoped().findOne({
-        where: { id: documentId },
-        attributes: ["id"],
-        transaction,
-        lock: transaction.LOCK.NO_KEY_UPDATE,
-      });
-    }
-
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
-      transaction,
-      // The content and state are only needed when applying a comment mark
-      includeState: anchored,
-      includeContent: anchored,
+    let document = await Document.findByPkWithCtx(ctx, documentId, {
+      includeContent: false,
     });
     authorize(user, "comment", document);
 
+    // Fetch remote images before the row lock below, as this can be slow.
     const text = ctx.input.body.text
       ? await TextHelper.replaceImagesWithAttachments(
           ctx,
@@ -79,6 +65,21 @@ router.post(
     const commentId = id || uuidv4();
 
     if (anchored) {
+      // Acquire the row lock on the document directly when anchoring so a
+      // concurrent inline comment can't overwrite our state update.
+      await Document.unscoped().findOne({
+        where: { id: documentId },
+        attributes: ["id"],
+        transaction,
+        lock: transaction.LOCK.NO_KEY_UPDATE,
+      });
+
+      document = await Document.findByPkWithCtx(ctx, documentId, {
+        includeState: true,
+        includeContent: true,
+      });
+      authorize(user, "comment", document);
+
       const docState = DocumentHelper.toState(document);
 
       const updated = anchorText
@@ -143,8 +144,7 @@ router.post(
     const comment = await Comment.findByPk(id, {
       rejectOnEmpty: true,
     });
-    const document = await Document.findByPk(comment.documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, comment.documentId, {
       // The body is only needed to resolve the anchor text.
       includeContent: !!includeAnchorText,
     });
@@ -180,23 +180,21 @@ router.post(
     authorize(user, "listComments", user.team);
 
     let document: Document | null = null;
+    let collection: Collection | null = null;
     if (documentId) {
-      document = await Document.findByPk(documentId, {
-        userId: user.id,
+      document = await Document.findByPkWithCtx(ctx, documentId, {
         // The body is only needed to resolve anchor text for each comment.
         includeContent: !!includeAnchorText,
       });
       authorize(user, "read", document);
     } else if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-      });
-      authorize(user, "read", collection);
+      collection = await Collection.findByPkWithCtx(ctx, collectionId);
+      authorize(user, "readDocument", collection);
     }
 
-    const { comments, total } = await Comment.findAllForUser(user, {
+    const { comments, total } = await Comment.findAllWithCtx(ctx, {
       document,
-      collectionId,
+      collectionId: collection?.id,
       parentCommentId,
       statusFilter,
       includeDocuments: includeAnchorText,
@@ -235,9 +233,7 @@ router.post(
         of: Comment,
       },
     });
-    const document = await Document.findByPk(comment.documentId, {
-      userId: user.id,
-      transaction,
+    const document = await Document.findByPkWithCtx(ctx, comment.documentId, {
       includeContent: false,
     });
     authorize(user, "update", comment);
@@ -311,8 +307,7 @@ router.post(
         of: Comment,
       },
     });
-    const document = await Document.findByPk(comment.documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, comment.documentId, {
       includeContent: false,
     });
     authorize(user, "delete", comment);
@@ -345,8 +340,7 @@ router.post(
         of: Comment,
       },
     });
-    const document = await Document.findByPk(comment.documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, comment.documentId, {
       includeContent: false,
     });
     authorize(user, "resolve", comment);
@@ -381,8 +375,7 @@ router.post(
         of: Comment,
       },
     });
-    const document = await Document.findByPk(comment.documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, comment.documentId, {
       includeContent: false,
     });
     authorize(user, "unresolve", comment);
@@ -418,9 +411,7 @@ router.post(
         of: Comment,
       },
     });
-    const document = await Document.findByPk(comment.documentId, {
-      userId: user.id,
-      transaction,
+    const document = await Document.findByPkWithCtx(ctx, comment.documentId, {
       includeContent: false,
     });
 
@@ -474,9 +465,7 @@ router.post(
         of: Comment,
       },
     });
-    const document = await Document.findByPk(comment.documentId, {
-      userId: user.id,
-      transaction,
+    const document = await Document.findByPkWithCtx(ctx, comment.documentId, {
       includeContent: false,
     });
 

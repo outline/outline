@@ -237,7 +237,11 @@ function DataLoader({ match, children }: Props) {
       // Prevents unauthorized request to load share information for the document
       // when viewing a public share link
       if (can.read && !document.isDeleted && !revisionId) {
-        if (team.commentingEnabled && !isJustCreated) {
+        // A duplicate can be created with copies of the original's comments.
+        if (
+          team.commentingEnabled &&
+          (!isJustCreated || document.sourceMetadata?.originalDocumentId)
+        ) {
           void comments.fetchAll({
             documentId: document.id,
             limit: 100,

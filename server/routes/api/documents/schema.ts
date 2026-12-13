@@ -28,6 +28,9 @@ const documentFilterFields = {
   // `userId` maps to the collaboratorIds array column and only supports
   // membership checks.
   userId: { kind: "uuid", operators: ["eq", "in"] },
+  // `ownerIds` maps to the ownerIds array column and only supports membership
+  // checks.
+  ownerIds: { kind: "uuid", operators: ["eq", "in"] },
   documentId: "uuid",
   parentDocumentId: "uuid",
 } as const;
@@ -367,10 +370,14 @@ export const DocumentsDuplicateSchema = BaseSchema.extend({
     title: z.string().optional(),
     /** Whether child documents should also be duplicated */
     recursive: z.boolean().optional(),
+    /** Whether comments should also be duplicated */
+    comments: z.boolean().optional(),
     /** Whether the new document should be published */
     publish: z.boolean().optional(),
-    /** Id of the collection to which the document should be copied */
-    collectionId: z.uuid().optional(),
+    /** Id of the collection to which the document should be copied, or "personal" for the personal collection */
+    collectionId: z
+      .union([z.uuid(), z.literal(PersonalCollectionId)])
+      .optional(),
     /** Id of the parent document to which the document should be copied */
     parentDocumentId: z.uuid().optional(),
   }),
@@ -433,8 +440,10 @@ export const DocumentsUpdateSchema = BaseSchema.extend({
     /** Doc template Id */
     templateId: z.uuid().nullish(),
 
-    /** Doc collection Id */
-    collectionId: z.uuid().nullish(),
+    /** Doc collection Id, or "personal" for the personal collection */
+    collectionId: z
+      .union([z.uuid(), z.literal(PersonalCollectionId)])
+      .nullish(),
 
     /** If set, the update is rejected when the doc revision does not match */
     lastRevision: z.number().int().nonnegative().optional(),
@@ -450,6 +459,9 @@ export const DocumentsUpdateSchema = BaseSchema.extend({
 
     /** @deprecated Version of the API to be used, remove in a few releases */
     apiVersion: z.number().optional(),
+
+    /** IDs of the users that own the doc */
+    ownerIds: z.array(z.uuid()).max(DocumentValidation.maxOwners).optional(),
   }),
 })
   .refine(
@@ -492,8 +504,10 @@ export type DocumentsUpdateReq = z.infer<typeof DocumentsUpdateSchema>;
 
 export const DocumentsMoveSchema = BaseSchema.extend({
   body: BaseIdSchema.extend({
-    /** Id of collection to which the doc is supposed to be moved */
-    collectionId: z.uuid().optional().nullish(),
+    /** Id of collection to which the doc is supposed to be moved, or "personal" for the personal collection */
+    collectionId: z
+      .union([z.uuid(), z.literal(PersonalCollectionId)])
+      .nullish(),
 
     /** Parent Id, in case if the doc is moved to a new parent */
     parentDocumentId: z.uuid().nullish(),
@@ -635,6 +649,9 @@ export const DocumentsCreateSchema = BaseSchema.extend({
         headingPrefix: z.enum(HeadingPrefixStyle).optional(),
       })
       .nullish(),
+
+    /** IDs of the users that own the document */
+    ownerIds: z.array(z.uuid()).max(DocumentValidation.maxOwners).optional(),
   }),
 }).refine(
   (req) =>
@@ -669,8 +686,16 @@ export const DocumentsAddUserSchema = BaseSchema.extend({
     userId: z.uuid(),
     /** Permission to be granted to the added user */
     permission: z.enum(DocumentPermission).optional(),
+    /** Whether the user is an owner of the document, owners can manage it */
+    owner: z.boolean().optional(),
   }),
-});
+}).refine(
+  (req) =>
+    !req.body.owner ||
+    req.body.permission === undefined ||
+    req.body.permission === DocumentPermission.Admin,
+  { message: "Owners must have the manage permission" }
+);
 
 export type DocumentsAddUserReq = z.infer<typeof DocumentsAddUserSchema>;
 
@@ -702,14 +727,6 @@ export type DocumentsRemoveGroupReq = z.infer<
   typeof DocumentsRemoveGroupSchema
 >;
 
-export const DocumentsSharedWithUserSchema = BaseSchema.extend({
-  body: DocumentsSortParamsSchema,
-});
-
-export type DocumentsSharedWithUserReq = z.infer<
-  typeof DocumentsSharedWithUserSchema
->;
-
 export const DocumentsMembershipsSchema = BaseSchema.extend({
   body: BaseIdSchema.extend({
     query: z.string().optional(),
@@ -720,11 +737,3 @@ export const DocumentsMembershipsSchema = BaseSchema.extend({
 export type DocumentsMembershipsReq = z.infer<
   typeof DocumentsMembershipsSchema
 >;
-
-export const DocumentsSitemapSchema = BaseSchema.extend({
-  query: z.object({
-    shareId: zodShareIdType().optional(),
-  }),
-});
-
-export type DocumentsSitemapReq = z.infer<typeof DocumentsSitemapSchema>;

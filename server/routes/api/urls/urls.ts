@@ -103,9 +103,7 @@ router.post(
       if (mentionType === MentionType.User) {
         const [user, document] = await Promise.all([
           User.findByPk(modelId),
-          Document.findByPk(documentId, {
-            userId: actor.id,
-          }),
+          Document.findByPkWithCtx(ctx, documentId),
         ]);
         if (!user) {
           throw NotFoundError("Mentioned user does not exist");
@@ -131,9 +129,7 @@ router.post(
       } else if (mentionType === MentionType.Group) {
         const [group, document] = await Promise.all([
           Group.findByPk(modelId),
-          Document.findByPk(documentId, {
-            userId: actor.id,
-          }),
+          Document.findByPkWithCtx(ctx, documentId),
         ]);
         if (!group) {
           throw NotFoundError("Mentioned group does not exist");
@@ -171,9 +167,7 @@ router.post(
     if (isTeamUrl) {
       const previewDocumentId = parseDocumentSlug(url);
       if (previewDocumentId) {
-        const document = await Document.findByPk(previewDocumentId, {
-          userId: actor.id,
-        });
+        const document = await Document.findByPkWithCtx(ctx, previewDocumentId);
         if (!document || !can(actor, "read", document)) {
           ctx.response.status = 204;
           return;

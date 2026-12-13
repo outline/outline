@@ -302,6 +302,8 @@ export default abstract class APIImportTask<
 
   /**
    * Load the import with a row lock so that concurrent state changes are not lost.
+   * Completion and failure handlers must change the import state only through
+   * this, and must not change a `Processed` or terminal state.
    *
    * @param importId id of the import.
    * @param transaction transaction to hold the lock in.
@@ -366,7 +368,8 @@ export default abstract class APIImportTask<
    * Page phase. Runs for every `ImportTask` row with
    * `phase === ImportTaskPhase.Page`, transforming a batch of source pages
    * into ProseMirror output and optionally cascading descendants as the next
-   * wave of child tasks.
+   * wave of child tasks. Requests made in parallel must all settle before an
+   * error is thrown, so that no request overlaps the retry.
    *
    * @param importTask ImportTask model to process.
    * @returns Promise with output that resolves once processing has completed.

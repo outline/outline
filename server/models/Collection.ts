@@ -1,8 +1,10 @@
 import fractionalIndex from "fractional-index";
 import { find, findIndex, isNil, keyBy, remove, uniq } from "es-toolkit/compat";
 import type {
+  CountOptions,
   Identifier,
   Transaction,
+  WhereOptions,
   DestroyOptions,
   FindOptions,
   NonNullFindOptions,
@@ -41,8 +43,8 @@ import {
   BeforeUpdate,
   DefaultScope,
   AfterSave,
+  AfterUpdate,
 } from "sequelize-typescript";
-import isUUID from "validator/lib/isUUID";
 import type {
   CollectionSort,
   ImportableIntegrationService,
@@ -51,7 +53,6 @@ import type {
   NavigationNode,
 } from "@shared/types";
 import { CollectionPermission, NavigationNodeType } from "@shared/types";
-import { UrlHelper } from "@shared/utils/UrlHelper";
 import { sortNavigationNodes } from "@shared/utils/collections";
 import slugify from "@server/utils/slugify";
 import {
@@ -75,11 +76,18 @@ import Group from "./Group";
 import GroupMembership from "./GroupMembership";
 import GroupUser from "./GroupUser";
 import Import from "./Import";
+import Pin from "./Pin";
 import Team from "./Team";
 import User from "./User";
 import UserMembership from "./UserMembership";
+import type { HookContext } from "./base/Model";
 import ParanoidModel from "./base/ParanoidModel";
 import { DocumentHelper } from "./helpers/DocumentHelper";
+import {
+  ownerChanges,
+  resolveOwnerIds as resolveRequestedOwnerIds,
+  validateOwnerIds,
+} from "./helpers/owners";
 import IsHexColor from "./validators/IsHexColor";
 import Length from "./validators/Length";
 import NotContainsUrl from "./validators/NotContainsUrl";
@@ -90,6 +98,14 @@ type AdditionalFindOptions = {
   includeOwner?: boolean;
   includeArchivedBy?: boolean;
   rejectOnEmpty?: boolean | Error;
+};
+
+type TeamLookupOptions = Omit<
+  FindOptions<Collection> & AdditionalFindOptions,
+  "userId" | "transaction"
+> & {
+  /** Disable membership joins for row locks that only need the collection. */
+  includeMemberships?: boolean;
 };
 
 @DefaultScope(() => ({
@@ -207,6 +223,9 @@ class Collection extends ParanoidModel<
   InferAttributes<Collection>,
   Partial<InferCreationAttributes<Collection>>
 > {
+  /** Explicitly looks up a collection without a team constraint for public shares. */
+  static readonly unsafeFindByPk = Collection.findByPk.bind(Collection);
+
   @SimpleLength({
     min: 10,
     max: 10,
@@ -267,10 +286,6 @@ class Collection extends ParanoidModel<
   @IsIn([Object.values(CollectionPermission)])
   @Column(DataType.STRING)
   permission: CollectionPermission | null;
-
-  @Default(false)
-  @Column(DataType.BOOLEAN)
-  maintainerApprovalRequired: boolean;
 
   @Default(null)
   @Column(DataType.JSONB)
@@ -429,6 +444,27 @@ class Collection extends ParanoidModel<
 
   @BeforeDestroy
   static async deleteDocuments(model: Collection, ctx: HookContextFields) {
+    // Archived documents are included so they stay restorable from the trash.
+    const where = {
+      teamId: model.teamId,
+      collectionId: model.id,
+    };
+
+    // The bulk update below skips the Document destroy hook, so pins are removed here.
+    const documents = await Document.unsafeFindAll({
+      scope: "published",
+      attributes: ["id"],
+      where,
+      transaction: ctx.transaction,
+    });
+    const pinOptions = {
+      ...ctx,
+      where: { documentId: documents.map((document) => document.id) },
+      individualHooks: true,
+      event: { publish: true },
+    };
+    await Pin.destroy(pinOptions);
+
     // A bulk update rather than a destroy per document, so `deletedById` is
     // written here instead of by the hook on ParanoidModel.
     await Document.update(
@@ -439,13 +475,7 @@ class Collection extends ParanoidModel<
       },
       {
         transaction: ctx.transaction,
-        where: {
-          teamId: model.teamId,
-          collectionId: model.id,
-          archivedAt: {
-            [Op.is]: null,
-          },
-        },
+        where,
       }
     );
   }
@@ -549,6 +579,26 @@ class Collection extends ParanoidModel<
     }
   }
 
+  @AfterUpdate
+  static async publishOwnerEvents(model: Collection, ctx: HookContextFields) {
+    if (!model.changed("ownerIds")) {
+      return;
+    }
+
+    const changes = ownerChanges(
+      model.previous("ownerIds") ?? [],
+      model.ownerIds ?? []
+    );
+
+    for (const { name, userId } of changes) {
+      const hookContext = {
+        ...ctx,
+        event: { name, userId, publish: true },
+      } as HookContext;
+      await this.insertEvent(name, model, hookContext);
+    }
+  }
+
   // associations
 
   @BelongsTo(() => FileOperation, "importId")
@@ -577,10 +627,19 @@ class Collection extends ParanoidModel<
   @BelongsTo(() => User, "ownerId")
   owner?: User | null;
 
+  /**
+   * The ID of the user that owns this collection when it is a personal
+   * collection, not to be confused with `ownerIds`.
+   */
   @AllowNull
   @ForeignKey(() => User)
   @Column(DataType.UUID)
   ownerId: string | null;
+
+  /** An array of user IDs that are responsible for this collection. */
+  @Default([])
+  @Column(DataType.ARRAY(DataType.UUID))
+  ownerIds: string[];
 
   @HasMany(() => Document, "collectionId")
   documents: Document[];
@@ -666,12 +725,49 @@ class Collection extends ParanoidModel<
   }
 
   /**
-   * Overrides the standard findByPk behavior to allow also querying by urlId
-   * and loading memberships for a user passed in by `userId`
+   * Finds a collection in the actor’s team and loads their memberships by default.
+   * Callers must still authorize the requested action.
    *
-   * @param id uuid or urlId
-   * @param options FindOptions
-   * @returns A promise resolving to a collection instance or null
+   * @param ctx the authenticated context and transaction.
+   * @param id the UUID or slug.
+   * @param options additional filters and loading options.
+   * @returns the matching collection or null.
+   * @throws if rejectOnEmpty is set and no collection matches.
+   */
+  static async findByPkWithCtx(
+    ctx: Context,
+    id: Identifier,
+    options: TeamLookupOptions & { rejectOnEmpty: true | Error }
+  ): Promise<Collection>;
+  static async findByPkWithCtx(
+    ctx: Context,
+    id: Identifier,
+    options?: TeamLookupOptions
+  ): Promise<Collection | null>;
+  static async findByPkWithCtx(
+    ctx: Context,
+    id: Identifier,
+    options: TeamLookupOptions = {}
+  ): Promise<Collection | null> {
+    const { includeMemberships = true, ...findOptions } = options;
+    return this.findByIdentifier(
+      id,
+      {
+        ...findOptions,
+        userId: includeMemberships ? ctx.auth.user.id : undefined,
+        transaction: ctx.transaction,
+      },
+      ctx
+    );
+  }
+
+  /**
+   * Finds a collection by UUID or slug without a team constraint.
+   *
+   * @param id the UUID or slug.
+   * @param options the loading options.
+   * @returns the matching collection or null.
+   * @throws if rejectOnEmpty is set and no collection matches.
    */
   static async findByPk(
     id: Identifier,
@@ -685,69 +781,181 @@ class Collection extends ParanoidModel<
     id: Identifier,
     options: FindOptions<Collection> & AdditionalFindOptions = {}
   ): Promise<Collection | null> {
-    if (typeof id !== "string") {
-      if (options.rejectOnEmpty) {
-        throw options.rejectOnEmpty instanceof Error
-          ? options.rejectOnEmpty
-          : new EmptyResultError(
-              `Collection doesn't exist with id: ${String(id)}`
-            );
-      }
-      return null;
+    return this.findByIdentifier(id, options);
+  }
+
+  /**
+   * Returns the ids of the collections whose documents the user can read. The
+   * result is cached briefly, and the membership hooks clear the cache.
+   *
+   * @param user the user.
+   * @param options find options, set `skipCache` to bypass the cache.
+   * @returns a promise that resolves to the collection ids.
+   */
+  static async accessibleIds(
+    user: User,
+    options: FindOptions<Collection> & { skipCache?: boolean } = {}
+  ): Promise<string[]> {
+    const { skipCache, ...findOptions } = options;
+    const hasOptions =
+      findOptions.transaction ||
+      findOptions.paranoid === false ||
+      findOptions.lock;
+
+    const fetchCollectionIds = async () => {
+      const collectionStubs = await this.findAll({
+        attributes: ["id"],
+        where: {
+          teamId: user.teamId,
+          // Only the owner can access a personal collection.
+          ownerId: {
+            [Op.or]: [{ [Op.is]: null }, { [Op.eq]: user.id }],
+          },
+          [Op.or]: [
+            ...(user.isGuest
+              ? []
+              : [
+                  {
+                    permission: {
+                      [Op.in]: Object.values(CollectionPermission),
+                    },
+                  },
+                ]),
+            {
+              "$memberships.id$": { [Op.ne]: null },
+            },
+            {
+              "$groupMemberships.id$": { [Op.ne]: null },
+            },
+          ],
+        },
+        include: [
+          {
+            association: "memberships",
+            attributes: [],
+            required: false,
+            where: {
+              userId: user.id,
+            },
+          },
+          {
+            association: "groupMemberships",
+            attributes: [],
+            required: false,
+            include: [
+              {
+                association: "group",
+                attributes: [],
+                required: true,
+                include: [
+                  {
+                    association: "groupUsers",
+                    attributes: [],
+                    required: true,
+                    where: {
+                      userId: user.id,
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        paranoid: true,
+        ...findOptions,
+      });
+
+      return Array.from(new Set(collectionStubs.map((c) => c.id)));
+    };
+
+    if (hasOptions || skipCache) {
+      return fetchCollectionIds();
     }
 
-    const {
-      includeDocumentStructure,
-      includeOwner,
-      includeArchivedBy,
-      userId,
-      ...rest
-    } = options;
+    return (
+      (await CacheHelper.getDataOrSet<string[]>(
+        RedisPrefixHelper.getUserCollectionIdsKey(user.id),
+        fetchCollectionIds,
+        10
+      )) ?? []
+    );
+  }
 
-    const scopes: (string | ScopeOptions)[] = [
-      includeDocumentStructure ? "withDocumentStructure" : "defaultScope",
-      {
-        method: ["withMembership", userId],
+  /**
+   * Returns the condition that limits a collection query to the collections
+   * whose documents the user can read.
+   *
+   * @param user the user that reads the collections.
+   * @param options.transaction the transaction to read in.
+   * @returns a promise that resolves to the where condition.
+   */
+  static async accessibleWhere(
+    user: User,
+    options: { transaction?: Transaction | null } = {}
+  ): Promise<WhereOptions<Collection>> {
+    return {
+      teamId: user.teamId,
+      id: await this.accessibleIds(user, { transaction: options.transaction }),
+    };
+  }
+
+  /**
+   * Finds the collections that match the options and that the user in the
+   * context can read. The memberships of the user are loaded, so that
+   * policies can be presented for the collections.
+   *
+   * @param ctx the context with the user and the transaction.
+   * @param options the find options.
+   * @returns a promise that resolves to the collections.
+   */
+  static async findAllWithCtx(
+    ctx: Context,
+    options: FindOptions<Collection> & { includeArchivedBy?: boolean } = {}
+  ): Promise<Collection[]> {
+    const { includeArchivedBy, ...findOptions } = options;
+    const transaction = findOptions.transaction ?? ctx.transaction;
+
+    return this.scope([
+      // Named scopes replace the default scope, so it is applied explicitly.
+      "defaultScope",
+      { method: ["withMembership", ctx.auth.user.id] },
+      ...(includeArchivedBy ? ["withArchivedBy"] : []),
+    ]).findAll({
+      ...findOptions,
+      transaction,
+      where: {
+        [Op.and]: [
+          findOptions.where ?? {},
+          await this.accessibleWhere(ctx.auth.user, { transaction }),
+        ],
       },
-    ];
+    });
+  }
 
-    if (includeOwner) {
-      scopes.push("withUser");
-    }
-    if (includeArchivedBy) {
-      scopes.push("withArchivedBy");
-    }
+  /**
+   * Counts the collections that match the options and that the user in the
+   * context can read.
+   *
+   * @param ctx the context with the user and the transaction.
+   * @param options the count options.
+   * @returns a promise that resolves to the number of collections.
+   */
+  static async countWithCtx(
+    ctx: Context,
+    options: Omit<CountOptions<Collection>, "group"> = {}
+  ): Promise<number> {
+    const transaction = options.transaction ?? ctx.transaction;
 
-    const scope = this.scope(scopes);
-
-    let collection: Collection | null = null;
-    const match = id.match(UrlHelper.SLUG_URL_REGEX);
-
-    if (isUUID(id)) {
-      collection = await scope.findOne({
-        ...rest,
-        where: {
-          id,
-        },
-        rejectOnEmpty: false,
-      });
-    } else if (match) {
-      collection = await scope.findOne({
-        ...rest,
-        where: {
-          urlId: match[1],
-        },
-        rejectOnEmpty: false,
-      });
-    }
-
-    if (!collection && rest.rejectOnEmpty) {
-      throw rest.rejectOnEmpty instanceof Error
-        ? rest.rejectOnEmpty
-        : new EmptyResultError(`Collection doesn't exist with id: ${id}`);
-    }
-
-    return collection;
+    return this.count({
+      ...options,
+      transaction,
+      where: {
+        [Op.and]: [
+          options.where ?? {},
+          await this.accessibleWhere(ctx.auth.user, { transaction }),
+        ],
+      },
+    });
   }
 
   /**
@@ -761,12 +969,14 @@ class Collection extends ParanoidModel<
     user: User,
     options: FindOptions = {}
   ) {
-    const id = await user.collectionIds({ transaction: options.transaction });
     return this.findOne({
       where: {
-        teamId: user.teamId,
         ownerId: null,
-        id,
+        [Op.and]: [
+          await this.accessibleWhere(user, {
+            transaction: options.transaction,
+          }),
+        ],
       },
       order: [
         // using LC_COLLATE:"C" because we need byte order to drive the sorting
@@ -934,6 +1144,137 @@ class Collection extends ParanoidModel<
   };
 
   /**
+   * Returns the navigation tree of the collection that a viewer gets. Each
+   * tree that is sent in a response or copied for a user must come from this
+   * method. It uses the loaded structure when present, otherwise the cache.
+   *
+   * @param viewer the user that gets the tree, or null for an anonymous
+   * viewer of a public share.
+   * @param options.documentId return only the subtree of this document.
+   * @param options.transaction the transaction to read in.
+   * @returns a promise that resolves to the tree, or an empty array.
+   */
+  structureFor = async (
+    viewer: User | null,
+    options: { documentId?: string; transaction?: Transaction } = {}
+  ): Promise<NavigationNode[]> => {
+    if (options.documentId) {
+      const node = this.getDocumentTree(options.documentId);
+      return node ? [node] : [];
+    }
+
+    // The attribute guard throws on access when the column was not loaded.
+    if ("documentStructure" in this.dataValues) {
+      return this.documentStructure ?? [];
+    }
+
+    return (await this.getCachedDocumentStructure()) ?? [];
+  };
+
+  /**
+   * Validate and assign the owners of the collection, without saving. The caller
+   * must authorize the change before calling this.
+   *
+   * @param ctx the API context containing the acting user.
+   * @param ownerIds the requested owner IDs.
+   * @returns a promise that resolves once the owners are assigned.
+   * @throws ValidationError when any of the owners are not valid.
+   */
+  setOwnerIds = async (ctx: Context, ownerIds: string[]): Promise<void> => {
+    const nextOwnerIds = await resolveRequestedOwnerIds(
+      ctx,
+      this.ownerIds ?? [],
+      ownerIds,
+      CollectionValidation.maxOwners
+    );
+    if (nextOwnerIds) {
+      this.ownerIds = nextOwnerIds;
+    }
+  };
+
+  /**
+   * Add a user as an owner of the collection, and give them the manage
+   * permission.
+   *
+   * @param ctx the API context containing the acting user and transaction.
+   * @param userId the ID of the user to add.
+   * @returns a promise that resolves once the owner is saved.
+   * @throws ValidationError when the user cannot be an owner.
+   */
+  addOwner = async (ctx: Context, userId: string): Promise<void> => {
+    const ownerIds = await this.lockOwnerIds(ctx);
+
+    if (!ownerIds.includes(userId)) {
+      this.ownerIds = await validateOwnerIds(
+        ctx,
+        [...ownerIds, userId],
+        ownerIds,
+        CollectionValidation.maxOwners
+      );
+      await this.saveWithCtx(ctx, { silent: true });
+    }
+
+    await this.grantOwnerAccess(ctx, [userId]);
+  };
+
+  /**
+   * Remove a user from the owners of the collection. Their access to the
+   * collection does not change.
+   *
+   * @param ctx the API context containing the acting user and transaction.
+   * @param userId the ID of the user to remove.
+   * @returns a promise that resolves once the owner is removed.
+   */
+  removeOwner = async (ctx: Context, userId: string): Promise<void> => {
+    if (!this.ownerIds?.includes(userId)) {
+      return;
+    }
+
+    const ownerIds = await this.lockOwnerIds(ctx);
+    if (!ownerIds.includes(userId)) {
+      return;
+    }
+
+    this.ownerIds = ownerIds.filter((id) => id !== userId);
+    await this.saveWithCtx(ctx, { silent: true });
+  };
+
+  /**
+   * Give users the manage permission on the collection, used when they are
+   * made owners.
+   *
+   * @param ctx the API context containing the acting user and transaction.
+   * @param userIds the IDs of the owners.
+   * @returns a promise that resolves once the memberships are saved.
+   */
+  grantOwnerAccess = async (ctx: Context, userIds: string[]): Promise<void> => {
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
+
+    for (const userId of userIds) {
+      const membership = await UserMembership.findOneForUpdate(
+        { userId, collectionId: this.id },
+        { transaction }
+      );
+
+      if (!membership) {
+        await UserMembership.createWithCtx(ctx, {
+          userId,
+          collectionId: this.id,
+          permission: CollectionPermission.Admin,
+          createdById: user.id,
+        });
+        continue;
+      }
+
+      membership.permission = CollectionPermission.Admin;
+      if (membership.changed()) {
+        await membership.save(toHookContext(ctx));
+      }
+    }
+  };
+
+  /**
    * Archives the collection and all of its non-archived documents. The
    * collection's `archivedAt` and `archivedBy` are set to now and the acting
    * user respectively, and child documents inherit the same `archivedAt`.
@@ -1021,7 +1362,7 @@ class Collection extends ParanoidModel<
     ).reverse();
 
     if (childDocumentIds.length) {
-      const childDocuments = await Document.findAll({
+      const childDocuments = await Document.unsafeFindAll({
         transaction,
         where: {
           id: childDocumentIds,
@@ -1264,17 +1605,93 @@ class Collection extends ParanoidModel<
   /**
    * Returns a JSON representation of this collection suitable for use in the frontend navigation.
    *
+   * @param children the document tree to include, from `structureFor`.
    * @returns NavigationNode
    */
-  toNavigationNode = (): NavigationNode => ({
+  toNavigationNode = (
+    children: NavigationNode[] = this.documentStructure ?? []
+  ): NavigationNode => ({
     id: this.id,
     title: this.name,
     url: this.path,
     type: NavigationNodeType.Collection,
     icon: isNil(this.icon) ? undefined : this.icon,
     color: isNil(this.color) ? undefined : this.color,
-    children: sortNavigationNodes(this.documentStructure ?? [], this.sort),
+    children: sortNavigationNodes(children, this.sort),
   });
+
+  /**
+   * Lock the collection row and load its current owners, so that concurrent
+   * owner changes are not lost.
+   *
+   * @param ctx the API context containing the transaction.
+   * @returns the current owner IDs.
+   */
+  private async lockOwnerIds(ctx: Context): Promise<string[]> {
+    const { transaction } = ctx;
+    const locked = await Collection.unscoped().findOne({
+      where: { id: this.id },
+      attributes: ["id", "ownerIds"],
+      transaction,
+      lock: transaction?.LOCK.NO_KEY_UPDATE,
+      paranoid: false,
+      rejectOnEmpty: true,
+    });
+    const ownerIds = locked.ownerIds ?? [];
+
+    // The change is compared with the locked owners, not the loaded owners.
+    this.set("ownerIds", ownerIds, { raw: true });
+    return ownerIds;
+  }
+
+  private static async findByIdentifier(
+    id: Identifier,
+    options: FindOptions<Collection> & AdditionalFindOptions,
+    ctx?: Context
+  ): Promise<Collection | null> {
+    const where = this.lookupWhere(id, ctx, options.where);
+    const {
+      includeDocumentStructure,
+      includeOwner,
+      includeArchivedBy,
+      userId,
+      ...rest
+    } = options;
+
+    const scopes: (string | ScopeOptions)[] = [
+      includeDocumentStructure ? "withDocumentStructure" : "defaultScope",
+      {
+        method: ["withMembership", userId],
+      },
+    ];
+
+    if (includeOwner) {
+      scopes.push("withUser");
+    }
+    if (includeArchivedBy) {
+      scopes.push("withArchivedBy");
+    }
+
+    const scope = this.scope(scopes);
+
+    const collection = where
+      ? await scope.findOne({
+          ...rest,
+          where,
+          rejectOnEmpty: false,
+        })
+      : null;
+
+    if (!collection && rest.rejectOnEmpty) {
+      throw rest.rejectOnEmpty instanceof Error
+        ? rest.rejectOnEmpty
+        : new EmptyResultError(
+            `Collection doesn't exist with id: ${String(id)}`
+          );
+    }
+
+    return collection;
+  }
 }
 
 export default Collection;

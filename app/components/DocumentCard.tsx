@@ -26,6 +26,7 @@ import CollectionIcon from "./Icons/CollectionIcon";
 import Text from "./Text";
 import Tooltip from "./Tooltip";
 import lazyWithRetry from "@shared/utils/lazyWithRetry";
+import { stopPropagation } from "~/utils/events";
 
 const ReadingTime = lazyWithRetry(() => import("./ReadingTime"));
 
@@ -82,12 +83,6 @@ function DocumentCard(props: Props) {
     },
     [pin]
   );
-
-  // Keep the drag sensor from claiming the pointer, otherwise holding the
-  // button for longer than the activation delay starts a drag
-  const handleActionsPointerDown = useCallback((ev: React.PointerEvent) => {
-    ev.stopPropagation();
-  }, []);
 
   // If the document was updated within the last 7 days, show a timestamp instead of reading time
   const isRecentlyUpdated =
@@ -188,7 +183,9 @@ function DocumentCard(props: Props) {
               <Actions
                 dir={document.dir}
                 gap={4}
-                onPointerDown={handleActionsPointerDown}
+                // Keep the drag sensor from claiming the pointer, otherwise
+                // holding the button past the activation delay starts a drag.
+                onPointerDown={stopPropagation}
               >
                 <Tooltip content={t("Unpin")}>
                   <PinButton onClick={handleUnpin} aria-label={t("Unpin")}>

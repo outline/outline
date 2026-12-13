@@ -1,5 +1,7 @@
 import fs from "fs-extra";
+import JSZip from "jszip";
 import { vi } from "vitest";
+import { EmailDisplay, TeamPreference } from "@shared/types";
 import { Attachment } from "@server/models";
 import type { Collection } from "@server/models";
 import {
@@ -41,7 +43,8 @@ describe("ExportJSONTask", () => {
 
     const filePath = await new ExportJSONTask().exportCollections(
       [collection],
-      fileOperation
+      fileOperation,
+      user
     );
 
     try {
@@ -83,4 +86,52 @@ describe("ExportJSONTask", () => {
     expect(await exported(ownPersonal.id)).toEqual([ownPersonal.id]);
     expect(await exported(otherPersonal.id)).toEqual([]);
   });
+
+  it.each([
+    [EmailDisplay.None, false],
+    [EmailDisplay.Members, true],
+  ])(
+    "should respect email visibility %s for document authors",
+    async (emailDisplay, visible) => {
+      const team = await buildTeam();
+      team.setPreference(TeamPreference.EmailDisplay, emailDisplay);
+      await team.save();
+      const author = await buildUser({ teamId: team.id });
+      const member = await buildUser({ teamId: team.id });
+      const collection = await buildCollection({
+        teamId: team.id,
+        userId: author.id,
+      });
+      const document = await buildDocument({
+        teamId: team.id,
+        userId: author.id,
+        collectionId: collection.id,
+      });
+      await collection.addDocumentToStructure(document);
+      const fileOperation = await buildFileOperation({
+        teamId: team.id,
+        userId: member.id,
+        options: { includeAttachments: false },
+      });
+
+      const filePath = await new ExportJSONTask().exportCollections(
+        [collection],
+        fileOperation,
+        member
+      );
+
+      try {
+        const zip = await JSZip.loadAsync(await fs.readFile(filePath));
+        const file = Object.values(zip.files).find(
+          (entry) => entry.name !== "metadata.json"
+        );
+        const output = JSON.parse((await file?.async("string")) ?? "{}");
+        expect(output.documents[document.id].createdByEmail).toEqual(
+          visible ? author.email : null
+        );
+      } finally {
+        await fs.remove(filePath);
+      }
+    }
+  );
 });

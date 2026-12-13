@@ -50,6 +50,7 @@ const router = new Router();
 
 router.post(
   "shares.info",
+  rateLimiter(RateLimiterStrategy.OneHundredPerMinute),
   auth({ optional: true }),
   validate(T.SharesInfoSchema),
   async (ctx: Context<T.SharesInfoReq>) => {
@@ -72,9 +73,11 @@ router.post(
       if (user) {
         [collection, document] = await Promise.all([
           collection
-            ? Collection.findByPk(collection.id, { userId: user.id })
+            ? Collection.unsafeFindByPk(collection.id, { userId: user.id })
             : null,
-          document ? Document.findByPk(document.id, { userId: user.id }) : null,
+          document
+            ? Document.unsafeFindByPk(document.id, { userId: user.id })
+            : null,
         ]);
       }
 
@@ -105,7 +108,7 @@ router.post(
         data: {
           shares: [
             presentShare(share, {
-              isAdmin: user?.isAdmin ?? false,
+              isAdmin: !!user?.isAdmin && user.teamId === share.teamId,
               isPublic: cannot(user, "read", share),
             }),
           ],
@@ -164,16 +167,32 @@ router.post(
     const { sort, direction, query } = ctx.input.body;
     const { user } = ctx.auth;
     authorize(user, "listShares", user.team);
-    const collectionIds = await user.collectionIds();
+    const [collectionIncludeWhere, accessibleWhere, collectionIds] =
+      await Promise.all([
+        Collection.accessibleWhere(user),
+        Document.accessibleWhere(user),
+        // oxlint-disable-next-line access/no-direct-collection-ids -- Admins list the shares of drafts in these collections.
+        Collection.accessibleIds(user),
+      ]);
 
+    // The includes only join collections and documents that pass these conditions.
     const collectionWhere: WhereAttributeHash<Share> = {
-      "$collection.id$": collectionIds,
       "$collection.teamId$": user.teamId,
     };
 
+    const documentIncludeWhere: WhereOptions<Document> = user.isAdmin
+      ? // Admins also see the shares of other users' drafts.
+        {
+          [Op.or]: [
+            accessibleWhere,
+            { collectionId: { [Op.is]: null } },
+            { collectionId: collectionIds, publishedAt: { [Op.is]: null } },
+          ],
+        }
+      : accessibleWhere;
+
     const documentWhere: WhereAttributeHash<Share> = {
       "$document.teamId$": user.teamId,
-      "$document.collectionId$": collectionIds,
     };
 
     if (query) {
@@ -208,15 +227,18 @@ router.post(
           model: Collection.scope({
             method: ["withMembership", user.id],
           }),
+          where: collectionIncludeWhere,
           as: "collection",
           required: false,
         },
         {
           // Memberships are needed to compute the share policies.
           model: Document.scope([
-            "defaultScope",
+            "withDrafts",
+            "withoutContent",
             { method: ["withMembership", user.id] },
           ]),
+          where: documentIncludeWhere,
           required: false,
           paranoid: true,
           as: "document",
@@ -278,14 +300,10 @@ router.post(
     authorize(user, "createShare", user.team);
 
     const collection = collectionId
-      ? await Collection.findByPk(collectionId, {
-          userId: user.id,
-        })
+      ? await Collection.findByPkWithCtx(ctx, collectionId)
       : null;
     const document = documentId
-      ? await Document.findByPk(documentId, {
-          userId: user.id,
-        })
+      ? await Document.findByPkWithCtx(ctx, documentId)
       : null;
 
     if (documentId && !document) {
@@ -302,10 +320,10 @@ router.post(
       authorize(user, "read", collection);
     }
 
-    const [share] = await Share.findOrCreateWithCtx(ctx, {
+    const [share, created] = await Share.findOrCreateWithCtx(ctx, {
       where: {
-        collectionId: collectionId ?? null,
-        documentId: documentId ?? null,
+        collectionId: collection?.id ?? null,
+        documentId: document?.id ?? null,
         teamId: user.teamId,
         revokedAt: null,
       },
@@ -323,6 +341,22 @@ router.post(
       },
     });
 
+    share.team = user.team;
+    share.collection = collection;
+    share.document = document;
+
+    // Defaults only apply to new rows, so publish an existing share explicitly.
+    if (!created && published && !share.published) {
+      authorize(user, "share", user.team);
+      authorize(user, "update", share);
+      share.published = true;
+      share.includeChildDocuments = true;
+      if (expiresAt !== undefined) {
+        share.expiresAt = expiresAt;
+      }
+      await share.saveWithCtx(ctx);
+    }
+
     if (share.published) {
       authorize(user, "share", user.team);
       if (document) {
@@ -333,10 +367,10 @@ router.post(
       }
     }
 
-    share.team = user.team;
-    share.user = user;
-    share.collection = collection;
-    share.document = document;
+    // An existing share already loads its creator through the default scope.
+    if (created) {
+      share.user = user;
+    }
 
     ctx.body = {
       data: presentShare(share),
@@ -598,7 +632,7 @@ router.get(
       subscription.documentId &&
       subscription.documentId !== share.documentId
     ) {
-      const doc = await Document.findByPk(subscription.documentId);
+      const doc = await Document.unsafeFindByPk(subscription.documentId);
       if (doc?.path) {
         redirectUrl = `${redirectUrl.replace(/\/$/, "")}${doc.path}`;
       }

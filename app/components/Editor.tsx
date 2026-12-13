@@ -83,6 +83,10 @@ function Editor({ ref, ...props }: Props & { ref?: React.Ref<SharedEditor> }) {
 
   const updateComments = React.useCallback(
     (event?: { remote: boolean }) => {
+      if (props.cacheOnly) {
+        return;
+      }
+
       if (onCreateCommentMark && onDeleteCommentMark && localRef.current) {
         const commentMarks = localRef.current.getComments();
         const commentIds = comments.orderedData.map((c) => c.id);
@@ -119,7 +123,12 @@ function Editor({ ref, ...props }: Props & { ref?: React.Ref<SharedEditor> }) {
         previousCommentIds.current = commentMarkIds;
       }
     },
-    [onCreateCommentMark, onDeleteCommentMark, comments.orderedData]
+    [
+      onCreateCommentMark,
+      onDeleteCommentMark,
+      comments.orderedData,
+      props.cacheOnly,
+    ]
   );
 
   const handleChange = React.useCallback<NonNullable<EditorProps["onChange"]>>(
@@ -150,6 +159,11 @@ function Editor({ ref, ...props }: Props & { ref?: React.Ref<SharedEditor> }) {
     return undefined;
   }, [props.readOnly, props.value]);
 
+  // Multiplayer adds extensions to the same view after the preview. Other
+  // editors remount when the number of extensions changes.
+  const editorKey =
+    props.cacheOnly === undefined ? props.extensions?.length || 0 : id;
+
   return (
     <ErrorBoundary component="div" reloadOnChunkMissing>
       <>
@@ -176,7 +190,7 @@ function Editor({ ref, ...props }: Props & { ref?: React.Ref<SharedEditor> }) {
           // re-running provider setup and ref callbacks in a loop.
           <React.Suspense fallback={<PlaceholderDocument delay={500} />}>
             <AsyncEditor
-              key={props.extensions?.length || 0}
+              key={editorKey}
               ref={mergedRef}
               uploadFile={handleUploadFile}
               embeds={embeds}

@@ -5,7 +5,7 @@ import type { PaginationParams } from "~/types";
 import { GroupPermission } from "@shared/types";
 import { client } from "~/utils/ApiClient";
 import type RootStore from "./RootStore";
-import Store, { type PaginatedResponse, RPCAction } from "./base/Store";
+import Store, { RPCAction } from "./base/Store";
 
 export default class GroupUsersStore extends Store<GroupUser> {
   actions = [RPCAction.Create, RPCAction.Update, RPCAction.Delete];
@@ -17,10 +17,11 @@ export default class GroupUsersStore extends Store<GroupUser> {
     makeObservable(this);
   }
 
-  fetchPage = async (
-    params: PaginationParams | undefined
-  ): Promise<PaginatedResponse<GroupUser>> =>
-    this.fetchPaginated("/groups.memberships", params, [this.rootStore.users]);
+  fetchPage = this.listFetch<PaginationParams & { id?: string }>(
+    "/groups.memberships",
+    {},
+    () => [this.rootStore.users]
+  );
 
   @override
   async create({
@@ -58,7 +59,6 @@ export default class GroupUsersStore extends Store<GroupUser> {
     this.remove(`${userId}-${groupId}`);
     runInAction(() => {
       res.data.groups.forEach(this.rootStore.groups.add);
-      this.isLoaded = true;
     });
   }
 

@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { MentionType } from "@shared/types";
+import { DocumentPermission, MentionType } from "@shared/types";
 import { createContext } from "@server/context";
 import env from "@server/env";
-import { Document } from "@server/models";
+import { Comment, Document, Event, UserMembership } from "@server/models";
 import { sequelize } from "@server/storage/database";
 import {
   buildCollection,
+  buildComment,
   buildDocument,
   buildDraftDocument,
   buildUser,
@@ -146,6 +147,18 @@ describe("documentDuplicator", () => {
       collectionId: collection.id,
       parentDocumentId: original.id,
     });
+    const sharedDraft = await buildDraftDocument({
+      userId: otherUser.id,
+      teamId: user.teamId,
+      collectionId: collection.id,
+      parentDocumentId: original.id,
+    });
+    await UserMembership.create({
+      createdById: otherUser.id,
+      documentId: sharedDraft.id,
+      userId: user.id,
+      permission: DocumentPermission.Read,
+    });
 
     // Load the root as the API does, so that drafts are not excluded by scope.
     const document = await Document.findByPk(original.id, {
@@ -166,6 +179,7 @@ describe("documentDuplicator", () => {
     expect(sourceIds).toHaveLength(2);
     expect(sourceIds).toContain(ownDraft.id);
     expect(sourceIds).not.toContain(otherDraft.id);
+    expect(sourceIds).not.toContain(sharedDraft.id);
   });
 
   it("should duplicate existing document as draft", async () => {
@@ -437,6 +451,141 @@ describe("documentDuplicator", () => {
     expect(response[0].text).toContain(`(${env.URL}${response[0].path})`);
     expect(response[0].text).toContain(`<${env.URL}${response[0].path}>`);
     expect(response[0].text).not.toContain(original.urlId);
+  });
+
+  describe("comments", () => {
+    const setup = async () => {
+      const user = await buildUser();
+      const original = await buildDocument({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const thread = await buildComment({
+        userId: user.id,
+        documentId: original.id,
+      });
+      const reply = await buildComment({
+        userId: user.id,
+        documentId: original.id,
+        parentCommentId: thread.id,
+      });
+      const commentMark = (id: string) => ({
+        type: "comment",
+        attrs: { id, userId: user.id },
+      });
+      await original.update({
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                {
+                  type: "text",
+                  text: "hello",
+                  marks: [commentMark(thread.id), commentMark(randomUUID())],
+                },
+              ],
+            },
+          ],
+        },
+      });
+      return { user, original, thread, reply };
+    };
+
+    const marksOf = (document: Document) =>
+      document.content?.content?.[0].content?.[0].marks ?? [];
+
+    it("should not copy comments or comment marks by default", async () => {
+      const { user, original } = await setup();
+
+      const [duplicated] = await withContext(user, (ctx) =>
+        documentDuplicator(ctx, {
+          document: original,
+          collection: original.collection,
+        })
+      );
+
+      expect(marksOf(duplicated)).toHaveLength(0);
+      expect(
+        await Comment.count({ where: { documentId: duplicated.id } })
+      ).toBe(0);
+    });
+
+    it("should copy comments and remap comment marks with comments=true", async () => {
+      const { user, original, thread, reply } = await setup();
+
+      const [duplicated] = await withContext(user, (ctx) =>
+        documentDuplicator(ctx, {
+          document: original,
+          collection: original.collection,
+          comments: true,
+        })
+      );
+
+      const copies = await Comment.unscoped().findAll({
+        where: { documentId: duplicated.id },
+        order: [["createdAt", "ASC"]],
+      });
+      expect(copies).toHaveLength(2);
+      const [threadCopy, replyCopy] = copies;
+      expect(threadCopy.id).not.toEqual(thread.id);
+      expect(threadCopy.createdById).toEqual(user.id);
+      expect(threadCopy.data).toEqual(thread.data);
+      expect(threadCopy.createdAt).toEqual(thread.createdAt);
+      expect(threadCopy.updatedAt).toEqual(thread.updatedAt);
+      expect(replyCopy.parentCommentId).toEqual(threadCopy.id);
+      expect(replyCopy.data).toEqual(reply.data);
+
+      // The mark of the copied thread is remapped, the orphaned mark is dropped.
+      expect(marksOf(duplicated)).toEqual([
+        {
+          type: "comment",
+          attrs: expect.objectContaining({ id: threadCopy.id }),
+        },
+      ]);
+      expect(await Comment.count({ where: { documentId: original.id } })).toBe(
+        2
+      );
+
+      const event = await Event.findOne({
+        where: { name: "comments.create", modelId: threadCopy.id },
+      });
+      expect(event?.data).toEqual({ source: "duplicate" });
+    });
+
+    it("should copy a reply created before its thread with comments=true", async () => {
+      const user = await buildUser();
+      const original = await buildDocument({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const thread = await buildComment({
+        userId: user.id,
+        documentId: original.id,
+      });
+      await buildComment({
+        userId: user.id,
+        documentId: original.id,
+        parentCommentId: thread.id,
+        createdAt: new Date(thread.createdAt.getTime() - 1000),
+      });
+
+      const [duplicated] = await withContext(user, (ctx) =>
+        documentDuplicator(ctx, {
+          document: original,
+          collection: original.collection,
+          comments: true,
+        })
+      );
+
+      const copies = await Comment.unscoped().findAll({
+        where: { documentId: duplicated.id },
+      });
+      const threadCopy = copies.find((comment) => !comment.parentCommentId);
+      const replyCopy = copies.find((comment) => comment.parentCommentId);
+      expect(replyCopy?.parentCommentId).toEqual(threadCopy?.id);
+    });
   });
 
   it("should copy fullWidth property when duplicating document", async () => {

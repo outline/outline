@@ -237,7 +237,7 @@ export default class WebsocketsProcessor {
       }
 
       case "documents.move": {
-        const documents = await Document.findAll({
+        const documents = await Document.unsafeFindAll({
           where: {
             id: event.data.documentIds,
           },
@@ -266,7 +266,7 @@ export default class WebsocketsProcessor {
             ],
           });
         });
-        const moveCollections = await Collection.findAll({
+        const moveCollections = await Collection.unsafeFindAll({
           where: { id: event.data.collectionIds },
           attributes: ["id", "updatedAt"],
         });
@@ -546,26 +546,52 @@ export default class WebsocketsProcessor {
             id: event.data.membershipId,
           });
 
+        const [collection, groupMemberships] = await Promise.all([
+          Collection.findByPk(event.collectionId),
+          GroupMembership.findAll({
+            attributes: ["groupId"],
+            where: { collectionId: event.collectionId },
+            include: [{ association: "group", attributes: [], required: true }],
+          }),
+        ]);
+        const groupIds = groupMemberships.map((gm) => gm.groupId);
+
+        // The read policy requires preloaded memberships, and every user checked below has none.
+        if (collection) {
+          collection.memberships = [];
+          collection.groupMemberships = [];
+        }
+
         await GroupUser.findAllInBatches<GroupUser>(
           {
             where: { groupId: event.modelId },
             batchLimit: 100,
           },
           async (groupUsers) => {
-            for (const groupUser of groupUsers) {
-              const [collection, user] = await Promise.all([
-                Collection.findByPk(event.collectionId, {
-                  userId: groupUser.userId,
-                }),
-                User.findByPk(groupUser.userId),
-              ]);
-              if (!user) {
-                continue;
-              }
+            const userIds = groupUsers.map((groupUser) => groupUser.userId);
 
+            // Users with a direct or other group membership keep access.
+            const [userMemberships, otherGroupUsers] = await Promise.all([
+              UserMembership.findAll({
+                attributes: ["userId"],
+                where: { collectionId: event.collectionId, userId: userIds },
+              }),
+              GroupUser.findAll({
+                attributes: ["userId"],
+                where: { groupId: groupIds, userId: userIds },
+              }),
+            ]);
+            const memberIds = new Set(
+              [...userMemberships, ...otherGroupUsers].map((m) => m.userId)
+            );
+            const users = await User.findAll({
+              where: { id: userIds.filter((id) => !memberIds.has(id)) },
+            });
+
+            for (const user of users) {
               if (cannot(user, "read", collection)) {
                 socketio
-                  .in(`user-${groupUser.userId}`)
+                  .in(`user-${user.id}`)
                   .socketsLeave(`collection-${event.collectionId}`);
               }
             }
@@ -1003,12 +1029,13 @@ export default class WebsocketsProcessor {
 
         const membersRoom = `team-${user.teamId}.members`;
         const guestsRoom = `team-${user.teamId}.guests`;
+        // oxlint-disable-next-line access/no-direct-collection-ids -- Room joins check collection access, not document access.
         const accessibleCollectionIds = await user.collectionIds({
           skipCache: true,
         });
 
         if (user.isGuest) {
-          const teamCollections = await Collection.findAll({
+          const teamCollections = await Collection.unsafeFindAll({
             attributes: ["id"],
             where: { teamId: user.teamId },
           });
@@ -1090,7 +1117,10 @@ export default class WebsocketsProcessor {
    */
   private async getShareEventOperator(socketio: Server, share: Share) {
     const rooms: string[] = [];
-    const collectionId = share.collectionId ?? share.document?.collectionId;
+    // Drafts are not shared through the collection.
+    const collectionId =
+      share.collectionId ??
+      (share.document?.isDraft ? undefined : share.document?.collectionId);
 
     if (collectionId) {
       rooms.push(`collection-${collectionId}`);

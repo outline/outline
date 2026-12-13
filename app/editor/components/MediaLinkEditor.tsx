@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import Flex from "~/components/Flex";
 import Tooltip from "~/components/Tooltip";
-import * as Toolbar from "@radix-ui/react-toolbar";
+import * as Toolbar from "radix-ui/toolbar";
 import Input from "~/editor/components/Input";
 import { MediaDimension } from "./MediaDimension";
 import ToolbarSeparator from "./ToolbarSeparator";

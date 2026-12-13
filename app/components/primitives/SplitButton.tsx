@@ -1,4 +1,4 @@
-import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
+import * as DropdownMenuPrimitive from "radix-ui/dropdown-menu";
 import { CheckmarkIcon, ExpandedIcon } from "outline-icons";
 import { transparentize } from "polished";
 import * as React from "react";
@@ -6,6 +6,7 @@ import styled, { css } from "styled-components";
 import { s } from "@shared/styles";
 import { fadeAndScaleIn } from "~/styles/animations";
 import { undraggableOnDesktop } from "~/styles";
+import { stopPropagation } from "~/utils/events";
 
 interface Option {
   /** Display label for the option. */
@@ -92,7 +93,7 @@ export function SplitButton({
           collisionPadding={6}
           asChild
         >
-          <MenuContent onClick={(e) => e.stopPropagation()}>
+          <MenuContent onClick={stopPropagation}>
             {options.map((option) => (
               <DropdownMenuPrimitive.Item
                 key={option.value}

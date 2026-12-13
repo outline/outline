@@ -27,31 +27,27 @@ router.post(
   validate(T.StarsCreateSchema),
   transaction(),
   async (ctx: Context<T.StarsCreateReq>) => {
-    const { transaction } = ctx;
     const { documentId, collectionId, index } = ctx.input.body;
     const { user } = ctx.auth;
 
+    let document: Document | null = null;
+    let collection: Collection | null = null;
+
     if (documentId) {
-      const document = await Document.findByPk(documentId, {
-        userId: user.id,
-        transaction,
-      });
+      document = await Document.findByPkWithCtx(ctx, documentId);
       authorize(user, "star", document);
     }
 
     if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-        transaction,
-      });
+      collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "star", collection);
     }
 
     const star = await starCreator({
       ctx,
       user,
-      documentId,
-      collectionId,
+      documentId: document?.id,
+      collectionId: collection?.id,
       index,
     });
 
@@ -70,20 +66,17 @@ router.post(
   async (ctx: Context<T.StarsListReq>) => {
     const { user } = ctx.auth;
 
-    const [stars, collectionIds] = await Promise.all([
-      Star.findAll({
-        where: {
-          userId: user.id,
-        },
-        order: [
-          Sequelize.literal('"star"."index" collate "C"'),
-          ["updatedAt", "DESC"],
-        ],
-        offset: ctx.state.pagination.offset,
-        limit: ctx.state.pagination.limit,
-      }),
-      user.collectionIds(),
-    ]);
+    const stars = await Star.findAll({
+      where: {
+        userId: user.id,
+      },
+      order: [
+        Sequelize.literal('"star"."index" collate "C"'),
+        ["updatedAt", "DESC"],
+      ],
+      offset: ctx.state.pagination.offset,
+      limit: ctx.state.pagination.limit,
+    });
 
     const nullIndex = stars.findIndex((star) => star.index === null);
 
@@ -98,10 +91,10 @@ router.post(
       .map((star) => star.documentId)
       .filter(Boolean) as string[];
     const documents = documentIds.length
-      ? await Document.withMembershipScope(user.id).findAll({
+      ? await Document.findAllWithCtx(ctx, {
+          includeDrafts: true,
           where: {
             id: documentIds,
-            collectionId: collectionIds,
           },
         })
       : [];

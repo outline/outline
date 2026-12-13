@@ -24,6 +24,12 @@ import type { AppContext } from "@server/types";
 
 let errorHtmlCache: Buffer | undefined;
 
+interface RequestError extends Error {
+  status?: number;
+  id?: string;
+  isReportable?: boolean;
+}
+
 export default function onerror(app: Koa) {
   // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   app.context.onerror = function (this: AppContext, err: any) {
@@ -62,32 +68,7 @@ export default function onerror(app: Koa) {
       err = InvalidRequestError("Request body could not be decompressed");
     }
 
-    // Push only errors explicitly marked for Sentry reporting.
-    // For unknown errors without isReportable property, report them as well
-    // to ensure we don't miss unexpected errors.
-    const shouldReport =
-      err.isReportable === true ||
-      (err.isReportable !== false &&
-        (typeof err.status !== "number" ||
-          !http.STATUS_CODES[err.status] ||
-          err.status === 500));
-
-    // Errors raised by the application describe an expected condition, so their
-    // status and message are safe to send even when they are also reported.
-    const isKnownError =
-      typeof err.id === "string" && err.id !== "internal_error";
-
-    if (shouldReport) {
-      requestErrorHandler(err, this);
-
-      if (!isKnownError) {
-        if (env.ENVIRONMENT === "test") {
-          // oxlint-disable-next-line no-console
-          console.error(err);
-        }
-        err = InternalError();
-      }
-    }
+    err = reportRequestError(err, this);
 
     const headerSent = this.headerSent || !this.writable;
 
@@ -128,6 +109,48 @@ export default function onerror(app: Koa) {
   };
 
   return app;
+}
+
+/**
+ * Reports an unexpected request error to Sentry and hides its details from the
+ * client, unless it is a known application error.
+ *
+ * @param err the error raised while handling the request.
+ * @param ctx the request context.
+ * @returns the error to send to the client.
+ */
+export function reportRequestError(
+  err: RequestError,
+  ctx: AppContext
+): RequestError {
+  // Push only errors explicitly marked for Sentry reporting.
+  // For unknown errors without isReportable property, report them as well
+  // to ensure we don't miss unexpected errors.
+  const shouldReport =
+    err.isReportable === true ||
+    (err.isReportable !== false &&
+      (typeof err.status !== "number" ||
+        !http.STATUS_CODES[err.status] ||
+        err.status === 500));
+
+  // Errors raised by the application describe an expected condition, so their
+  // status and message are safe to send even when they are also reported.
+  const isKnownError =
+    typeof err.id === "string" && err.id !== "internal_error";
+
+  if (shouldReport) {
+    requestErrorHandler(err, ctx);
+
+    if (!isKnownError) {
+      if (env.ENVIRONMENT === "test") {
+        // oxlint-disable-next-line no-console
+        console.error(err);
+      }
+      err = InternalError();
+    }
+  }
+
+  return err;
 }
 
 /**

@@ -43,4 +43,10 @@ describe("#parseDocumentSlug", () => {
       "my-doc-y4j4tR4UuV"
     );
   });
+
+  it("should return undefined when the doc segment is missing", () => {
+    expect(parseDocumentSlug("https://example.com/about")).toBeUndefined();
+    expect(parseDocumentSlug("/about")).toBeUndefined();
+    expect(parseDocumentSlug("/doc/")).toBeUndefined();
+  });
 });

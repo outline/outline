@@ -1,4 +1,5 @@
 import fractionalIndex from "fractional-index";
+import { reaction } from "mobx";
 import { observer } from "mobx-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,6 +31,7 @@ function SharedWithMe() {
   const user = useCurrentUser();
   const history = useHistory();
   const locationSidebarContext = useLocationSidebarContext();
+  const { documentMemberships, groupsWithDocumentMemberships } = user;
 
   usePaginatedRequest<GroupMembership>(groupMemberships.fetchAll);
 
@@ -49,57 +51,69 @@ function SharedWithMe() {
     }
   }, [error, t]);
 
+  // The active document is read in a reaction rather than during render, so
+  // that the section does not re-render on every navigation.
   useEffect(() => {
     const isContextInSharedSection =
       locationSidebarContext === "shared" ||
       locationSidebarContext?.startsWith("group");
 
-    if (!ui.activeDocumentId || isContextInSharedSection) {
+    if (isContextInSharedSection) {
       return;
     }
 
-    const isActiveDocSharedDirectly = user.documentMemberships.find(
-      (m) => m.pathToDocument(ui.activeDocumentId!).length > 0
+    return reaction(
+      () => ui.activeDocumentId,
+      (activeDocumentId) => {
+        if (!activeDocumentId) {
+          return;
+        }
+
+        const isActiveDocSharedDirectly = documentMemberships.find(
+          (m) => m.pathToDocument(activeDocumentId).length > 0
+        );
+
+        if (isActiveDocSharedDirectly) {
+          history.push(
+            patchLocation(history.location, {
+              state: {
+                ...(history.location.state as Record<string, unknown>),
+                sidebarContext: "shared",
+              },
+            })
+          );
+
+          return;
+        }
+
+        const groupWithActiveDocument = groupsWithDocumentMemberships.find(
+          (group) =>
+            group.documentMemberships.some(
+              (m) => m.pathToDocument(activeDocumentId).length > 0
+            )
+        );
+
+        if (groupWithActiveDocument) {
+          history.push(
+            patchLocation(history.location, {
+              state: {
+                ...(history.location.state as Record<string, unknown>),
+                sidebarContext: groupSidebarContext(groupWithActiveDocument.id),
+              },
+            })
+          );
+        }
+      },
+      { fireImmediately: true }
     );
-
-    if (isActiveDocSharedDirectly) {
-      history.push(
-        patchLocation(history.location, {
-          state: {
-            ...(history.location.state as Record<string, unknown>),
-            sidebarContext: "shared",
-          },
-        })
-      );
-
-      return;
-    }
-
-    const groupWithActiveDocument = user.groupsWithDocumentMemberships.find(
-      (group) =>
-        group.documentMemberships.some(
-          (m) => m.pathToDocument(ui.activeDocumentId!).length > 0
-        )
-    );
-
-    if (groupWithActiveDocument) {
-      history.push(
-        patchLocation(history.location, {
-          state: {
-            ...(history.location.state as Record<string, unknown>),
-            sidebarContext: groupSidebarContext(groupWithActiveDocument.id),
-          },
-        })
-      );
-    }
     // `history` is read imperatively, the sidebar context should only be
     // recalculated when the active document or memberships change.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    ui.activeDocumentId,
+    ui,
     locationSidebarContext,
-    user.documentMemberships,
-    user.groupsWithDocumentMemberships,
+    documentMemberships,
+    groupsWithDocumentMemberships,
   ]);
 
   if (

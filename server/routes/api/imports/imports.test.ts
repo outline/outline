@@ -1,9 +1,11 @@
+import { subDays } from "date-fns";
 import {
   CollectionPermission,
   ImportState,
   IntegrationService,
+  IntegrationType,
 } from "@shared/types";
-import type { Import } from "@server/models";
+import { Import } from "@server/models";
 import {
   buildAdmin,
   buildAttachment,
@@ -11,6 +13,7 @@ import {
   buildDocument,
   buildDraftDocument,
   buildImport,
+  buildIntegration,
   buildUser,
 } from "@server/test/factories";
 import { getTestServer } from "@server/test/support";
@@ -49,6 +52,25 @@ describe("#imports.create", () => {
       body: {
         attachmentId: attachment.id,
         service: "unknown",
+      },
+    });
+
+    expect(res.status).toEqual(400);
+  });
+
+  it("should reject an integration that is not an import integration", async () => {
+    const admin = await buildAdmin();
+    const integration = await buildIntegration({
+      teamId: admin.teamId,
+      service: IntegrationService.Slack,
+      type: IntegrationType.Post,
+    });
+
+    const res = await server.post("/api/imports.create", admin, {
+      body: {
+        integrationId: integration.id,
+        service: IntegrationService.Notion,
+        input: [{ externalId: "abc", permission: CollectionPermission.Read }],
       },
     });
 
@@ -268,7 +290,7 @@ describe("#imports.create", () => {
         },
       });
 
-      expect(res.status).toEqual(403);
+      expect(res.status).toEqual(404);
     });
 
     it("rejects a draft document destination", async () => {
@@ -398,6 +420,28 @@ describe("#imports.delete", () => {
       expect(body.success).toEqual(true);
     }
   );
+
+  it("should not delete a completed import older than two weeks", async () => {
+    const admin = await buildAdmin();
+    const importModel = await buildImport({
+      state: ImportState.Completed,
+      createdById: admin.id,
+      teamId: admin.teamId,
+    });
+    await Import.update(
+      { createdAt: subDays(new Date(), 15) },
+      { where: { id: importModel.id }, silent: true }
+    );
+
+    const res = await server.post("/api/imports.delete", admin, {
+      body: {
+        id: importModel.id,
+      },
+    });
+
+    expect(res.status).toEqual(403);
+    expect(await Import.findByPk(importModel.id)).not.toBeNull();
+  });
 
   it("should throw error when import is not in deletable state", async () => {
     const admin = await buildAdmin();

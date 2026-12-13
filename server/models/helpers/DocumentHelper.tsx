@@ -17,12 +17,16 @@ import { determineIconType } from "@shared/utils/icon";
 import { LineDiffHelper } from "@shared/utils/LineDiffHelper";
 import { ProsemirrorDataHelper } from "@shared/utils/ProsemirrorDataHelper";
 import type { CommentMark } from "@shared/utils/ProsemirrorHelper";
+import type { DocxImage } from "@server/converters/DocxWriter";
+import { attachmentId, toDocx } from "@server/converters/DocxWriter";
 import { parser, serializer, schema } from "@server/editor";
 import { ValidationError } from "@server/errors";
 import { addTags } from "@server/logging/tracer";
 import { trace } from "@server/logging/tracing";
 import type { Template } from "@server/models";
-import { Collection, Document, Revision } from "@server/models";
+import { Attachment, Collection, Document, Revision } from "@server/models";
+import AttachmentHelper from "./AttachmentHelper";
+import { ImageHelper } from "./ImageHelper";
 import type { MentionAttrs } from "./ProsemirrorHelper";
 import { ProsemirrorHelper } from "./ProsemirrorHelper";
 import { TextHelper } from "./TextHelper";
@@ -82,6 +86,12 @@ export type HTMLOptions = {
   /** CSP nonce to apply to injected inline scripts */
   cspNonce?: string;
 };
+
+/** The most image data, in bytes, embedded in a Word export. */
+const maxDocxImageBytes = 50_000_000;
+
+/** Image types Word can show; others are not read from storage. */
+const docxImageTypes = ["image/png", "image/jpeg", "image/gif"];
 
 @trace()
 export class DocumentHelper {
@@ -168,6 +178,30 @@ export class DocumentHelper {
     return ProsemirrorHelper.toState(
       ProsemirrorHelper.toYDoc(document.content ?? document.text ?? "")
     );
+  }
+
+  /**
+   * Returns collaborative state for a document that has no edit history. The
+   * content is read from the state, a document without state is converted as
+   * in `toState`.
+   *
+   * @param document The document to flatten
+   * @returns The flattened collaborative state
+   */
+  static flatten(document: Document): Buffer {
+    if (!document.state) {
+      return Buffer.from(DocumentHelper.toState(document));
+    }
+
+    const ydoc = new Y.Doc();
+    try {
+      Y.applyUpdate(ydoc, document.state);
+      return ProsemirrorHelper.flatten(
+        Node.fromJSON(schema, yDocToProsemirrorJSON(ydoc, "default")).toJSON()
+      );
+    } finally {
+      ydoc.destroy();
+    }
   }
 
   /**
@@ -477,14 +511,86 @@ export class DocumentHelper {
   }
 
   /**
+   * Returns the document or revision as a Word (.docx) file. Image attachments
+   * of the team are embedded up to a total size; other images become links.
+   *
+   * @param model the document or revision to convert.
+   * @param options.baseUrl the URL that relative links are resolved against.
+   * @returns the .docx file contents.
+   */
+  static async toDocx(
+    model: Document | Revision,
+    options: { baseUrl: string }
+  ): Promise<Buffer> {
+    const node = DocumentHelper.toProsemirror(model);
+    const document =
+      model instanceof Document ? model : await model.$get("document");
+
+    const ids = new Set<string>();
+    node.descendants((child) => {
+      const id =
+        child.type.name === "image" ? attachmentId(child.attrs.src) : undefined;
+      if (id) {
+        ids.add(id);
+      }
+    });
+
+    const images = new Map<string, DocxImage>();
+    const attachments = ids.size
+      ? await Attachment.findAll({
+          where: { teamId: document?.teamId, id: [...ids] },
+        })
+      : [];
+
+    let totalSize = 0;
+    for (const attachment of attachments) {
+      // BIGINT columns are returned as strings.
+      const size = Number(attachment.size);
+      const remaining = maxDocxImageBytes - totalSize;
+      if (
+        size > remaining ||
+        !docxImageTypes.includes(attachment.contentType)
+      ) {
+        continue;
+      }
+
+      // The stored size is from the client, so the read is capped as well.
+      const data = await AttachmentHelper.readBuffer(attachment, remaining);
+      if (data.length > remaining) {
+        continue;
+      }
+      const type = ImageHelper.detectType(data)?.extension;
+      const dimensions = ImageHelper.dimensions(data);
+      if ((type === "png" || type === "jpg" || type === "gif") && dimensions) {
+        images.set(attachment.id, { data, type, ...dimensions });
+        totalSize += data.length;
+      }
+    }
+
+    return toDocx(node, {
+      title: model.title,
+      baseUrl: options.baseUrl,
+      images,
+      headingPrefix: document?.getPreference(DocumentPreference.HeadingPrefix),
+    });
+  }
+
+  /**
    * Returns the document or collection as static HTML with its title. The
-   * output is rendered from the schema without node components or styles.
+   * output is rendered from the schema without node components or styles, and
+   * comment marks are removed because it is shown on public shares.
    *
    * @param model The document or collection to convert.
    * @returns The title and content as a HTML string.
    */
   static async toStaticHTML(model: Document | Collection) {
-    return ProsemirrorHelper.toStaticHTML(DocumentHelper.toProsemirror(model), {
+    const node = Node.fromJSON(
+      schema,
+      ProsemirrorHelper.removeMarks(DocumentHelper.toProsemirror(model), [
+        "comment",
+      ])
+    );
+    return ProsemirrorHelper.toStaticHTML(node, {
       title: model instanceof Collection ? model.name : model.title,
       headingPrefix:
         model instanceof Document
@@ -737,29 +843,43 @@ export class DocumentHelper {
     // own repairs back in response to this change.
     doc = withTrailingNode(doc);
     document.content = doc.toJSON();
-
-    if (document.state) {
-      const ydoc = new Y.Doc();
-      Y.applyUpdate(ydoc, document.state);
-      const type = ydoc.get("default", Y.XmlFragment) as Y.XmlFragment;
-
-      if (!type.doc) {
-        throw new Error("type.doc not found");
-      }
-
-      // apply new document to existing ydoc
-      updateYFragment(type.doc, type, doc, {
-        mapping: new Map(),
-        isOMark: new Map(),
-      });
-
-      const state = Y.encodeStateAsUpdate(ydoc);
-
-      document.state = Buffer.from(state);
-      document.changed("state", true);
-    }
+    DocumentHelper.applyToState(document, doc);
 
     return document;
+  }
+
+  /**
+   * Updates the collaborative state of a document to match the given content.
+   * Documents without state are not changed, as state is derived from content
+   * when they are first opened. Normalize `doc` with `withTrailingNode`, and
+   * hold a row lock on the document from reading state through the save.
+   *
+   * @param document The document to update.
+   * @param doc The new content of the document.
+   */
+  static applyToState(document: Document, doc: Node) {
+    if (!document.state) {
+      return;
+    }
+
+    const ydoc = new Y.Doc();
+    Y.applyUpdate(ydoc, document.state);
+    const type = ydoc.get("default", Y.XmlFragment) as Y.XmlFragment;
+
+    if (!type.doc) {
+      throw new Error("type.doc not found");
+    }
+
+    // apply new document to existing ydoc
+    updateYFragment(type.doc, type, doc, {
+      mapping: new Map(),
+      isOMark: new Map(),
+    });
+
+    const state = Y.encodeStateAsUpdate(ydoc);
+
+    document.state = Buffer.from(state);
+    document.changed("state", true);
   }
 
   /**

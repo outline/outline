@@ -4,7 +4,9 @@ import { noop } from "es-toolkit/compat";
 import { observer } from "mobx-react";
 import * as React from "react";
 import scrollIntoView from "scroll-into-view-if-needed";
+import styled from "styled-components";
 import type { NavigationNode } from "@shared/types";
+import { isMobile } from "@shared/utils/browser";
 import { sortNavigationNodes } from "@shared/utils/collections";
 import {
   flattenExpandedTree,
@@ -69,7 +71,6 @@ export const DocumentTree = observer(function DocumentTree({
   const draggedItemId = useDraggedItemId();
   const containerRef = React.useRef<HTMLDivElement>(null);
   const scrollMargin = useScrollMargin(containerRef, scrollElement);
-  const activeDocument = documents.active;
 
   // Read on its own so that the rows are not rebuilt when the active document
   // changes, unless an open draft is involved.
@@ -109,10 +110,18 @@ export const DocumentTree = observer(function DocumentTree({
     [nodes, depth, parentId, collection, expansion, activeDraft]
   );
 
-  const activeIndex = React.useMemo(
-    () => rows.findIndex((row) => row.node.id === activeDocument?.id),
-    [rows, activeDocument?.id]
-  );
+  // Scoped to this tree so that a navigation re-renders only the trees whose
+  // active row changes.
+  const activeIndex = useComputed(() => {
+    const activeId = documents.active?.id;
+    return activeId ? rows.findIndex((row) => row.node.id === activeId) : -1;
+  }, [rows, documents]);
+  const activeParentId = useComputed(() => {
+    const parentId = documents.active?.parentDocumentId;
+    return parentId && rows.some((row) => row.node.id === parentId)
+      ? parentId
+      : undefined;
+  }, [rows, documents]);
   const draggedIndex = React.useMemo(
     () => rows.findIndex((row) => row.node.id === draggedItemId),
     [rows, draggedItemId]
@@ -175,7 +184,6 @@ export const DocumentTree = observer(function DocumentTree({
     activeIndex === -1 ? undefined : rows[activeIndex].node.id;
   const activeHasChildren =
     activeIndex !== -1 && rows[activeIndex].node.children.length > 0;
-  const activeParentId = activeDocument?.parentDocumentId;
 
   // Only scroll the tree that matches the navigation context so a document
   // rendered in multiple contexts (collections/starred/shared) doesn't jump to
@@ -196,6 +204,9 @@ export const DocumentTree = observer(function DocumentTree({
         behavior: "auto",
         boundary: (parent) => parent.id !== "sidebar",
       });
+
+      // Uncovers a row that is under the sticky collection row.
+      element.scrollIntoView({ block: "nearest" });
     }
     // Scroll when the active row appears, not when rows above it change.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -251,7 +262,7 @@ export const DocumentTree = observer(function DocumentTree({
     return (
       <React.Fragment key={item.key}>
         {gap > 0 && <div style={{ height: gap }} />}
-        <div data-index={item.index} ref={virtualizer.measureElement}>
+        <Row data-index={item.index} ref={virtualizer.measureElement}>
           <DocumentLink
             node={row.node}
             collection={collection}
@@ -264,7 +275,7 @@ export const DocumentTree = observer(function DocumentTree({
             hasChildren={row.hasChildren}
             trailingAncestors={row.trailingAncestors}
           />
-        </div>
+        </Row>
       </React.Fragment>
     );
   });
@@ -279,6 +290,11 @@ export const DocumentTree = observer(function DocumentTree({
     </div>
   );
 });
+
+// Leaves space for the sticky collection row when a row scrolls into view.
+const Row = styled.div`
+  scroll-margin-top: ${isMobile() ? 48 : ROW_HEIGHT}px;
+`;
 
 /**
  * Moves the descendants of root rows at depth 0 one level deeper, so that the

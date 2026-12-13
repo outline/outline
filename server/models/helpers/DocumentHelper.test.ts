@@ -1,3 +1,4 @@
+import { version as katexVersion } from "katex";
 import Revision from "@server/models/Revision";
 import { buildCollection, buildDocument } from "@server/test/factories";
 import { ChangesetHelper } from "@shared/editor/lib/ChangesetHelper";
@@ -177,6 +178,39 @@ describe("DocumentHelper", () => {
     });
   });
 
+  describe("toStaticHTML", () => {
+    it("should remove comment marks", async () => {
+      const document = await buildDocument({
+        text: "hello",
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                {
+                  type: "text",
+                  text: "hello",
+                  marks: [
+                    {
+                      type: "comment",
+                      attrs: { id: "comment-123", userId: "user-123" },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
+
+      const html = await DocumentHelper.toStaticHTML(document);
+      expect(html).toContain("hello");
+      expect(html).not.toContain("comment-123");
+      expect(html).not.toContain("user-123");
+    });
+  });
+
   describe("toHTML", () => {
     it("should return html", async () => {
       const document = await buildDocument({
@@ -215,13 +249,25 @@ describe("DocumentHelper", () => {
       expect(result).not.toMatch(/<script[^>]*nonce="/);
     });
 
+    it("should render mermaid diagrams to inline SVG", async () => {
+      const document = await buildDocument({
+        text: "```mermaid\ngraph TD;\nA-->B;\n```\n\n```mermaid\nnot a diagram\n```",
+      });
+      const result = await DocumentHelper.toHTML(document, {
+        includeTitle: false,
+        includeStyles: false,
+        includeMermaid: true,
+      });
+      expect(result.match(/<svg/g)).toHaveLength(1);
+    });
+
     it("should render math and include the KaTeX stylesheet", async () => {
       const document = await buildDocument({
         text: "Inline $E=mc^2$ and block:\n\n$$\n\\frac{1}{2}\n$$\n",
       });
       const result = await DocumentHelper.toHTML(document);
       expect(result).toContain('class="katex"');
-      expect(result).toContain("katex.min.css");
+      expect(result).toContain(`katex@${katexVersion}/dist/katex.min.css`);
     });
 
     it("should not include the KaTeX stylesheet without math", async () => {

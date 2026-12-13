@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { s } from "@shared/styles";
 import { stringToColor } from "@shared/utils/color";
+import { sanitizeUrl } from "@shared/utils/urls";
 import type User from "~/models/User";
 import { Avatar, AvatarSize } from "~/components/Avatar";
 import Flex from "~/components/Flex";
@@ -20,6 +21,7 @@ type Props = {
 function Insights({ document }: Props) {
   const { t } = useTranslation();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const sourceUrl = sanitizeUrl(document?.sourceMetadata?.externalUrl);
 
   // Move focus into the modal to account for lazy-loading
   useLayoutEffect(() => {
@@ -58,6 +60,17 @@ function Insights({ document }: Props) {
                           document.sourceName ??
                           `“${document.sourceMetadata?.fileName}”`,
                       })}
+                    </li>
+                  )}
+                  {sourceUrl && (
+                    <li>
+                      <a
+                        href={sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {t("View original")}
+                      </a>
                     </li>
                   )}
                 </List>

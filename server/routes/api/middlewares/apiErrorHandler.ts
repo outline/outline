@@ -89,7 +89,9 @@ export default function apiErrorHandler() {
       if (
         (err instanceof Error && "code" in err && err.code === "ENOENT") ||
         err instanceof SequelizeEmptyResultError ||
-        (err instanceof Error && /Not found/i.test(err.message))
+        (err instanceof Error &&
+          !httpErrors.isHttpError(err) &&
+          /Not found/i.test(err.message))
       ) {
         transformedErr = NotFoundError();
       }

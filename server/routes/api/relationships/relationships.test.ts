@@ -5,6 +5,7 @@ import {
   buildAdmin,
   buildCollection,
   buildDocument,
+  buildDraftDocument,
   buildRelationship,
   buildUser,
 } from "@server/test/factories";
@@ -85,15 +86,15 @@ describe("#relationships.info", () => {
     expect(body.message).toEqual("Resource not found");
   });
 
-  it("should fail with status 403 forbidden when user cannot read the document", async () => {
+  it("should return 404 for a document in another team", async () => {
     const res = await server.post("/api/relationships.info", anotherUser, {
       body: {
         id: relationship.id,
       },
     });
     const body = await res.json();
-    expect(res.status).toEqual(403);
-    expect(body.message).toEqual("Authorization error");
+    expect(res.status).toEqual(404);
+    expect(body.message).toEqual("Resource not found");
   });
 
   it("should succeed with status 200 ok when user can read the document", async () => {
@@ -230,6 +231,30 @@ describe("#relationships.list", () => {
     const body = await res.json();
     expect(res.status).toEqual(401);
     expect(body.message).toEqual("Authentication required");
+  });
+
+  it("should not return another user's draft", async () => {
+    const draft = await buildDraftDocument({
+      userId: admin.id,
+      teamId: admin.teamId,
+      collectionId: documents[0].collectionId,
+    });
+    await buildRelationship({
+      userId: admin.id,
+      documentId: documents[0].id,
+      reverseDocumentId: draft.id,
+      type: RelationshipType.Backlink,
+    });
+
+    const res = await server.post("/api/relationships.list", user, {
+      body: { documentId: documents[0].id },
+    });
+    const body = await res.json();
+
+    expect(res.status).toEqual(200);
+    expect(body.data.documents.map((d: { id: string }) => d.id)).not.toContain(
+      draft.id
+    );
   });
 
   it("should fail with status 400 bad request when no anchor document is supplied", async () => {

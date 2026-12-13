@@ -115,6 +115,9 @@ interface EdgeProps {
   $inset: boolean;
 }
 
+/** Invisible handles are hidden in print, and on touch devices where they catch stray drags. */
+const hiddenMedia = "print, (any-hover: none) and (pointer: coarse)";
+
 /** Offsets an invisible handle by half its size, or keeps it inside the edge. */
 const edgeOffset = (props: EdgeProps) => (props.$inset ? "0" : "-4px");
 
@@ -128,7 +131,7 @@ export const ResizeBottom = styled.div<EdgeProps>`
   z-index: 9;
   user-select: none;
 
-  @media print {
+  @media ${hiddenMedia} {
     display: none;
   }
 `;
@@ -141,7 +144,7 @@ export const ResizeCorner = styled.div<EdgeProps>`
   z-index: 10;
   user-select: none;
 
-  @media print {
+  @media ${hiddenMedia} {
     display: none;
   }
 `;

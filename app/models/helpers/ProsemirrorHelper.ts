@@ -39,6 +39,7 @@ const staticMarkTypes = new Set([
   "underline",
   "strikethrough",
   "highlight",
+  "text_color",
 ]);
 
 const isStaticNode = (node: ProsemirrorData) => {

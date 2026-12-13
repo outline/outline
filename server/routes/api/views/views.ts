@@ -24,8 +24,7 @@ router.post(
     const { documentId, includeSuspended } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, documentId, {
       includeContent: false,
     });
     authorize(user, "listViews", document);
@@ -57,8 +56,7 @@ router.post(
     const { documentId } = ctx.input.body;
     const { user } = ctx.auth;
 
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, documentId, {
       includeContent: false,
     });
     authorize(user, "read", document);

@@ -4,7 +4,7 @@ import {
   buildUser,
   buildCollection,
   buildDocument,
-  buildFileOperation,
+  buildImport,
   buildTemplate,
 } from "@server/test/factories";
 import { withContext } from "@server/test/support";
@@ -317,23 +317,24 @@ describe("documentCreator", () => {
         teamId: user.teamId,
       });
 
-      const fileOperation = await buildFileOperation({
+      const importModel = await buildImport({
         teamId: user.teamId,
+        createdById: user.id,
       });
 
       const sourceMetadata = { fileName: "test" };
 
       const document = await withContext(user, (ctx) =>
         documentCreator(ctx, {
-          title: "fileOperation Document",
-          text: "fileOperation content",
-          importId: fileOperation.id,
+          title: "Imported Document",
+          text: "Imported content",
+          apiImportId: importModel.id,
           sourceMetadata,
           collectionId: collection.id,
         })
       );
 
-      expect(document.importId).toBe(fileOperation.id);
+      expect(document.apiImportId).toBe(importModel.id);
       expect(document.sourceMetadata).toEqual(sourceMetadata);
     });
   });

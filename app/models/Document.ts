@@ -1,5 +1,6 @@
 import { addDays, differenceInDays, differenceInSeconds } from "date-fns";
 import i18n, { t } from "i18next";
+import { uniq } from "es-toolkit";
 import { capitalize, floor } from "es-toolkit/compat";
 import {
   action,
@@ -90,6 +91,10 @@ export default class Document extends ArchivableModel implements Searchable {
     createdByName?: string;
     /** The name of the file this document was imported from. */
     fileName?: string;
+    /** The id of the document this document was duplicated from. */
+    originalDocumentId?: string;
+    /** A link to the document in the external source. */
+    externalUrl?: string;
   };
 
   @computed
@@ -211,6 +216,12 @@ export default class Document extends ArchivableModel implements Searchable {
   @observable
   collaboratorIds: string[] | undefined = undefined;
 
+  /**
+   * The ids of users that are responsible for this document.
+   */
+  @observable
+  ownerIds: string[] = [];
+
   @Relation(() => User)
   createdBy: User | undefined;
 
@@ -245,6 +256,10 @@ export default class Document extends ArchivableModel implements Searchable {
 
   @observable
   revision: number;
+
+  /** The generation of the collaborative state, it selects the collaboration room. */
+  @observable
+  stateGeneration: number;
 
   /**
    * Whether this document is contained in a collection that has been deleted.
@@ -330,6 +345,15 @@ export default class Document extends ArchivableModel implements Searchable {
     return (this.collaboratorIds ?? [])
       .map((id) => this.store.rootStore.users.get(id))
       .filter(Boolean) as User[];
+  }
+
+  /**
+   * The ids of users that are responsible for this document, the owners of its
+   * collection first and then its own owners.
+   */
+  @computed
+  get allOwnerIds(): string[] {
+    return uniq([...(this.collection?.ownerIds ?? []), ...this.ownerIds]);
   }
 
   /**
@@ -607,6 +631,7 @@ export default class Document extends ArchivableModel implements Searchable {
           notification.documentId === this.id &&
           [
             NotificationEventType.AddUserToDocument,
+            NotificationEventType.AddOwnerToDocument,
             NotificationEventType.UpdateDocument,
             NotificationEventType.PublishDocument,
           ].includes(notification.event)
@@ -665,6 +690,7 @@ export default class Document extends ArchivableModel implements Searchable {
     title?: string;
     publish?: boolean;
     recursive?: boolean;
+    comments?: boolean;
     collectionId?: string | null;
     parentDocumentId?: string;
   }) => this.store.duplicate(this, options);

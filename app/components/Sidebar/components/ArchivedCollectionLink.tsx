@@ -26,13 +26,16 @@ export function ArchivedCollectionLink({ collection, depth = 0 }: Props) {
     setExpanded(true);
   }, []);
 
+  // The wrapper limits the sticky collection row to its own documents.
   return (
-    <CollectionLink
-      depth={depth}
-      collection={collection}
-      expanded={expanded}
-      onDisclosureClick={handleDisclosureClick}
-      onClick={handleClick}
-    />
+    <div>
+      <CollectionLink
+        depth={depth}
+        collection={collection}
+        expanded={expanded}
+        onDisclosureClick={handleDisclosureClick}
+        onClick={handleClick}
+      />
+    </div>
   );
 }

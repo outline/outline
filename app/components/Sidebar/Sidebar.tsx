@@ -24,13 +24,11 @@ import ResizeBorder from "./components/ResizeBorder";
 import SidebarButton from "./components/SidebarButton";
 import ToggleButton from "./components/ToggleButton";
 import { useTranslation } from "react-i18next";
-import { useDirection } from "@radix-ui/react-direction";
+import { useDirection } from "radix-ui/direction";
 
 const ANIMATION_MS = 250;
 
 type Props = {
-  /** Whether to hide the sidebar content (sets opacity to 0). */
-  hidden?: boolean;
   /** Whether the sidebar can be collapsed, defaults to true. */
   canCollapse?: boolean;
   /** Whether to show the account menu for the signed-in user, defaults to true. */
@@ -45,7 +43,6 @@ type Props = {
 
 function Sidebar({
   children,
-  hidden = false,
   canCollapse = true,
   showAccountMenu = true,
   className,
@@ -293,7 +290,6 @@ function Sidebar({
           id="sidebar"
           ref={mergedRef}
           style={style}
-          $hidden={hidden}
           $isHovering={isHovering}
           $isAnimating={isAnimating}
           $isSmallerThanMinimum={isSmallerThanMinimum}
@@ -376,7 +372,6 @@ type ContainerProps = {
   $isSmallerThanMinimum: boolean;
   $isHovering: boolean;
   $collapsed: boolean;
-  $hidden: boolean;
   $isMobile: boolean;
 };
 
@@ -476,9 +471,6 @@ const Container = styled(Flex)<ContainerProps>`
   & > div {
     transition: opacity 150ms ease-in-out;
     opacity: ${(props) => {
-      if (props.$hidden) {
-        return "0";
-      }
       if (props.$isHovering) {
         return "1";
       }

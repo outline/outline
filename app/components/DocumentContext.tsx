@@ -137,7 +137,11 @@ class DocumentContext {
   }
 
   private updateTasks() {
-    const tasks = this.editor?.getTasks() ?? [];
+    // Without an editor, keep the task counts that the server sent.
+    if (!this.editor) {
+      return;
+    }
+    const tasks = this.editor.getTasks();
     const total = tasks.length ?? 0;
     const completed = tasks.filter((t) => t.completed).length ?? 0;
     this.document?.updateTasks(total, completed);

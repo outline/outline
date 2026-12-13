@@ -12,6 +12,7 @@ import validate from "@server/middlewares/validate";
 import { Team, TeamDomain, User } from "@server/models";
 import { authorize } from "@server/policies";
 import { presentTeam, presentPolicies } from "@server/presenters";
+import { AuthenticationType } from "@server/types";
 import type { Context } from "@server/types";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import { safeEqual } from "@server/utils/crypto";
@@ -117,7 +118,7 @@ router.post(
 router.post(
   "teams.create",
   rateLimiter(RateLimiterStrategy.FivePerHour),
-  auth(),
+  auth({ type: AuthenticationType.APP }),
   validate(T.TeamsCreateSchema),
   transaction(),
   async (ctx: Context<T.TeamsCreateSchemaReq>) => {

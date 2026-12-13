@@ -7,6 +7,7 @@ import NudeButton from "~/components/NudeButton";
 import PlaceholderText from "~/components/PlaceholderText";
 import {
   Popover,
+  PopoverAnchor,
   PopoverTrigger,
   PopoverContent,
 } from "~/components/primitives/Popover";
@@ -15,6 +16,7 @@ import useWindowSize from "~/hooks/useWindowSize";
 import Tooltip from "../Tooltip";
 import { HStack } from "../primitives/HStack";
 import { VStack } from "../primitives/VStack";
+import { stopPropagation } from "~/utils/events";
 
 const EmojiPanel = createLazyComponent(
   () => import("~/components/IconPicker/components/EmojiPanel")
@@ -32,11 +34,40 @@ type Props = {
   /** Optional classname. */
   className?: string;
   size?: number;
+  /** Controlled open state of the picker. */
+  open?: boolean;
+  /** Callback when the open state of the picker changes. */
+  onOpenChange?: (open: boolean) => void;
+  /** Position the picker at this rect instead of at its trigger button. */
+  anchorRect?: DOMRect;
 };
 
-const ReactionPicker: React.FC<Props> = ({ onSelect, className, size }) => {
+const ReactionPicker: React.FC<Props> = ({
+  onSelect,
+  className,
+  size,
+  open: controlledOpen,
+  onOpenChange,
+  anchorRect,
+}) => {
   const { t } = useTranslation();
-  const [open, setOpen] = React.useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = React.useCallback(
+    (value: boolean) => {
+      if (controlledOpen === undefined) {
+        setUncontrolledOpen(value);
+      }
+      onOpenChange?.(value);
+    },
+    [controlledOpen, onOpenChange]
+  );
+  const anchorRef = React.useMemo(
+    () => ({
+      current: anchorRect ? { getBoundingClientRect: () => anchorRect } : null,
+    }),
+    [anchorRect]
+  );
 
   const { width: windowWidth } = useWindowSize();
   const isMobile = useMobile();
@@ -52,7 +83,7 @@ const ReactionPicker: React.FC<Props> = ({ onSelect, className, size }) => {
       setOpen(false);
       void onSelect(emoji);
     },
-    [onSelect]
+    [onSelect, setOpen]
   );
 
   return (
@@ -63,18 +94,20 @@ const ReactionPicker: React.FC<Props> = ({ onSelect, className, size }) => {
             aria-label={t("Reaction picker")}
             className={className}
             onMouseEnter={() => EmojiPanel.preload()}
-            onClick={(e) => e.stopPropagation()}
+            onClick={stopPropagation}
             size={size}
           >
             <ReactionIcon size={22} />
           </NudeButton>
         </PopoverTrigger>
       </Tooltip>
+      {anchorRect && <PopoverAnchor virtualRef={anchorRef} />}
       <PopoverContent
         aria-label={t("Reaction picker")}
         width={popoverWidth}
         side="bottom"
-        align="end"
+        align={anchorRect ? "start" : "end"}
+        sideOffset={anchorRect ? 0 : undefined}
         shrink
         onCloseAutoFocus={(e) => {
           e.preventDefault();

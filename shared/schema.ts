@@ -190,8 +190,6 @@ export interface JSONPageImportTaskInputItem {
   createdAt?: string;
   updatedAt?: string;
   publishedAt?: string | null;
-  /** Map of external attachment id → manifest entry id, scoped to this doc. */
-  attachmentIdMap: Record<string, string>;
   children?: JSONPageImportTaskInputItem[];
 }
 
