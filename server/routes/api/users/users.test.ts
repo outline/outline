@@ -1,7 +1,8 @@
 import { faker } from "@faker-js/faker";
 import { EmailDisplay, Plan, TeamPreference, UserRole } from "@shared/types";
 import ConfirmUpdateEmail from "@server/emails/templates/ConfirmUpdateEmail";
-import { GroupUser, Team, TeamDomain } from "@server/models";
+import SignoutAllUsersTask from "@server/queues/tasks/SignoutAllUsersTask";
+import { Event, GroupUser, Team, TeamDomain } from "@server/models";
 import {
   buildTeam,
   buildAdmin,
@@ -927,6 +928,29 @@ describe("#users.invite", () => {
     expect(res.status).toEqual(403);
   });
 
+  it("should not return emails the inviter cannot read", async () => {
+    const team = await buildTeam();
+    team.setPreference(TeamPreference.EmailDisplay, EmailDisplay.None);
+    await team.save();
+
+    const user = await buildUser({ teamId: team.id });
+    const res = await server.post("/api/users.invite", user, {
+      body: {
+        invites: [
+          {
+            email: "test@example.com",
+            name: "Test",
+            role: "member",
+          },
+        ],
+      },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+    expect(body.data.users).toHaveLength(1);
+    expect(body.data.users[0].email).toBeUndefined();
+  });
+
   it("should invite user as an admin", async () => {
     const admin = await buildAdmin();
     const res = await server.post("/api/users.invite", admin, {
@@ -993,6 +1017,23 @@ describe("#users.delete", () => {
     });
     const res = await server.post("/api/users.delete", user);
     expect(res.status).toEqual(400);
+  });
+
+  it("should not allow deleting self when the only other admin is suspended", async () => {
+    const admin = await buildAdmin();
+    await buildAdmin({
+      teamId: admin.teamId,
+      suspendedById: admin.id,
+      suspendedAt: new Date(),
+    });
+    const res = await server.post("/api/users.delete", admin, {
+      body: {
+        code: admin.deleteConfirmationCode,
+      },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(400);
+    expect(body.message).toContain("Cannot delete account as only admin");
   });
 
   it("should require correct code when no id passed", async () => {
@@ -1434,100 +1475,32 @@ describe("#users.update_role", () => {
     });
     expect(res.status).toEqual(403);
   });
-});
 
-describe("#users.promote", () => {
-  it("should promote a new admin", async () => {
-    const team = await buildTeam();
-    const admin = await buildAdmin({ teamId: team.id });
-    const user = await buildUser({ teamId: team.id });
-
-    const res = await server.post("/api/users.promote", admin, {
-      body: {
-        id: user.id,
-      },
-    });
-    expect(res.status).toEqual(200);
-  });
-
-  it("should require admin", async () => {
-    const user = await buildUser();
-    const res = await server.post("/api/users.promote", user, {
-      body: {
-        id: user.id,
-      },
-    });
-    const body = await res.json();
-    expect(res.status).toEqual(403);
-    expect(body).toMatchSnapshot();
-  });
-});
-
-describe("#users.demote", () => {
-  it("should demote an admin", async () => {
-    const team = await buildTeam();
-    const admin = await buildAdmin({ teamId: team.id });
-    const user = await buildAdmin({ teamId: team.id });
-
-    const res = await server.post("/api/users.demote", admin, {
-      body: {
-        id: user.id,
-      },
-    });
-    expect(res.status).toEqual(200);
-  });
-
-  it("should demote an admin to viewer", async () => {
-    const team = await buildTeam();
-    const admin = await buildAdmin({ teamId: team.id });
-    const user = await buildAdmin({ teamId: team.id });
-
-    const res = await server.post("/api/users.demote", admin, {
-      body: {
-        id: user.id,
-        to: "viewer",
-      },
-    });
-    expect(res.status).toEqual(200);
-  });
-
-  it("should demote an admin to member", async () => {
-    const team = await buildTeam();
-    const admin = await buildAdmin({ teamId: team.id });
-    const user = await buildAdmin({ teamId: team.id });
-
-    const res = await server.post("/api/users.demote", admin, {
-      body: {
-        id: user.id,
-        to: "member",
-      },
-    });
-    expect(res.status).toEqual(200);
-  });
-
-  it("should not allow demoting self", async () => {
+  it("should not allow changing own role", async () => {
     const admin = await buildAdmin();
     await buildAdmin({ teamId: admin.teamId });
-    const res = await server.post("/api/users.demote", admin, {
+
+    const res = await server.post("/api/users.update_role", admin, {
       body: {
         id: admin.id,
+        role: UserRole.Member,
       },
     });
     const body = await res.json();
     expect(res.status).toEqual(400);
-    expect(body).toMatchSnapshot();
+    expect(body.message).toEqual("You cannot change your own role");
   });
 
   it("should require admin", async () => {
     const user = await buildUser();
-    const res = await server.post("/api/users.promote", user, {
+
+    const res = await server.post("/api/users.update_role", user, {
       body: {
         id: user.id,
+        role: UserRole.Admin,
       },
     });
-    const body = await res.json();
     expect(res.status).toEqual(403);
-    expect(body).toMatchSnapshot();
   });
 });
 
@@ -1567,6 +1540,77 @@ describe("#users.suspend", () => {
     const body = await res.json();
     expect(res.status).toEqual(403);
     expect(body).toMatchSnapshot();
+  });
+});
+
+describe("#users.signout", () => {
+  it("should rotate the user's JWT secret", async () => {
+    const team = await buildTeam();
+    const admin = await buildAdmin({ teamId: team.id });
+    const user = await buildUser({ teamId: team.id });
+    const jwtSecret = user.jwtSecret;
+
+    const res = await server.post("/api/users.signout", admin, {
+      body: {
+        id: user.id,
+      },
+    });
+    expect(res.status).toEqual(200);
+
+    await user.reload();
+    expect(user.jwtSecret).not.toEqual(jwtSecret);
+    const event = await Event.findOne({
+      where: { name: "users.signout", userId: user.id },
+    });
+    expect(event?.actorId).toEqual(admin.id);
+  });
+
+  it("should not allow signing out a user in another team", async () => {
+    const admin = await buildAdmin();
+    const user = await buildUser();
+    const jwtSecret = user.jwtSecret;
+
+    const res = await server.post("/api/users.signout", admin, {
+      body: {
+        id: user.id,
+      },
+    });
+    expect(res.status).toEqual(403);
+
+    await user.reload();
+    expect(user.jwtSecret).toEqual(jwtSecret);
+  });
+
+  it("should require admin", async () => {
+    const team = await buildTeam();
+    const actor = await buildUser({ teamId: team.id });
+    const user = await buildUser({ teamId: team.id });
+
+    const res = await server.post("/api/users.signout", actor, {
+      body: {
+        id: user.id,
+      },
+    });
+    expect(res.status).toEqual(403);
+  });
+});
+
+describe("#users.signoutAll", () => {
+  it("should schedule a task to sign out the team", async () => {
+    const admin = await buildAdmin();
+    const schedule = vi.spyOn(SignoutAllUsersTask.prototype, "schedule");
+
+    const res = await server.post("/api/users.signoutAll", admin);
+    expect(res.status).toEqual(200);
+    expect(schedule).toHaveBeenCalledWith(
+      expect.objectContaining({ teamId: admin.teamId, actorId: admin.id })
+    );
+  });
+
+  it("should require admin", async () => {
+    const user = await buildUser();
+    const res = await server.post("/api/users.signoutAll", user);
+    expect(res.status).toEqual(403);
   });
 });
 

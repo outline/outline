@@ -1,4 +1,4 @@
-import { VISUALLY_HIDDEN_STYLES } from "@radix-ui/react-visually-hidden";
+import { VISUALLY_HIDDEN_STYLES } from "radix-ui/visually-hidden";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";

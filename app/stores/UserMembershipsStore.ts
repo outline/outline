@@ -1,11 +1,11 @@
 import invariant from "invariant";
-import { action, makeObservable, override, runInAction } from "mobx";
+import { makeObservable, override, runInAction } from "mobx";
 import UserMembership from "~/models/UserMembership";
 import type { PaginationParams } from "~/types";
 import { client } from "~/utils/ApiClient";
 import IndexedStore from "./base/IndexedStore";
 import type RootStore from "./RootStore";
-import { type PaginatedResponse, RPCAction } from "./base/Store";
+import { RPCAction } from "./base/Store";
 
 export default class UserMembershipsStore extends IndexedStore<UserMembership> {
   actions = [
@@ -33,32 +33,34 @@ export default class UserMembershipsStore extends IndexedStore<UserMembership> {
     this.rootStore.policies.removeForMembership(id);
   }
 
-  fetchPage = async (
-    params?: PaginationParams
-  ): Promise<PaginatedResponse<UserMembership>> =>
-    this.fetchPaginated("/userMemberships.list", params, [
-      this.rootStore.documents,
-    ]);
+  fetchPage = this.listFetch("/userMemberships.list", {}, () => [
+    this.rootStore.documents,
+  ]);
 
-  @action
-  fetchDocumentMemberships = async (
-    params: (PaginationParams & { id: string }) | undefined
-  ): Promise<PaginatedResponse<UserMembership>> =>
-    this.fetchPaginated("/documents.memberships", params, [
-      this.rootStore.users,
-    ]);
+  fetchDocumentMemberships = this.listFetch<PaginationParams & { id: string }>(
+    "/documents.memberships",
+    {},
+    () => [this.rootStore.users]
+  );
 
   @override
-  async create({ documentId, userId, permission }: Partial<UserMembership>) {
+  async create({
+    documentId,
+    userId,
+    permission,
+    owner,
+  }: Partial<UserMembership> & { owner?: boolean }) {
     const res = await client.post("/documents.add_user", {
       id: documentId,
       userId,
       permission,
+      owner,
     });
 
     return runInAction(() => {
       invariant(res?.data, "Membership data should be available");
       res.data.users.forEach(this.rootStore.users.add);
+      res.data.documents?.forEach(this.rootStore.documents.add);
 
       const memberships = res.data.memberships.map(this.add);
       return memberships[0];
@@ -72,6 +74,16 @@ export default class UserMembershipsStore extends IndexedStore<UserMembership> {
       userId,
     });
     this.removeAll({ userId, documentId });
+
+    // Removing access also removes the user from the owners on the server.
+    const document = documentId
+      ? this.rootStore.documents.get(documentId)
+      : undefined;
+    if (document?.ownerIds.includes(userId)) {
+      document.updateData({
+        ownerIds: document.ownerIds.filter((id) => id !== userId),
+      });
+    }
   }
 
   /**

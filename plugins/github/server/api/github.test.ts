@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { IntegrationService, IntegrationType } from "@shared/types";
 import { Integration } from "@server/models";
 import {
@@ -8,8 +9,9 @@ import {
   buildUser,
   buildViewer,
 } from "@server/test/factories";
-import { getTestServer } from "@server/test/support";
+import { getTestServer, mockTaskSchedule } from "@server/test/support";
 import { GitHub, InstallationAccess } from "../github";
+import env from "../env";
 import { SetupAction } from "./schema";
 
 const server = getTestServer();
@@ -198,5 +200,42 @@ describe("#integrations.list", () => {
 
     expect(res.status).toEqual(200);
     expect(body.data[0].settings).toEqual({ url: "https://example.com" });
+  });
+});
+
+describe("#github.webhooks", () => {
+  const schedule = mockTaskSchedule();
+
+  // Spaces and non-ASCII text are not kept when the parsed body is stringified again.
+  const body = '{ "action": "opened",  "title": "Caf\\u00e9 ☕" }';
+
+  const deliver = (signedBody: string) =>
+    server.post("/api/github.webhooks", {
+      body,
+      headers: {
+        "content-type": "application/json",
+        "x-hub-signature-256": `sha256=${crypto
+          .createHmac("sha256", env.GITHUB_WEBHOOK_SECRET!)
+          .update(signedBody)
+          .digest("hex")}`,
+      },
+    });
+
+  it("accepts a signature of the raw body", async () => {
+    const res = await deliver(body);
+
+    expect(res.status).toEqual(202);
+    expect(schedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: { action: "opened", title: "Café ☕" },
+      })
+    );
+  });
+
+  it("rejects a signature of the parsed body", async () => {
+    const res = await deliver(JSON.stringify(JSON.parse(body)));
+
+    expect(res.status).toEqual(401);
+    expect(schedule).not.toHaveBeenCalled();
   });
 });

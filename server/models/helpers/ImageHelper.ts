@@ -36,4 +36,49 @@ export class ImageHelper {
     }
     return undefined;
   }
+
+  /**
+   * Read the pixel size of a PNG, JPEG or GIF image from its header.
+   *
+   * @param body the image data.
+   * @returns the width and height in pixels, or undefined if they cannot be read.
+   */
+  public static dimensions(
+    body: Buffer
+  ): { width: number; height: number } | undefined {
+    const type = ImageHelper.detectType(body)?.extension;
+
+    if (type === "png" && body.length >= 24) {
+      return { width: body.readUInt32BE(16), height: body.readUInt32BE(20) };
+    }
+    if (type === "gif" && body.length >= 10) {
+      return { width: body.readUInt16LE(6), height: body.readUInt16LE(8) };
+    }
+    if (type !== "jpg") {
+      return undefined;
+    }
+
+    // Walk the JPEG segments to the start-of-frame marker, which holds the size.
+    let offset = 2;
+    while (offset + 9 < body.length) {
+      if (body[offset] !== 0xff) {
+        return undefined;
+      }
+      const marker = body[offset + 1];
+      const isStartOfFrame =
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        marker !== 0xc4 &&
+        marker !== 0xc8 &&
+        marker !== 0xcc;
+      if (isStartOfFrame) {
+        return {
+          height: body.readUInt16BE(offset + 5),
+          width: body.readUInt16BE(offset + 7),
+        };
+      }
+      offset += 2 + body.readUInt16BE(offset + 2);
+    }
+    return undefined;
+  }
 }

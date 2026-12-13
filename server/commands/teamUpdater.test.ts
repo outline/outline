@@ -5,7 +5,7 @@ import { randomString } from "@shared/random";
 import { CommentingAccess, Plan, TeamPreference } from "@shared/types";
 import { Team } from "@server/models";
 import { buildAdmin, buildTeam, buildUser } from "@server/test/factories";
-import { setCloudHosted, withAPIContext } from "@server/test/support";
+import { setCloudHosted, withContext } from "@server/test/support";
 import teamUpdater from "./teamUpdater";
 
 describe("teamUpdater", () => {
@@ -27,7 +27,7 @@ describe("teamUpdater", () => {
         team,
         user,
         run: () =>
-          withAPIContext(user, (ctx) =>
+          withContext(user, (ctx) =>
             teamUpdater(ctx, {
               params: {
                 preferences: { [TeamPreference.DefaultShareExpiryDays]: days },
@@ -71,6 +71,28 @@ describe("teamUpdater", () => {
     });
   });
 
+  describe("session length", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("should require the advanced security entitlement to set", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Community);
+      const team = await buildTeam();
+      const user = await buildAdmin({ teamId: team.id });
+
+      await expect(
+        withContext(user, (ctx) =>
+          teamUpdater(ctx, {
+            params: { preferences: { [TeamPreference.SessionLengthDays]: 7 } },
+            user,
+            team,
+          })
+        )
+      ).rejects.toThrow();
+    });
+  });
+
   describe("preferences", () => {
     it("should update preference when value changes", async () => {
       const team = await buildTeam();
@@ -78,7 +100,7 @@ describe("teamUpdater", () => {
 
       const newValue = CommentingAccess.None;
 
-      const updatedTeam = await withAPIContext(user, (ctx) =>
+      const updatedTeam = await withContext(user, (ctx) =>
         teamUpdater(ctx, {
           params: {
             preferences: {
@@ -104,7 +126,7 @@ describe("teamUpdater", () => {
       await team.save();
 
       // Try to set the same value again
-      const updatedTeam = await withAPIContext(user, (ctx) =>
+      const updatedTeam = await withContext(user, (ctx) =>
         teamUpdater(ctx, {
           params: {
             preferences: {
@@ -134,7 +156,7 @@ describe("teamUpdater", () => {
       await team.save();
 
       // Pass an object with the same values (but different reference)
-      const updatedTeam = await withAPIContext(user, (ctx) =>
+      const updatedTeam = await withContext(user, (ctx) =>
         teamUpdater(ctx, {
           params: {
             preferences: {
@@ -166,7 +188,7 @@ describe("teamUpdater", () => {
       team.setPreference(TeamPreference.ViewersCanExport, true);
       await team.save();
 
-      const updatedTeam = await withAPIContext(user, (ctx) =>
+      const updatedTeam = await withContext(user, (ctx) =>
         teamUpdater(ctx, {
           params: {
             preferences: {
@@ -194,7 +216,7 @@ describe("teamUpdater", () => {
       const team = await buildTeam();
       const user = await buildUser({ teamId: team.id });
 
-      const updatedTeam = await withAPIContext(user, (ctx) =>
+      const updatedTeam = await withContext(user, (ctx) =>
         teamUpdater(ctx, {
           params: { name: "Updated Team Name" },
           user,
@@ -214,7 +236,7 @@ describe("teamUpdater", () => {
       const team = await buildTeam();
       const user = await buildUser({ teamId: team.id });
 
-      const updatedTeam = await withAPIContext(user, (ctx) =>
+      const updatedTeam = await withContext(user, (ctx) =>
         teamUpdater(ctx, {
           params: { subdomain },
           user,
@@ -232,7 +254,7 @@ describe("teamUpdater", () => {
       const user = await buildUser({ teamId: team.id });
 
       await expect(
-        withAPIContext(user, (ctx) =>
+        withContext(user, (ctx) =>
           teamUpdater(ctx, {
             params: { subdomain },
             user,
@@ -240,6 +262,39 @@ describe("teamUpdater", () => {
           })
         )
       ).rejects.toThrow("Subdomain is already in use");
+    });
+  });
+
+  describe("guest sign-in", () => {
+    it("should not disable email sign-in when all providers are disabled", async () => {
+      const team = await buildTeam({
+        guestSignin: true,
+        authenticationProviders: [
+          { name: "slack", providerId: randomString(32), enabled: false },
+        ],
+      });
+      const user = await buildAdmin({ teamId: team.id });
+
+      await expect(
+        withContext(user, (ctx) =>
+          teamUpdater(ctx, { params: { guestSignin: false }, user, team })
+        )
+      ).rejects.toThrow("At least one authentication provider is required");
+
+      await team.reload();
+      expect(team.guestSignin).toEqual(true);
+    });
+
+    it("should disable email sign-in with an enabled provider", async () => {
+      const team = await buildTeam({ guestSignin: true });
+      const user = await buildAdmin({ teamId: team.id });
+
+      await withContext(user, (ctx) =>
+        teamUpdater(ctx, { params: { guestSignin: false }, user, team })
+      );
+
+      await team.reload();
+      expect(team.guestSignin).toEqual(false);
     });
   });
 });

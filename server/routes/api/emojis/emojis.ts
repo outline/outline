@@ -9,7 +9,7 @@ import { Emoji, User, Attachment } from "@server/models";
 import BaseStorage from "@server/storage/files/BaseStorage";
 import { authorize } from "@server/policies";
 import { presentEmoji, presentPolicies } from "@server/presenters";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import pagination from "../middlewares/pagination";
 import * as T from "./schema";
@@ -17,6 +17,9 @@ import { getTeamFromContext } from "@server/utils/passport";
 import { QueryHelper } from "@server/storage/QueryHelper";
 import { loadPublicShare } from "@server/commands/shareLoader";
 import { AuthorizationError, ValidationError } from "@server/errors";
+import { assertIn } from "@server/validation";
+import { AttachmentValidation } from "@shared/validations";
+import { bytesToHumanReadable } from "@shared/utils/files";
 
 const router = new Router();
 
@@ -24,9 +27,9 @@ router.post(
   "emojis.info",
   auth(),
   validate(T.EmojisInfoSchema),
-  async (ctx: APIContext<T.EmojisInfoReq>) => {
+  async (ctx: Context<T.EmojisInfoReq>) => {
     const { id, name } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
 
     const include = [
       {
@@ -71,9 +74,9 @@ router.get(
   "emojis.redirect",
   auth({ optional: true }),
   validate(T.EmojisRedirectSchema),
-  async (ctx: APIContext<T.EmojisRedirectReq>) => {
+  async (ctx: Context<T.EmojisRedirectReq>) => {
     const { id, shareId } = ctx.input.query;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
 
     const emoji = await Emoji.unscoped().findByPk(id, {
       rejectOnEmpty: true,
@@ -116,8 +119,8 @@ router.post(
   auth(),
   pagination(),
   validate(T.EmojisListSchema),
-  async (ctx: APIContext<T.EmojisListReq>) => {
-    const { user } = ctx.state.auth;
+  async (ctx: Context<T.EmojisListReq>) => {
+    const { user } = ctx.auth;
     const { query } = ctx.input.body;
 
     let where: WhereOptions<Emoji> = {
@@ -169,10 +172,10 @@ router.post(
   auth(),
   validate(T.EmojisCreateSchema),
   transaction(),
-  async (ctx: APIContext<T.EmojisCreateReq>) => {
+  async (ctx: Context<T.EmojisCreateReq>) => {
     const { name, attachmentId } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
     authorize(user, "createEmoji", user.team);
 
     const attachment = await Attachment.findByPk(attachmentId, {
@@ -181,9 +184,7 @@ router.post(
     });
     authorize(user, "read", attachment);
 
-    if (attachment.documentId) {
-      throw ValidationError("Attachment cannot be used as an emoji");
-    }
+    assertEmojiAttachment(attachment);
 
     const emoji = await Emoji.createWithCtx(ctx, {
       name,
@@ -207,10 +208,10 @@ router.post(
   auth(),
   validate(T.EmojisUpdateSchema),
   transaction(),
-  async (ctx: APIContext<T.EmojisUpdateReq>) => {
+  async (ctx: Context<T.EmojisUpdateReq>) => {
     const { id, attachmentId } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const emoji = await Emoji.findByPk(id, {
       transaction,
@@ -225,9 +226,7 @@ router.post(
     });
     authorize(user, "read", attachment);
 
-    if (attachment.documentId) {
-      throw ValidationError("Attachment cannot be used as an emoji");
-    }
+    assertEmojiAttachment(attachment);
 
     // Capture old attachment before reassigning so we can clean it up.
     const oldAttachmentId = emoji.attachmentId;
@@ -261,13 +260,13 @@ router.post(
   auth(),
   validate(T.EmojisDeleteSchema),
   transaction(),
-  async (ctx: APIContext<T.EmojisDeleteReq>) => {
+  async (ctx: Context<T.EmojisDeleteReq>) => {
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const emoji = await Emoji.findByPk(id, {
-      transaction: ctx.state.transaction,
+      transaction: ctx.transaction,
       rejectOnEmpty: true,
       lock: transaction.LOCK.UPDATE,
     });
@@ -280,5 +279,29 @@ router.post(
     };
   }
 );
+
+/**
+ * Throws if the attachment cannot be used as a custom emoji.
+ *
+ * @param attachment the attachment to check.
+ * @throws {ValidationError} if the attachment is not a standalone, small image.
+ */
+function assertEmojiAttachment(attachment: Attachment) {
+  if (attachment.documentId) {
+    throw ValidationError("Attachment cannot be used as an emoji");
+  }
+  assertIn(
+    attachment.contentType,
+    AttachmentValidation.emojiContentTypes,
+    "Emoji must be a PNG, WebP, GIF, or JPEG image"
+  );
+  if (Number(attachment.size) > AttachmentValidation.emojiMaxFileSize) {
+    throw ValidationError(
+      `Emoji is too large – the maximum size is ${bytesToHumanReadable(
+        AttachmentValidation.emojiMaxFileSize
+      )}`
+    );
+  }
+}
 
 export default router;

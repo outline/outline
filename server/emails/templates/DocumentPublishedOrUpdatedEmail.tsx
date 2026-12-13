@@ -5,6 +5,7 @@ import type { Collection } from "@server/models";
 import { Document, Revision, User } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import HTMLHelper from "@server/models/helpers/HTMLHelper";
+import NotificationHelper from "@server/models/helpers/NotificationHelper";
 import NotificationSettingsHelper from "@server/models/helpers/NotificationSettingsHelper";
 import { diffSnippet, leadingSnippet } from "@server/emails/snippets";
 import SubscriptionHelper from "@server/models/helpers/SubscriptionHelper";
@@ -81,6 +82,20 @@ export default class DocumentPublishedOrUpdatedEmail extends BaseEmail<
       document.$get("team"),
       revisionId ? Revision.findByPk(revisionId) : null,
     ]);
+
+    // The user may have unsubscribed from the collection since the notification was created.
+    if (
+      collection &&
+      props.eventType === NotificationEventType.PublishDocument &&
+      (
+        await NotificationHelper.getUsersUnsubscribedFromCollection(
+          collection.id,
+          recipient.id
+        )
+      ).length
+    ) {
+      return false;
+    }
 
     let body;
     if (revision && team?.getPreference(TeamPreference.PreviewsInEmails)) {
@@ -266,6 +281,16 @@ ${this.t("Open Document")}: ${teamUrl}${document.url}
           >
             {this.t("Unsubscribe from this doc")}
           </Link>
+          {collection && (
+            <Link
+              href={SubscriptionHelper.collectionUnsubscribeUrl(
+                props.userId,
+                collection.id
+              )}
+            >
+              {this.t("Unsubscribe from this collection")}
+            </Link>
+          )}
         </Footer>
       </EmailTemplate>
     );

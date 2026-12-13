@@ -3,7 +3,7 @@ import { Event, ProposalPatch } from "@server/models";
 import { ProposalHelper } from "@server/models/helpers/ProposalHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import { buildDocument, buildUser } from "@server/test/factories";
-import { withAPIContext } from "@server/test/support";
+import { withContext } from "@server/test/support";
 import documentProposalCreator from "./documentProposalCreator";
 
 describe("documentProposalCreator", () => {
@@ -15,7 +15,7 @@ describe("documentProposalCreator", () => {
     });
     const originalText = document.text;
 
-    const { proposal, patch } = await withAPIContext(user, (ctx) =>
+    const { proposal, patch } = await withContext(user, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -45,7 +45,7 @@ describe("documentProposalCreator", () => {
       text: "First paragraph\n\nSecond paragraph",
     });
 
-    const first = await withAPIContext(user, (ctx) =>
+    const first = await withContext(user, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -56,7 +56,7 @@ describe("documentProposalCreator", () => {
       })
     );
 
-    const second = await withAPIContext(user, (ctx) =>
+    const second = await withContext(user, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -82,7 +82,7 @@ describe("documentProposalCreator", () => {
       text: "First paragraph\n\nSecond paragraph",
     });
 
-    const first = await withAPIContext(user, (ctx) =>
+    const first = await withContext(user, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -94,7 +94,7 @@ describe("documentProposalCreator", () => {
     );
     const createdAt = first.proposal.updatedAt;
 
-    await withAPIContext(user, (ctx) =>
+    await withContext(user, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -126,7 +126,7 @@ describe("documentProposalCreator", () => {
       text: "Original content",
     });
 
-    const { proposal, patch } = await withAPIContext(user, (ctx) =>
+    const { proposal, patch } = await withContext(user, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -154,7 +154,7 @@ describe("documentProposalCreator", () => {
       text: "First paragraph\n\nSecond paragraph",
     });
 
-    const first = await withAPIContext(user, (ctx) =>
+    const first = await withContext(user, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -165,7 +165,7 @@ describe("documentProposalCreator", () => {
       })
     );
 
-    const second = await withAPIContext(user, (ctx) =>
+    const second = await withContext(user, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-2",
@@ -188,7 +188,7 @@ describe("documentProposalCreator", () => {
     });
 
     await expect(
-      withAPIContext(user, (ctx) =>
+      withContext(user, (ctx) =>
         documentProposalCreator(ctx, {
           document,
           sessionId: "run-1",
@@ -206,7 +206,7 @@ describe("documentProposalCreator", () => {
     });
 
     await expect(
-      withAPIContext(user, (ctx) =>
+      withContext(user, (ctx) =>
         documentProposalCreator(ctx, {
           document,
           sessionId: "run-1",
@@ -226,7 +226,7 @@ describe("documentProposalCreator", () => {
       text: "Original content",
     });
 
-    await withAPIContext(user, (ctx) =>
+    await withContext(user, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -239,7 +239,7 @@ describe("documentProposalCreator", () => {
 
     // The text only exists in the fork, so resolving findText against it
     // proves the second patch is computed against the rehydrated fork.
-    const { patch } = await withAPIContext(user, (ctx) =>
+    const { patch } = await withContext(user, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",

@@ -8,7 +8,8 @@ import validate from "@server/middlewares/validate";
 import { Event, User, Collection, Document } from "@server/models";
 import { authorize } from "@server/policies";
 import { presentEvent } from "@server/presenters";
-import type { APIContext } from "@server/types";
+import { sequelize } from "@server/storage/database";
+import type { Context } from "@server/types";
 import pagination from "../middlewares/pagination";
 import * as T from "./schema";
 
@@ -19,8 +20,8 @@ router.post(
   auth(),
   pagination(),
   validate(T.EventsListSchema),
-  async (ctx: APIContext<T.EventsListReq>) => {
-    const { user } = ctx.state.auth;
+  async (ctx: Context<T.EventsListReq>) => {
+    const { user } = ctx.auth;
     const {
       name,
       events,
@@ -58,14 +59,13 @@ router.post(
       where = { ...where, actorId };
     }
 
-    // Non-admins must specify either documentId or collectionId to use the read policy
-    if (!user.isAdmin && !documentId && !collectionId) {
+    // Non-admins must specify documentId
+    if (!user.isAdmin && !documentId) {
       authorize(user, "listAllEvents", user.team);
     }
 
     if (documentId) {
-      const document = await Document.findByPk(documentId, {
-        userId: user.id,
+      const document = await Document.findByPkWithCtx(ctx, documentId, {
         includeContent: false,
       });
       authorize(user, "read", document);
@@ -73,26 +73,27 @@ router.post(
     }
 
     if (collectionId) {
-      const collection = await Collection.findByPk(collectionId, {
-        userId: user.id,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, collectionId);
       authorize(user, "read", collection);
       where = { ...where, collectionId };
     }
 
-    const loadedEvents = await Event.findAll({
-      where,
-      order: [[sort, direction]],
-      include: [
-        {
-          model: User,
-          as: "actor",
-          paranoid: false,
-        },
-      ],
-      offset: ctx.state.pagination.offset,
-      limit: ctx.state.pagination.limit,
-    });
+    const loadedEvents = await sequelize.transaction((transaction) =>
+      Event.findAll({
+        transaction,
+        where,
+        order: [[sort, direction]],
+        include: [
+          {
+            model: User,
+            as: "actor",
+            paranoid: false,
+          },
+        ],
+        offset: ctx.state.pagination.offset,
+        limit: ctx.state.pagination.limit,
+      })
+    );
 
     ctx.body = {
       pagination: ctx.state.pagination,

@@ -1,5 +1,6 @@
 import { subMinutes } from "date-fns";
 import JWT from "jsonwebtoken";
+import isUUID from "validator/lib/isUUID";
 import type { FindOptions } from "sequelize";
 import { Minute } from "@shared/utils/time";
 import { Team, User } from "@server/models";
@@ -7,7 +8,7 @@ import Redis from "@server/storage/redis";
 import { AuthenticationError, UserSuspendedError } from "../errors";
 import { hash } from "./crypto";
 import { RedisPrefixHelper } from "./RedisPrefixHelper";
-import type { Context } from "koa";
+import type { AppContext } from "@server/types";
 
 /**
  * Decodes a JWT token and returns its payload without verifying the
@@ -61,7 +62,7 @@ export async function getUserForJWT(
     throw AuthenticationError("Expired token");
   }
 
-  const user = await User.findByPk(payload.id, {
+  const user = await User.findByPk(getUserId(payload), {
     include: [
       {
         model: Team,
@@ -78,6 +79,15 @@ export async function getUserForJWT(
     JWT.verify(token, user.jwtSecret);
   } catch (_err) {
     throw AuthenticationError("Invalid token");
+  }
+
+  if (
+    payload.type === "session" &&
+    user.team.isSessionExpired(
+      payload.iat ? new Date(payload.iat * 1000) : undefined
+    )
+  ) {
+    throw AuthenticationError("Expired token");
   }
 
   if (user.isSuspended) {
@@ -97,6 +107,18 @@ export async function getUserForJWT(
       payload.createdAt &&
       user.lastActiveAt > new Date(payload.createdAt)
     ) {
+      throw AuthenticationError("Token has already been used");
+    }
+
+    // Atomically claim the token so concurrent requests cannot both redeem it.
+    const claimed = await Redis.defaultClient.set(
+      RedisPrefixHelper.getTransferTokenKey(hash(token)),
+      "1",
+      "PX",
+      Minute.ms * 2,
+      "NX"
+    );
+    if (!claimed) {
       throw AuthenticationError("Token has already been used");
     }
   }
@@ -119,7 +141,7 @@ export async function getUserForJWT(
  * @throws AuthenticationError if the token is invalid, expired, from a different IP, or already used.
  */
 export async function getUserForEmailSigninToken(
-  ctx: Context,
+  ctx: AppContext,
   token: string
 ): Promise<User> {
   const payload = getJWTPayload(token);
@@ -139,7 +161,7 @@ export async function getUserForEmailSigninToken(
     throw AuthenticationError("Token mismatch");
   }
 
-  const user = await User.scope("withTeam").findByPk(payload.id, {
+  const user = await User.scope("withTeam").findByPk(getUserId(payload), {
     rejectOnEmpty: true,
   });
 
@@ -191,7 +213,7 @@ export async function getDetailsForEmailUpdateToken(
   }
 
   const email = payload.email;
-  const user = await User.findByPk(payload.id, {
+  const user = await User.findByPk(getUserId(payload), {
     rejectOnEmpty: true,
     ...options,
   });
@@ -203,4 +225,18 @@ export async function getDetailsForEmailUpdateToken(
   }
 
   return { user, email };
+}
+
+/**
+ * Reads the user ID from an unverified token payload.
+ *
+ * @param payload the decoded token payload.
+ * @returns the user ID.
+ * @throws AuthenticationError if the ID is not a UUID.
+ */
+function getUserId(payload: JWT.JwtPayload): string {
+  if (typeof payload.id !== "string" || !isUUID(payload.id)) {
+    throw AuthenticationError("Invalid token");
+  }
+  return payload.id;
 }

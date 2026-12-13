@@ -68,7 +68,7 @@ export function proposalTools(server: McpServer, scopes: string[]) {
       withTracing("propose_document_update", async (input, context) => {
         try {
           const ctx = buildAPIContext(context);
-          const { user } = ctx.state.auth;
+          const { user } = ctx.auth;
 
           const document = await Document.findByPk(input.id, {
             userId: user.id,
@@ -81,14 +81,13 @@ export function proposalTools(server: McpServer, scopes: string[]) {
             input.sessionId ??
             crypto
               .createHash("sha256")
-              .update(ctx.state.auth.token)
+              .update(ctx.auth.token)
               .digest("hex")
               .slice(0, 32);
 
           const { proposal, patch } = await sequelize.transaction(
             async (transaction) => {
-              ctx.state.transaction = transaction;
-              ctx.context.transaction = transaction;
+              ctx.transaction = transaction;
 
               return documentProposalCreator(ctx, {
                 document,
@@ -146,11 +145,10 @@ export function proposalTools(server: McpServer, scopes: string[]) {
       withTracing("withdraw_proposal", async ({ id, patchIds }, context) => {
         try {
           const ctx = buildAPIContext(context);
-          const { user } = ctx.state.auth;
+          const { user } = ctx.auth;
 
           const resolved = await sequelize.transaction(async (transaction) => {
-            ctx.state.transaction = transaction;
-            ctx.context.transaction = transaction;
+            ctx.transaction = transaction;
 
             const proposal = await Proposal.findByPk(id, {
               transaction,

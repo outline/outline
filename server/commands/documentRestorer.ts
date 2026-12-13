@@ -1,9 +1,9 @@
 import { traceFunction } from "@server/logging/tracing";
 import { ParamRequiredError, ValidationError } from "@server/errors";
-import { Collection, Revision } from "@server/models";
-import type { Document } from "@server/models";
+import { Transaction } from "sequelize";
+import { Collection, Document, Revision } from "@server/models";
 import { authorize } from "@server/policies";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 
 type Props = {
   /** The document to restore. Must be loaded with `paranoid: false`. */
@@ -20,7 +20,7 @@ type Props = {
  * are re-attached to the destination collection's structure. Authorizes the
  * acting user against the document before any other check.
  *
- * @param ctx - the API context, providing the acting user and transaction.
+ * @param ctx - the context, providing the acting user and transaction.
  * @param props - the document and restore options.
  * @returns the restored document.
  * @throws AuthorizationError if the user cannot restore the document.
@@ -28,11 +28,11 @@ type Props = {
  * @throws NotFoundError if the given revision does not exist.
  */
 async function documentRestorer(
-  ctx: APIContext,
+  ctx: Context,
   { document, collectionId, revisionId }: Props
 ): Promise<Document> {
-  const { user } = ctx.state.auth;
-  const { transaction } = ctx.state;
+  const { user } = ctx.auth;
+  const { transaction } = ctx;
 
   if (!document.deletedAt && !document.archivedAt) {
     // restore an active document to a specific revision
@@ -47,6 +47,18 @@ async function documentRestorer(
     });
     authorize(document, "restore", revision);
 
+    // read the state under a row lock, so the collaboration server cannot
+    // create it from the pre-restore content before this commits
+    const { state } = await Document.unscoped().findOne({
+      attributes: ["id", "state"],
+      where: { id: document.id },
+      transaction,
+      lock: Transaction.LOCK.NO_KEY_UPDATE,
+      paranoid: false,
+      rejectOnEmpty: true,
+    });
+    document.state = state;
+
     await document.restoreFromRevision(revision);
     await document.saveWithCtx(ctx, undefined, { name: "restore" });
     return document;
@@ -58,19 +70,15 @@ async function documentRestorer(
   const destCollectionId = collectionId ?? sourceCollectionId;
 
   const srcCollection = sourceCollectionId
-    ? await Collection.findByPk(sourceCollectionId, {
-        userId: user.id,
+    ? await Collection.findByPkWithCtx(ctx, sourceCollectionId, {
         includeDocumentStructure: true,
         paranoid: false,
-        transaction,
       })
     : undefined;
 
   const destCollection = destCollectionId
-    ? await Collection.findByPk(destCollectionId, {
-        userId: user.id,
+    ? await Collection.findByPkWithCtx(ctx, destCollectionId, {
         includeDocumentStructure: true,
-        transaction,
       })
     : undefined;
 

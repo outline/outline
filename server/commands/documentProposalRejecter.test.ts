@@ -1,7 +1,7 @@
 import { TextEditMode, ProposalPatchStatus } from "@shared/types";
 import { Event, Proposal } from "@server/models";
 import { buildDocument, buildUser } from "@server/test/factories";
-import { withAPIContext } from "@server/test/support";
+import { withContext } from "@server/test/support";
 import documentProposalCreator from "./documentProposalCreator";
 import documentProposalRejecter from "./documentProposalRejecter";
 
@@ -15,7 +15,7 @@ describe("documentProposalRejecter", () => {
     });
     const originalText = document.text;
 
-    const { proposal, patch } = await withAPIContext(author, (ctx) =>
+    const { proposal, patch } = await withContext(author, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -26,7 +26,7 @@ describe("documentProposalRejecter", () => {
       })
     );
 
-    await withAPIContext(reviewer, (ctx) =>
+    await withContext(reviewer, (ctx) =>
       documentProposalRejecter(ctx, { proposal })
     );
 
@@ -51,7 +51,7 @@ describe("documentProposalRejecter", () => {
       text: "Original content",
     });
 
-    const { proposal } = await withAPIContext(author, (ctx) =>
+    const { proposal } = await withContext(author, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -62,7 +62,7 @@ describe("documentProposalRejecter", () => {
       })
     );
 
-    await withAPIContext(author, (ctx) =>
+    await withContext(author, (ctx) =>
       documentProposalRejecter(ctx, { proposal })
     );
 
@@ -78,7 +78,7 @@ describe("documentProposalRejecter", () => {
       text: "Original content",
     });
 
-    const first = await withAPIContext(author, (ctx) =>
+    const first = await withContext(author, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -91,7 +91,7 @@ describe("documentProposalRejecter", () => {
 
     // The second patch edits content introduced by the first patch, so it
     // cannot survive the first patch's rejection.
-    const second = await withAPIContext(author, (ctx) =>
+    const second = await withContext(author, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -101,7 +101,7 @@ describe("documentProposalRejecter", () => {
       })
     );
 
-    await withAPIContext(reviewer, (ctx) =>
+    await withContext(reviewer, (ctx) =>
       documentProposalRejecter(ctx, {
         proposal: first.proposal,
         patchIds: [first.patch.id],

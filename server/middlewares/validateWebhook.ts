@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { Next } from "koa";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import { safeEqual } from "@server/utils/crypto";
 
 export default function validateWebhook({
@@ -8,12 +8,12 @@ export default function validateWebhook({
   getSignatureFromHeader,
   hmacSign = true,
 }: {
-  secretKey: string | ((ctx: APIContext) => Promise<string | undefined>);
-  getSignatureFromHeader: (ctx: APIContext) => string | undefined;
+  secretKey: string | ((ctx: Context) => Promise<string | undefined>);
+  getSignatureFromHeader: (ctx: Context) => string | undefined;
   hmacSign?: boolean;
 }) {
-  return async function validateWebhookMiddleware(ctx: APIContext, next: Next) {
-    const { body } = ctx.request;
+  return async function validateWebhookMiddleware(ctx: Context, next: Next) {
+    const { rawBody } = ctx.request;
     const signatureFromHeader = getSignatureFromHeader(ctx);
 
     if (!signatureFromHeader) {
@@ -31,12 +31,19 @@ export default function validateWebhook({
       return;
     }
 
-    const computedSignature = hmacSign
-      ? crypto
-          .createHmac("sha256", key)
-          .update(JSON.stringify(body))
-          .digest("hex")
-      : key;
+    let computedSignature = key;
+    if (hmacSign) {
+      // The signature covers the exact bytes sent, not the parsed body.
+      if (rawBody === undefined) {
+        ctx.status = 401;
+        ctx.body = "Invalid signature";
+        return;
+      }
+      computedSignature = crypto
+        .createHmac("sha256", key)
+        .update(rawBody)
+        .digest("hex");
+    }
 
     if (!safeEqual(computedSignature, signatureFromHeader)) {
       ctx.status = 401;

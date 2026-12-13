@@ -152,49 +152,59 @@ export default class JSONAPIImportTask extends APIImportTask<Service> {
       );
       const seen = new Set<string>();
 
-      await ZipHelper.walk(handle.path, async (entry) => {
-        if (entry.isDirectory) {
-          return;
-        }
-        // Normalize to match the bootstrap-phase pathInZip (segments rejoined
-        // with `/`, no leading `./` or empty segments).
-        const normalized = entry.fileName
-          .split("/")
-          .filter((s) => s !== "" && s !== ".")
-          .join("/");
-        const item = manifestByPath.get(normalized);
-        if (!item) {
-          return;
-        }
-        seen.add(item.pathInZip);
-        const buffer = await entry.readBuffer(maxAttachmentSize);
-
-        try {
-          await sequelize.transaction(async (transaction) =>
-            attachmentCreator({
-              source: "import",
-              preset: AttachmentPreset.DocumentAttachment,
-              id: item.id,
-              name: item.name,
-              type: item.mimeType,
-              buffer,
-              user: createdBy,
-              ctx: createContext({ user: createdBy, transaction }),
-              fetchOptions: {
-                timeout: env.FILE_STORAGE_IMPORT_TIMEOUT,
-              },
-            })
-          );
-        } catch (err) {
-          // Each attachment commits in its own transaction, so a retry of
-          // this hook can re-encounter ids that already landed. Treat the
-          // unique-id collision as a no-op so the import remains resumable.
-          if (err instanceof UniqueConstraintError) {
+      await ZipHelper.walk(
+        handle.path,
+        async (entry) => {
+          if (entry.isDirectory) {
             return;
           }
-          throw err;
+          // Normalize to match the bootstrap-phase pathInZip (segments rejoined
+          // with `/`, no leading `./` or empty segments).
+          const normalized = entry.fileName
+            .split("/")
+            .filter((s) => s !== "" && s !== ".")
+            .join("/");
+          const item = manifestByPath.get(normalized);
+          if (!item) {
+            return;
+          }
+          seen.add(item.pathInZip);
+          const buffer = await entry.readBuffer(maxAttachmentSize);
+
+          try {
+            await sequelize.transaction(async (transaction) =>
+              attachmentCreator({
+                source: "import",
+                preset: AttachmentPreset.DocumentAttachment,
+                id: item.id,
+                name: item.name,
+                type: item.mimeType,
+                buffer,
+                user: createdBy,
+                ctx: createContext({ user: createdBy, transaction }),
+                fetchOptions: {
+                  timeout: env.FILE_STORAGE_IMPORT_TIMEOUT,
+                },
+              })
+            );
+          } catch (err) {
+            // Each attachment commits in its own transaction, so a retry of
+            // this hook can re-encounter ids that already landed. Treat the
+            // unique-id collision as a no-op so the import remains resumable.
+            if (err instanceof UniqueConstraintError) {
+              return;
+            }
+            throw err;
+          }
+        },
+        // Bytes read across all attachments may not exceed the upload size limit.
+        {
+          maxEntries: ImportValidation.maxZipEntries,
+          maxTotalSize: AttachmentHelper.presetToMaxUploadSize(
+            AttachmentPreset.WorkspaceImport
+          ),
         }
-      });
+      );
 
       for (const item of scratch.manifest) {
         if (!seen.has(item.pathInZip)) {
@@ -331,7 +341,6 @@ export default class JSONAPIImportTask extends APIImportTask<Service> {
           icon: c.export.icon,
           color: c.export.color,
           data: c.export.data ?? ProsemirrorDataHelper.getEmpty(),
-          attachmentIdMap,
         })),
       ];
 
@@ -353,7 +362,7 @@ export default class JSONAPIImportTask extends APIImportTask<Service> {
       // depth-ordered cascade of ImportTask rows so parent FKs are always
       // satisfied at child-doc creation time.
       const childTasksInput: ImportTaskInput<Service> = collections.flatMap(
-        (c) => c.children.map((d) => this.toPageInput(d, attachmentIdMap))
+        (c) => c.children.map((d) => this.toPageInput(d))
       );
 
       return { taskOutput: collectionOutputs, childTasksInput };
@@ -368,11 +377,19 @@ export default class JSONAPIImportTask extends APIImportTask<Service> {
     const taskOutput: ImportTaskOutput = [];
     const childTasksInput: JSONPageImportTaskInputItem[] = [];
 
+    // Built from the manifest so the map is not serialized into every task input.
+    const attachmentIdMap: Record<string, string> = Object.fromEntries(
+      (importTask.import.scratch?.manifest ?? []).map((m) => [
+        m.externalId,
+        m.id,
+      ])
+    );
+
     const items = importTask.input as JSONPageImportTaskInputItem[];
     for (const item of items) {
       const transformed = rewriteAttachmentReferences(
         item.data,
-        item.attachmentIdMap
+        attachmentIdMap
       ) as ProsemirrorDoc;
 
       taskOutput.push({
@@ -519,13 +536,9 @@ export default class JSONAPIImportTask extends APIImportTask<Service> {
    * each tree-depth runs as its own task wave.
    *
    * @param doc The discovered document, including its descendants.
-   * @param attachmentIdMap External attachment id → new internal id map.
    * @returns A self-contained per-page task input.
    */
-  private toPageInput(
-    doc: DiscoveredDocument,
-    attachmentIdMap: Record<string, string>
-  ): JSONPageImportTaskInputItem {
+  private toPageInput(doc: DiscoveredDocument): JSONPageImportTaskInputItem {
     const exported = doc.export;
     return {
       externalId: doc.externalId,
@@ -542,9 +555,8 @@ export default class JSONAPIImportTask extends APIImportTask<Service> {
       createdAt: exported.createdAt,
       updatedAt: exported.updatedAt,
       publishedAt: exported.publishedAt,
-      attachmentIdMap,
       children: doc.children.length
-        ? doc.children.map((c) => this.toPageInput(c, attachmentIdMap))
+        ? doc.children.map((c) => this.toPageInput(c))
         : undefined,
     };
   }

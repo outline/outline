@@ -1871,6 +1871,13 @@ describe("PostgresSearchProvider", () => {
       );
     });
 
+    it("should strip a trailing or operator", () => {
+      // A trailing single quote is not converted to a join, so pg-tsquery
+      // emits a dangling "|" that triggers "no operand in tsquery".
+      expect(PostgresSearchProvider.webSearchQuery("test x|'")).toBe("test&x");
+      expect(PostgresSearchProvider.webSearchQuery("test x |'")).toBe("test&x");
+    });
+
     it("should strip a leading join operator", () => {
       expect(PostgresSearchProvider.webSearchQuery("' foo")).toBe("foo:*");
     });

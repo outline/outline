@@ -14,7 +14,7 @@ import {
   buildUser,
 } from "@server/test/factories";
 import { buildOAuthUser, callMcpTool } from "@server/test/McpHelper";
-import { getTestServer, withAPIContext } from "@server/test/support";
+import { getTestServer, withContext } from "@server/test/support";
 
 const server = getTestServer();
 
@@ -31,7 +31,7 @@ async function buildPendingProposal(author: User) {
     text: "First paragraph\n\nSecond paragraph",
   });
 
-  const { proposal } = await withAPIContext(author, (ctx) =>
+  const { proposal } = await withContext(author, (ctx) =>
     documentProposalCreator(ctx, {
       document,
       sessionId: "run-1",

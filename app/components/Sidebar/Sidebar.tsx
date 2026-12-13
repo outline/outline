@@ -1,4 +1,5 @@
 import { observer } from "mobx-react";
+import { mix } from "polished";
 import * as React from "react";
 import { mergeRefs } from "react-merge-refs";
 import { useHistory } from "react-router-dom";
@@ -14,23 +15,22 @@ import { useResizeHandle } from "~/hooks/useResizeHandle";
 import useStores from "~/hooks/useStores";
 import { useSwipeToDismiss } from "~/hooks/useSwipeToDismiss";
 import AccountMenu from "~/menus/AccountMenu";
-import { fadeOnDesktopBackgrounded } from "~/styles";
+import { fadeOnDesktopBackgrounded, mobileSidebarWidth } from "~/styles";
 import { drawerTransition } from "~/styles/animations";
 import Desktop from "~/utils/Desktop";
 import NotificationIcon from "../Notifications/NotificationIcon";
 import NotificationsPopover from "../Notifications/NotificationsPopover";
+import { contentRef } from "../Layout";
 import { TooltipProvider } from "../TooltipContext";
 import ResizeBorder from "./components/ResizeBorder";
 import SidebarButton from "./components/SidebarButton";
 import ToggleButton from "./components/ToggleButton";
 import { useTranslation } from "react-i18next";
-import { useDirection } from "@radix-ui/react-direction";
+import { useDirection } from "radix-ui/direction";
 
 const ANIMATION_MS = 250;
 
 type Props = {
-  /** Whether to hide the sidebar content (sets opacity to 0). */
-  hidden?: boolean;
   /** Whether the sidebar can be collapsed, defaults to true. */
   canCollapse?: boolean;
   /** Whether to show the account menu for the signed-in user, defaults to true. */
@@ -45,7 +45,6 @@ type Props = {
 
 function Sidebar({
   children,
-  hidden = false,
   canCollapse = true,
   showAccountMenu = true,
   className,
@@ -266,15 +265,17 @@ function Sidebar({
     [isMobile, width]
   );
 
-  // On mobile the sidebar is a drawer, so it uses the drawer colors.
+  // On mobile the dark sidebar is lighter, so that the content on top stands out.
   const sidebarTheme = React.useMemo(
     () =>
-      isMobile
+      isMobile && theme.isDark
         ? {
             ...theme,
-            sidebarBackground: theme.menuBackground,
-            sidebarHoverBackground: theme.menuItemSelected,
-            sidebarActiveBackground: theme.menuItemSelected,
+            sidebarBackground: mix(
+              0.5,
+              theme.sidebarBackground,
+              theme.sidebarActiveBackground
+            ),
           }
         : theme,
     [isMobile, theme]
@@ -283,6 +284,7 @@ function Sidebar({
   useSwipeToDismiss(internalRef, backdropRef, {
     enabled: isMobile && ui.mobileSidebarVisible,
     side: direction === "rtl" ? "right" : "left",
+    followerRef: contentRef,
     onDismiss: ui.hideMobileSidebar,
   });
 
@@ -293,7 +295,6 @@ function Sidebar({
           id="sidebar"
           ref={mergedRef}
           style={style}
-          $hidden={hidden}
           $isHovering={isHovering}
           $isAnimating={isAnimating}
           $isSmallerThanMinimum={isSmallerThanMinimum}
@@ -360,10 +361,7 @@ const Backdrop = styled.a<{ $visible: boolean }>`
   right: 0;
   cursor: default;
   z-index: ${depths.mobileSidebar - 1};
-  background: ${s("backdrop")};
-  opacity: ${(props) => (props.$visible ? 1 : 0)};
   pointer-events: ${(props) => (props.$visible ? "auto" : "none")};
-  transition: opacity ${drawerTransition};
 
   ${breakpoint("tablet")`
     display: none;
@@ -376,7 +374,6 @@ type ContainerProps = {
   $isSmallerThanMinimum: boolean;
   $isHovering: boolean;
   $collapsed: boolean;
-  $hidden: boolean;
   $isMobile: boolean;
 };
 
@@ -418,41 +415,38 @@ const Container = styled(Flex)<ContainerProps>`
   ${fadeOnDesktopBackgrounded()}
 
   ${breakpoint("mobile", "tablet")`
-    /* Leaves a strip of the page visible to tap and close, as in Material navigation drawers. */
-    width: calc(100% - 56px);
-    max-width: 360px;
+    width: ${mobileSidebarWidth};
+    max-width: none;
     min-width: 0;
-    border-start-end-radius: 8px;
-    border-end-end-radius: 8px;
-    /* The negative spread keeps the shadow off the edge side, so a stretch cannot reveal it. */
-    box-shadow: ${(props: ContainerProps) =>
-      props.$mobileSidebarVisible
-        ? "12px 0 24px -12px rgb(0 0 0 / 16%)"
-        : "none"};
 
-    [dir="rtl"] & {
-      box-shadow: ${(props: ContainerProps) =>
-        props.$mobileSidebarVisible
-          ? "-12px 0 24px -12px rgb(0 0 0 / 16%)"
-          : "none"};
-    }
-
-    @supports (corner-shape: superellipse(2)) {
-      border-start-end-radius: 14px;
-      border-end-end-radius: 14px;
-      corner-shape: superellipse(2);
-    }
-
-    /* Fills the space behind the edge when the sidebar is stretched past open,
-       overlapping by a pixel so no seam shows at fractional offsets. */
+    /* Both follow the outline of the pushed content, so that it looks like it is on top. */
+    &::before,
     &::after {
       content: "";
       position: absolute;
       top: 0;
       bottom: 0;
-      inset-inline-end: calc(100% - 1px);
-      width: 100%;
-      background: inherit;
+      inset-inline-start: 100%;
+      width: 100vw;
+      pointer-events: none;
+      border-start-start-radius: ${(props: ContainerProps) =>
+        props.$mobileSidebarVisible ? 32 : 0}px;
+      border-end-start-radius: ${(props: ContainerProps) =>
+        props.$mobileSidebarVisible ? 32 : 0}px;
+      transition: border-radius ${drawerTransition};
+    }
+
+    /* Fills the rounded corners of the content, and the space behind the edge
+       when the sidebar is stretched past open. */
+    &::before {
+      z-index: -1;
+      box-shadow: 0 0 0 100vw ${s("sidebarBackground")};
+    }
+
+    /* The shadow of the content, above the rows that have a z-index. */
+    &::after {
+      z-index: 1;
+      box-shadow: 0 0 24px rgb(0 0 0 / 12%);
     }
 
     /* Horizontal gestures drag the sidebar closed, scroll containers inside reset the value. */
@@ -476,9 +470,6 @@ const Container = styled(Flex)<ContainerProps>`
   & > div {
     transition: opacity 150ms ease-in-out;
     opacity: ${(props) => {
-      if (props.$hidden) {
-        return "0";
-      }
       if (props.$isHovering) {
         return "1";
       }

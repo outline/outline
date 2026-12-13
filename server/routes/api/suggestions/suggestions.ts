@@ -15,11 +15,12 @@ import SearchProviderManager from "@server/utils/SearchProviderManager";
 import { QueryHelper } from "@server/storage/QueryHelper";
 import { can } from "@server/policies";
 import {
+  presentCollection,
   presentDocuments,
   presentGroup,
   presentUser,
 } from "@server/presenters";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import pagination from "../middlewares/pagination";
 import * as T from "./schema";
 
@@ -33,10 +34,10 @@ router.post(
   auth(),
   pagination(),
   validate(T.SuggestionsListSchema),
-  async (ctx: APIContext<T.SuggestionsListReq>) => {
+  async (ctx: Context<T.SuggestionsListReq>) => {
     const { query } = ctx.input.body;
     const { offset, limit } = ctx.state.pagination;
-    const actor = ctx.state.auth.user;
+    const actor = ctx.auth.user;
 
     const suggestUsers = async (): Promise<{
       users: User[];
@@ -153,15 +154,22 @@ router.post(
         ),
         withinLimit(
           "collections",
-          () =>
-            SearchProviderManager.getProvider().searchCollectionsForUser(
-              actor,
-              {
-                query,
-                offset,
-                limit,
-              }
-            ),
+          async () => {
+            const found =
+              await SearchProviderManager.getProvider().searchCollectionsForUser(
+                actor,
+                {
+                  query,
+                  offset,
+                  limit,
+                }
+              );
+            return Promise.all(
+              found.map((collection) =>
+                presentCollection(ctx, collection, { includeData: false })
+              )
+            );
+          },
           []
         ),
       ]);

@@ -1,4 +1,4 @@
-import * as HoverCardPrimitive from "@radix-ui/react-hover-card";
+import * as HoverCardPrimitive from "radix-ui/hover-card";
 import { observer } from "mobx-react";
 import { ClockIcon } from "outline-icons";
 import * as React from "react";

@@ -15,7 +15,7 @@ import presentProposal, {
   presentProposalPatch,
 } from "@server/presenters/proposal";
 import { presentPolicies } from "@server/presenters";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import pagination from "../middlewares/pagination";
 import * as T from "./schema";
@@ -27,12 +27,13 @@ router.post(
   auth(),
   pagination(),
   validate(T.ProposalsListSchema),
-  async (ctx: APIContext<T.ProposalsListReq>) => {
+  async (ctx: Context<T.ProposalsListReq>) => {
     const { documentId } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
 
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, documentId, {
+      includeContent: false,
+      includeViews: false,
       rejectOnEmpty: true,
     });
     authorize(user, "listProposals", document);
@@ -68,17 +69,18 @@ router.post(
   "proposals.info",
   auth(),
   validate(T.ProposalsInfoSchema),
-  async (ctx: APIContext<T.ProposalsInfoReq>) => {
+  async (ctx: Context<T.ProposalsInfoReq>) => {
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
 
     const proposal = await Proposal.findByPk(id, {
       rejectOnEmpty: true,
     });
     authorize(user, "read", proposal);
 
-    const document = await Document.findByPk(proposal.documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, proposal.documentId, {
+      includeContent: false,
+      includeViews: false,
       rejectOnEmpty: true,
     });
     authorize(user, "listProposals", document);
@@ -99,17 +101,17 @@ router.post(
   "proposals.diff",
   auth(),
   validate(T.ProposalsDiffSchema),
-  async (ctx: APIContext<T.ProposalsDiffReq>) => {
+  async (ctx: Context<T.ProposalsDiffReq>) => {
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
 
     const proposal = await Proposal.findByPk(id, {
       rejectOnEmpty: true,
     });
     authorize(user, "read", proposal);
 
-    const document = await Document.findByPk(proposal.documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, proposal.documentId, {
+      includeViews: false,
       includeState: true,
       rejectOnEmpty: true,
     });
@@ -168,19 +170,19 @@ router.post(
   auth(),
   validate(T.ProposalsAcceptSchema),
   transaction(),
-  async (ctx: APIContext<T.ProposalsAcceptReq>) => {
+  async (ctx: Context<T.ProposalsAcceptReq>) => {
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const proposal = await Proposal.findByPk(id, {
       transaction,
       rejectOnEmpty: true,
     });
 
-    const document = await Document.findByPk(proposal.documentId, {
-      userId: user.id,
-      transaction,
+    const document = await Document.findByPkWithCtx(ctx, proposal.documentId, {
+      includeContent: false,
+      includeViews: false,
       rejectOnEmpty: true,
     });
     authorize(user, "acceptProposal", document);
@@ -202,10 +204,10 @@ router.post(
   auth(),
   validate(T.ProposalsRejectSchema),
   transaction(),
-  async (ctx: APIContext<T.ProposalsRejectReq>) => {
+  async (ctx: Context<T.ProposalsRejectReq>) => {
     const { id, patchIds } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const proposal = await Proposal.findByPk(id, {
       transaction,
@@ -217,11 +219,15 @@ router.post(
     if (user.id === proposal.authorId) {
       authorize(user, "withdraw", proposal);
     } else {
-      const document = await Document.findByPk(proposal.documentId, {
-        userId: user.id,
-        transaction,
-        rejectOnEmpty: true,
-      });
+      const document = await Document.findByPkWithCtx(
+        ctx,
+        proposal.documentId,
+        {
+          includeContent: false,
+          includeViews: false,
+          rejectOnEmpty: true,
+        }
+      );
       authorize(user, "rejectProposal", document);
     }
 

@@ -18,7 +18,7 @@ import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import TextBundleHelper from "@server/models/helpers/TextBundleHelper";
 import { authorize } from "@server/policies";
 import { presentPolicies, presentRevision } from "@server/presenters";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import { streamZipResponse } from "@server/utils/koa";
 import pagination from "../middlewares/pagination";
@@ -30,9 +30,9 @@ router.post(
   "revisions.info",
   auth(),
   validate(T.RevisionsInfoSchema),
-  async (ctx: APIContext<T.RevisionsInfoReq>) => {
+  async (ctx: Context<T.RevisionsInfoReq>) => {
     const { id, documentId } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
     let revision: Revision;
 
     if (id) {
@@ -40,15 +40,17 @@ router.post(
         rejectOnEmpty: true,
       });
 
-      const document = await Document.findByPk(revision.documentId, {
-        userId: user.id,
-        includeContent: false,
-        includeViews: false,
-      });
+      const document = await Document.findByPkWithCtx(
+        ctx,
+        revision.documentId,
+        {
+          includeContent: false,
+          includeViews: false,
+        }
+      );
       authorize(user, "listRevisions", document);
     } else if (documentId) {
-      const document = await Document.findByPk(documentId, {
-        userId: user.id,
+      const document = await Document.findByPkWithCtx(ctx, documentId, {
         includeViews: false,
       });
       authorize(user, "listRevisions", document);
@@ -71,15 +73,14 @@ router.post(
   "revisions.update",
   auth(),
   validate(T.RevisionsUpdateSchema),
-  async (ctx: APIContext<T.RevisionsUpdateReq>) => {
+  async (ctx: Context<T.RevisionsUpdateReq>) => {
     const { id, name } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
 
     const revision = await Revision.findByPk(id, {
       rejectOnEmpty: true,
     });
-    const document = await Document.findByPk(revision.documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, revision.documentId, {
       includeContent: false,
       includeViews: false,
     });
@@ -101,10 +102,10 @@ router.post(
   auth({ role: UserRole.Admin }),
   validate(T.RevisionsDeleteSchema),
   transaction(),
-  async (ctx: APIContext<T.RevisionsDeleteReq>) => {
+  async (ctx: Context<T.RevisionsDeleteReq>) => {
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
 
     const revision = await Revision.findByPk(id, {
       rejectOnEmpty: true,
@@ -114,8 +115,7 @@ router.post(
         level: transaction.LOCK.NO_KEY_UPDATE,
       },
     });
-    const document = await Document.findByPk(revision.documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, revision.documentId, {
       includeContent: false,
       includeViews: false,
     });
@@ -135,23 +135,36 @@ router.post(
   rateLimiter(RateLimiterStrategy.TwentyFivePerMinute),
   auth(),
   validate(T.RevisionsExportSchema),
-  async (ctx: APIContext<T.RevisionsExportReq>) => {
+  async (ctx: Context<T.RevisionsExportReq>) => {
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
     const accept = ctx.request.headers["accept"];
 
     const revision = await Revision.findByPk(id, {
       rejectOnEmpty: true,
     });
 
-    const document = await Document.findByPk(revision.documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, revision.documentId, {
       rejectOnEmpty: true,
       includeContent: false,
       includeViews: false,
     });
     authorize(user, "listRevisions", document);
     authorize(user, "download", document);
+
+    if (accept?.includes(ExportContentType.Docx)) {
+      ctx.set("Content-Type", ExportContentType.Docx);
+      ctx.set(
+        "Content-Disposition",
+        contentDisposition(`${slugify(revision.title)}.docx`, {
+          type: "attachment",
+        })
+      );
+      ctx.body = await DocumentHelper.toDocx(revision, {
+        baseUrl: user.team.url,
+      });
+      return;
+    }
 
     let contentType: string;
     let content: string;
@@ -207,16 +220,17 @@ router.post(
       streamZipResponse(
         ctx,
         `${fileName}.${TextBundleHelper.packExtension}`,
-        async (zip) => {
+        (zip, signal) => {
           for (const attachment of attachments) {
             const reference = TextBundleHelper.assetPath(
               attachment.name,
               usedAssetNames
             );
-            zip.addBuffer(
-              await AttachmentHelper.readBuffer(attachment),
+            AttachmentHelper.addToArchive(
+              zip,
+              attachment,
               path.join(root, reference),
-              { mtime: attachment.updatedAt }
+              signal
             );
 
             content = content.replace(
@@ -252,15 +266,13 @@ router.post(
       return;
     }
 
-    streamZipResponse(ctx, `${fileName}.zip`, async (zip) => {
+    streamZipResponse(ctx, `${fileName}.zip`, (zip, signal) => {
       for (const attachment of attachments) {
         const location = path.join(
           "attachments",
           `${attachment.id}.${mime.extension(attachment.contentType)}`
         );
-        zip.addBuffer(await AttachmentHelper.readBuffer(attachment), location, {
-          mtime: attachment.updatedAt,
-        });
+        AttachmentHelper.addToArchive(zip, attachment, location, signal);
 
         content = content.replace(
           new RegExp(escapeRegExp(attachment.redirectUrl), "g"),
@@ -280,12 +292,11 @@ router.post(
   auth(),
   pagination(),
   validate(T.RevisionsListSchema),
-  async (ctx: APIContext<T.RevisionsListReq>) => {
+  async (ctx: Context<T.RevisionsListReq>) => {
     const { direction, documentId, sort } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
 
-    const document = await Document.findByPk(documentId, {
-      userId: user.id,
+    const document = await Document.findByPkWithCtx(ctx, documentId, {
       paranoid: false,
       includeContent: false,
       includeViews: false,

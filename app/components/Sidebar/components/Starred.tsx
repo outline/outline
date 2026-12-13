@@ -29,6 +29,7 @@ function Starred() {
   const { loading, next, end, error, page } = usePaginatedRequest<Star>(
     stars.fetchPage
   );
+  const { isFetching } = stars.fetchPage.query();
   const [reorderStarProps, dropToReorder] = useDropToReorderStar();
   const [createStarProps, dropToStarRef] = useDropToCreateStar();
   const [sectionStarProps, dropToSectionRef] = useDropToCreateStar();
@@ -76,7 +77,7 @@ function Starred() {
               <SidebarLink
                 onClick={next}
                 label={`${t("Show more")}…`}
-                disabled={stars.isFetching}
+                disabled={isFetching}
                 depth={0}
               />
             )}

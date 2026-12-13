@@ -1,6 +1,7 @@
 import { debounce } from "es-toolkit/compat";
 import { observer } from "mobx-react";
 import * as React from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import styled from "styled-components";
@@ -48,153 +49,96 @@ type Props = {
   onSubmit: () => void;
 };
 
+interface GroupFormData {
+  name: string;
+  description: string;
+  icon: string | null;
+  color: string | null;
+  disableMentions: boolean;
+}
+
 export function CreateGroupDialog() {
   const { dialogs, groups } = useStores();
-  const { t } = useTranslation();
-  const [name, setName] = React.useState<string | undefined>();
-  const [description, setDescription] = React.useState<string | undefined>();
-  const [icon, setIcon] = React.useState<string | null>(null);
-  const [color, setColor] = React.useState<string | null>(null);
-  const [isSaving, setIsSaving] = React.useState(false);
-
-  const handleIconChange = React.useCallback(
-    (newIcon: string | null, newColor: string | null) => {
-      setIcon(newIcon);
-      setColor(newColor);
-    },
-    []
-  );
 
   const handleSubmit = React.useCallback(
-    async (ev: React.SyntheticEvent) => {
-      ev.preventDefault();
-      setIsSaving(true);
-
-      const group = new Group(
-        {
-          name,
-          description,
-          icon,
-          color,
-        },
-        groups
-      );
-
-      try {
-        await group.save();
-        dialogs.closeAllModals();
-        history.push(settingsPath("groups", group.id, "members"));
-      } catch (err) {
-        toast.error(errToString(err));
-      } finally {
-        setIsSaving(false);
-      }
+    async (data: GroupFormData) => {
+      const group = new Group({ ...data }, groups);
+      await group.save();
+      dialogs.closeAllModals();
+      history.push(settingsPath("groups", group.id, "members"));
     },
-    [dialogs, groups, name, description, icon, color]
+    [dialogs, groups]
   );
 
-  return (
-    <form onSubmit={handleSubmit}>
-      <Text as="p" type="secondary">
-        <Trans>
-          Groups are for organizing your team. They work best when centered
-          around a function or a responsibility — Support or Engineering, for
-          example.
-        </Trans>
-      </Text>
-      <Flex column>
-        <Input
-          type="text"
-          label={t("Name")}
-          onChange={(e) => setName(e.target.value)}
-          value={name}
-          maxLength={GroupValidation.maxNameLength}
-          prefix={
-            <GroupIconPicker
-              icon={icon}
-              color={color}
-              initial={(name ?? "").charAt(0).toUpperCase()}
-              onChange={handleIconChange}
-            />
-          }
-          showCharacterCount
-          required
-          autoFocus
-          flex
-        />
-        <Input
-          type="textarea"
-          label={t("Description")}
-          placeholder={t("Optional")}
-          onChange={(e) => setDescription(e.target.value)}
-          value={description || ""}
-          maxLength={GroupValidation.maxDescriptionLength}
-          flex
-        />
-      </Flex>
-      <Text as="p" type="secondary">
-        <Trans>You’ll be able to add people to the group next.</Trans>
-      </Text>
-
-      <Button type="submit" disabled={isSaving || !name}>
-        {isSaving ? `${t("Creating")}…` : t("Continue")}
-      </Button>
-    </form>
-  );
+  return <GroupForm onSubmit={handleSubmit} />;
 }
 
 export function EditGroupDialog({ group, onSubmit }: Props) {
-  const { t } = useTranslation();
-  const [name, setName] = React.useState(group.name);
-  const [description, setDescription] = React.useState(group.description || "");
-  const [icon, setIcon] = React.useState(group.icon);
-  const [color, setColor] = React.useState(group.color);
-  const [disableMentions, setDisableMentions] = React.useState(
-    group.disableMentions || false
-  );
-  const [isSaving, setIsSaving] = React.useState(false);
   const handleSubmit = React.useCallback(
-    async (ev: React.SyntheticEvent) => {
-      ev.preventDefault();
-      setIsSaving(true);
-
-      try {
-        await group.save({
-          name,
-          description,
-          icon,
-          color,
-          disableMentions,
-        });
-        onSubmit();
-      } catch (err) {
-        toast.error(errToString(err));
-      } finally {
-        setIsSaving(false);
-      }
+    async (data: GroupFormData) => {
+      await group.save({ ...data });
+      onSubmit();
     },
-    [group, onSubmit, name, description, icon, color, disableMentions]
+    [group, onSubmit]
   );
+
+  return <GroupForm group={group} onSubmit={handleSubmit} />;
+}
+
+function GroupForm({
+  group,
+  onSubmit,
+}: {
+  group?: Group;
+  onSubmit: (data: GroupFormData) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const { register, handleSubmit, formState, setValue, control } =
+    useForm<GroupFormData>({
+      mode: "all",
+      defaultValues: {
+        name: group?.name ?? "",
+        description: group?.description ?? "",
+        icon: group?.icon ?? null,
+        color: group?.color ?? null,
+        disableMentions: group?.disableMentions ?? false,
+      },
+    });
+  const [name, icon, color] = useWatch({
+    control,
+    name: ["name", "icon", "color"],
+  });
+  const disabled = group?.isExternallyManaged;
 
   const handleIconChange = React.useCallback(
     (newIcon: string | null, newColor: string | null) => {
-      setIcon(newIcon);
-      setColor(newColor);
+      setValue("icon", newIcon);
+      setValue("color", newColor);
     },
-    []
+    [setValue]
   );
 
-  const handleNameChange = React.useCallback(
-    (ev: React.ChangeEvent<HTMLInputElement>) => {
-      setName(ev.target.value);
+  const handleFormSubmit = React.useCallback(
+    async (data: GroupFormData) => {
+      try {
+        await onSubmit(data);
+      } catch (err) {
+        toast.error(errToString(err));
+      }
     },
-    []
+    [onSubmit]
   );
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit(handleFormSubmit)}>
       <Text as="p" type="secondary">
-        {group.isExternallyManaged ? (
+        {!group ? (
+          <Trans>
+            Groups are for organizing your team. They work best when centered
+            around a function or a responsibility — Support or Engineering, for
+            example.
+          </Trans>
+        ) : group.isExternallyManaged ? (
           <Trans>
             This group is managed by an external authentication provider. The
             name and description are synced automatically and cannot be changed.
@@ -210,8 +154,7 @@ export function EditGroupDialog({ group, onSubmit }: Props) {
         <Input
           type="text"
           label={t("Name")}
-          onChange={handleNameChange}
-          value={name}
+          {...register("name", { required: true })}
           maxLength={GroupValidation.maxNameLength}
           prefix={
             <GroupIconPicker
@@ -222,7 +165,7 @@ export function EditGroupDialog({ group, onSubmit }: Props) {
             />
           }
           showCharacterCount
-          disabled={group.isExternallyManaged}
+          disabled={disabled}
           required
           autoFocus
           flex
@@ -231,25 +174,46 @@ export function EditGroupDialog({ group, onSubmit }: Props) {
           type="textarea"
           label={t("Description")}
           placeholder={t("Optional")}
-          onChange={(e) => setDescription(e.target.value)}
-          value={description}
+          {...register("description")}
           maxLength={GroupValidation.maxDescriptionLength}
-          disabled={group.isExternallyManaged}
+          disabled={disabled}
           flex
         />
-        <Switch
-          id="mentions"
-          label={t("Hidden")}
-          note={t(
-            "Prevent this group from being mentionable in documents or comments"
-          )}
-          checked={disableMentions}
-          onChange={setDisableMentions}
-        />
+        {group && (
+          <Controller
+            control={control}
+            name="disableMentions"
+            render={({ field }) => (
+              <Switch
+                id="mentions"
+                label={t("Hidden")}
+                note={t(
+                  "Prevent this group from being mentionable in documents or comments"
+                )}
+                checked={field.value}
+                onChange={field.onChange}
+              />
+            )}
+          />
+        )}
       </Flex>
+      {!group && (
+        <Text as="p" type="secondary">
+          <Trans>You’ll be able to add people to the group next.</Trans>
+        </Text>
+      )}
 
-      <Button type="submit" disabled={isSaving || !name}>
-        {isSaving ? `${t("Saving")}…` : t("Save")}
+      <Button
+        type="submit"
+        disabled={formState.isSubmitting || !formState.isValid}
+      >
+        {group
+          ? formState.isSubmitting
+            ? `${t("Saving")}…`
+            : t("Save")
+          : formState.isSubmitting
+            ? `${t("Creating")}…`
+            : t("Continue")}
       </Button>
     </form>
   );

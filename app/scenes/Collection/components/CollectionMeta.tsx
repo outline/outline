@@ -8,6 +8,7 @@ import { flattenTree } from "@shared/utils/tree";
 import type Collection from "~/models/Collection";
 import Flex from "~/components/Flex";
 import { HeaderMeta, Separator } from "~/components/HeaderMeta";
+import OwnersLabel from "~/components/OwnersLabel";
 import Tooltip from "~/components/Tooltip";
 import useCurrentTeam from "~/hooks/useCurrentTeam";
 import useStores from "~/hooks/useStores";
@@ -72,15 +73,28 @@ export const CollectionMeta = observer(function CollectionMeta_({
           </Tooltip>
         </>
       )}
-      {documentCount !== undefined && (
+      {/* Reserve the space while the count loads, so the line does not grow. */}
+      <DocumentCount
+        $hidden={documentCount === undefined}
+        aria-hidden={documentCount === undefined}
+      >
+        <Separator />
+        {t("{{ count }} document", { count: documentCount ?? 0 })}
+      </DocumentCount>
+      {collection.ownerIds.length > 0 && (
         <span>
           <Separator />
-          {t("{{ count }} document", { count: documentCount })}
+          <OwnersLabel ownerIds={collection.ownerIds} />
         </span>
       )}
     </Meta>
   );
 });
+
+const DocumentCount = styled.span<{ $hidden: boolean }>`
+  font-variant-numeric: tabular-nums;
+  visibility: ${(props) => (props.$hidden ? "hidden" : "visible")};
+`;
 
 const IconLabel = styled(Flex)`
   gap: 2px;
@@ -90,6 +104,13 @@ const IconLabel = styled(Flex)`
 const Meta = styled(HeaderMeta)`
   // Aligns with the collection title, which is indented on mobile.
   margin-inline-start: 16px;
+
+  ${breakpoint("mobile", "tablet")`
+    // Icons have built-in padding, offset it so they align with stacked text.
+    ${IconLabel} svg {
+      margin-inline-start: -4px;
+    }
+  `}
 
   ${breakpoint("tablet")`
     margin-inline-start: 0;

@@ -214,6 +214,32 @@ export default class NotificationHelper {
   };
 
   /**
+   * Get the users who unsubscribed from a collection. An unsubscribe is stored
+   * as a deleted collection subscription.
+   *
+   * @param collectionId The id of the collection.
+   * @param userId An optional user id to limit the check to.
+   * @returns The ids of the users that unsubscribed.
+   */
+  public static getUsersUnsubscribedFromCollection = async (
+    collectionId: string,
+    userId?: string
+  ): Promise<string[]> => {
+    const subscriptions = await Subscription.findAll({
+      attributes: ["userId"],
+      where: {
+        collectionId,
+        ...(userId ? { userId } : {}),
+        event: SubscriptionType.Document,
+        deletedAt: { [Op.ne]: null },
+      },
+      paranoid: false,
+    });
+
+    return subscriptions.map((subscription) => subscription.userId);
+  };
+
+  /**
    * Get the recipients of a notification for a document event.
    *
    * @param document The document to get recipients for.
@@ -236,10 +262,14 @@ export default class NotificationHelper {
     let recipients: User[];
 
     if (notificationType === NotificationEventType.PublishDocument) {
+      const unsubscribedUserIds = document.collectionId
+        ? await this.getUsersUnsubscribedFromCollection(document.collectionId)
+        : [];
+
       recipients = await User.findAll({
         where: {
           id: {
-            [Op.ne]: actorId,
+            [Op.notIn]: [actorId, ...unsubscribedUserIds],
           },
           teamId: document.teamId,
           notificationSettings: {

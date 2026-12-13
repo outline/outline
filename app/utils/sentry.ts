@@ -77,7 +77,14 @@ export function initSentry(history: History) {
     ],
     beforeSend(event, hint) {
       const error = hint.originalException;
-      if (error instanceof Error && ignoredErrorNames.has(error.name)) {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        !(error instanceof DOMException) &&
+        "name" in error &&
+        typeof error.name === "string" &&
+        ignoredErrorNames.has(error.name)
+      ) {
         return null;
       }
       if (isTranslatedPageError(error)) {

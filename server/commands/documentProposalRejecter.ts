@@ -3,7 +3,7 @@ import { YjsDependencyHelper } from "@shared/utils/yjsDependencies";
 import { ValidationError } from "@server/errors";
 import type { Proposal } from "@server/models";
 import { Document, Event, ProposalPatch } from "@server/models";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 
 type Props = {
   /** The proposal whose patches are rejected. */
@@ -24,11 +24,11 @@ type Props = {
  * @throws ValidationError when the proposal has no pending patches to reject.
  */
 export default async function documentProposalRejecter(
-  ctx: APIContext,
+  ctx: Context,
   { proposal, patchIds }: Props
 ): Promise<ProposalPatch[]> {
-  const { user } = ctx.state.auth;
-  const { transaction } = ctx.state;
+  const { user } = ctx.auth;
+  const { transaction } = ctx;
 
   // Take the document row lock so rejects serialize against concurrent
   // submits, which read the pending set when computing the fork view.

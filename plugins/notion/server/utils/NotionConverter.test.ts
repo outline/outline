@@ -57,4 +57,48 @@ describe("NotionConverter", () => {
     expect(response.content).toEqual([]);
     expect(ProsemirrorHelper.toProsemirror(response)).toBeInstanceOf(Node);
   });
+
+  it("maps text and background colors to the nearest preset", () => {
+    const text = (content: string, color: string) => ({
+      type: "text",
+      text: { content, link: null },
+      plain_text: content,
+      annotations: {
+        bold: false,
+        italic: false,
+        strikethrough: false,
+        underline: false,
+        code: false,
+        color,
+      },
+    });
+    const response = NotionConverter.page({
+      children: [
+        {
+          object: "block",
+          id: "1b32c2bb-bca8-8022-b490-e42a8f6b00f6",
+          type: "paragraph",
+          has_children: false,
+          paragraph: {
+            color: "default",
+            rich_text: [
+              text("red", "red"),
+              text("yellow", "yellow_background"),
+              text("gray", "gray_background"),
+              text("plain", "default"),
+            ],
+          },
+        },
+      ],
+    } as unknown as NotionPage);
+
+    const marks = response.content?.[0].content?.map((node) => node.marks);
+    expect(marks).toEqual([
+      [{ type: "text_color", attrs: { color: "red" } }],
+      [{ type: "highlight", attrs: { color: "yellow" } }],
+      [{ type: "highlight", attrs: { color: "gray" } }],
+      [],
+    ]);
+    expect(ProsemirrorHelper.toProsemirror(response)).toBeInstanceOf(Node);
+  });
 });

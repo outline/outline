@@ -1,4 +1,4 @@
-import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
+import * as VisuallyHidden from "radix-ui/visually-hidden";
 import * as React from "react";
 import { mergeRefs } from "react-merge-refs";
 import styled from "styled-components";
@@ -221,6 +221,13 @@ function Input(
       setCharCount(props.value.length);
     }
   }, [props.value]);
+
+  // Uncontrolled inputs, such as react-hook-form fields, get their value through the ref.
+  React.useEffect(() => {
+    if (internalRef.current) {
+      setCharCount(internalRef.current.value.length);
+    }
+  }, []);
 
   const handleBlur = (ev: React.SyntheticEvent) => {
     setFocused(false);

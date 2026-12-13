@@ -3,7 +3,6 @@ import bodyParser from "koa-body";
 import Router from "@koa/router";
 import env from "@server/env";
 import { NotFoundError } from "@server/errors";
-import { apiContext } from "@server/middlewares/apiContext";
 import cleanupMultipartFiles from "@server/middlewares/cleanupMultipartFiles";
 import coalesceBody from "@server/middlewares/coaleseBody";
 import requestContextMiddleware from "@server/middlewares/requestContext";
@@ -59,18 +58,30 @@ const router = new Router();
 
 // middlewares
 api.use(requestContextMiddleware());
-api.use(
-  bodyParser({
-    multipart: true,
-    formidable: {
-      maxFileSize: Math.max(
-        env.FILE_STORAGE_UPLOAD_MAX_SIZE,
-        env.FILE_STORAGE_IMPORT_MAX_SIZE
-      ),
-      maxFieldsSize: 10 * 1024 * 1024,
-    },
-    jsonLimit: 5 * 1024 * 1024, // 5MB limit for JSON payloads
-  })
+const bodyParserOptions = {
+  multipart: true,
+  formidable: {
+    maxFileSize: Math.max(
+      env.FILE_STORAGE_UPLOAD_MAX_SIZE,
+      env.FILE_STORAGE_IMPORT_MAX_SIZE
+    ),
+    maxFieldsSize: 10 * 1024 * 1024,
+  },
+  jsonLimit: 5 * 1024 * 1024, // 5MB limit for JSON payloads
+};
+const defaultBodyParser = bodyParser(bodyParserOptions);
+
+// Webhook signatures cover the exact bytes sent, so only these routes keep the raw body.
+const webhookBodyParser = bodyParser({
+  ...bodyParserOptions,
+  includeUnparsed: true,
+});
+const webhookPath = /\.webhooks$/;
+
+api.use((ctx, next) =>
+  webhookPath.test(ctx.path)
+    ? webhookBodyParser(ctx, next)
+    : defaultBodyParser(ctx, next)
 );
 api.use(cleanupMultipartFiles());
 api.use(coalesceBody());
@@ -79,7 +90,6 @@ api.use(requestTracer());
 api.use(apiResponse());
 api.use(apiErrorHandler());
 api.use(editor());
-api.use(apiContext());
 api.use(verifyCSRFToken());
 
 // Register plugin API routes before others to allow for overrides

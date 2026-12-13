@@ -51,8 +51,8 @@ export const deleteSelectionPreservingBody: Command = (state, dispatch) => {
     return false;
   }
 
-  const { $from } = state.selection;
-  if (!isSelectionInToggleBlockHead(state)) {
+  const { $from, $to } = state.selection;
+  if (!isSelectionInToggleBlockHead(state) || !$from.sameParent($to)) {
     return false;
   }
 

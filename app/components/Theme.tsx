@@ -1,4 +1,4 @@
-import { DirectionProvider } from "@radix-ui/react-direction";
+import { DirectionProvider } from "radix-ui/direction";
 import { observer } from "mobx-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";

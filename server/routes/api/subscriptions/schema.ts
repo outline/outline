@@ -49,12 +49,17 @@ export const SubscriptionsDeleteSchema = BaseSchema.extend({
 export type SubscriptionsDeleteReq = z.infer<typeof SubscriptionsDeleteSchema>;
 
 export const SubscriptionsDeleteTokenSchema = BaseSchema.extend({
-  query: z.object({
-    follow: z.string().prefault(""),
-    userId: z.uuid(),
-    documentId: z.uuid(),
-    token: z.string(),
-  }),
+  query: z
+    .object({
+      follow: z.string().prefault(""),
+      userId: z.uuid(),
+      documentId: z.uuid().optional(),
+      collectionId: z.uuid().optional(),
+      token: z.string(),
+    })
+    .refine((obj) => !!obj.documentId !== !!obj.collectionId, {
+      error: "exactly one of collectionId or documentId is required",
+    }),
 });
 
 export type SubscriptionsDeleteTokenReq = z.infer<

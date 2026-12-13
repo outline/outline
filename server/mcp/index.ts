@@ -5,6 +5,7 @@ import { collectionTools } from "./tools/collections";
 import { commentTools } from "./tools/comments";
 import { documentTools } from "./tools/documents";
 import { fetchTool } from "./tools/fetch";
+import { notificationTools } from "./tools/notifications";
 import { proposalTools } from "./tools/proposals";
 import { revisionTools } from "./tools/revisions";
 import { templateTools } from "./tools/templates";
@@ -96,6 +97,7 @@ export function createMcpServer(
   commentTools(server, scopes);
   documentTools(server, scopes);
   fetchTool(server, scopes);
+  notificationTools(server, scopes);
   proposalTools(server, scopes);
   revisionTools(server, scopes);
   templateTools(server, scopes);
@@ -116,4 +118,4 @@ Each user can have a personal collection, marked with isPersonal. It is private 
 
 In an interactive session, where a person directs the work, use "propose_document_update" for text edits to existing documents. The person then reviews and accepts the changes in Outline. Use "update_document" for text edits only when the user explicitly asks to edit the document directly. Give each proposal a short title and a rationale, keep related edits in one proposal, and use "withdraw_proposal" to remove a proposal that is wrong or replaced. Proposals only contain text edits, so use "update_document" for other changes such as a new title, an icon or publishing.
 
-When asked to create a document that follows a template, use the "list_templates" tool to find a matching template; each result already includes the template body as markdown. To use it unchanged, pass its ID as templateId to "create_document" and the new document is pre-filled from it. To adapt it first, modify the returned body and pass the result as the text parameter to "create_document". Either way no separate fetch is needed.`;
+When asked to create a document that follows a template, use the "list_templates" tool to find a matching template. To use it unchanged, pass its ID as templateId to "create_document" and the new document is pre-filled from it. To adapt it first, read its body with the "fetch" tool (resource "template"), modify it, and pass the result as the text parameter to "create_document".`;

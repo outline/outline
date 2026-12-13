@@ -860,6 +860,86 @@ describe("#subscriptions.delete", () => {
         deletedAt.getTime()
       );
     });
+
+    it("should delete user's collection subscription", async () => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const subscription = await buildSubscription({
+        userId: user.id,
+        collectionId: collection.id,
+      });
+
+      const res = await server.get(
+        `/api/subscriptions.delete?${queryString.stringify({
+          userId: user.id,
+          collectionId: collection.id,
+          follow: true,
+          token: SubscriptionHelper.unsubscribeToken(user.id, collection.id),
+        })}`,
+        {
+          redirect: "manual",
+        }
+      );
+
+      expect(res.status).toEqual(302);
+      expect(res.headers.get("location")).toContain(
+        `/home?notice=${QueryNotices.UnsubscribeCollection}`
+      );
+      expect(await Subscription.findByPk(subscription.id)).toBeNull();
+    });
+
+    it("should record a collection opt-out when no subscription exists", async () => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+
+      const res = await server.get(
+        `/api/subscriptions.delete?${queryString.stringify({
+          userId: user.id,
+          collectionId: collection.id,
+          follow: true,
+          token: SubscriptionHelper.unsubscribeToken(user.id, collection.id),
+        })}`,
+        {
+          redirect: "manual",
+        }
+      );
+
+      expect(res.status).toEqual(302);
+      const optOut = await Subscription.findOne({
+        where: { userId: user.id, collectionId: collection.id },
+        paranoid: false,
+      });
+      expect(optOut?.deletedAt).toBeTruthy();
+    });
+
+    it("should reject a request with both documentId and collectionId", async () => {
+      const user = await buildUser();
+      const document = await buildDocument({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+
+      const res = await server.get(
+        `/api/subscriptions.delete?${queryString.stringify({
+          userId: user.id,
+          documentId: document.id,
+          collectionId: document.collectionId,
+          follow: true,
+          token: SubscriptionHelper.unsubscribeToken(user.id, document.id),
+        })}`,
+        {
+          redirect: "manual",
+        }
+      );
+
+      expect(res.status).toEqual(400);
+    });
   });
 
   describe("POST", () => {

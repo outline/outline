@@ -1,7 +1,7 @@
 import { TextEditMode, ProposalPatchStatus } from "@shared/types";
 import { Event, Proposal, ProposalPatch } from "@server/models";
 import { buildDocument, buildUser } from "@server/test/factories";
-import { withAPIContext } from "@server/test/support";
+import { withContext } from "@server/test/support";
 import documentProposalAcceptor from "./documentProposalAcceptor";
 import documentProposalCreator from "./documentProposalCreator";
 import documentUpdater from "./documentUpdater";
@@ -15,7 +15,7 @@ describe("documentProposalAcceptor", () => {
       text: "Original content",
     });
 
-    const { proposal, patch } = await withAPIContext(author, (ctx) =>
+    const { proposal, patch } = await withContext(author, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -26,7 +26,7 @@ describe("documentProposalAcceptor", () => {
       })
     );
 
-    await withAPIContext(reviewer, (ctx) =>
+    await withContext(reviewer, (ctx) =>
       documentProposalAcceptor(ctx, { proposal })
     );
 
@@ -55,7 +55,7 @@ describe("documentProposalAcceptor", () => {
       text: "First paragraph\n\nSecond paragraph",
     });
 
-    const { proposal } = await withAPIContext(author, (ctx) =>
+    const { proposal } = await withContext(author, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -67,7 +67,7 @@ describe("documentProposalAcceptor", () => {
     );
 
     // A human edits a different part of the document before review.
-    document = await withAPIContext(reviewer, (ctx) =>
+    document = await withContext(reviewer, (ctx) =>
       documentUpdater(ctx, {
         document,
         text: "First changed by human",
@@ -76,7 +76,7 @@ describe("documentProposalAcceptor", () => {
       })
     );
 
-    await withAPIContext(reviewer, (ctx) =>
+    await withContext(reviewer, (ctx) =>
       documentProposalAcceptor(ctx, { proposal })
     );
 
@@ -93,7 +93,7 @@ describe("documentProposalAcceptor", () => {
       text: "First paragraph\n\nSecond paragraph",
     });
 
-    const first = await withAPIContext(author, (ctx) =>
+    const first = await withContext(author, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -103,7 +103,7 @@ describe("documentProposalAcceptor", () => {
         findText: "First paragraph",
       })
     );
-    const second = await withAPIContext(author, (ctx) =>
+    const second = await withContext(author, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -113,7 +113,7 @@ describe("documentProposalAcceptor", () => {
       })
     );
 
-    const accepted = await withAPIContext(reviewer, (ctx) =>
+    const accepted = await withContext(reviewer, (ctx) =>
       documentProposalAcceptor(ctx, { proposal: first.proposal })
     );
 
@@ -134,7 +134,7 @@ describe("documentProposalAcceptor", () => {
       text: "First paragraph\n\nSecond paragraph",
     });
 
-    const first = await withAPIContext(author, (ctx) =>
+    const first = await withContext(author, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -144,7 +144,7 @@ describe("documentProposalAcceptor", () => {
         findText: "First paragraph",
       })
     );
-    await withAPIContext(author, (ctx) =>
+    await withContext(author, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -160,7 +160,7 @@ describe("documentProposalAcceptor", () => {
     const originalText = document.text;
 
     await expect(
-      withAPIContext(reviewer, (ctx) =>
+      withContext(reviewer, (ctx) =>
         documentProposalAcceptor(ctx, { proposal: first.proposal })
       )
     ).rejects.toThrow("The proposal can no longer be applied");
@@ -177,7 +177,7 @@ describe("documentProposalAcceptor", () => {
       text: "Original content",
     });
 
-    const { proposal, patch } = await withAPIContext(author, (ctx) =>
+    const { proposal, patch } = await withContext(author, (ctx) =>
       documentProposalCreator(ctx, {
         document,
         sessionId: "run-1",
@@ -194,7 +194,7 @@ describe("documentProposalAcceptor", () => {
     );
 
     await expect(
-      withAPIContext(reviewer, (ctx) =>
+      withContext(reviewer, (ctx) =>
         documentProposalAcceptor(ctx, { proposal })
       )
     ).rejects.toThrow("No pending patches");

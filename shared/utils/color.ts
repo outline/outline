@@ -120,22 +120,6 @@ export const toHexColor = (color: string): string | null => {
   }
 };
 
-/**
- * Whether a color is close enough to white that it is likely a page or default
- * background rather than deliberate styling.
- *
- * @param color - a color string in any notation understood by polished.
- * @returns true if the color is near white.
- */
-export const isNearWhite = (color: string): boolean => {
-  try {
-    const { red, green, blue } = parseToRgb(color);
-    return red > 250 && green > 250 && blue > 250;
-  } catch {
-    return false;
-  }
-};
-
 export interface ColorFormats {
   /** The color in uppercase hex notation, with an alpha pair when translucent. */
   hex: string;
@@ -187,19 +171,214 @@ export const toColorFormats = (color: string): ColorFormats => {
   return formats;
 };
 
-interface PresetColor {
-  hex: string;
-  name: string;
+/** The colors in the palette, as the values that are stored in documents. */
+export type ColorValue =
+  | "gray"
+  | "orange"
+  | "yellow"
+  | "green"
+  | "blue"
+  | "purple"
+  | "pink"
+  | "red";
+
+/** A preset color that is shown with a different value in light and dark themes. */
+export interface ThemedPresetColor {
+  /** The stored value, which identifies the color in the palette. */
+  value: ColorValue;
+  /** The hex value that earlier versions stored for the preset, if any. */
+  legacy?: string;
+  /** The CSS variable that holds the value for the current theme. */
+  variable: string;
+  /** The value in light themes. */
+  light: string;
+  /** The value in dark themes. */
+  dark: string;
+  /** A CSS color that shows the hue of the preset in menus. */
+  swatch: string;
 }
 
-export const presetColors: PresetColor[] = [
-  { hex: "#FDEA9B", name: "Coral" },
-  { hex: "#FED46A", name: "Apricot" },
-  { hex: "#FA551E", name: "Sunset" },
-  { hex: "#B4DC19", name: "Smoothie" },
-  { hex: "#C8AFF0", name: "Bubblegum" },
-  { hex: "#3CBEFC", name: "Neon" },
+interface ThemedValue {
+  light: string;
+  dark: string;
+}
+
+/**
+ * The color palette. All the values of a color share one OKLCH hue and differ
+ * only in lightness and chroma, so a color looks the same in each use and
+ * theme. Text has at least 4.5:1 contrast against the theme background, and
+ * theme text has at least 4.5:1 contrast on highlights and cells. The values
+ * are stored in documents, so they must not change. The legacy values are the
+ * hex colors that earlier versions stored, which still identify a preset.
+ */
+const colorPalette: {
+  value: ColorValue;
+  text: ThemedValue;
+  highlight: ThemedValue & { legacy: string };
+  cell: ThemedValue;
+}[] = [
+  {
+    value: "gray",
+    text: { light: "#545F6B", dark: "#B2BCC6" },
+    highlight: { legacy: "#B4BCC8", light: "#DCE2E9", dark: "#3B4046" },
+    cell: { light: "#EBEFF2", dark: "#292C2F" },
+  },
+  {
+    value: "orange",
+    text: { light: "#8F4700", dark: "#F6A56D" },
+    highlight: { legacy: "#FED46A", light: "#FED9C0", dark: "#5D3414" },
+    cell: { light: "#FEEADD", dark: "#3D2514" },
+  },
+  {
+    value: "yellow",
+    text: { light: "#755900", dark: "#DBB658" },
+    highlight: { legacy: "#FDEA9B", light: "#F6DFA8", dark: "#503D01" },
+    cell: { light: "#FAEED1", dark: "#352A0E" },
+  },
+  {
+    value: "green",
+    text: { light: "#007132", dark: "#7FD091" },
+    highlight: { legacy: "#B4DC19", light: "#BFF0C7", dark: "#1E4B2A" },
+    cell: { light: "#DCF7E1", dark: "#1A321F" },
+  },
+  {
+    value: "blue",
+    text: { light: "#0060A6", dark: "#83C0FF" },
+    highlight: { legacy: "#3CBEFC", light: "#CBE4FF", dark: "#1D4266" },
+    cell: { light: "#E3F0FE", dark: "#192D41" },
+  },
+  {
+    value: "purple",
+    text: { light: "#6D41A9", dark: "#C6A9FC" },
+    highlight: { legacy: "#C8AFF0", light: "#E6DAFF", dark: "#463661" },
+    cell: { light: "#F1EBFE", dark: "#2F263E" },
+  },
+  {
+    value: "pink",
+    text: { light: "#9A2B6B", dark: "#F59AC5" },
+    highlight: { legacy: "#FF8FC0", light: "#FFD3E6", dark: "#5D2E45" },
+    cell: { light: "#FEE7F1", dark: "#3C222E" },
+  },
+  {
+    value: "red",
+    text: { light: "#A52A2B", dark: "#FE9B93" },
+    highlight: { legacy: "#FA551E", light: "#FED6D2", dark: "#612E2B" },
+    cell: { light: "#FEE9E6", dark: "#3F2220" },
+  },
 ];
+
+const swatch = (value: ColorValue, light: string) =>
+  `var(--text-color-${value}, ${light})`;
+
+/** Preset text colors. */
+export const textColorPresets: ThemedPresetColor[] = colorPalette.map(
+  (color) => ({
+    ...color.text,
+    value: color.value,
+    variable: `--text-color-${color.value}`,
+    swatch: swatch(color.value, color.text.light),
+  })
+);
+
+/** Preset highlight colors. */
+export const highlightPresets: ThemedPresetColor[] = colorPalette.map(
+  (color) => ({
+    ...color.highlight,
+    value: color.value,
+    variable: `--highlight-${color.value}`,
+    swatch: swatch(color.value, color.text.light),
+  })
+);
+
+/**
+ * Preset table cell backgrounds, lighter than highlights in light themes and
+ * darker in dark themes as they cover a larger area. The legacy value is the
+ * highlight hex at 70% opacity, which earlier versions stored.
+ */
+export const cellBackgroundPresets: ThemedPresetColor[] = colorPalette.map(
+  (color) => ({
+    ...color.cell,
+    legacy: rgbaToHex({ ...parseToRgb(color.highlight.legacy), alpha: 0.7 }),
+    value: color.value,
+    variable: `--cell-background-${color.value}`,
+    swatch: swatch(color.value, color.text.light),
+  })
+);
+
+/**
+ * Finds the preset that a stored color belongs to: the value of the preset, or
+ * the hex value that earlier versions stored for it.
+ *
+ * @param presets the presets to search.
+ * @param color the stored color.
+ * @returns the preset, or undefined when the color is not a preset.
+ */
+export const findPreset = (
+  presets: ThemedPresetColor[],
+  color: string
+): ThemedPresetColor | undefined =>
+  presets.find(
+    (p) => p.value === color || p.legacy?.toLowerCase() === color.toLowerCase()
+  );
+
+/**
+ * Returns the CSS color to show for a stored color in menus: the swatch of a
+ * preset, or the color itself when it is not a preset.
+ *
+ * @param presets the presets the color can belong to.
+ * @param color the stored color.
+ * @returns a CSS color.
+ */
+export const presetSwatch = (
+  presets: ThemedPresetColor[],
+  color: string
+): string => findPreset(presets, color)?.swatch ?? color;
+
+/**
+ * Returns CSS declarations that set the variable of each themed preset color.
+ *
+ * @param isDark whether the current theme is dark.
+ * @returns the CSS declarations.
+ */
+export const presetColorVariables = (isDark: boolean): string =>
+  [...textColorPresets, ...highlightPresets, ...cellBackgroundPresets]
+    .map(
+      (preset) => `${preset.variable}: ${isDark ? preset.dark : preset.light};`
+    )
+    .join("\n");
+
+/**
+ * Finds the preset that a CSS color belongs to, such as a color in pasted
+ * content. The theme values of each preset match, as does the value that
+ * earlier versions stored. Opacity is ignored.
+ *
+ * @param presets the presets to search.
+ * @param cssColor a CSS color value (hex, rgb, rgba, etc.).
+ * @returns the matching preset, or undefined if none match.
+ */
+export const findMatchingPreset = (
+  presets: ThemedPresetColor[],
+  cssColor: string
+): ThemedPresetColor | undefined => {
+  const rgb = (color: string) => {
+    try {
+      const { red, green, blue } = parseToRgb(color);
+      return `${red},${green},${blue}`;
+    } catch {
+      return undefined;
+    }
+  };
+  const target = rgb(cssColor);
+  if (!target) {
+    return undefined;
+  }
+
+  return presets.find((preset) =>
+    [preset.legacy, preset.light, preset.dark].some(
+      (c) => c && rgb(c) === target
+    )
+  );
+};
 
 export const hexToRgba = (hex: string): RgbaColor => {
   if (hex[0] === "#") {

@@ -11,7 +11,7 @@ import {
   buildTeam,
   buildUser,
 } from "@server/test/factories";
-import { getTestServer, withAPIContext } from "@server/test/support";
+import { getTestServer, withContext } from "@server/test/support";
 
 const server = getTestServer();
 
@@ -34,7 +34,7 @@ async function buildProposal(options?: {
     text: "Original content",
   });
 
-  const { proposal, patch } = await withAPIContext(author, (ctx) =>
+  const { proposal, patch } = await withContext(author, (ctx) =>
     documentProposalCreator(ctx, {
       document,
       sessionId: "run-1",
@@ -75,7 +75,7 @@ describe("#proposals.list", () => {
     const { author, reviewer, document, proposal } = await buildProposal();
     const ids = [proposal.id];
     for (const sessionId of ["run-2", "run-3"]) {
-      const result = await withAPIContext(author, (ctx) =>
+      const result = await withContext(author, (ctx) =>
         documentProposalCreator(ctx, {
           document,
           sessionId,

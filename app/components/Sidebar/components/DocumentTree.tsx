@@ -4,7 +4,9 @@ import { noop } from "es-toolkit/compat";
 import { observer } from "mobx-react";
 import * as React from "react";
 import scrollIntoView from "scroll-into-view-if-needed";
+import styled from "styled-components";
 import type { NavigationNode } from "@shared/types";
+import { isMobile } from "@shared/utils/browser";
 import { sortNavigationNodes } from "@shared/utils/collections";
 import {
   flattenExpandedTree,
@@ -196,6 +198,9 @@ export const DocumentTree = observer(function DocumentTree({
         behavior: "auto",
         boundary: (parent) => parent.id !== "sidebar",
       });
+
+      // Uncovers a row that is under the sticky collection row.
+      element.scrollIntoView({ block: "nearest" });
     }
     // Scroll when the active row appears, not when rows above it change.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -251,7 +256,7 @@ export const DocumentTree = observer(function DocumentTree({
     return (
       <React.Fragment key={item.key}>
         {gap > 0 && <div style={{ height: gap }} />}
-        <div data-index={item.index} ref={virtualizer.measureElement}>
+        <Row data-index={item.index} ref={virtualizer.measureElement}>
           <DocumentLink
             node={row.node}
             collection={collection}
@@ -264,7 +269,7 @@ export const DocumentTree = observer(function DocumentTree({
             hasChildren={row.hasChildren}
             trailingAncestors={row.trailingAncestors}
           />
-        </div>
+        </Row>
       </React.Fragment>
     );
   });
@@ -279,6 +284,11 @@ export const DocumentTree = observer(function DocumentTree({
     </div>
   );
 });
+
+// Leaves space for the sticky collection row when a row scrolls into view.
+const Row = styled.div`
+  scroll-margin-top: ${isMobile() ? 48 : ROW_HEIGHT}px;
+`;
 
 /**
  * Moves the descendants of root rows at depth 0 one level deeper, so that the

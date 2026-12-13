@@ -1,6 +1,7 @@
 import {
   DoneIcon,
   EmailIcon,
+  LogoutIcon,
   PlusIcon,
   TrashIcon,
   UserRemoveIcon,
@@ -17,6 +18,7 @@ import {
   UserChangeNameDialog,
   UserChangeRoleDialog,
   UserDeleteDialog,
+  UserSignoutDialog,
   UserSuspendDialog,
 } from "~/components/UserDialogs";
 import { createAction, createActionWithChildren } from "~/actions";
@@ -162,6 +164,32 @@ export const suspendUser = dialogActionFactory({
         !user.isInvited &&
         !user.isSuspended &&
         context.stores.policies.abilities(user.id).suspend
+    ),
+});
+
+export const signoutUser = dialogActionFactory({
+  analyticsName: "Sign out user",
+  section: UserSection,
+  name: (t) => `${t("Sign out")}…`,
+  title: (t, { getActiveModels }) =>
+    getActiveModels(User).length === 1
+      ? t("Sign out user")
+      : t("Sign out {{ count }} user", {
+          count: getActiveModels(User).length,
+        }),
+  content: (onSubmit, { getActiveModels }) => (
+    <UserSignoutDialog users={getActiveModels(User)} onSubmit={onSubmit} />
+  ),
+  icon: <LogoutIcon />,
+  iconInContextMenu: false,
+  visible: (context) =>
+    everyActiveModel(
+      context,
+      User,
+      (user) =>
+        !user.isInvited &&
+        !user.isSuspended &&
+        context.stores.policies.abilities(user.id).signout
     ),
 });
 

@@ -9,7 +9,7 @@ import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import { ProposalHelper } from "@server/models/helpers/ProposalHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import { authorize } from "@server/policies";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 
 type Props = {
   /** The document the proposal targets. */
@@ -44,7 +44,7 @@ type Props = {
  * @throws ValidationError when the edit cannot be computed or is a no-op.
  */
 export default async function documentProposalCreator(
-  ctx: APIContext,
+  ctx: Context,
   {
     document,
     proposalId,
@@ -57,8 +57,8 @@ export default async function documentProposalCreator(
     editorVersion,
   }: Props
 ): Promise<{ proposal: Proposal; patch: ProposalPatch }> {
-  const { user, type: authType, clientName } = ctx.state.auth;
-  const { transaction } = ctx.state;
+  const { user, type: authType, clientName } = ctx.auth;
+  const { transaction } = ctx;
 
   // Serialize concurrent submits and accepts for the same document by taking
   // the document row lock first — proposal lookup, sequence reservation, and

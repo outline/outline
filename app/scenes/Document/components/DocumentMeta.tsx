@@ -88,6 +88,7 @@ function TitleDocumentMeta({ to, document, revision, rtl, ...rest }: Props) {
       revision={revision}
       onClick={to ? handleClickMeta : undefined}
       onClickIntent={to ? DocumentHistory.preload : undefined}
+      ownerIds={"allOwnerIds" in document ? document.allOwnerIds : undefined}
       $rtl={rtl}
       {...rest}
     >
@@ -108,27 +109,38 @@ function TitleDocumentMeta({ to, document, revision, rtl, ...rest }: Props) {
           </MetaButton>
         </>
       )}
-      {totalViewers && can.listViews && !(document as Document).isDraft ? (
-        <Wrapper>
-          <Separator />
-          <MetaButton
-            ref={insightsRef}
-            action={openDocumentInsights}
-            onMouseEnter={handleInsightsMouseEnter}
-            onMouseLeave={handleInsightsMouseLeave}
-          >
-            {t("Viewed by")}{" "}
-            {onlyYou
-              ? t("only you")
-              : `${totalViewers} ${
-                  totalViewers === 1 ? t("person") : t("people")
-                }`}
-          </MetaButton>
-        </Wrapper>
+      {can.listViews && !(document as Document).isDraft ? (
+        totalViewers ? (
+          <Wrapper>
+            <Separator />
+            <MetaButton
+              ref={insightsRef}
+              action={openDocumentInsights}
+              onMouseEnter={handleInsightsMouseEnter}
+              onMouseLeave={handleInsightsMouseLeave}
+            >
+              {t("Viewed by")}{" "}
+              {onlyYou
+                ? t("only you")
+                : `${totalViewers} ${
+                    totalViewers === 1 ? t("person") : t("people")
+                  }`}
+            </MetaButton>
+          </Wrapper>
+        ) : (
+          // Reserve the line while views load, it stacks on mobile.
+          <ViewsPlaceholder aria-hidden>
+            {t("Viewed by")} {t("only you")}
+          </ViewsPlaceholder>
+        )
       ) : null}
     </Meta>
   );
 }
+
+const ViewsPlaceholder = styled.span`
+  visibility: hidden;
+`;
 
 export const Meta = styled(DocumentMeta)<{ $rtl?: boolean }>`
   ${headerMetaStyles}

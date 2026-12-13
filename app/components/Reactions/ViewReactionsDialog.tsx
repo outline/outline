@@ -2,7 +2,7 @@ import { compact } from "es-toolkit/compat";
 import { observer } from "mobx-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import * as Tabs from "@radix-ui/react-tabs";
+import * as Tabs from "radix-ui/tabs";
 import { toast } from "sonner";
 import styled, { css } from "styled-components";
 import { s, hover } from "@shared/styles";

@@ -3,28 +3,31 @@ import { DownloadIcon } from "outline-icons";
 import * as React from "react";
 import { useTranslation, Trans } from "react-i18next";
 import type FileOperation from "~/models/FileOperation";
-import Button from "~/components/Button";
 import Heading from "~/components/Heading";
 import PaginatedList from "~/components/PaginatedList";
 import Scene from "~/components/Scene";
 import Text from "~/components/Text";
 import useCurrentUser from "~/hooks/useCurrentUser";
 import useStores from "~/hooks/useStores";
-import { ExportDialog } from "~/components/Export/ExportDialog";
+import { ExportDialog, exportFormats } from "~/components/Export/ExportDialog";
 import FileOperationListItem from "./components/FileOperationListItem";
+import { OptionCard, OptionGrid } from "./components/OptionCard";
 
 function Export() {
   const { t } = useTranslation();
   const user = useCurrentUser();
   const { fileOperations, dialogs } = useStores();
 
-  const handleOpenDialog = React.useCallback(
-    async (ev: React.SyntheticEvent) => {
-      ev.preventDefault();
-
+  const handleExport = React.useCallback(
+    (format: (typeof exportFormats)[number]) => {
       dialogs.openModal({
-        title: t("Export data"),
-        content: <ExportDialog onSubmit={dialogs.closeAllModals} />,
+        title: t("Export as {{ format }}", { format: format.title }),
+        content: (
+          <ExportDialog
+            format={format.value}
+            onSubmit={dialogs.closeAllModals}
+          />
+        ),
       });
     },
     [dialogs, t]
@@ -44,10 +47,17 @@ function Export() {
           }}
         />
       </Text>
-      <Button type="submit" onClick={handleOpenDialog}>
-        {t("Export data")}…
-      </Button>
-      <br />
+      <OptionGrid>
+        {exportFormats.map((format) => (
+          <OptionCard
+            key={format.value}
+            title={format.title}
+            subtitle={format.extension}
+            icon={format.icon}
+            onClick={() => handleExport(format)}
+          />
+        ))}
+      </OptionGrid>
       <PaginatedList<FileOperation>
         items={fileOperations.exports}
         fetch={fileOperations.fetchPage}

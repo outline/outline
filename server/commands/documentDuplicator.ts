@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { Op } from "sequelize";
-import { Collection, Document } from "@server/models";
+import { Collection, Comment, Document } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import type { DocumentReference } from "@server/models/helpers/ProsemirrorHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import { generateUrlId } from "@server/utils/url";
 import documentCreator from "./documentCreator";
 
@@ -21,6 +21,8 @@ type Props = {
   publish?: boolean;
   /** Whether to duplicate child documents */
   recursive?: boolean;
+  /** Whether to duplicate comments */
+  comments?: boolean;
 };
 
 type ManyProps = {
@@ -62,19 +64,28 @@ type DuplicateItem = {
  * Duplicates a document, optionally including its child documents. Links
  * between the duplicated documents are remapped to point at the copies.
  *
- * @param ctx the API context containing the acting user and transaction.
+ * @param ctx the context containing the acting user and transaction.
  * @param props the document to duplicate and optional overrides.
  * @returns the duplicated documents.
  */
 export default async function documentDuplicator(
-  ctx: APIContext,
-  { document, collection, parentDocumentId, title, publish, recursive }: Props
+  ctx: Context,
+  {
+    document,
+    collection,
+    parentDocumentId,
+    title,
+    publish,
+    recursive,
+    comments,
+  }: Props
 ): Promise<Document[]> {
   return duplicateRoots(ctx, {
     roots: [{ document, title, parentDocumentId }],
     collection,
     publish,
     recursive,
+    comments,
   });
 }
 
@@ -82,12 +93,12 @@ export default async function documentDuplicator(
  * Duplicates several documents as one unit, so that links between them are
  * remapped to the copies no matter which of the documents they cross between.
  *
- * @param ctx the API context containing the acting user and transaction.
+ * @param ctx the context containing the acting user and transaction.
  * @param props the documents to duplicate and optional overrides.
  * @returns the duplicated documents.
  */
 export async function documentsDuplicator(
-  ctx: APIContext,
+  ctx: Context,
   { documents, collection, publish, recursive }: ManyProps
 ): Promise<Document[]> {
   return duplicateRoots(ctx, {
@@ -99,17 +110,19 @@ export async function documentsDuplicator(
 }
 
 async function duplicateRoots(
-  ctx: APIContext,
+  ctx: Context,
   {
     roots,
     collection,
     publish,
     recursive,
+    comments,
   }: {
     roots: Root[];
     collection?: Collection | null;
     publish?: boolean;
     recursive?: boolean;
+    comments?: boolean;
   }
 ): Promise<Document[]> {
   const newDocuments: Document[] = [];
@@ -124,10 +137,9 @@ async function duplicateRoots(
     if (!originalCollections.has(collectionId)) {
       originalCollections.set(
         collectionId,
-        await Collection.findByPk(collectionId, {
-          attributes: {
-            include: ["documentStructure"],
-          },
+        await Collection.findByPkWithCtx(ctx, collectionId, {
+          includeDocumentStructure: true,
+          includeMemberships: false,
         })
       );
     }
@@ -168,6 +180,7 @@ async function duplicateRoots(
     // Structural fields only – content is re-fetched per document in
     // `duplicateItem`, so a large tree isn't held in memory at once.
     const childDocuments = await original.findChildDocuments(
+      ctx,
       {
         archivedAt: original.archivedAt
           ? {
@@ -176,16 +189,26 @@ async function duplicateRoots(
           : {
               [Op.eq]: null,
             },
+
+        // Drafts are private to their author, so only the actor's own are copied.
+        [Op.or]: [
+          { publishedAt: { [Op.ne]: null } },
+          { createdById: ctx.auth.user.id },
+        ],
       },
       {
-        ...ctx,
         attributes: { exclude: ["state", "content", "text"] },
       }
     );
 
+    const [tree] =
+      (await originalCollection?.structureFor(ctx.auth.user, {
+        documentId: original.id,
+        transaction: ctx.transaction,
+      })) ?? [];
     const sorted = DocumentHelper.sortDocumentsByStructure(
       childDocuments,
-      originalCollection?.getDocumentTree(original.id)?.children ?? []
+      tree?.children ?? []
     ).reverse(); // we have to reverse since the child documents will be added in reverse order
 
     const items: DuplicateItem[] = [];
@@ -202,10 +225,26 @@ async function duplicateRoots(
     const original =
       item.original.dataValues.content !== undefined
         ? item.original
-        : await Document.findByPk(item.original.id, {
-            transaction: ctx.state.transaction,
+        : await Document.findByPkWithCtx(ctx, item.original.id, {
             rejectOnEmpty: true,
           });
+
+    const loadedComments = comments
+      ? await Comment.unscoped().findAll({
+          where: { documentId: original.id },
+          order: [["createdAt", "ASC"]],
+          transaction: ctx.transaction,
+        })
+      : [];
+
+    // Thread roots first, as a reply can only be created once its parent exists.
+    const originalComments = [
+      ...loadedComments.filter((comment) => !comment.parentCommentId),
+      ...loadedComments.filter((comment) => comment.parentCommentId),
+    ];
+    const commentIds = new Map(
+      originalComments.map((comment) => [comment.id, randomUUID()])
+    );
 
     const duplicated = await documentCreator(ctx, {
       id: item.id,
@@ -219,9 +258,20 @@ async function duplicateRoots(
       preferences: original.preferences,
       title: item.title,
       content: ProsemirrorHelper.replaceDocumentReferences(
-        ProsemirrorHelper.removeMarks(DocumentHelper.toProsemirror(original), [
-          "comment",
-        ]),
+        // Comment marks follow their copied comment, the rest are dropped.
+        ProsemirrorHelper.mapMarks(
+          DocumentHelper.toProsemirror(original),
+          (mark) => {
+            if (mark.type !== "comment") {
+              return mark;
+            }
+            const id =
+              typeof mark.attrs?.id === "string"
+                ? commentIds.get(mark.attrs.id)
+                : undefined;
+            return id ? { ...mark, attrs: { ...mark.attrs, id } } : undefined;
+          }
+        ),
         references
       ),
       sourceMetadata: {
@@ -229,6 +279,32 @@ async function duplicateRoots(
         originalDocumentId: original.id,
       },
     });
+
+    for (const comment of originalComments) {
+      await Comment.createWithCtx(
+        ctx,
+        {
+          id: commentIds.get(comment.id),
+          documentId: duplicated.id,
+          parentCommentId: comment.parentCommentId
+            ? commentIds.get(comment.parentCommentId)
+            : undefined,
+          data: ProsemirrorHelper.replaceDocumentReferences(
+            comment.data,
+            references
+          ),
+          createdById: comment.createdById,
+          createdAt: comment.createdAt,
+          updatedAt: comment.updatedAt,
+          resolvedAt: comment.resolvedAt,
+          resolvedById: comment.resolvedById,
+        },
+        // The source stops the event from notifying anyone about the copy.
+        { data: { source: "duplicate" } },
+        // Silent keeps the given updatedAt, so copies are not shown as edited.
+        { silent: true }
+      );
+    }
 
     duplicated.collection = collection ?? null;
     newDocuments.push(duplicated);

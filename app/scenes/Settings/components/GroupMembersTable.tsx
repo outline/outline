@@ -106,16 +106,19 @@ export const GroupMembersTable = observer(function GroupMembersTable({
           header: t("Last active"),
           accessor: (user) => user.lastActiveAt,
           component: (user) => (
-            <HStack spacing={4} wrap>
+            <HStack spacing={4}>
               {user.lastActiveAt ? (
                 <Time dateTime={user.lastActiveAt} addSuffix />
               ) : (
-                <Text type="tertiary">{t("Never signed in")}</Text>
+                <Text type="tertiary" ellipsis>
+                  {t("Never signed in")}
+                </Text>
               )}
               {user.isInvited && <Badge>{t("Invited")}</Badge>}
             </HStack>
           ),
           width: "1fr",
+          minWidth: 190,
         },
         {
           type: "data",

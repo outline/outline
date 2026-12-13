@@ -18,7 +18,7 @@ type Props = {
   /** Whether the text direction is right-to-left. */
   rtl: boolean;
   /** Ref to the track element. */
-  ref?: React.RefObject<HTMLDivElement | null>;
+  ref: React.RefObject<HTMLDivElement | null>;
   /** The block element to track, defaults to the block holding the selection. */
   element?: HTMLElement | null;
   /** Called when the pointer enters the toolbar. */
@@ -91,13 +91,12 @@ function sameRect(a: TrackRect | null, b: TrackRect | null) {
 function StickyBlockToolbar({
   items,
   rtl,
-  ref,
+  ref: trackRef,
   onMouseEnter,
   onMouseLeave,
   ...props
 }: Props) {
   const { view } = useEditor();
-  const trackRef = ref || React.createRef<HTMLDivElement>();
   const [rect, setRect] = React.useState<TrackRect | null>(null);
   const [, forceUpdate] = React.useReducer((x: number) => x + 1, 0);
 

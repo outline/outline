@@ -218,6 +218,10 @@ function Search() {
   const isResultCountStale = resultCount?.params !== requestParams;
   const total = titleFilter || error ? undefined : resultCount?.total;
 
+  // Reserve the space of the first count, so the sort input does not move.
+  const isResultCountPending =
+    isSearchable && !titleFilter && !error && !resultCount;
+
   // Only updatable documents are selectable, matching the per-item checkboxes.
   const itemIds = React.useMemo(
     () =>
@@ -451,11 +455,14 @@ function Search() {
               aria-busy={isResultCountStale}
               $disabled={isResultCountStale && total !== undefined}
             >
-              {total !== undefined && (
-                <>
-                  <span>{t("{{ count }} result", { count: total })}</span>
+              {(total !== undefined || isResultCountPending) && (
+                <ResultCount
+                  $hidden={total === undefined}
+                  aria-hidden={total === undefined}
+                >
+                  <span>{t("{{ count }} result", { count: total ?? 0 })}</span>
                   <span aria-hidden>·</span>
-                </>
+                </ResultCount>
               )}
               {sortInput}
             </ResultsMeta>
@@ -563,6 +570,13 @@ const FilterChips = styled(Flex)`
       flex-shrink: 0;
     }
   `};
+`;
+
+const ResultCount = styled.span<{ $hidden: boolean }>`
+  display: flex;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  visibility: ${(props) => (props.$hidden ? "hidden" : "visible")};
 `;
 
 const ResultsMeta = styled(Text)<{ $disabled: boolean }>`

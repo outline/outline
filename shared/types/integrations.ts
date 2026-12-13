@@ -27,6 +27,7 @@ export enum IntegrationService {
   Gitea = "gitea",
   Linear = "linear",
   Figma = "figma",
+  Granola = "granola",
   Notion = "notion",
   Markdown = "markdown",
   Slab = "slab",
@@ -80,7 +81,6 @@ export interface EmbedIntegrationSettings {
 }
 
 /** The settings stored on a linked account integration, plugins augment it with their keys. */
-// oxlint-disable-next-line typescript/no-empty-object-type -- populated by module augmentation.
 export interface LinkedAccountIntegrationSettings {}
 
 // Mapped copies, because interfaces are not assignable to JSON index signatures.
@@ -108,16 +108,15 @@ export type IntegrationSettings<T> = T extends IntegrationType.Embed
             }
           : T extends IntegrationType.LinkedAccount
             ? LinkedAccountSettings
-            :
-                | { url: string }
-                | EmbedSettings
-                | { serviceTeamId: string }
-                | {
-                    measurementId: string;
-                    instanceUrl?: string;
-                    scriptName?: string;
-                  }
-                | undefined;
+            : | { url: string }
+              | EmbedSettings
+              | { serviceTeamId: string }
+              | {
+                  measurementId: string;
+                  instanceUrl?: string;
+                  scriptName?: string;
+                }
+              | undefined;
 
 /** Environment values that the server exposes to the client. */
 export type PublicEnv = {

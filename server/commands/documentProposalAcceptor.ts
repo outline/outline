@@ -6,7 +6,7 @@ import { ValidationError } from "@server/errors";
 import type { Proposal } from "@server/models";
 import { Document, Event, ProposalPatch } from "@server/models";
 import { ProposalHelper } from "@server/models/helpers/ProposalHelper";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 
 type Props = {
   /** The proposal to accept. */
@@ -27,11 +27,11 @@ type Props = {
  *   or when its patches can no longer be applied.
  */
 export default async function documentProposalAcceptor(
-  ctx: APIContext,
+  ctx: Context,
   { proposal }: Props
 ): Promise<ProposalPatch[]> {
-  const { user } = ctx.state.auth;
-  const { transaction } = ctx.state;
+  const { user } = ctx.auth;
+  const { transaction } = ctx;
 
   // Take the document row lock so accepts serialize against collaborative
   // saves and concurrent proposal submits, mirroring documentUpdater.

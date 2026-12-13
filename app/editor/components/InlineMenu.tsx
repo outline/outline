@@ -1,5 +1,5 @@
-import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
-import { Slot } from "@radix-ui/react-slot";
+import * as DropdownMenuPrimitive from "radix-ui/dropdown-menu";
+import { Slot } from "radix-ui/slot";
 import * as React from "react";
 import { RemoveScroll } from "react-remove-scroll";
 import styled from "styled-components";

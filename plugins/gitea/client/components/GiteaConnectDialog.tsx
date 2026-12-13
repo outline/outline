@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useForm } from "react-hook-form";
 import { useTranslation, Trans } from "react-i18next";
 import { toast } from "sonner";
 import { errToString } from "@shared/utils/error";
@@ -11,6 +12,12 @@ import { client } from "~/utils/ApiClient";
 import { redirectTo } from "~/utils/urls";
 import { GiteaUtils } from "../../shared/GiteaUtils";
 
+interface FormData {
+  url: string;
+  clientId: string;
+  clientSecret: string;
+}
+
 /**
  * Dialog that collects the details of a Gitea instance and its OAuth
  * application, then starts the OAuth flow.
@@ -18,32 +25,26 @@ import { GiteaUtils } from "../../shared/GiteaUtils";
 export function GiteaConnectDialog() {
   const { t } = useTranslation();
   const { dialogs } = useStores();
-  const [url, setUrl] = React.useState("");
-  const [clientId, setClientId] = React.useState("");
-  const [clientSecret, setClientSecret] = React.useState("");
-  const [saving, setSaving] = React.useState(false);
+  const { register, handleSubmit, formState } = useForm<FormData>({
+    defaultValues: { url: "", clientId: "", clientSecret: "" },
+  });
   const redirectUri = GiteaUtils.callbackUrl();
 
-  const handleSubmit = React.useCallback(
-    async (ev: React.FormEvent) => {
-      ev.preventDefault();
-      setSaving(true);
-
+  const handleFormSubmit = React.useCallback(
+    async (data: FormData) => {
       try {
         const res = await client.post("/gitea.connect", {
-          url: url.trim().replace(/\/+$/, ""),
-          clientId: clientId.trim(),
-          clientSecret: clientSecret.trim(),
+          url: data.url.trim().replace(/\/+$/, ""),
+          clientId: data.clientId.trim(),
+          clientSecret: data.clientSecret.trim(),
         });
         dialogs.closeAllModals();
         redirectTo(res.data.redirectUrl);
       } catch (err) {
         toast.error(errToString(err));
-      } finally {
-        setSaving(false);
       }
     },
-    [url, clientId, clientSecret, dialogs]
+    [dialogs]
   );
 
   const handleFocusRedirectUri = React.useCallback(
@@ -52,7 +53,7 @@ export function GiteaConnectDialog() {
   );
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit(handleFormSubmit)}>
       <Flex column gap={12}>
         <Text as="p" type="secondary">
           <Trans>
@@ -70,8 +71,7 @@ export function GiteaConnectDialog() {
         <Input
           label={t("Gitea URL")}
           placeholder="https://gitea.example.com"
-          value={url}
-          onChange={(ev) => setUrl(ev.currentTarget.value)}
+          {...register("url")}
           pattern="https://.*"
           title={t("URL must start with https")}
           required
@@ -80,26 +80,19 @@ export function GiteaConnectDialog() {
         <Input
           label={t("Client ID")}
           placeholder={t("OAuth application ID")}
-          value={clientId}
-          onChange={(ev) => setClientId(ev.currentTarget.value)}
+          {...register("clientId")}
           required
         />
         <Input
           label={t("Client secret")}
           placeholder={t("OAuth application secret")}
-          value={clientSecret}
-          onChange={(ev) => setClientSecret(ev.currentTarget.value)}
+          {...register("clientSecret")}
           type="password"
           required
         />
         <Flex justify="flex-end">
-          <Button
-            type="submit"
-            disabled={
-              !url.trim() || !clientId.trim() || !clientSecret.trim() || saving
-            }
-          >
-            {saving ? `${t("Connecting")}…` : t("Connect")}
+          <Button type="submit" disabled={formState.isSubmitting}>
+            {formState.isSubmitting ? `${t("Connecting")}…` : t("Connect")}
           </Button>
         </Flex>
       </Flex>

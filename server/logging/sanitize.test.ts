@@ -177,4 +177,31 @@ describe("sanitize", () => {
     input.self = input;
     expect(() => JSON.stringify(sanitize(input))).not.toThrow();
   });
+
+  it("should filter sensitive query parameters in URLs within strings", () => {
+    expect(
+      sanitize({
+        error:
+          "request to https://iframe.ly/api/iframely?url=https%3A%2F%2Fexample.com&api_key=secret failed",
+      })
+    ).toEqual({
+      error:
+        "request to https://iframe.ly/api/iframely?url=https%3A%2F%2Fexample.com&api_key=%5BFiltered%5D failed",
+    });
+  });
+
+  it("should filter sensitive query parameters in error messages", () => {
+    const result = sanitize(
+      new Error("request to https://example.com/?token=secret failed")
+    ) as unknown as Error;
+    expect(result.message).toEqual(
+      "request to https://example.com/?token=%5BFiltered%5D failed"
+    );
+    expect(result.stack).not.toContain("secret");
+  });
+
+  it("should not change URLs without sensitive query parameters", () => {
+    const text = "see https://example.com/page?id=1&q=test";
+    expect(sanitize(text)).toEqual(text);
+  });
 });

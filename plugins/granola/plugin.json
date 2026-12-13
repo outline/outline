@@ -1,0 +1,7 @@
+{
+  "id": "granola",
+  "name": "Granola",
+  "priority": 15,
+  "description": "Adds a Granola integration that publishes meeting notes as documents.",
+  "after": "figma"
+}

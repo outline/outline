@@ -4,15 +4,15 @@ import {
   PrivateCollectionIcon,
 } from "outline-icons";
 import { observer } from "mobx-react";
-import React, { useState } from "react";
+import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { toError } from "@shared/utils/error";
 import Icon from "@shared/components/Icon";
 import { colorPalette } from "@shared/constants";
 import useContrastColor from "@shared/hooks/useContrastColor";
 import type { Option } from "~/components/InputSelect";
 import { InputSelect } from "~/components/InputSelect";
+import useRequest from "~/hooks/useRequest";
 import useStores from "~/hooks/useStores";
 
 type DefaultCollectionInputSelectProps = {
@@ -28,31 +28,20 @@ const DefaultCollectionInputSelect = observer(
     const { t } = useTranslation();
     const { collections } = useStores();
     const contrastColor = useContrastColor();
-    const [fetching, setFetching] = useState(false);
-    const [fetchError, setFetchError] = useState<Error>();
+    const { loading, error } = useRequest(
+      collections.fetchAll.ifNeeded,
+      !collections.fetchAll.query().isComplete
+    );
 
-    React.useEffect(() => {
-      async function fetchData() {
-        if (!collections.isLoaded && !fetching && !fetchError) {
-          try {
-            setFetching(true);
-            await collections.fetchPage({
-              limit: 100,
-            });
-          } catch (error) {
-            toast.error(
-              t("Collections could not be loaded – please reload the app")
-            );
-            setFetchError(toError(error));
-          } finally {
-            setFetching(false);
-          }
-        }
+    useEffect(() => {
+      if (error) {
+        toast.error(
+          t("Collections could not be loaded – please reload the app")
+        );
       }
-      void fetchData();
-    }, [fetchError, t, fetching, collections]);
+    }, [error, t]);
 
-    if (fetching) {
+    if (loading) {
       return null;
     }
 

@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+import { chunk } from "es-toolkit/compat";
 import { Op } from "sequelize";
 import { Hour } from "@shared/utils/time";
 import { traceFunction } from "@server/logging/tracing";
@@ -5,8 +7,11 @@ import type { Document } from "@server/models";
 import FileOperation from "@server/models/FileOperation";
 import User from "@server/models/User";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import presentUser from "./user";
+
+/** Number of documents presented concurrently before yielding to the event loop. */
+const PRESENT_BATCH_SIZE = 10;
 
 type Options = {
   /** Whether to render the document's public fields. */
@@ -27,7 +32,7 @@ type Options = {
 };
 
 async function presentDocument(
-  ctx: APIContext | undefined,
+  ctx: Context | undefined,
   document: Document,
   options: Options | null | undefined = {}
 ) {
@@ -85,7 +90,9 @@ async function presentDocument(
     deletedAt: document.deletedAt,
     deletedBy: undefined,
     collaboratorIds: [],
+    ownerIds: [],
     revision: document.revisionCount,
+    stateGeneration: document.stateGeneration,
     fullWidth: document.fullWidth,
     preferences: document.preferences,
     collectionId: undefined,
@@ -122,6 +129,7 @@ async function presentDocument(
     res.createdBy = presentUser(document.createdBy);
     res.updatedBy = presentUser(document.updatedBy);
     res.collaboratorIds = document.collaboratorIds ?? [];
+    res.ownerIds = document.ownerIds ?? [];
     res.templateId = document.templateId;
     res.insightsEnabled = document.insightsEnabled;
     res.popularityScore = document.popularityScore;
@@ -144,6 +152,7 @@ async function presentDocument(
         createdByName: document.sourceMetadata.createdByName,
         fileName: document.sourceMetadata?.fileName,
         originalDocumentId: document.sourceMetadata?.originalDocumentId,
+        externalUrl: document.sourceMetadata?.externalUrl,
       };
     }
   }
@@ -159,13 +168,13 @@ export default traceFunction({
  * Batch-present multiple documents, fetching all related FileOperation and
  * deleting User records in a single query instead of one per document.
  *
- * @param ctx the API context.
+ * @param ctx the context.
  * @param documents the documents to present.
  * @param options presentation options forwarded to presentDocument.
  * @returns array of presented document objects.
  */
 export async function presentDocuments(
-  ctx: APIContext | undefined,
+  ctx: Context | undefined,
   documents: Document[],
   options?: Options | null
 ) {
@@ -213,7 +222,15 @@ export async function presentDocuments(
     }
   }
 
-  return Promise.all(
-    documents.map((document) => presentDocument(ctx, document, opts))
-  );
+  // Yield between batches so that serializing a large page does not block the event loop.
+  const results = [];
+  for (const batch of chunk(documents, PRESENT_BATCH_SIZE)) {
+    results.push(
+      ...(await Promise.all(
+        batch.map((document) => presentDocument(ctx, document, opts))
+      ))
+    );
+    await setImmediate();
+  }
+  return results;
 }

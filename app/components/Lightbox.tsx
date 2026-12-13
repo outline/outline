@@ -1,14 +1,8 @@
 import { observer } from "mobx-react";
-import * as Dialog from "@radix-ui/react-dialog";
+import * as Dialog from "radix-ui/dialog";
 import type { Keyframes } from "styled-components";
 import styled, { css, keyframes } from "styled-components";
-import type {
-  ComponentProps,
-  HTMLAttributes,
-  ReactNode,
-  Ref,
-  SyntheticEvent,
-} from "react";
+import type { ComponentProps, HTMLAttributes, ReactNode, Ref } from "react";
 import {
   createContext,
   useCallback,
@@ -37,7 +31,7 @@ import { depths, extraArea, s } from "@shared/styles";
 import NudeButton from "./NudeButton";
 import useIdle from "~/hooks/useIdle";
 import { Second } from "@shared/utils/time";
-import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
+import * as VisuallyHidden from "radix-ui/visually-hidden";
 import { useTranslation } from "react-i18next";
 import Tooltip from "~/components/Tooltip";
 import LoadingIndicator from "./LoadingIndicator";
@@ -74,6 +68,7 @@ import {
   initialStatus,
   reducer,
 } from "./LightboxState";
+import { stopPropagation } from "~/utils/events";
 
 type Animation = {
   fadeIn?: { apply: () => Keyframes; duration: number };
@@ -112,15 +107,6 @@ const svgDataURLToBlob = (dataURL: string) => {
 
   // Create and return the Blob
   return new Blob([uint8], { type: "image/svg+xml" });
-};
-
-/**
- * Stops a React synthetic event from propagating to ancestor handlers, including
- * Radix Dialog's outside-interaction detection and the editor's own click
- * handlers, so the comments sidebar can manage its own focus.
- */
-const stopPropagation = (event: SyntheticEvent) => {
-  event.stopPropagation();
 };
 
 type Props = {
@@ -962,6 +948,8 @@ function Lightbox({ images, activeImage, onUpdate, onClose, readOnly }: Props) {
               ref={setCommentsPortalEl}
               animation={animation.current}
               $open={commentsVisible}
+              // Keep Radix Dialog's outside-interaction detection and the
+              // editor's click handlers away from the comments sidebar.
               onPointerDown={stopPropagation}
               onPointerUp={stopPropagation}
               onMouseDown={stopPropagation}

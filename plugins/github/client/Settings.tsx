@@ -36,7 +36,7 @@ function GitHub() {
   const githubAppName = env.GITHUB_APP_NAME;
 
   React.useEffect(() => {
-    void integrations.fetchAllIfNeeded({
+    void integrations.fetchAll.ifNeeded({
       service: IntegrationService.GitHub,
       withRelations: true,
     });

@@ -1,4 +1,4 @@
-import * as OneTimePasswordField from "@radix-ui/react-one-time-password-field";
+import { unstable_OneTimePasswordField as OneTimePasswordField } from "radix-ui";
 import * as React from "react";
 import styled from "styled-components";
 import { s } from "@shared/styles";

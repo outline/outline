@@ -1,5 +1,4 @@
 import passport from "@outlinewiki/koa-passport";
-import type { Context } from "koa";
 import {
   AuthorizationError,
   InternalOAuthError,
@@ -11,7 +10,7 @@ import env from "@server/env";
 import { AuthenticationError } from "@server/errors";
 import Logger from "@server/logging/Logger";
 import { Team } from "@server/models";
-import type { AuthenticationResult } from "@server/types";
+import type { AuthenticationResult, AppContext } from "@server/types";
 import { signIn } from "@server/utils/authentication";
 import { parseState } from "@server/utils/passport";
 
@@ -52,7 +51,7 @@ async function getValidatedHost(host: string): Promise<string> {
 }
 
 export default function createMiddleware(providerName: string) {
-  return function passportMiddleware(ctx: Context) {
+  return function passportMiddleware(ctx: AppContext) {
     return passport.authorize(
       providerName,
       {
@@ -60,19 +59,27 @@ export default function createMiddleware(providerName: string) {
       },
       async (err, user, result: AuthenticationResult) => {
         if (err) {
+          const oauthError =
+            err instanceof InternalOAuthError ? err.oauthError : undefined;
+          const providerUnavailable = oauthError?.statusCode >= 500;
+
           // TokenError / AuthorizationError surface input problems reported by
           // the upstream OAuth provider (expired or already-redeemed codes,
-          // access_denied, etc). They are not server bugs, so log at warn
-          // level and skip the error reporter.
-          if (err instanceof TokenError || err instanceof AuthorizationError) {
+          // access_denied, etc) and 5xx responses are provider outages. They
+          // are not server bugs, so log at warn level and skip the error reporter.
+          if (
+            err instanceof TokenError ||
+            err instanceof AuthorizationError ||
+            providerUnavailable
+          ) {
             Logger.warn(`OAuth error during authentication: ${err.message}`, {
               code: err.code,
+              statusCode: oauthError?.statusCode,
             });
+          } else if (oauthError instanceof Error) {
+            Logger.error("Error during authentication", oauthError);
           } else {
-            Logger.error(
-              "Error during authentication",
-              err instanceof InternalOAuthError ? err.oauthError : err
-            );
+            Logger.error("Error during authentication", err, { oauthError });
           }
 
           if (err.id) {
@@ -109,6 +116,12 @@ export default function createMiddleware(providerName: string) {
 
             return ctx.redirect(
               `${url.toString()}${hasQueryString ? "&" : "?"}notice=${notice}`
+            );
+          }
+
+          if (providerUnavailable) {
+            return ctx.redirect(
+              `/?notice=provider-unavailable&provider=${encodeURIComponent(providerName)}`
             );
           }
 
