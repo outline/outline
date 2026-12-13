@@ -47,7 +47,11 @@ function HoverPreviewIssue({
                 <StyledIssueStatusIcon state={state} size={18} />
                 <span>
                   <Backticks content={title} />
-                  &nbsp;<Text type="tertiary">{id}</Text>
+                  {id && (
+                    <>
+                      &nbsp;<Text type="tertiary">{id}</Text>
+                    </>
+                  )}
                 </span>
               </Title>
               <Flex align="center" gap={6}>

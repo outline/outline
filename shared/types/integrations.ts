@@ -26,6 +26,7 @@ export enum IntegrationService {
   GitLab = "gitlab",
   Gitea = "gitea",
   Linear = "linear",
+  Asana = "asana",
   Figma = "figma",
   Granola = "granola",
   Notion = "notion",
