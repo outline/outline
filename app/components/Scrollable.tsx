@@ -99,13 +99,13 @@ function Scrollable({
       onScroll={handleScroll}
       $flex={flex}
       $hiddenScrollbars={hiddenScrollbars}
-      $topShadowVisible={topShadowVisible && !fadeTop}
-      $bottomShadowVisible={bottomShadowVisible && !fadeBottom}
       $overflow={overflow}
       {...rest}
     >
       {fadeTo && fadeTop && <Fade to={fadeTo} visible={topShadowVisible} top />}
+      {trackTop && !fadeTop && <Shadow visible={topShadowVisible} top />}
       {children}
+      {trackBottom && !fadeBottom && <Shadow visible={bottomShadowVisible} />}
       {fadeTo && fadeBottom && (
         <Fade to={fadeTo} visible={bottomShadowVisible} bottom />
       )}
@@ -145,11 +145,32 @@ const Fade = styled.div<{
   z-index: 1;
 `;
 
+// A sticky line, so that children with a background cannot cover it.
+const Shadow = styled.div<{ top?: boolean; visible: boolean }>`
+  position: sticky;
+  ${(props) =>
+    props.top
+      ? css`
+          top: 0;
+          margin-bottom: -1px;
+        `
+      : css`
+          bottom: 0;
+          margin-top: -1px;
+        `}
+
+  flex-shrink: 0;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.1);
+  pointer-events: none;
+  opacity: ${(props) => (props.visible ? 1 : 0)};
+  transition: opacity 100ms ease-in-out;
+  z-index: 2;
+`;
+
 const Wrapper = styled.div<{
   $flex?: boolean;
   $fadeTo?: string;
-  $topShadowVisible?: boolean;
-  $bottomShadowVisible?: boolean;
   $hiddenScrollbars?: boolean;
   $overflow?: string;
 }>`
@@ -161,22 +182,6 @@ const Wrapper = styled.div<{
   overflow-x: ${(props) => (props.$overflow ? props.$overflow : "hidden")};
   overscroll-behavior: none;
   -webkit-overflow-scrolling: touch;
-  box-shadow: ${(props) => {
-    if (props.$topShadowVisible && props.$bottomShadowVisible) {
-      return "0 1px inset rgba(0,0,0,.1), 0 -1px inset rgba(0,0,0,.1)";
-    }
-
-    if (props.$topShadowVisible) {
-      return "0 1px inset rgba(0,0,0,.1)";
-    }
-
-    if (props.$bottomShadowVisible) {
-      return "0 -1px inset rgba(0,0,0,.1)";
-    }
-
-    return "none";
-  }};
-  transition: box-shadow 100ms ease-in-out;
 
   ${(props) => props.$hiddenScrollbars && hideScrollbars()}
 `;
