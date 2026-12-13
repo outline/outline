@@ -263,7 +263,6 @@ function CollectionRow({
           {sidebarLinkElement}
         </DropToImport>
         <StuckFade aria-hidden />
-        <StuckShadow aria-hidden />
       </StickyRow>
       {children(
         isAddingNewChild && onCreateChild ? (
@@ -312,22 +311,6 @@ const StuckFade = styled.div`
   mask-image: linear-gradient(black, transparent);
   opacity: 0;
   transition: opacity 100ms ease-in-out;
-
-  @container scroll-state(stuck: top) {
-    opacity: 1;
-  }
-`;
-
-// Redraws the scroll shadow, which the row's background covers while it is stuck.
-const StuckShadow = styled.div`
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  pointer-events: none;
-  background: rgba(0, 0, 0, 0.1);
-  opacity: 0;
 
   @container scroll-state(stuck: top) {
     opacity: 1;
