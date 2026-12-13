@@ -435,7 +435,7 @@ Two
       await toDocx(doc, { title: "Test Title", baseUrl, images: new Map() })
     );
 
-    expect(files["word/document.xml"]).toContain('w:fill="F6DFA8"');
+    expect(files["word/document.xml"]).toContain('w:fill="FCDE94"');
     expect(files["word/document.xml"]).toContain('w:val="007132"');
   });
 
