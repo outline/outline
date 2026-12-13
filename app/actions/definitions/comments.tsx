@@ -8,6 +8,7 @@ import {
 } from "outline-icons";
 import { toast } from "sonner";
 import type Comment from "~/models/Comment";
+import type RootStore from "~/stores/RootStore";
 import CommentDeleteDialog from "~/components/CommentDeleteDialog";
 import ViewReactionsDialog from "~/components/Reactions/ViewReactionsDialog";
 import { ProsemirrorHelper } from "~/models/helpers/ProsemirrorHelper";
@@ -52,7 +53,7 @@ export const resolveCommentActionFactory = ({
     icon: <DoneIcon outline />,
     visible: ({ stores }) =>
       stores.policies.abilities(comment.id).resolve &&
-      stores.policies.abilities(comment.documentId).update,
+      canChangeResolved(stores, comment),
     perform: async ({ t }) => {
       await comment.resolve();
       onResolve();
@@ -74,7 +75,7 @@ export const unresolveCommentActionFactory = ({
     icon: <DoneIcon outline />,
     visible: ({ stores }) =>
       stores.policies.abilities(comment.id).unresolve &&
-      stores.policies.abilities(comment.documentId).update,
+      canChangeResolved(stores, comment),
     perform: async () => {
       await comment.unresolve();
       onUnresolve();
@@ -139,3 +140,15 @@ export const viewCommentReactionsActionFactory = ({
       stores.policies.abilities(comment.id).read &&
       comment.reactions.length > 0,
   });
+
+/**
+ * Document editors can resolve any thread, and the thread author can resolve
+ * their own thread with comment access only.
+ */
+function canChangeResolved(stores: RootStore, comment: Comment) {
+  const can = stores.policies.abilities(comment.documentId);
+  return (
+    can.update ||
+    (can.comment && comment.createdById === stores.auth.currentUserId)
+  );
+}

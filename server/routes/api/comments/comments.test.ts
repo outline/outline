@@ -1296,6 +1296,82 @@ describe("#comments.unresolve", () => {
   });
 });
 
+describe("resolving as the thread author", () => {
+  const buildViewerThread = async () => {
+    const team = await buildTeam();
+    const editor = await buildUser({ teamId: team.id });
+    const viewer = await buildViewer({ teamId: team.id });
+    const content = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "The quick brown fox" }],
+        },
+      ],
+    } as ProsemirrorData;
+    const document = await buildDocument({
+      userId: editor.id,
+      teamId: team.id,
+      content,
+      state: Buffer.from(
+        Y.encodeStateAsUpdate(
+          prosemirrorToYDoc(Node.fromJSON(schema, content), "default")
+        )
+      ),
+    });
+    const res = await server.post("/api/comments.create", viewer, {
+      body: {
+        documentId: document.id,
+        text: "viewer comment",
+        anchorText: "brown fox",
+      },
+    });
+    const body = await res.json();
+    return { team, viewer, document, commentId: body.data.id as string };
+  };
+
+  const getMarkResolved = async (documentId: string) => {
+    const document = await Document.unscoped().findByPk(documentId, {
+      rejectOnEmpty: true,
+    });
+    let resolved: boolean | undefined;
+    DocumentHelper.toProsemirror(document).descendants((node) => {
+      const mark = node.marks.find((m) => m.type.name === "comment");
+      if (mark) {
+        resolved = mark.attrs.resolved;
+      }
+    });
+    return resolved;
+  };
+
+  it("should allow a viewer to resolve and unresolve their own thread", async () => {
+    const { viewer, document, commentId } = await buildViewerThread();
+
+    const res = await server.post("/api/comments.resolve", viewer, {
+      body: { id: commentId },
+    });
+    expect(res.status).toEqual(200);
+    expect(await getMarkResolved(document.id)).toEqual(true);
+
+    const res2 = await server.post("/api/comments.unresolve", viewer, {
+      body: { id: commentId },
+    });
+    expect(res2.status).toEqual(200);
+    expect(await getMarkResolved(document.id)).toEqual(false);
+  });
+
+  it("should not allow a viewer to resolve another user's thread", async () => {
+    const { team, commentId } = await buildViewerThread();
+    const otherViewer = await buildViewer({ teamId: team.id });
+
+    const res = await server.post("/api/comments.resolve", otherViewer, {
+      body: { id: commentId },
+    });
+    expect(res.status).toEqual(403);
+  });
+});
+
 describe("#comments.add_reaction", () => {
   it("should require authentication", async () => {
     const res = await server.post("/api/comments.add_reaction");

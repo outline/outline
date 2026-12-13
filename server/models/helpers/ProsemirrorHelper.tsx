@@ -1536,6 +1536,66 @@ export class ProsemirrorHelper extends SharedProsemirrorHelper {
     }
   }
 
+  /**
+   * Updates the attributes of every comment mark with the given id in a
+   * document's Yjs state, including marks stored in node `marks` attributes.
+   *
+   * @param params.docState The current Yjs document state.
+   * @param params.commentId The comment identifier.
+   * @param params.attrs The mark attributes to set.
+   * @returns Updated Yjs state and content, or null if no mark was changed.
+   */
+  static updateCommentMarks({
+    docState,
+    commentId,
+    attrs,
+  }: {
+    docState: Uint8Array;
+    commentId: string;
+    attrs: { resolved?: boolean };
+  }): { state: Buffer; content: ProsemirrorData } | null {
+    const yjsDoc = new Y.Doc();
+    Y.applyUpdate(yjsDoc, docState);
+    const doc = Node.fromJSON(schema, yDocToProsemirrorJSON(yjsDoc, "default"));
+    const tr = EditorState.create({ doc, schema }).tr;
+
+    doc.descendants((node, pos) => {
+      const mark = node.marks.find(
+        (m) => m.type === schema.marks.comment && m.attrs.id === commentId
+      );
+      if (mark) {
+        const to = pos + node.nodeSize;
+        tr.removeMark(pos, to, mark).addMark(
+          pos,
+          to,
+          schema.marks.comment.create({ ...mark.attrs, ...attrs })
+        );
+        return;
+      }
+
+      const nodeMarks = node.attrs.marks;
+      if (
+        Array.isArray(nodeMarks) &&
+        nodeMarks.some((m) => m.type === "comment" && m.attrs?.id === commentId)
+      ) {
+        tr.setNodeMarkup(pos, undefined, {
+          ...node.attrs,
+          marks: nodeMarks.map((m) =>
+            m.type === "comment" && m.attrs?.id === commentId
+              ? { ...m, attrs: { ...m.attrs, ...attrs } }
+              : m
+          ),
+        });
+      }
+    });
+
+    if (!tr.docChanged) {
+      return null;
+    }
+
+    return ProsemirrorHelper.applyDocToYDoc(yjsDoc, tr.doc);
+  }
+
   private static applyCommentMarkAtRange(
     yjsDoc: Y.Doc,
     doc: Node,
