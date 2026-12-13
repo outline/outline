@@ -70,6 +70,34 @@ describe("#proposals.list", () => {
     expect(body.data[0].patches.length).toEqual(1);
     expect(body.data[0].patches[0].status).toEqual(ProposalPatchStatus.Pending);
   });
+
+  it("returns the full count and distinct pages for the history sidebar", async () => {
+    const { author, reviewer, document, proposal } = await buildProposal();
+    const ids = [proposal.id];
+    for (const sessionId of ["run-2", "run-3"]) {
+      const result = await withAPIContext(author, (ctx) =>
+        documentProposalCreator(ctx, {
+          document,
+          sessionId,
+          title: "Another edit",
+          text: "New content",
+        })
+      );
+      ids.push(result.proposal.id);
+    }
+
+    for (const [offset, id] of ids.entries()) {
+      const res = await server.post("/api/proposals.list", reviewer, {
+        headers: { "x-client-version": "1.0.0" },
+        body: { documentId: document.id, limit: 1, offset },
+      });
+      const body = await res.json();
+
+      expect(res.status).toEqual(200);
+      expect(body.pagination.total).toEqual(ids.length);
+      expect(body.data).toMatchObject([{ id }]);
+    }
+  });
 });
 
 describe("#proposals.info", () => {

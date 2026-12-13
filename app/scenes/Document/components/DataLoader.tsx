@@ -172,7 +172,7 @@ function DataLoader({ match, children }: Props) {
     }
   }, [fetchRevisionById, proposals, proposalId, revisionId]);
 
-  const compareTo = query.get("compareTo");
+  const compareTo = proposalId ? null : query.get("compareTo");
 
   React.useEffect(() => {
     if (compareTo) {

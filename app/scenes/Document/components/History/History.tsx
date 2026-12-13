@@ -251,7 +251,7 @@ function History() {
   const documentId = document?.id;
   React.useEffect(() => {
     if (documentId) {
-      void proposals.fetchPage({ documentId });
+      void proposals.fetchAll({ documentId });
     }
   }, [proposals, documentId]);
 

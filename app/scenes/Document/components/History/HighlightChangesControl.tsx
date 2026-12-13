@@ -1,4 +1,4 @@
-import { format as formatDate } from "date-fns";
+import { format as formatDate, isThisYear } from "date-fns";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
@@ -39,9 +39,16 @@ export function HighlightChangesControl({
 }: Props) {
   const { t } = useTranslation();
   const userLocale = useUserLocale();
-  const skipFadeRef = React.useRef(showChanges);
+  const [skipFade] = React.useState(showChanges);
 
-  const compareOptions = React.useMemo((): Option[] => {
+  const compareOptions = React.useMemo(() => {
+    if (
+      !showChanges ||
+      RevisionHelper.proposalIdFromRevisionId(selectedRevisionId)
+    ) {
+      return;
+    }
+
     const revisionItems = items.filter(
       (item): item is Revision => item instanceof Revision
     );
@@ -64,7 +71,6 @@ export function HighlightChangesControl({
       ? RevisionHelper.latestId(document.id)
       : undefined;
 
-    const currentYear = new Date().getFullYear();
     let lastHeadingYear: number | undefined;
 
     for (const rev of revisionItems) {
@@ -75,7 +81,7 @@ export function HighlightChangesControl({
       const revDate = new Date(rev.createdAt);
       const revYear = revDate.getFullYear();
 
-      if (revYear !== currentYear && revYear !== lastHeadingYear) {
+      if (!isThisYear(revDate) && revYear !== lastHeadingYear) {
         options.push({
           type: "heading",
           label: String(revYear),
@@ -97,7 +103,7 @@ export function HighlightChangesControl({
     }
 
     return options;
-  }, [items, selectedRevisionId, document, userLocale, t]);
+  }, [showChanges, items, selectedRevisionId, document, userLocale, t]);
 
   return (
     <Content>
@@ -109,8 +115,8 @@ export function HighlightChangesControl({
             onChange={onShowChangesToggle}
           />
         </Text>
-        {showChanges && (
-          <ConditionalFade animate={!skipFadeRef.current}>
+        {compareOptions && (
+          <ConditionalFade animate={!skipFade}>
             <StyledInputSelect
               options={compareOptions}
               value={compareTo}

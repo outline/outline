@@ -37,9 +37,12 @@ router.post(
     });
     authorize(user, "listProposals", document);
 
-    const proposals = await Proposal.findAll({
+    const { rows: proposals, count } = await Proposal.findAndCountAll({
       where: { documentId: document.id },
-      order: [["createdAt", "ASC"]],
+      order: [
+        ["createdAt", "ASC"],
+        ["id", "ASC"],
+      ],
       offset: ctx.state.pagination.offset,
       limit: ctx.state.pagination.limit,
     });
@@ -50,7 +53,7 @@ router.post(
     });
 
     ctx.body = {
-      pagination: ctx.state.pagination,
+      pagination: { ...ctx.state.pagination, total: count },
       data: proposals.map((proposal) =>
         presentProposal(proposal, {
           patches: patches.filter((patch) => patch.proposalId === proposal.id),
