@@ -105,7 +105,9 @@ export interface BlockMapEntry {
 
 // ::- This is an object used to track state and expose
 // methods related to markdown serialization. Instances are passed to
-// node and mark serialization methods (see `toMarkdown`).
+// node and mark serialization methods (see `toMarkdown`). Block nodes must
+// write a leading blank line separately from their opener, so that list
+// indentation and blockquote prefixes apply to the opener.
 export class MarkdownSerializerState {
   inTable = false;
   inList = false;
@@ -548,9 +550,9 @@ export class MarkdownSerializerState {
             cellState.append("\n");
           }
 
-          if (
-            !(cellNode.content.size === 0 && cellNode.type.name === "paragraph")
-          ) {
+          if (!(
+            cellNode.content.size === 0 && cellNode.type.name === "paragraph"
+          )) {
             cellState.closed = false;
             cellState.render(cellNode, row, j);
           }
