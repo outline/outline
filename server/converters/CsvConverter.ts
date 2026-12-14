@@ -55,15 +55,21 @@ export class CsvConverter extends BaseConverter {
 
           // Check if all rows have a trailing empty cell (trailing comma artifact)
           // Only trim if ALL non-empty rows end with an empty cell
-          let trimmedLines = nonEmptyLines;
-          while (
-            trimmedLines.length > 0 &&
-            trimmedLines.every(
-              (row) => row.length > 0 && row[row.length - 1].trim() === ""
-            )
-          ) {
-            trimmedLines = trimmedLines.map((row) => row.slice(0, -1));
+          // Every row has a non-empty cell, so the inner loop always stops.
+          let trailingEmpty = Infinity;
+          for (const row of nonEmptyLines) {
+            let count = 0;
+            while (
+              count < trailingEmpty &&
+              row[row.length - 1 - count].trim() === ""
+            ) {
+              count++;
+            }
+            trailingEmpty = count;
           }
+          const trimmedLines = nonEmptyLines.map((row) =>
+            row.slice(0, row.length - trailingEmpty)
+          );
 
           // Find the most common column count
           const columnCounts = new Map<number, number>();

@@ -101,6 +101,20 @@ Jane,24,LA,`;
         expect(result.text).not.toContain("| city | |");
       });
 
+      it("should trim many trailing empty columns", async () => {
+        const commas = ",".repeat(200_000);
+        const csv = `name,age${commas}\nJohn,25${commas}`;
+
+        const result = await DocumentConverter.convert(
+          csv,
+          "test.csv",
+          "text/csv"
+        );
+
+        expect(result.text).toContain("| name | age |");
+        expect(result.text).toMatch(/\| John \| 25\s*\|$/);
+      });
+
       it("should preserve intentionally empty cells at end of rows", async () => {
         const csv = `name,age,city
 John,25,NYC
