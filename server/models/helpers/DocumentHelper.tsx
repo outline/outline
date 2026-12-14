@@ -728,11 +728,12 @@ export class DocumentHelper {
           "The specified text was not found in the document"
         );
       }
-      const matchEnd = matchIndex + findText.length;
-
-      // Find which top-level blocks overlap the matched range
+      // Find which top-level blocks overlap the matched range. Trailing
+      // newlines are the next block's leading separator, not its content.
+      const overlapEnd =
+        matchIndex + Math.max(findText.replace(/\n+$/, "").length, 1);
       const affected = blockMap.filter(
-        (b) => b.mdTo > matchIndex && b.mdFrom < matchEnd
+        (b) => b.mdTo > matchIndex && b.mdFrom < overlapEnd
       );
 
       if (affected.length === 0) {
@@ -744,6 +745,12 @@ export class DocumentHelper {
       const pmFrom = affected[0].pmFrom;
       const pmTo = affected[affected.length - 1].pmTo;
 
+      // Separator newlines past the last block are dropped from both sides.
+      const lastMdTo = affected[affected.length - 1].mdTo;
+      const overshoot = matchIndex + findText.length > lastMdTo;
+      const matchEnd = overshoot ? lastMdTo : matchIndex + findText.length;
+      const replacementText = overshoot ? text.replace(/\n+$/, "") : text;
+
       // Try a surgical patch that preserves sibling nodes and their rich
       // content. Falls back to a full markdown re-parse of the affected
       // blocks when a surgical patch is not possible.
@@ -753,7 +760,7 @@ export class DocumentHelper {
         matchEnd,
         nodeMdFrom: affected[0].mdFrom,
         nodeMdTo: affected[0].mdTo,
-        replacementText: text,
+        replacementText,
       };
 
       const surgicalResult =
@@ -771,7 +778,7 @@ export class DocumentHelper {
         const localMatchEnd = matchEnd - regionMdFrom;
         const modifiedRegion =
           regionMarkdown.slice(0, localMatchStart) +
-          text +
+          replacementText +
           regionMarkdown.slice(localMatchEnd);
         const newContent = parser.parse(modifiedRegion);
 
