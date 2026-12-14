@@ -40,4 +40,15 @@ describe("recreateTransform", () => {
     expect(tr.steps).toHaveLength(1);
     expect(tr.doc.eq(after)).toBe(true);
   });
+
+  it("keeps the mapping of unchanged text around a large insertion", () => {
+    const inserted = "x".repeat(1001);
+    const tr = recreateTransform(para("suffix"), para(`${inserted}suffix`), {
+      complexSteps: true,
+      wordDiffs: false,
+    });
+
+    // Position 2 is after the "s" of "suffix" in the old document.
+    expect(tr.mapping.map(2)).toBe(2 + inserted.length);
+  });
 });
