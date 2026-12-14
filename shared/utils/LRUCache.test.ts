@@ -252,5 +252,31 @@ describe("LRUCache", () => {
       expect(tab1.get("b")).toBe("two");
       expect(tab1.get("c")).toBe("three");
     });
+
+    it("bounds stored values when instances share the storage", () => {
+      const options: LRUCacheOptions = {
+        max: 3,
+        namespace: "test-bound",
+        storage: "localStorage",
+      };
+      const tab1 = new LRUCache<number>(options);
+      const tab2 = new LRUCache<number>(options);
+
+      for (let i = 0; i < 10; i++) {
+        (i % 2 ? tab2 : tab1).set(`key${i}`, i);
+      }
+
+      const stored = Array.from(
+        { length: localStorage.length },
+        (_, i) => localStorage.key(i) ?? ""
+      ).filter(
+        (key) => key.startsWith("test-bound:") && key !== "test-bound:keys"
+      );
+      expect(stored.sort()).toEqual([
+        "test-bound:key7",
+        "test-bound:key8",
+        "test-bound:key9",
+      ]);
+    });
   });
 });
