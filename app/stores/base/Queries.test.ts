@@ -1,5 +1,6 @@
 import stores from "~/stores";
 import { client } from "~/utils/ApiClient";
+import type { QueryPage } from "./Queries";
 import { Queries, QueryStatus } from "./Queries";
 
 const post = vi.mocked(client.post);
@@ -25,16 +26,14 @@ describe("Queries", () => {
     const queries = new Queries();
     const page = (offset: number) => ({ offset, limit: 2 });
 
-    queries.start("/x.list", page(0));
-    queries.resolve("/x.list", page(0), { ids: ["a", "b"], total: 5 });
+    const query = queries.start("/x.list", page(0));
+    queries.resolve(query, page(0), { ids: ["a", "b"], total: 5 });
     queries.start("/x.list", page(2));
     queries.start("/x.list", page(4));
-    queries.resolve("/x.list", page(4), { ids: ["e"], total: 5 });
+    queries.resolve(query, page(4), { ids: ["e"], total: 5 });
+    expect(query.isComplete).toBe(false);
 
-    const query = queries.get("/x.list");
-    expect(query?.isComplete).toBe(false);
-
-    queries.resolve("/x.list", page(2), { ids: ["c", "d"], total: 5 });
+    queries.resolve(query, page(2), { ids: ["c", "d"], total: 5 });
     expect(query?.isComplete).toBe(true);
   });
 
@@ -42,19 +41,17 @@ describe("Queries", () => {
     const queries = new Queries();
     const page = (offset: number) => ({ offset, limit: 2 });
 
-    queries.start("/x.list", page(0));
-    queries.resolve("/x.list", page(0), { ids: ["a", "b"], total: 5 });
+    const result = queries.start("/x.list", page(0));
+    queries.resolve(result, page(0), { ids: ["a", "b"], total: 5 });
     queries.start("/x.list", page(2));
     queries.start("/x.list", page(4));
-    queries.reject("/x.list", page(2), new Error("failed"));
-    queries.resolve("/x.list", page(4), { ids: ["e"], total: 5 });
-
-    const result = queries.get("/x.list");
+    queries.reject(result, page(2), new Error("failed"));
+    queries.resolve(result, page(4), { ids: ["e"], total: 5 });
     expect(result.isComplete).toBe(false);
     expect(result.error?.message).toBe("failed");
 
     queries.start("/x.list", page(2));
-    queries.resolve("/x.list", page(2), { ids: ["c", "d"], total: 5 });
+    queries.resolve(result, page(2), { ids: ["c", "d"], total: 5 });
     expect(result.isComplete).toBe(true);
     expect(result.error).toBeUndefined();
   });
@@ -95,14 +92,48 @@ describe("Queries", () => {
   it("should stay loaded when a later refresh fails", () => {
     const queries = new Queries();
 
+    const query = queries.start("/x.list");
+    queries.resolve(query, undefined, { ids: ["a"] });
     queries.start("/x.list");
-    queries.resolve("/x.list", undefined, { ids: ["a"] });
-    queries.start("/x.list");
-    queries.reject("/x.list", undefined, new Error("Offline"));
-
-    const query = queries.get("/x.list");
-    expect(query?.status).toBe(QueryStatus.Loaded);
+    queries.reject(query, undefined, new Error("Offline"));
+    expect(query.status).toBe(QueryStatus.Loaded);
     expect(query?.error?.message).toBe("Offline");
+  });
+
+  it("should start a new request when the same page runs after clear", async () => {
+    const queries = new Queries();
+    const params = { offset: 0, limit: 2 };
+
+    void queries.run("/x.list", params, () => new Promise(() => undefined));
+    queries.clear();
+    const fetch = vi.fn(() => Promise.resolve({ ids: ["a", "b"] }));
+    await queries.run("/x.list", params, fetch);
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(queries.get("/x.list").status).toBe(QueryStatus.Loaded);
+  });
+
+  it("should not let a request from before clear update the new query", async () => {
+    const queries = new Queries();
+    let resolveFresh = (_page: QueryPage) => {};
+
+    await queries.run("/x.list", { offset: 0, limit: 2 }, async () => {
+      queries.clear();
+      void queries.run(
+        "/x.list",
+        { offset: 2, limit: 2 },
+        () =>
+          new Promise<QueryPage>((resolve) => {
+            resolveFresh = resolve;
+          })
+      );
+      return { ids: ["a", "b"] };
+    });
+    expect(queries.get("/x.list").isFetching).toBe(true);
+
+    resolveFresh({ ids: ["c"] });
+    await Promise.resolve();
+    expect(queries.get("/x.list").pending).toBe(0);
   });
 });
 
@@ -294,5 +325,23 @@ describe("Store list queries", () => {
 
     expect(fetchPage.query().status).toBe(QueryStatus.Error);
     expect(fetchPage.query().isFetching).toBe(false);
+  });
+
+  it("should start a new list request after clear", async () => {
+    const { fetchPage } = stores.collections;
+    post
+      .mockReturnValueOnce(new Promise(() => undefined))
+      .mockResolvedValueOnce({
+        data: [{ id: "fresh", name: "Fresh" }],
+        pagination: { offset: 0, limit: 25, total: 1 },
+      });
+
+    void fetchPage();
+    stores.collections.clear();
+    await fetchPage();
+
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(fetchPage.query().status).toBe(QueryStatus.Loaded);
+    expect(fetchPage.query().pending).toBe(0);
   });
 });

@@ -134,13 +134,13 @@ export class Queries {
     return this.requests.run(
       key,
       async () => {
-        this.start(endpoint, params);
+        const query = this.start(endpoint, params);
         try {
           const page = await fetch();
-          this.resolve(endpoint, params, page);
+          this.resolve(query, params, page);
           return page;
         } catch (err) {
-          this.reject(endpoint, params, toError(err));
+          this.reject(query, params, toError(err));
           throw err;
         }
       },
@@ -153,9 +153,10 @@ export class Queries {
    *
    * @param endpoint the API endpoint.
    * @param params the request parameters.
+   * @returns the query to pass to `resolve` or `reject` when the request ends.
    */
   @action
-  start(endpoint: string, params?: FetchPageParams): void {
+  start(endpoint: string, params?: FetchPageParams): Query {
     const key = Queries.key(endpoint, params);
     let query = this.queries.get(key);
     if (!query) {
@@ -163,26 +164,22 @@ export class Queries {
       this.queries.set(key, query);
     }
     query.pending++;
+    return query;
   }
 
   /**
    * Records the IDs returned by a request of a query.
    *
-   * @param endpoint the API endpoint.
+   * @param query the query returned by `start`.
    * @param params the request parameters.
    * @param page the returned IDs and total.
    */
   @action
   resolve(
-    endpoint: string,
+    query: Query,
     params: FetchPageParams | undefined,
     { ids, total }: QueryPage
   ): void {
-    const query = this.queries.get(Queries.key(endpoint, params));
-    if (!query) {
-      return;
-    }
-
     const offset = params?.offset ?? 0;
     const limit = params?.limit ?? Pagination.defaultLimit;
     query.pending--;
@@ -206,21 +203,16 @@ export class Queries {
   /**
    * Records a failed request of a query.
    *
-   * @param endpoint the API endpoint.
+   * @param query the query returned by `start`.
    * @param params the request parameters.
    * @param error the error.
    */
   @action
   reject(
-    endpoint: string,
+    query: Query,
     params: FetchPageParams | undefined,
     error: Error
   ): void {
-    const query = this.queries.get(Queries.key(endpoint, params));
-    if (!query) {
-      return;
-    }
-
     query.pending--;
     query.failedOffsets.add(params?.offset ?? 0);
     query.error = error;
@@ -244,10 +236,14 @@ export class Queries {
     }
   }
 
-  /** Removes the state of every query, for example on logout. */
+  /**
+   * Removes the state of every query, for example on logout. Requests in
+   * flight are no longer joined, and only update their removed query.
+   */
   @action
   clear(): void {
     this.queries.clear();
+    this.requests = new KeyedCoalescedFetch<QueryPage>();
   }
 
   // shortcut: one entry per distinct list params for the session, add LRU eviction if typed queries grow it.

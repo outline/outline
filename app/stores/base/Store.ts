@@ -178,6 +178,7 @@ export default abstract class Store<T extends Model> {
   clear() {
     this.data.clear();
     this.queries.clear();
+    this.listRequests = new KeyedCoalescedFetch<PaginatedResponse<T>>();
     void this.persistence?.clear();
   }
 
@@ -691,10 +692,10 @@ export default abstract class Store<T extends Model> {
       // Pages share query state, but only identical pages can share a response.
       const key = Queries.requestKey(endpoint, params);
       return this.listRequests.run(key, async () => {
-        this.queries.start(endpoint, params);
+        const state = this.queries.start(endpoint, params);
         try {
           const items = await request(list);
-          this.queries.resolve(endpoint, params, {
+          this.queries.resolve(state, params, {
             ids: items.map((item) => item.id),
             total:
               endpoint === FETCH_ALL
@@ -703,7 +704,7 @@ export default abstract class Store<T extends Model> {
           });
           return items;
         } catch (err) {
-          this.queries.reject(endpoint, params, toError(err));
+          this.queries.reject(state, params, toError(err));
           throw err;
         }
       });
