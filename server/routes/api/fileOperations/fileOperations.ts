@@ -10,7 +10,7 @@ import { authorize } from "@server/policies";
 import { presentFileOperation, presentPolicies } from "@server/presenters";
 import FileStorage from "@server/storage/files";
 import type { Context } from "@server/types";
-import pagination from "../middlewares/pagination";
+import pagination, { stableOrder } from "../middlewares/pagination";
 import * as T from "./schema";
 
 const router = new Router();
@@ -76,7 +76,7 @@ router.post(
     const [fileOperations, total] = await Promise.all([
       FileOperation.findAll({
         where,
-        order: [[sort, direction]],
+        order: stableOrder(sort, direction),
         offset: ctx.state.pagination.offset,
         limit: ctx.state.pagination.limit,
       }),

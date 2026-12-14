@@ -15,7 +15,7 @@ import { authorize } from "@server/policies";
 import { presentImport, presentPolicies } from "@server/presenters";
 import type { Context } from "@server/types";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
-import pagination from "../middlewares/pagination";
+import pagination, { stableOrder } from "../middlewares/pagination";
 import * as T from "./schema";
 
 const router = new Router();
@@ -160,7 +160,7 @@ router.post(
       // oxlint-disable-next-line @typescript-eslint/no-explicit-any
       Import.findAll<Import<any>>({
         where,
-        order: [[sort, direction]],
+        order: stableOrder(sort, direction),
         offset: ctx.state.pagination.offset,
         limit: ctx.state.pagination.limit,
       }),

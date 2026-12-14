@@ -1212,6 +1212,41 @@ describe("#documents.list", () => {
     expect(body.data.length).toEqual(0);
   });
 
+  it("should return each document once when paginating over tied sort values", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({
+      teamId: user.teamId,
+    });
+    const docs = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        buildDocument({
+          title: "a",
+          userId: user.id,
+          teamId: user.teamId,
+          collectionId: collection.id,
+        })
+      )
+    );
+
+    const ids: string[] = [];
+    for (let offset = 0; offset < docs.length; offset++) {
+      const res = await server.post("/api/documents.list", user, {
+        body: {
+          collectionId: collection.id,
+          sort: "title",
+          direction: "ASC",
+          limit: 1,
+          offset,
+        },
+      });
+      const body = await res.json();
+      expect(res.status).toEqual(200);
+      ids.push(...body.data.map((doc: { id: string }) => doc.id));
+    }
+
+    expect(ids.sort()).toEqual(docs.map((doc) => doc.id).sort());
+  });
+
   it("should return only archived documents in a collection", async () => {
     const user = await buildUser();
     const collection = await buildCollection({
