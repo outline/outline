@@ -3,11 +3,13 @@ import { prosemirrorToYDoc } from "y-prosemirror";
 import * as Y from "yjs";
 import type { ProsemirrorData, ReactionSummary } from "@shared/types";
 import { CommentStatusFilter } from "@shared/types";
+import { CommentValidation } from "@shared/validations";
 import { ProsemirrorHelper as SharedProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
 import documentCollaborativeUpdater from "@server/commands/documentCollaborativeUpdater";
 import { schema } from "@server/editor";
 import { Comment, Document, Reaction } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
+import FileStorage from "@server/storage/files";
 import {
   buildAdmin,
   buildCollection,
@@ -495,6 +497,36 @@ describe("#comments.create", () => {
     expect(body.policies[0].abilities.read).toBeTruthy();
     expect(body.policies[0].abilities.update).toBeTruthy();
     expect(body.policies[0].abilities.delete).toBeTruthy();
+  });
+
+  it("should not allow more than the maximum number of images", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const text = Array.from(
+      { length: CommentValidation.maxImages + 1 },
+      (_, i) => `![](https://example.com/${i}.png)`
+    ).join(" ");
+    const storeFromUrl = vi
+      .spyOn(FileStorage, "storeFromUrl")
+      .mockResolvedValue(undefined);
+
+    const res = await server.post("/api/comments.create", user, {
+      body: {
+        documentId: document.id,
+        text,
+      },
+    });
+    const body = await res.json();
+
+    expect(res.status).toEqual(400);
+    expect(body.message).toContain(
+      `Comment must not have more than ${CommentValidation.maxImages} images`
+    );
+    expect(storeFromUrl).not.toHaveBeenCalled();
+    storeFromUrl.mockRestore();
   });
 
   it("should not allow replying to a reply", async () => {

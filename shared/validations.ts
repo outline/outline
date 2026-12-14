@@ -69,6 +69,9 @@ export const CollectionValidation = {
 export const CommentValidation = {
   /** The maximum length of a comment */
   maxLength: 10_000,
+
+  /** The maximum number of images in a comment */
+  maxImages: 10,
 };
 
 export const DeprecationValidation = {
