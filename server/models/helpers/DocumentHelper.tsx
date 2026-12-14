@@ -729,9 +729,11 @@ export class DocumentHelper {
         );
       }
       // Find which top-level blocks overlap the matched range. Trailing
-      // newlines are the next block's leading separator, not its content.
-      const overlapEnd =
-        matchIndex + Math.max(findText.replace(/\n+$/, "").length, 1);
+      // newlines that the replacement keeps are the next block's separator.
+      const overlapText = text.endsWith("\n")
+        ? findText.replace(/\n+$/, "")
+        : findText;
+      const overlapEnd = matchIndex + Math.max(overlapText.length, 1);
       const affected = blockMap.filter(
         (b) => b.mdTo > matchIndex && b.mdFrom < overlapEnd
       );
@@ -1396,6 +1398,15 @@ export class DocumentHelper {
     const firstBlock = parsed.firstChild;
 
     if (parsed.childCount !== 1 || !firstBlock?.isTextblock) {
+      return undefined;
+    }
+
+    // A replacement that parses to another block type, such as a heading,
+    // changes the block itself.
+    if (
+      firstBlock.type !== schema.nodes.paragraph &&
+      firstBlock.type !== blockNode.type
+    ) {
       return undefined;
     }
 

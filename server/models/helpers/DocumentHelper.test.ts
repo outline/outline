@@ -735,6 +735,37 @@ describe("DocumentHelper", () => {
       expect(result.content?.content?.[0].content?.[0].text).toBe("a");
       expect(result.content?.content?.[1].attrs?.id).toBe("list-1");
     });
+
+    it("should remove the separator when the replacement drops it", async () => {
+      const removed = DocumentHelper.applyMarkdownToDocument(
+        await buildDocument({ text: "Alpha\n\nBeta" }),
+        "",
+        TextEditMode.Patch,
+        "Alpha\n\n"
+      );
+      const merged = DocumentHelper.applyMarkdownToDocument(
+        await buildDocument({ text: "Alpha\n\nBeta" }),
+        "Prefix ",
+        TextEditMode.Patch,
+        "Alpha\n\n"
+      );
+
+      expect(removed.text).toBe("Beta");
+      expect(merged.text).toBe("Prefix Beta");
+    });
+
+    it("should change the block type when findText ends with a newline", async () => {
+      const document = await buildDocument({ text: "Intro\n\nOutro" });
+
+      const result = DocumentHelper.applyMarkdownToDocument(
+        document,
+        "# Heading\n",
+        TextEditMode.Patch,
+        "Intro\n"
+      );
+
+      expect(result.text).toBe("# Heading\n\nOutro");
+    });
   });
 
   describe("parseMentions", () => {
