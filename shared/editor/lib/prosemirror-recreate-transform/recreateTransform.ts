@@ -255,9 +255,13 @@ export class RecreateTransform {
     // get text diffs
     const finalText = op.value as string;
     const currentText = getFromPath(this.currentJSON, op.path) as string;
-    const textDiffs = this.wordDiffs
-      ? diffWordsWithSpace(currentText, finalText)
-      : diffChars(currentText, finalText);
+    const diffOptions = { maxEditLength: maxTextEditLength };
+    const textDiffs = (this.wordDiffs
+      ? diffWordsWithSpace(currentText, finalText, diffOptions)
+      : diffChars(currentText, finalText, diffOptions)) ?? [
+      { value: currentText, added: false, removed: true, count: 1 },
+      { value: finalText, added: true, removed: false, count: 1 },
+    ];
 
     let offset = op1Doc.content.findDiffStart(op2Doc.content) as number;
     const marks = op1Doc.resolve(offset + 1).marks();
@@ -305,3 +309,9 @@ export function recreateTransform(
   const recreator = new RecreateTransform(fromDoc, toDoc, options);
   return recreator.init();
 }
+
+/**
+ * Text diff cost grows with the edit distance, so text that changes more than
+ * this many tokens is replaced as a whole.
+ */
+const maxTextEditLength = 1_000;
