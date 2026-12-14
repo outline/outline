@@ -16,7 +16,7 @@ export class MimeArchiveConverter extends BaseConverter {
   /** Maximum size of a single MIME archive part that will be inlined as a data URI. */
   private static readonly MIME_ARCHIVE_MAX_PART_BYTES = 15 * 1024 * 1024;
 
-  /** Maximum combined size of MIME archive parts that will be inlined as data URIs. */
+  /** Maximum combined size of the data URIs that inlining adds to the HTML. */
   private static readonly MIME_ARCHIVE_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 
   /** Matches a well-formed mime type, e.g. `image/png`. */
@@ -179,20 +179,30 @@ export class MimeArchiveConverter extends BaseConverter {
         ? attachment.contentType
         : "application/octet-stream";
 
+      let dataUri: string | undefined;
       let replaced = false;
       for (const reference of references) {
-        if (html.includes(reference)) {
-          const dataUri = `data:${contentType};base64,${attachment.content.toString(
-            "base64"
-          )}`;
-          html = html.split(reference).join(dataUri);
-          replaced = true;
+        const segments = html.split(reference);
+        if (segments.length === 1) {
+          continue;
         }
+
+        dataUri ??= `data:${contentType};base64,${attachment.content.toString(
+          "base64"
+        )}`;
+
+        // Every occurrence gets a copy of the data URI, so budget the output size.
+        const addedBytes = (segments.length - 1) * dataUri.length;
+        if (inlinedBytes + addedBytes > this.MIME_ARCHIVE_MAX_TOTAL_BYTES) {
+          continue;
+        }
+        html = segments.join(dataUri);
+        inlinedBytes += addedBytes;
+        replaced = true;
       }
 
       if (replaced) {
         inlinedParts++;
-        inlinedBytes += attachment.content.length;
       }
     }
 
