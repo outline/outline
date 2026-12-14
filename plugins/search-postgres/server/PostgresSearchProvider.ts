@@ -331,6 +331,7 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
           options.sort ?? SortFilter.UpdatedAt,
           options.direction ?? DirectionFilter.DESC,
         ],
+        ["id", options.direction ?? DirectionFilter.DESC],
       ],
       offset,
       limit,
@@ -355,7 +356,10 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
             }
           : {},
       },
-      order: [["name", "ASC"]],
+      order: [
+        ["name", "ASC"],
+        ["id", "ASC"],
+      ],
       replacements: { query: QueryHelper.likeContains(query ?? "") },
       limit,
       offset,
@@ -677,6 +681,9 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
         order.push(["searchRanking", "DESC"]);
       }
     }
+
+    // Unique tiebreaker so that offset pagination is stable across pages.
+    order.push(["id", direction ?? DirectionFilter.DESC]);
 
     return { attributes, replacements, order };
   }

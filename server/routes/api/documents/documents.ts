@@ -108,7 +108,10 @@ import { convertBareUrlsToEmbedMarkdown } from "@server/utils/embeds";
 import { getClientAbortSignal, streamZipResponse } from "@server/utils/koa";
 import { QueryHelper } from "@server/storage/QueryHelper";
 import { getTeamFromContext } from "@server/utils/passport";
-import pagination, { paginateQuery } from "../middlewares/pagination";
+import pagination, {
+  paginateQuery,
+  stableOrder,
+} from "../middlewares/pagination";
 import * as T from "./schema";
 import {
   loadPublicShare,
@@ -368,7 +371,7 @@ router.post(
               ],
             ]
           : undefined
-        : [[sort, direction]];
+        : stableOrder(sort, direction);
 
     const includeDrafts =
       !!statusFilter?.includes(StatusFilter.Draft) || filterIncludesDrafts;
@@ -447,7 +450,7 @@ router.post(
         },
         ...(collectionId && { collectionId }),
       },
-      order: [[sort, direction]],
+      order: stableOrder(sort, direction),
       offset: ctx.state.pagination.offset,
       limit: ctx.state.pagination.limit,
     });
@@ -490,7 +493,7 @@ router.post(
       includeDrafts: true,
       where,
       paranoid: false,
-      order: [[sort, direction]],
+      order: stableOrder(sort, direction),
       offset: ctx.state.pagination.offset,
       limit: ctx.state.pagination.limit,
     });
@@ -586,7 +589,7 @@ router.post(
     const documents = await Document.findAllWithCtx(ctx, {
       includeDrafts: true,
       where,
-      order: [[sort, direction]],
+      order: stableOrder(sort, direction),
       offset: ctx.state.pagination.offset,
       limit: ctx.state.pagination.limit,
     });

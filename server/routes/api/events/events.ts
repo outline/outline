@@ -10,7 +10,7 @@ import { authorize } from "@server/policies";
 import { presentEvent } from "@server/presenters";
 import { sequelize } from "@server/storage/database";
 import type { Context } from "@server/types";
-import pagination from "../middlewares/pagination";
+import pagination, { stableOrder } from "../middlewares/pagination";
 import * as T from "./schema";
 
 const router = new Router();
@@ -82,7 +82,7 @@ router.post(
       Event.findAll({
         transaction,
         where,
-        order: [[sort, direction]],
+        order: stableOrder(sort, direction),
         include: [
           {
             model: User,

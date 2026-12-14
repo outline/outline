@@ -11,7 +11,7 @@ import type { Context } from "@server/types";
 import { AuthenticationType } from "@server/types";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import { QueryHelper } from "@server/storage/QueryHelper";
-import pagination from "../middlewares/pagination";
+import pagination, { stableOrder } from "../middlewares/pagination";
 import * as T from "./schema";
 
 const router = new Router();
@@ -101,7 +101,7 @@ router.post(
           where: userWhere,
         },
       ],
-      order: [[sort, direction]],
+      order: stableOrder(sort, direction),
       offset: pagination.offset,
       limit: pagination.limit,
     });

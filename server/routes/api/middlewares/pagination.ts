@@ -1,5 +1,6 @@
 import querystring from "node:querystring";
 import type { Next } from "koa";
+import type { OrderItem } from "sequelize";
 import { Pagination } from "@shared/constants";
 import { InvalidRequestError } from "@server/errors";
 import type { AppContext, Pagination as PaginationType } from "@server/types";
@@ -57,6 +58,22 @@ export async function paginateQuery<T>(
     results,
     pagination: { ...ctx.state.pagination, total },
   };
+}
+
+/**
+ * Build an order clause for offset pagination that sorts by the given
+ * attribute, then by primary key, so that rows which tie keep a stable order
+ * across pages.
+ *
+ * @param sort - the attribute to sort by.
+ * @param direction - the sort direction.
+ * @returns the order clause.
+ */
+export function stableOrder(sort: string, direction: string): OrderItem[] {
+  return [
+    [sort, direction],
+    ["id", direction],
+  ];
 }
 
 /**
