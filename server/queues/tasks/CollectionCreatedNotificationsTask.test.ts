@@ -14,7 +14,6 @@ describe("CollectionCreatedNotificationsTask", () => {
   const perform = (collectionId: string, teamId: string, actorId: string) =>
     new CollectionCreatedNotificationsTask().perform({
       name: "collections.create",
-      modelId: collectionId,
       collectionId,
       teamId,
       actorId,
