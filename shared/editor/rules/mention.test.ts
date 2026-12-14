@@ -307,4 +307,12 @@ describe("mention rule", () => {
       );
     });
   });
+
+  it("should parse many mentions in linear time", () => {
+    const count = 40_000;
+    const mentions = findMentionTokens(
+      md.parse("@[a](https://a.com)".repeat(count), {})
+    );
+    expect(mentions).toHaveLength(count);
+  }, 2000);
 });
