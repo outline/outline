@@ -1,4 +1,4 @@
-import { LRUCache } from "./LRUCache";
+import { LRUCache, type LRUCacheOptions } from "./LRUCache";
 
 describe("LRUCache", () => {
   it("stores and retrieves values", () => {
@@ -224,6 +224,59 @@ describe("LRUCache", () => {
 
       cache.set("a", "one");
       expect(cache.get("a")).toBe("one");
+    });
+
+    it("keeps entries written by another instance sharing the storage", () => {
+      const options: LRUCacheOptions = {
+        max: 2,
+        namespace: "test-tabs",
+        storage: "localStorage",
+      };
+      const tab1 = new LRUCache<string>(options);
+      const tab2 = new LRUCache<string>(options);
+
+      tab1.set("a", "one");
+      tab2.set("b", "two");
+      tab1.set("a", "uno");
+
+      expect(JSON.parse(localStorage.getItem("test-tabs:keys") ?? "")).toEqual([
+        "b",
+        "a",
+      ]);
+      expect(tab1.get("b")).toBe("two");
+
+      // Eviction removes the oldest entry across both instances.
+      tab2.set("c", "three");
+      expect(localStorage.getItem("test-tabs:a")).toBeNull();
+      expect(tab1.has("a")).toBe(false);
+      expect(tab1.get("b")).toBe("two");
+      expect(tab1.get("c")).toBe("three");
+    });
+
+    it("bounds stored values when instances share the storage", () => {
+      const options: LRUCacheOptions = {
+        max: 3,
+        namespace: "test-bound",
+        storage: "localStorage",
+      };
+      const tab1 = new LRUCache<number>(options);
+      const tab2 = new LRUCache<number>(options);
+
+      for (let i = 0; i < 10; i++) {
+        (i % 2 ? tab2 : tab1).set(`key${i}`, i);
+      }
+
+      const stored = Array.from(
+        { length: localStorage.length },
+        (_, i) => localStorage.key(i) ?? ""
+      ).filter(
+        (key) => key.startsWith("test-bound:") && key !== "test-bound:keys"
+      );
+      expect(stored.sort()).toEqual([
+        "test-bound:key7",
+        "test-bound:key8",
+        "test-bound:key9",
+      ]);
     });
   });
 });
