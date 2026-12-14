@@ -1,23 +1,18 @@
 import { isEmpty } from "es-toolkit/compat";
 import { z } from "zod";
 import { CommentStatusFilter } from "@shared/types";
-import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
 import { CommentValidation } from "@shared/validations";
-import { commentParser, commentSchema } from "@server/editor";
+import { commentSchema } from "@server/editor";
 import { BaseSchema, ProsemirrorSchema } from "@server/routes/api/schema";
+import parseImages from "@server/utils/parseImages";
 import { zodEmojiType } from "@server/utils/zod";
 
-// Also checked here so the request fails before remote images are fetched.
+// Uses the same parser as the image download, so the request fails before it.
 const CommentTextSchema = z
   .string()
-  .refine(
-    (text) =>
-      ProsemirrorHelper.getImages(commentParser.parse(text)).length <=
-      CommentValidation.maxImages,
-    {
-      error: `Comment must not have more than ${CommentValidation.maxImages} images`,
-    }
-  );
+  .refine((text) => parseImages(text).length <= CommentValidation.maxImages, {
+    error: `Comment must not have more than ${CommentValidation.maxImages} images`,
+  });
 
 const BaseIdSchema = z.object({
   /** Comment Id */
