@@ -756,6 +756,15 @@ describe("#users.list with emailDisplay none", () => {
     expect(res.status).toEqual(403);
   });
 
+  it("should not allow sorting by a column outside the allowlist", async () => {
+    const viewer = await buildViewer();
+
+    const res = await server.post("/api/users.list", viewer, {
+      body: { sort: "lastActiveIp" },
+    });
+    expect(res.status).toEqual(400);
+  });
+
   it("should allow admins to filter by email", async () => {
     const team = await buildTeamWithoutEmails();
     const admin = await buildAdmin({ teamId: team.id });
