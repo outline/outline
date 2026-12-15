@@ -74,7 +74,7 @@ export default class Attachment extends Node {
           tag: "a.attachment",
           getAttrs: (dom: HTMLAnchorElement) => ({
             id: dom.id,
-            title: dom.innerText,
+            title: dom.textContent ?? "",
             href: dom.getAttribute("href"),
             size: parseInt(dom.dataset.size || "0", 10),
           }),

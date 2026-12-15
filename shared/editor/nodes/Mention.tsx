@@ -143,7 +143,11 @@ export default class Mention extends Node {
               type,
               modelId,
               actorId: dom.dataset.actorid,
-              label: dom.innerText,
+              // toDOM prefixes user mentions with "@", which is not part of the label.
+              label:
+                type === MentionType.User
+                  ? (dom.textContent ?? "").replace(/^@/, "")
+                  : (dom.textContent ?? ""),
               id: dom.id,
               anchorId:
                 dom.dataset.anchorId ?? dom.getAttribute("href")?.split("#")[1],
