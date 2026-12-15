@@ -23,6 +23,7 @@ import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import { UrlHelper } from "@shared/utils/UrlHelper";
 import { DeprecationValidation, DocumentValidation } from "@shared/validations";
 import {
+  authorizeScope,
   error,
   success,
   buildAPIContext,
@@ -738,6 +739,10 @@ export function documentTools(server: McpServer, scopes: string[]) {
       },
       withTracing("update_document", async (input, context) => {
         try {
+          if (input.publish === false) {
+            authorizeScope("documents.unpublish", scopes);
+          }
+
           // Mirror the REST cross-field validation before any mutation.
           if (
             (input.editMode === undefined ||
@@ -925,6 +930,10 @@ export function documentTools(server: McpServer, scopes: string[]) {
         "delete_document",
         async ({ id, archive, reason }, context) => {
           try {
+            if (archive) {
+              authorizeScope("documents.archive", scopes);
+            }
+
             const ctx = buildAPIContext(context);
             const { user } = ctx.auth;
 

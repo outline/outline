@@ -760,6 +760,61 @@ describe("create_document", () => {
 });
 
 describe("update_document", () => {
+  it("requires the unpublish scope to unpublish a document", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+    });
+    const auth = await buildOAuthAuthentication({
+      user,
+      scope: ["/api/documents.update"],
+    });
+
+    const res = await callMcpTool(
+      server,
+      auth.accessToken!,
+      "update_document",
+      {
+        id: document.id,
+        publish: false,
+      }
+    );
+
+    expect(res?.result?.isError).toBe(true);
+    expect(res?.result?.content?.[0]?.text).toContain(
+      "Access token does not have access to this resource"
+    );
+    await document.reload();
+    expect(document.publishedAt).not.toBeNull();
+  });
+
+  it("unpublishes a document with the unpublish scope", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+    });
+    const auth = await buildOAuthAuthentication({
+      user,
+      scope: ["/api/documents.update", "/api/documents.unpublish"],
+    });
+
+    const res = await callMcpTool(
+      server,
+      auth.accessToken!,
+      "update_document",
+      {
+        id: document.id,
+        publish: false,
+      }
+    );
+
+    expect(res?.result?.isError).toBeFalsy();
+    const reloaded = await Document.unscoped().findByPk(document.id);
+    expect(reloaded?.publishedAt).toBeNull();
+  });
+
   it.each([
     { input: { findText: "original", text: "replacement" }, field: "findText" },
     {
@@ -1620,6 +1675,61 @@ describe.each([false, true])("delete_document with archive=%s", (archive) => {
 });
 
 describe("delete_document", () => {
+  it("requires the archive scope to archive a document", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+    });
+    const auth = await buildOAuthAuthentication({
+      user,
+      scope: ["/api/documents.delete"],
+    });
+
+    const res = await callMcpTool(
+      server,
+      auth.accessToken!,
+      "delete_document",
+      {
+        id: document.id,
+        archive: true,
+      }
+    );
+
+    expect(res?.result?.isError).toBe(true);
+    expect(res?.result?.content?.[0]?.text).toContain(
+      "Access token does not have access to this resource"
+    );
+    await document.reload();
+    expect(document.archivedAt).toBeNull();
+  });
+
+  it("archives a document with the archive scope", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+    });
+    const auth = await buildOAuthAuthentication({
+      user,
+      scope: ["/api/documents.delete", "/api/documents.archive"],
+    });
+
+    const res = await callMcpTool(
+      server,
+      auth.accessToken!,
+      "delete_document",
+      {
+        id: document.id,
+        archive: true,
+      }
+    );
+
+    expect(res?.result?.isError).toBeFalsy();
+    await document.reload();
+    expect(document.archivedAt).not.toBeNull();
+  });
+
   it.each([undefined, null, "   "])(
     "preserves or clears the archive reason when deleting with reason %j",
     async (reason) => {
