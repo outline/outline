@@ -12,6 +12,7 @@ import { breakpoint } from "@shared/styles/breakpoint";
 import useMeasure from "react-use-measure";
 import { HEADER_HEIGHT, MOBILE_TOUCH_TARGET } from "@shared/constants";
 import { depths, hover, s } from "@shared/styles";
+import { EditorStyleHelper } from "@shared/editor/styles/EditorStyleHelper";
 import { metaDisplay } from "@shared/utils/keyboard";
 import Button from "~/components/Button";
 import Fade from "~/components/Fade";
@@ -189,6 +190,9 @@ const HeaderFadeHeight = 64;
 /** Height of the fade below the desktop header background. */
 const DesktopFadeHeight = 30;
 
+/** Matches while a tab bar, table header or editor table header is stuck below the header. */
+const stuckBelow = `body:has([data-stuck], .${EditorStyleHelper.tableStickyHeader})`;
+
 /** Eased mask stops for a fade of the given height, so it has no visible start or end. */
 const fadeStops = (height: number) =>
   [1, 0.85, 0.5, 0.15, 0]
@@ -345,7 +349,7 @@ const Wrapper = styled(Flex)<WrapperProps>`
       }
 
       /* A stuck tab bar or table header continues the header, so the header is solid above it. */
-      body:has([data-stuck]) &::before {
+      ${stuckBelow} &::before {
         inset: 0;
         mask-image: none;
       }
@@ -382,7 +386,7 @@ const Wrapper = styled(Flex)<WrapperProps>`
         mask-image: linear-gradient(to bottom, ${fadeStops(HeaderFadeHeight)});
       }
 
-      body:has([data-stuck]) &::before {
+      ${stuckBelow} &::before {
         backdrop-filter: none;
       }
       `}
