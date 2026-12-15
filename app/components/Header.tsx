@@ -12,6 +12,7 @@ import { breakpoint } from "@shared/styles/breakpoint";
 import useMeasure from "react-use-measure";
 import { HEADER_HEIGHT, MOBILE_TOUCH_TARGET } from "@shared/constants";
 import { depths, hover, s } from "@shared/styles";
+import { EditorStyleHelper } from "@shared/editor/styles/EditorStyleHelper";
 import { metaDisplay } from "@shared/utils/keyboard";
 import Button from "~/components/Button";
 import Fade from "~/components/Fade";
@@ -186,6 +187,12 @@ function Header({ left, title, actions, hasSidebar, className, ref }: Props) {
 /** Height of the fade at the bottom of the mobile header background. */
 const HeaderFadeHeight = 64;
 
+/** Height of the fade below the desktop header background. */
+const DesktopFadeHeight = 30;
+
+/** Matches while a tab bar, table header or editor table header is stuck below the header. */
+const stuckBelow = `body:has([data-stuck], .${EditorStyleHelper.tableStickyHeader})`;
+
 /** Eased mask stops for a fade of the given height, so it has no visible start or end. */
 const fadeStops = (height: number) =>
   [1, 0.85, 0.5, 0.15, 0]
@@ -327,8 +334,25 @@ const Wrapper = styled(Flex)<WrapperProps>`
       pointer-events: none;
       `
       : `
-      background: ${transparentize(0.2, props.theme.background)};
-      backdrop-filter: blur(20px);
+      background: transparent;
+
+      /* The blurred background extends past the header and fades out, so content blends under it. */
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 -${DesktopFadeHeight}px;
+        z-index: -1;
+        pointer-events: none;
+        background: ${transparentize(0.2, props.theme.background)};
+        backdrop-filter: blur(20px);
+        mask-image: linear-gradient(to bottom, ${fadeStops(DesktopFadeHeight)});
+      }
+
+      /* A stuck tab bar or table header continues the header, so the header is solid above it. */
+      ${stuckBelow} &::before {
+        inset: 0;
+        mask-image: none;
+      }
       `};
 
   padding: 6px 16px;
@@ -343,15 +367,6 @@ const Wrapper = styled(Flex)<WrapperProps>`
     ${fadeOnDesktopBackgrounded()}
   }
 
-  @supports (backdrop-filter: blur(20px)) {
-    ${(props) =>
-      !props.$passThrough &&
-      `
-      backdrop-filter: blur(20px);
-      background: ${transparentize(0.2, props.theme.background)};
-      `}
-  }
-
   @media print {
     display: none;
   }
@@ -364,25 +379,15 @@ const Wrapper = styled(Flex)<WrapperProps>`
       background: ${props.theme.background};
       -webkit-background-clip: text;
       background-clip: text;
-      backdrop-filter: none;
 
-      /* The background extends past the header and fades out, so content blends under it. */
       &::before {
-        content: "";
-        position: absolute;
         inset: 0 0 -${HeaderFadeHeight / 2}px;
-        z-index: -1;
-        pointer-events: none;
         background: ${props.theme.background};
-        backdrop-filter: blur(20px);
         mask-image: linear-gradient(to bottom, ${fadeStops(HeaderFadeHeight)});
       }
 
-      /* A stuck tab bar or table header continues the header, so the header is solid above it. */
-      body:has([data-stuck]) &::before {
-        inset: 0;
+      ${stuckBelow} &::before {
         backdrop-filter: none;
-        mask-image: none;
       }
       `}
   `};
