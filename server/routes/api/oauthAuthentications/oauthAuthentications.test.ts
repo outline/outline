@@ -1,6 +1,12 @@
-import { Event, OAuthClient, OAuthAuthentication } from "@server/models";
+import {
+  Event,
+  OAuthClient,
+  OAuthAuthentication,
+  OAuthAuthorizationCode,
+} from "@server/models";
 import {
   buildOAuthAuthentication,
+  buildOAuthAuthorizationCode,
   buildTeam,
   buildUser,
 } from "@server/test/factories";
@@ -163,6 +169,37 @@ describe("oauthAuthentications.delete", () => {
     });
     expect(auths.length).toEqual(1);
     expect(auths[0].scope[0]).toEqual("write");
+  });
+
+  it("should delete outstanding authorization codes for the client", async () => {
+    const team = await buildTeam();
+    const user = await buildUser({ teamId: team.id });
+    const anotherUser = await buildUser({ teamId: team.id });
+    const oauthClient = await OAuthClient.create({
+      teamId: team.id,
+      createdById: user.id,
+      name: "Test Client",
+      redirectUris: ["https://example.com/callback"],
+    });
+
+    const code = await buildOAuthAuthorizationCode({
+      oauthClientId: oauthClient.id,
+      userId: user.id,
+    });
+    const otherCode = await buildOAuthAuthorizationCode({
+      oauthClientId: oauthClient.id,
+      userId: anotherUser.id,
+    });
+
+    const res = await server.post("/api/oauthAuthentications.delete", user, {
+      body: {
+        oauthClientId: oauthClient.id,
+      },
+    });
+    expect(res.status).toEqual(200);
+
+    expect(await OAuthAuthorizationCode.findByPk(code.id)).toBeNull();
+    expect(await OAuthAuthorizationCode.findByPk(otherCode.id)).not.toBeNull();
   });
 
   it("should only delete authentications for requesting user", async () => {
