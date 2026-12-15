@@ -69,6 +69,10 @@ export default class LinearBacklinksTask extends BaseTask<Props> {
       ) {
         return;
       }
+    } else {
+      // Restoring an old revision creates no revision, so check what was mentioned before.
+      const latest = await Revision.findLatest(documentId);
+      previousUrls = latest ? linearUrls(latest) : [];
     }
 
     const [team, integrations] = await Promise.all([
@@ -154,7 +158,21 @@ export default class LinearBacklinksTask extends BaseTask<Props> {
     );
     const linkedIds = new Set<string>();
 
-    for (const issueId of issueIds) {
+    // An upsert would take over an attachment that someone added by hand.
+    const manualIssues = await Promise.all(
+      attachments
+        .filter(
+          (attachment) =>
+            attachment.url === link.url &&
+            attachment.metadata.documentId !== link.documentId
+        )
+        .map(async (attachment) => attachment.issue)
+    );
+    const manualIssueIds = new Set(
+      manualIssues.map((issue) => issue?.identifier)
+    );
+
+    for (const issueId of issueIds.filter((id) => !manualIssueIds.has(id))) {
       await ignorePermanentErrors(async () => {
         // Linear updates the attachment if the issue already has one with this URL.
         const payload = await client.createAttachment({

@@ -38,7 +38,12 @@ describe("LinearBacklinksTask", () => {
   let createEntityExternalLink: ReturnType<typeof vi.fn>;
   let updateEntityExternalLink: ReturnType<typeof vi.fn>;
   let deleteEntityExternalLink: ReturnType<typeof vi.fn>;
-  let attachments: { id: string; metadata: Record<string, string> }[];
+  let attachments: {
+    id: string;
+    url?: string;
+    metadata: Record<string, string>;
+    issue?: Promise<{ identifier: string }>;
+  }[];
   let projectLinks: {
     id: string;
     url: string;
@@ -234,6 +239,47 @@ describe("LinearBacklinksTask", () => {
 
     expect(createEntityExternalLink).not.toHaveBeenCalled();
     expect(deleteEntityExternalLink).toHaveBeenCalledTimes(1);
+    expect(deleteEntityExternalLink).toHaveBeenCalledWith("link");
+  });
+
+  it("should not take over an attachment that was added by hand", async () => {
+    const { document } = await setup([
+      "https://linear.app/acme/issue/ACM-1/title",
+    ]);
+    attachments = [
+      {
+        id: "added-by-hand",
+        url: await documentUrl(document),
+        metadata: {},
+        issue: Promise.resolve({ identifier: "ACM-1" }),
+      },
+    ];
+
+    await new LinearBacklinksTask().perform({ documentId: document.id });
+
+    expect(createAttachment).not.toHaveBeenCalled();
+    expect(deleteAttachment).not.toHaveBeenCalled();
+  });
+
+  it("should remove project links that a restored revision no longer mentions", async () => {
+    const { document } = await setup([
+      "https://linear.app/acme/project/roadmap-abc123/overview",
+    ]);
+    const user = await buildUser({ teamId: document.teamId });
+    await Revision.createFromDocument(createContext({ user }), document);
+    document.content = contentWithMentions([]);
+    await document.save();
+    projectLinks = [
+      {
+        id: "link",
+        url: await documentUrl(document),
+        label: document.title,
+        creatorId: "app-user",
+      },
+    ];
+
+    await new LinearBacklinksTask().perform({ documentId: document.id });
+
     expect(deleteEntityExternalLink).toHaveBeenCalledWith("link");
   });
 
