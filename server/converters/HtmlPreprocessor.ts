@@ -35,13 +35,12 @@ export class HtmlPreprocessor {
         img.getAttribute("data-width"),
         img.getAttribute("data-height"),
         img.getAttribute("width"),
-      ].map((value) => (/^\d+$/.test(value ?? "") ? Number(value) : 0));
+      ].map((value) => (/^\d+$/.test(value ?? "") ? Number(value) : NaN));
+      const height = Math.round((dataHeight * width) / dataWidth);
 
-      if (dataWidth > 0 && dataHeight > 0 && width > 0) {
-        img.setAttribute(
-          "height",
-          String(Math.round((dataHeight * width) / dataWidth))
-        );
+      // Zero, overflowing or non-numeric inputs all produce an invalid height.
+      if (Number.isSafeInteger(height) && height > 0) {
+        img.setAttribute("height", String(height));
       }
 
       // Extract dimensions from data URI images that lack width/height
