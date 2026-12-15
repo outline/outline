@@ -661,6 +661,111 @@ describe("DocumentHelper", () => {
       );
       expect(result.text).toBe("x\n\nExisting");
     });
+
+    it("should not change the next block when findText ends with a newline", async () => {
+      const document = await buildDocument({
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [{ type: "text", text: "Intro line" }],
+            },
+            {
+              type: "paragraph",
+              content: [
+                {
+                  type: "text",
+                  text: "Commented",
+                  marks: [
+                    { type: "comment", attrs: { id: "c1", userId: "u1" } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
+
+      const result = DocumentHelper.applyMarkdownToDocument(
+        document,
+        "New line\n",
+        TextEditMode.Patch,
+        "Intro line\n"
+      );
+
+      const [first, second] = result.content?.content ?? [];
+      expect(first.content?.[0].text).toBe("New line");
+      expect(second.content?.[0].marks?.[0].attrs?.id).toBe("c1");
+    });
+
+    it("should keep the next block id when findText ends with a newline", async () => {
+      const document = await buildDocument({
+        content: {
+          type: "doc",
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: "a" }] },
+            {
+              type: "checkbox_list",
+              attrs: { id: "list-1" },
+              content: [
+                {
+                  type: "checkbox_item",
+                  attrs: { checked: false },
+                  content: [
+                    {
+                      type: "paragraph",
+                      content: [{ type: "text", text: "a" }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
+
+      const result = DocumentHelper.applyMarkdownToDocument(
+        document,
+        "a\n",
+        TextEditMode.Patch,
+        "a\n"
+      );
+
+      expect(result.content?.content?.[0].content?.[0].text).toBe("a");
+      expect(result.content?.content?.[1].attrs?.id).toBe("list-1");
+    });
+
+    it("should remove the separator when the replacement drops it", async () => {
+      const removed = DocumentHelper.applyMarkdownToDocument(
+        await buildDocument({ text: "Alpha\n\nBeta" }),
+        "",
+        TextEditMode.Patch,
+        "Alpha\n\n"
+      );
+      const merged = DocumentHelper.applyMarkdownToDocument(
+        await buildDocument({ text: "Alpha\n\nBeta" }),
+        "Prefix ",
+        TextEditMode.Patch,
+        "Alpha\n\n"
+      );
+
+      expect(removed.text).toBe("Beta");
+      expect(merged.text).toBe("Prefix Beta");
+    });
+
+    it("should change the block type when findText ends with a newline", async () => {
+      const document = await buildDocument({ text: "Intro\n\nOutro" });
+
+      const result = DocumentHelper.applyMarkdownToDocument(
+        document,
+        "# Heading\n",
+        TextEditMode.Patch,
+        "Intro\n"
+      );
+
+      expect(result.text).toBe("# Heading\n\nOutro");
+    });
   });
 
   describe("parseMentions", () => {
