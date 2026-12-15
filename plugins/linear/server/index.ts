@@ -6,6 +6,8 @@ import { LinearUtils } from "../shared/LinearUtils";
 import router from "./api/linear";
 import env from "./env";
 import { Linear } from "./linear";
+import LinearProcessor from "./processors/LinearProcessor";
+import LinearBacklinksTask from "./tasks/LinearBacklinksTask";
 import UploadIntegrationLogoTask from "@server/queues/tasks/UploadIntegrationLogoTask";
 import { uninstall } from "./uninstall";
 
@@ -35,6 +37,14 @@ if (enabled) {
     {
       type: Hook.MentionProvider,
       value: (url: URL) => LinearUtils.mentionType(url),
+    },
+    {
+      type: Hook.Processor,
+      value: LinearProcessor,
+    },
+    {
+      type: Hook.Task,
+      value: LinearBacklinksTask,
     },
     {
       type: Hook.Uninstall,

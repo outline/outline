@@ -277,6 +277,7 @@ function MenuItemShortcut({ shortcut }: { shortcut?: string[] }) {
 type MenuButtonProps = BaseItemProps & {
   onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
   tooltip?: React.ReactNode;
+  description?: string;
   selected?: boolean;
   dangerous?: boolean;
 } & Omit<
@@ -297,6 +298,7 @@ function MenuButton(props: MenuButtonProps) {
     label,
     icon,
     tooltip,
+    description,
     disabled,
     selected,
     dangerous,
@@ -319,7 +321,7 @@ function MenuButton(props: MenuButtonProps) {
         onClick={onClick}
       >
         {icon}
-        <Components.MenuLabel>{label}</Components.MenuLabel>
+        <Components.MenuItemLabel label={label} description={description} />
         {badge && <Components.MenuBadge>{badge}</Components.MenuBadge>}
         {selected !== undefined && (
           <Components.SelectedIconWrapper aria-hidden>

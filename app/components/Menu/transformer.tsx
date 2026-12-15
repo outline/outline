@@ -69,6 +69,7 @@ export function toMenuItems(items: MenuItem[], query?: string) {
             icon={icon}
             disabled={item.disabled}
             tooltip={item.tooltip}
+            description={item.description}
             selected={item.selected}
             dangerous={item.dangerous}
             shortcut={item.shortcut}
@@ -205,7 +206,10 @@ export function toMobileMenuItems(
             }}
           >
             {icon}
-            <Components.MenuLabel>{item.title}</Components.MenuLabel>
+            <Components.MenuItemLabel
+              label={item.title}
+              description={item.description}
+            />
             {item.badge && (
               <Components.MenuBadge>{item.badge}</Components.MenuBadge>
             )}
