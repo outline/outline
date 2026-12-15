@@ -40,11 +40,12 @@ export const unescape = function (text: string) {
 };
 
 /**
- * Matches a markdown link or image, capturing the text between its
- * parentheses. A destination containing an unescaped closing parenthesis is
- * not matched.
+ * Matches a markdown link or image, capturing its label and the text between
+ * its parentheses. The label can hold one level of balanced brackets, such as
+ * a linked image. A destination containing an unescaped closing parenthesis
+ * is not matched.
  */
-const linkRegex = /(!?\[[^\]]*\]\()([^)]*)(\))/g;
+const linkRegex = /(!?\[)((?:[^[\]]|\[[^[\]]*\])*)\]\(([^)]*)\)/g;
 
 /**
  * Replaces the destination of every markdown link and image in a string.
@@ -63,9 +64,12 @@ export function replaceMarkdownLinks(
 ): string {
   return text.replace(
     linkRegex,
-    (match, prefix: string, target: string, suffix: string) => {
+    (_match, opening: string, label: string, target: string) => {
       const leading = target.length - target.trimStart().length;
       const trimmed = target.trim();
+
+      // Links nested in the label, such as a linked image, are replaced too.
+      const prefix = `${opening}${replaceMarkdownLinks(label, replace)}](`;
 
       let href: string;
       let title: string;
@@ -73,23 +77,22 @@ export function replaceMarkdownLinks(
       if (trimmed.startsWith("<")) {
         const end = trimmed.indexOf(">");
         if (end === -1) {
-          return match;
+          return `${prefix}${target})`;
         }
         href = trimmed.slice(1, end);
         title = target.slice(leading + end + 1);
       } else {
         [href] = trimmed.split(/\s/, 1);
         if (!href) {
-          return match;
+          return `${prefix}${target})`;
         }
         title = target.slice(leading + href.length);
       }
 
-      const label = prefix.replace(/^!?\[/, "").slice(0, -2);
       const replacement = replace(href, label);
       return replacement === undefined
-        ? match
-        : `${prefix}${replacement}${title}${suffix}`;
+        ? `${prefix}${target})`
+        : `${prefix}${replacement}${title})`;
     }
   );
 }
