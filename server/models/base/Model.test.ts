@@ -11,6 +11,7 @@ import {
   buildTeam,
   buildUser,
 } from "@server/test/factories";
+import Document from "../Document";
 import GroupUser from "../GroupUser";
 import SearchQuery from "../SearchQuery";
 import User from "../User";
@@ -120,6 +121,35 @@ describe("Model", () => {
       expect(created).toBe(false);
       expect(groupUser.groupId).toEqual(existing.groupId);
       expect(groupUser.userId).toEqual(existing.userId);
+    });
+
+    it("should return an existing unpublished document when unscoped", async () => {
+      const user = await buildUser();
+      const existing = await buildDocument({
+        teamId: user.teamId,
+        userId: user.id,
+        publishedAt: null,
+      });
+
+      const [document, created] = await sequelize.transaction(
+        async (transaction) =>
+          Document.unscoped().findOrCreateWithCtx(
+            createContext({ user, transaction }),
+            {
+              where: { id: existing.id },
+              defaults: {
+                title: "Duplicate",
+                teamId: user.teamId,
+                collectionId: existing.collectionId,
+                createdById: user.id,
+                lastModifiedById: user.id,
+              },
+            }
+          )
+      );
+
+      expect(created).toBe(false);
+      expect(document.id).toEqual(existing.id);
     });
   });
 
