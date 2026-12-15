@@ -40,12 +40,21 @@ export const unescape = function (text: string) {
 };
 
 /**
- * Matches a markdown link or image, capturing its label and the text between
- * its parentheses. The label can hold one level of balanced brackets, such as
- * a linked image. A destination containing an unescaped closing parenthesis
- * is not matched.
+ * Pattern source for the label of a markdown link, without its brackets. The
+ * label can hold escaped characters and one level of balanced brackets, such
+ * as a linked image.
  */
-const linkRegex = /(!?\[)((?:[^[\]]|\[[^[\]]*\])*)\]\(([^)]*)\)/g;
+export const markdownLinkLabel = String.raw`(?:\\.|[^[\]\\]|\[(?:\\.|[^[\]\\])*\])*`;
+
+/**
+ * Matches a markdown link or image, capturing its label and the text between
+ * its parentheses. The destination can hold one level of balanced
+ * parentheses.
+ */
+const linkRegex = new RegExp(
+  String.raw`(!?\[)(${markdownLinkLabel})\]\(((?:[^()]|\([^()]*\))*)\)`,
+  "g"
+);
 
 /**
  * Replaces the destination of every markdown link and image in a string.

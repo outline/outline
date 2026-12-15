@@ -4,7 +4,10 @@ import { truncate } from "es-toolkit/compat";
 import mime from "mime-types";
 import type { Node } from "prosemirror-model";
 import { UniqueConstraintError } from "sequelize";
-import { replaceMarkdownLinks } from "@shared/utils/markdown";
+import {
+  markdownLinkLabel,
+  replaceMarkdownLinks,
+} from "@shared/utils/markdown";
 import {
   CollectionValidation,
   DocumentValidation,
@@ -97,7 +100,7 @@ export function rewriteAttachmentPaths(
     }
   }
 
-  return replaceMarkdownLinks(markdown, (href) => {
+  return replaceDestinations(markdown, (href) => {
     const rooted = linkPaths(href, "");
     const id =
       [...linkPaths(href, basePath), ...rooted]
@@ -140,6 +143,11 @@ export function rewriteInternalLinks(
   const basePath = path.posix.dirname(documentPath);
 
   return replaceMarkdownLinks(markdown, (href, label) => {
+    // A mention cannot show an image, so a linked image is left as it is.
+    if (label.includes("![")) {
+      return undefined;
+    }
+
     const referredDocId =
       linkPaths(href, basePath)
         .map((candidate) => docMap[candidate])
@@ -147,6 +155,28 @@ export function rewriteInternalLinks(
 
     return referredDocId ? `<<${referredDocId}>>` : undefined;
   });
+}
+
+/**
+ * Replaces the destination of every markdown link, image and link reference
+ * definition in a string.
+ *
+ * @param markdown The markdown text to rewrite.
+ * @param replace Called with each destination; return the replacement, or
+ *   undefined to leave the destination as it was written.
+ * @returns The markdown with replaced destinations.
+ */
+function replaceDestinations(
+  markdown: string,
+  replace: (href: string) => string | undefined
+): string {
+  return replaceMarkdownLinks(markdown, replace).replace(
+    /^( {0,3}\[[^\]]+\]:[ \t]*)(?:<([^>\n]*)>|(\S+))/gm,
+    (match, prefix: string, angled?: string, bare?: string) => {
+      const replacement = replace(angled ?? bare ?? "");
+      return replacement === undefined ? match : `${prefix}${replacement}`;
+    }
+  );
 }
 
 /**
@@ -627,7 +657,7 @@ export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
     // Convert `[label](<<id>>)` links from rewriteInternalLinks into mention
     // markdown the editor recognises: `@[label](mention://<uuid>/document/<id>)`.
     text = text.replace(
-      /\[((?:[^[\]]|\[[^[\]]*\])+)\]\(<<([^>]+)>>\)/g,
+      new RegExp(String.raw`\[(${markdownLinkLabel})\]\(<<([^>]+)>>\)`, "g"),
       (_full, label: string, externalId: string) =>
         `@[${label}](mention://${randomUUID()}/document/${externalId})`
     );
@@ -659,7 +689,7 @@ export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
     manifest: MarkdownAttachmentManifestItem[]
   ): MarkdownAttachmentManifestItem[] {
     const fileNames = new Set<string>();
-    replaceMarkdownLinks(markdown, (href) => {
+    replaceDestinations(markdown, (href) => {
       for (const candidate of linkPaths(href, "")) {
         fileNames.add(path.posix.basename(candidate));
       }

@@ -9,6 +9,23 @@ describe("replaceMarkdownLinks", () => {
     );
   });
 
+  it("keeps escaped brackets in the label", () => {
+    expect(
+      replaceMarkdownLinks(String.raw`[Q \[Draft](./x.md)`, (href, label) =>
+        label === String.raw`Q \[Draft` ? href.toUpperCase() : undefined
+      )
+    ).toBe(String.raw`[Q \[Draft](./X.MD)`);
+  });
+
+  it("replaces a destination with balanced parentheses", () => {
+    expect(replaceMarkdownLinks("![](pic(copy).png)", toUpper)).toBe(
+      "![](PIC(COPY).PNG)"
+    );
+    expect(replaceMarkdownLinks("![](<image (1).png>)", toUpper)).toBe(
+      "![](IMAGE (1).PNG)"
+    );
+  });
+
   it("replaces the destinations of a linked image", () => {
     expect(replaceMarkdownLinks("[![img](a.png)](b.md)", toUpper)).toBe(
       "[![img](A.PNG)](B.MD)"

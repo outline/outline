@@ -171,6 +171,24 @@ describe("rewriteAttachmentPaths", () => {
     expect(out).toBe("![](<<A>>)");
   });
 
+  it("resolves a destination with parentheses", () => {
+    const out = rewriteAttachmentPaths(
+      "![](assets/pic(copy).png)",
+      "x/Doc.md",
+      [{ id: "A", pathInZip: "x/assets/pic(copy).png" }]
+    );
+    expect(out).toBe("![](<<A>>)");
+  });
+
+  it("resolves a link reference definition", () => {
+    const out = rewriteAttachmentPaths(
+      "![alt][pic]\n\n[pic]: assets/pic.png",
+      "x/Doc.md",
+      [{ id: "A", pathInZip: "x/assets/pic.png" }]
+    );
+    expect(out).toBe("![alt][pic]\n\n[pic]: <<A>>");
+  });
+
   it("matches a destination that is not validly percent-encoded as written", () => {
     const out = rewriteAttachmentPaths("![](100%.png)", "x/Doc.md", [
       { id: "A", pathInZip: "x/100%.png" },
@@ -286,6 +304,24 @@ describe("rewriteInternalLinks", () => {
       { "Col/Other Doc.md": "doc-7" }
     );
     expect(out).toBe("[a [b] c](<<doc-7>>)");
+  });
+
+  it("leaves a linked image as it is", () => {
+    const markdown = "[![img](a.png)](Other.md)";
+    const out = rewriteInternalLinks(markdown, "Col/Page.md", {
+      "Col/Other.md": "doc-9",
+    });
+    expect(out).toBe(markdown);
+  });
+
+  it("passes the full label with escaped brackets to the resolver", () => {
+    const out = rewriteInternalLinks(
+      String.raw`[Q \[Draft](https://example.com/q)`,
+      "Col/Page.md",
+      {},
+      (_href, label) => (label === String.raw`Q \[Draft` ? "doc-10" : undefined)
+    );
+    expect(out).toBe(String.raw`[Q \[Draft](<<doc-10>>)`);
   });
 
   it("matches paths with a different Unicode normalization", () => {
