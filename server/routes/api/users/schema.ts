@@ -11,7 +11,6 @@ import {
   UsersFilterListSchema,
   UserStatusFilters,
 } from "@server/models/helpers/Filters";
-import User from "@server/models/User";
 import { zodEnumFromObjectKeys, zodTimezone } from "@server/utils/zod";
 import { BaseSchema } from "../schema";
 
@@ -30,10 +29,16 @@ export const UsersListSchema = z
 
       /** Users sorting column */
       sort: z
-        .string()
-        .refine((val) => Object.keys(User.getAttributes()).includes(val), {
-          error: "Invalid sort parameter",
-        })
+        .enum([
+          "name",
+          "email",
+          "role",
+          "createdAt",
+          "updatedAt",
+          "lastActiveAt",
+          "lastSignedInAt",
+          "suspendedAt",
+        ])
         .prefault("createdAt"),
 
       /**
