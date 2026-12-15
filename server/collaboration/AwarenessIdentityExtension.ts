@@ -33,8 +33,9 @@ export default class AwarenessIdentityExtension implements Extension {
     context,
     update,
   }: withContext<beforeHandleMessagePayload>) {
-    // The message type is a single-byte varint for all known types.
-    if (update[0] !== MessageType.Awareness) {
+    // At runtime this is an ArrayBuffer or a Buffer, despite the Uint8Array type.
+    const decoder = createDecoder(new Uint8Array(update));
+    if (readVarUint(decoder) !== MessageType.Awareness) {
       return;
     }
 
@@ -44,8 +45,6 @@ export default class AwarenessIdentityExtension implements Extension {
     }
 
     // For performance, this is kept low-level
-    const decoder = createDecoder(update);
-    readVarUint(decoder);
     const payload = createDecoder(readVarUint8Array(decoder));
     const count = readVarUint(payload);
 

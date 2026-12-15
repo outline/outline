@@ -20,10 +20,13 @@ describe("AwarenessIdentityExtension", () => {
       .toUint8Array();
   };
 
+  // Hocuspocus passes the raw websocket ArrayBuffer to the hook.
+  const toArrayBuffer = (bytes: Uint8Array) => bytes.slice().buffer;
+
   const buildPayload = (
     socketId: string,
     userId: string,
-    update: Uint8Array,
+    update: ArrayBuffer,
     connections: Array<{ socketId: string; clients: number[] }>
   ) => {
     const document = {
@@ -49,7 +52,7 @@ describe("AwarenessIdentityExtension", () => {
     const payload = buildPayload(
       "a",
       "user-1",
-      encode(1, { user: { id: "user-1" } }),
+      toArrayBuffer(encode(1, { user: { id: "user-1" } })),
       [{ socketId: "a", clients: [1] }]
     );
     await expect(
@@ -61,7 +64,7 @@ describe("AwarenessIdentityExtension", () => {
     const payload = buildPayload(
       "a",
       "user-1",
-      encode(7, { user: { id: "user-1" } }),
+      toArrayBuffer(encode(7, { user: { id: "user-1" } })),
       [
         { socketId: "a", clients: [] },
         { socketId: "b", clients: [2] },
@@ -76,7 +79,7 @@ describe("AwarenessIdentityExtension", () => {
     const payload = buildPayload(
       "a",
       "user-1",
-      encode(1, { user: { id: "user-2" } }),
+      toArrayBuffer(encode(1, { user: { id: "user-2" } })),
       [{ socketId: "a", clients: [1] }]
     );
     await expect(extension.beforeHandleMessage(payload)).rejects.toBe(
@@ -88,7 +91,7 @@ describe("AwarenessIdentityExtension", () => {
     const payload = buildPayload(
       "a",
       "user-1",
-      encode(2, { user: { id: "user-1" } }),
+      toArrayBuffer(encode(2, { user: { id: "user-1" } })),
       [
         { socketId: "a", clients: [1] },
         { socketId: "b", clients: [2] },
@@ -100,19 +103,40 @@ describe("AwarenessIdentityExtension", () => {
   });
 
   it("should allow a removal of the connection's own client id", async () => {
-    const payload = buildPayload("a", "user-1", encode(1, null), [
-      { socketId: "a", clients: [1] },
-      { socketId: "b", clients: [2] },
-    ]);
+    const payload = buildPayload(
+      "a",
+      "user-1",
+      toArrayBuffer(encode(1, null)),
+      [
+        { socketId: "a", clients: [1] },
+        { socketId: "b", clients: [2] },
+      ]
+    );
     await expect(
       extension.beforeHandleMessage(payload)
     ).resolves.toBeUndefined();
   });
 
   it("should reject a removal of a client id owned by another connection", async () => {
-    const payload = buildPayload("a", "user-1", encode(2, null), [
+    const payload = buildPayload(
+      "a",
+      "user-1",
+      toArrayBuffer(encode(2, null)),
+      [
+        { socketId: "a", clients: [1] },
+        { socketId: "b", clients: [2] },
+      ]
+    );
+    await expect(extension.beforeHandleMessage(payload)).rejects.toBe(
+      AuthorizationFailed
+    );
+  });
+
+  it("should reject a forged state with a non-canonical message type", async () => {
+    const update = encode(1, { user: { id: "user-2" } });
+    const nonCanonical = new Uint8Array([0x81, 0x00, ...update.subarray(1)]);
+    const payload = buildPayload("a", "user-1", nonCanonical.buffer, [
       { socketId: "a", clients: [1] },
-      { socketId: "b", clients: [2] },
     ]);
     await expect(extension.beforeHandleMessage(payload)).rejects.toBe(
       AuthorizationFailed
@@ -120,9 +144,12 @@ describe("AwarenessIdentityExtension", () => {
   });
 
   it("should ignore non-awareness messages", async () => {
-    const payload = buildPayload("a", "user-1", new Uint8Array([0, 0]), [
-      { socketId: "a", clients: [1] },
-    ]);
+    const payload = buildPayload(
+      "a",
+      "user-1",
+      toArrayBuffer(new Uint8Array([0, 0])),
+      [{ socketId: "a", clients: [1] }]
+    );
     await expect(
       extension.beforeHandleMessage(payload)
     ).resolves.toBeUndefined();
