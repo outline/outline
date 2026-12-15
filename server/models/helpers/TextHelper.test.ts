@@ -5,10 +5,20 @@ import {
   buildProseMirrorDoc,
   buildUser,
 } from "@server/test/factories";
+import env from "@server/env";
+import type FileStorage from "@server/storage/files";
 import { ProsemirrorHelper } from "./ProsemirrorHelper";
 import { TextHelper } from "./TextHelper";
 
 vi.mock("@server/storage/files");
+
+// The helpers were loaded before the mock above, so they use the real module.
+const getFileStorage = async () =>
+  (
+    await vi.importActual<{ default: typeof FileStorage }>(
+      "@server/storage/files"
+    )
+  ).default;
 
 describe("ProsemirrorHelper", () => {
   describe("replaceImagesWithAttachments", () => {
@@ -172,10 +182,61 @@ describe("ProsemirrorHelper", () => {
 
       expect(result.toJSON()).toEqual(doc.toJSON());
     });
+
+    it("should keep a fetch timeout when there are many images", async () => {
+      const user = await buildUser();
+      const ctx = createContext({ user });
+      const storeFromUrl = vi
+        .spyOn(await getFileStorage(), "storeFromUrl")
+        .mockResolvedValue(undefined);
+
+      const doc = buildProseMirrorDoc([
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "image",
+              attrs: { src: "https://example.com/image.png" },
+            },
+            ...Array.from({ length: env.REQUEST_TIMEOUT }, (_, i) => ({
+              type: "image",
+              attrs: { src: String(i) },
+            })),
+          ],
+        },
+      ]);
+
+      await ProsemirrorHelper.replaceImagesWithAttachments(ctx, doc, user);
+
+      expect(storeFromUrl).toHaveBeenCalledTimes(1);
+      expect(storeFromUrl.mock.calls[0][3]?.timeout).toBeGreaterThan(0);
+      storeFromUrl.mockRestore();
+    });
   });
 });
 
 describe("TextHelper", () => {
+  describe("replaceImagesWithAttachments", () => {
+    it("should keep a fetch timeout when there are many images", async () => {
+      const user = await buildUser();
+      const ctx = createContext({ user });
+      const storeFromUrl = vi
+        .spyOn(await getFileStorage(), "storeFromUrl")
+        .mockResolvedValue(undefined);
+
+      const text = [
+        "![](https://example.com/image.png)",
+        ...Array.from({ length: env.REQUEST_TIMEOUT }, (_, i) => `![](${i})`),
+      ].join(" ");
+
+      await TextHelper.replaceImagesWithAttachments(ctx, text, user);
+
+      expect(storeFromUrl).toHaveBeenCalledTimes(1);
+      expect(storeFromUrl.mock.calls[0][3]?.timeout).toBeGreaterThan(0);
+      storeFromUrl.mockRestore();
+    });
+  });
+
   describe("attachmentsToSignedUrls", () => {
     it("should return the text when there are no attachments", async () => {
       const user = await buildUser();

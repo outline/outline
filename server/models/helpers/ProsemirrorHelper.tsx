@@ -1293,8 +1293,10 @@ export class ProsemirrorHelper extends SharedProsemirrorHelper {
       return doc;
     }
 
-    const timeoutPerImage = Math.floor(
-      Math.min(env.REQUEST_TIMEOUT / sources.length, 10000)
+    // A timeout of 0 disables it in fetch, so keep at least 1ms.
+    const timeoutPerImage = Math.max(
+      1,
+      Math.floor(Math.min(env.REQUEST_TIMEOUT / sources.length, 10000))
     );
 
     const urlToAttachment: Map<string, Attachment> = new Map();
