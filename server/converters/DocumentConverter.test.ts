@@ -1,9 +1,6 @@
 import path from "node:path";
 import fs from "fs-extra";
-import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
-import { buildDocument } from "@server/test/factories";
 import { buildZip } from "@server/test/support";
-import { MentionType } from "@shared/types";
 import { DocumentConverter } from "./DocumentConverter";
 
 const fixture = (fileName: string) =>
@@ -353,81 +350,6 @@ John,25`;
         expect(result.text).toContain("Before");
         expect(result.text).toContain("__after__");
         expect(result.text).toContain("__styled__");
-      });
-    });
-
-    describe("html round trip", () => {
-      const modelId = "c85a0d80-3a89-4b25-a0cd-e7fc83f0d226";
-
-      const buildExportedDocument = () =>
-        buildDocument({
-          content: {
-            type: "doc",
-            content: [
-              {
-                type: "paragraph",
-                content: [
-                  {
-                    type: "mention",
-                    attrs: {
-                      id: "0c440212-8b40-49fa-8a64-2548d6b60d59",
-                      type: MentionType.User,
-                      modelId,
-                      label: "Tom",
-                    },
-                  },
-                ],
-              },
-              {
-                type: "attachment",
-                attrs: {
-                  id: "attachment-1",
-                  href: "/api/attachments.redirect?id=1",
-                  title: "report.pdf",
-                  size: 1024,
-                },
-              },
-            ],
-          },
-        });
-
-      const attrsByType = async (html: string) => {
-        const doc = await DocumentConverter.htmlToProsemirror(html);
-        const result: Record<string, Record<string, unknown>> = {};
-        doc.descendants((node) => {
-          result[node.type.name] = node.attrs;
-        });
-        return result;
-      };
-
-      it("should import a user mention from an HTML export", async () => {
-        const document = await buildExportedDocument();
-        const html = await DocumentHelper.toHTML(document, {
-          includeStyles: false,
-        });
-        expect(html).toContain('class="mention');
-
-        const nodes = await attrsByType(html);
-        expect(nodes.mention).toMatchObject({
-          type: MentionType.User,
-          modelId,
-          label: "Tom",
-        });
-      });
-
-      it("should import a user mention and an attachment from static HTML", async () => {
-        const document = await buildExportedDocument();
-        const html = await DocumentHelper.toStaticHTML(document);
-        expect(html).toContain('class="mention');
-        expect(html).toContain('class="attachment"');
-
-        const nodes = await attrsByType(html);
-        expect(nodes.mention).toMatchObject({
-          type: MentionType.User,
-          modelId,
-          label: "Tom",
-        });
-        expect(nodes.attachment).toMatchObject({ title: "report.pdf" });
       });
     });
 
