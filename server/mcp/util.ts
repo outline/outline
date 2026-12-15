@@ -1,7 +1,9 @@
 import type { AuthInfo, CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { errToString } from "@shared/utils/error";
+import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import env from "@server/env";
+import { AuthorizationError } from "@server/errors";
 import { Collection, Share, type Team, type User } from "@server/models";
 import { addTags } from "@server/logging/tracer";
 import { traceFunction } from "@server/logging/tracing";
@@ -11,6 +13,22 @@ import type { NavigationNode } from "@shared/types";
 
 interface McpContext {
   http?: { authInfo?: AuthInfo };
+}
+
+/**
+ * Asserts that the granted OAuth scopes cover an API method, for tool
+ * arguments that perform an action REST guards with a separate method.
+ *
+ * @param path - the API method, for example "documents.archive".
+ * @param scopes - the OAuth scopes granted to the access token.
+ * @throws {AuthorizationError} if the scopes do not cover the method.
+ */
+export function authorizeScope(path: string, scopes: string[]) {
+  if (!AuthenticationHelper.canAccess(path, scopes)) {
+    throw AuthorizationError(
+      "Access token does not have access to this resource"
+    );
+  }
 }
 
 /**

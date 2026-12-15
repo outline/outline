@@ -15,6 +15,7 @@ import {
 } from "@shared/validations";
 
 import {
+  authorizeScope,
   success,
   error,
   getActorFromContext,
@@ -409,6 +410,10 @@ export function collectionTools(server: McpServer, scopes: string[]) {
         "delete_collection",
         async ({ id, archive, reason }, context) => {
           try {
+            if (archive) {
+              authorizeScope("collections.archive", scopes);
+            }
+
             const ctx = buildAPIContext(context);
             const { user } = ctx.auth;
 

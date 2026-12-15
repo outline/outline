@@ -12,6 +12,7 @@ import { authorize } from "@server/policies";
 import { presentComment } from "@server/presenters";
 import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import {
+  authorizeScope,
   error,
   success,
   buildAPIContext,
@@ -307,6 +308,12 @@ export function commentTools(server: McpServer, scopes: string[]) {
       },
       withTracing("update_comment", async ({ id, text, status }, context) => {
         try {
+          if (status === "resolved") {
+            authorizeScope("comments.resolve", scopes);
+          } else if (status === "unresolved") {
+            authorizeScope("comments.unresolve", scopes);
+          }
+
           const ctx = buildAPIContext(context);
           const { user } = ctx.auth;
 
