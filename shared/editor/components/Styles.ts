@@ -1208,6 +1208,16 @@ th .image .${EditorStyleHelper.imageWrapper} img {
   clear: initial;
 }
 
+// Text beside a floated image on a narrow screen wraps too much, so stack it
+@media (max-width: ${breakpoints.tablet - 1}px) {
+  .image-left-50,
+  .image-right-50 {
+    float: none;
+    margin: 0 0 1em;
+    clear: both;
+  }
+}
+
 .image-full-width {
   width: initial;
   max-width: 100vw;
