@@ -568,13 +568,15 @@ class User extends ParanoidModel<
    * Returns a session token that is used to make collaboration requests and is
    * stored in the client memory.
    *
+   * @param sessionIat The issue time of the parent session token, in seconds.
    * @returns The session token
    */
-  getCollaborationToken = () =>
+  getCollaborationToken = (sessionIat: number) =>
     JWT.sign(
       {
         id: this.id,
         expiresAt: addHours(new Date(), 24).toISOString(),
+        sessionIat,
         type: "collaboration",
       },
       this.jwtSecret

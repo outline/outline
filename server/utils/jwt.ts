@@ -42,7 +42,7 @@ export function getJWTPayload(token: string) {
  *
  * @param token The JWT token to validate and extract the user from.
  * @param allowedTypes An array of allowed token types (default: ["session"]). The token's type must be included in this array to be considered valid.
- * @returns An object containing the user associated with the token, an optional service string if included in the token's payload, and the time the token expires at if it has one.
+ * @returns An object containing the user associated with the token, an optional service string if included in the token's payload, and the time the token expires at if it has one, limited by the team's session length.
  * @throws AuthenticationError if the token is missing, invalid, expired, or if the token's type is not allowed.
  * @throws UserSuspendedError if the user associated with the token is suspended.
  */
@@ -51,7 +51,7 @@ export async function getUserForJWT(
   allowedTypes = ["session"]
 ): Promise<{ user: User; service?: string; expiresAt?: Date }> {
   const payload = getJWTPayload(token);
-  const expiresAt = payload.expiresAt ? new Date(payload.expiresAt) : undefined;
+  let expiresAt = payload.expiresAt ? new Date(payload.expiresAt) : undefined;
 
   if (!allowedTypes.includes(payload.type)) {
     throw AuthenticationError("Invalid token");
@@ -81,13 +81,18 @@ export async function getUserForJWT(
     throw AuthenticationError("Invalid token");
   }
 
-  if (
-    payload.type === "session" &&
-    user.team.isSessionExpired(
-      payload.iat ? new Date(payload.iat * 1000) : undefined
-    )
-  ) {
-    throw AuthenticationError("Expired token");
+  if (payload.type === "session" || payload.type === "collaboration") {
+    // A collaboration token lives no longer than the session that issued it.
+    const iat = payload.type === "session" ? payload.iat : payload.sessionIat;
+    const issuedAt = typeof iat === "number" ? new Date(iat * 1000) : undefined;
+    if (!issuedAt || user.team.isSessionExpired(issuedAt)) {
+      throw AuthenticationError("Expired token");
+    }
+
+    const sessionExpiresAt = user.team.getSessionExpiresAt(issuedAt);
+    if (!expiresAt || sessionExpiresAt < expiresAt) {
+      expiresAt = sessionExpiresAt;
+    }
   }
 
   if (user.isSuspended) {

@@ -203,7 +203,7 @@ describe("AuthenticationExtension", () => {
     const { document, user } = await buildPrivateCollection();
     const authenticate = (documentName: string) =>
       extension.onAuthenticate({
-        token: user.getCollaborationToken(),
+        token: user.getCollaborationToken(Math.floor(Date.now() / 1000)),
         documentName,
         connection: { readOnly: false },
       } as onAuthenticatePayload);
@@ -229,7 +229,7 @@ describe("AuthenticationExtension", () => {
     const { document, user } = await buildPrivateCollection();
 
     const context = await extension.onAuthenticate({
-      token: user.getCollaborationToken(),
+      token: user.getCollaborationToken(Math.floor(Date.now() / 1000)),
       documentName: `document.${document.id}`,
       connection: { readOnly: false },
     } as onAuthenticatePayload);
