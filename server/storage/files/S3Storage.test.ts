@@ -31,6 +31,18 @@ describe("S3Storage", () => {
   });
 
   describe("getPresignedPut", () => {
+    const { AWS_S3_UPLOAD_BUCKET_NAME, AWS_S3_ACCELERATE_URL } = env;
+
+    beforeEach(() => {
+      env.AWS_S3_UPLOAD_BUCKET_NAME = "bucket";
+      env.AWS_S3_ACCELERATE_URL = "";
+    });
+
+    afterEach(() => {
+      env.AWS_S3_UPLOAD_BUCKET_NAME = AWS_S3_UPLOAD_BUCKET_NAME;
+      env.AWS_S3_ACCELERATE_URL = AWS_S3_ACCELERATE_URL;
+    });
+
     it("signs the Content-Type and Content-Length headers", async () => {
       const sdk = await vi.importActual<typeof AwsS3>("@aws-sdk/client-s3");
       const presigner = await vi.importActual<typeof Presigner>(
@@ -40,7 +52,6 @@ describe("S3Storage", () => {
 
       const storage = new S3Storage();
       const client = new sdk.S3Client({
-        bucketEndpoint: Boolean(env.AWS_S3_ACCELERATE_URL),
         region: "us-east-1",
         credentials: { accessKeyId: "test", secretAccessKey: "test" },
       });
