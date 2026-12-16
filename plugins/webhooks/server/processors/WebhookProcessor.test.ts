@@ -1,7 +1,9 @@
 import {
   buildAdmin,
   buildAttachment,
+  buildCollection,
   buildDocument,
+  buildDraftDocument,
   buildPersonalCollection,
   buildUser,
   buildWebhookSubscription,
@@ -202,6 +204,39 @@ describe("WebhookProcessor", () => {
       actorId: owner.id,
       ip,
       data: { name: attachment.name },
+    };
+    schedule.mockClear();
+    await new WebhookProcessor().perform(event);
+
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it("does not schedule events for a draft document", async () => {
+    const author = await buildUser();
+    const admin = await buildAdmin({ teamId: author.teamId });
+    const collection = await buildCollection({
+      teamId: author.teamId,
+      userId: author.id,
+    });
+    const draft = await buildDraftDocument({
+      teamId: author.teamId,
+      userId: author.id,
+      collectionId: collection.id,
+    });
+    await buildWebhookSubscription({
+      teamId: author.teamId,
+      createdById: admin.id,
+      url: "http://example.com",
+      events: ["*"],
+    });
+
+    const event: DocumentEvent = {
+      name: "documents.create",
+      documentId: draft.id,
+      collectionId: collection.id,
+      teamId: author.teamId,
+      actorId: author.id,
+      ip,
     };
     schedule.mockClear();
     await new WebhookProcessor().perform(event);
