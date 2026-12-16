@@ -31,14 +31,16 @@ export class HtmlPreprocessor {
       }
 
       // Handle Confluence image sizing: data-width/data-height → width/height
-      const dataWidth = img.getAttribute("data-width");
-      const dataHeight = img.getAttribute("data-height");
-      const width = img.getAttribute("width");
+      const [dataWidth, dataHeight, width] = [
+        img.getAttribute("data-width"),
+        img.getAttribute("data-height"),
+        img.getAttribute("width"),
+      ].map((value) => (/^\d+$/.test(value ?? "") ? Number(value) : NaN));
+      const height = Math.round((dataHeight * width) / dataWidth);
 
-      if (dataWidth && dataHeight && width) {
-        const ratio = parseInt(dataWidth) / parseInt(width);
-        const calculatedHeight = Math.round(parseInt(dataHeight) / ratio);
-        img.setAttribute("height", String(calculatedHeight));
+      // Zero, overflowing or non-numeric inputs all produce an invalid height.
+      if (Number.isSafeInteger(height) && height > 0) {
+        img.setAttribute("height", String(height));
       }
 
       // Extract dimensions from data URI images that lack width/height
