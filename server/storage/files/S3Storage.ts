@@ -55,8 +55,8 @@ export default class S3Storage extends BaseStorage {
   }
 
   /**
-   * Returns a presigned PUT URL with Content-Length signed into the request so
-   * S3 rejects uploads that do not match the declared size.
+   * Returns a presigned PUT URL with Content-Length and Content-Type signed into
+   * the request so S3 rejects uploads that do not match the declared values.
    *
    * @param key The path to store the file at.
    * @param acl The ACL to use.
@@ -90,6 +90,8 @@ export default class S3Storage extends BaseStorage {
     const { getSignedUrl } = await import("@aws-sdk/s3-request-presigner");
     let url = await getSignedUrl(client, command, {
       expiresIn: 3600,
+      // The presigner leaves Content-Type unsigned by default.
+      signableHeaders: new Set(["content-type"]),
     });
 
     if (env.AWS_S3_ACCELERATE_URL) {
