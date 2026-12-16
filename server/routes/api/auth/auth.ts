@@ -131,10 +131,9 @@ router.post("auth.info", auth(), async (ctx: Context<T.AuthInfoReq>) => {
     user.groups(),
     user.availableTeams(),
   ]);
-  const expiresAt =
-    type === AuthenticationType.APP
-      ? getJWTPayload(token).expiresAt
-      : undefined;
+  const payload =
+    type === AuthenticationType.APP ? getJWTPayload(token) : undefined;
+  const expiresAt = payload?.expiresAt;
   const rememberedTeams = await SessionsCookieHelper.reconcile(
     ctx,
     type === AuthenticationType.APP ? team : undefined,
@@ -172,10 +171,9 @@ router.post("auth.info", auth(), async (ctx: Context<T.AuthInfoReq>) => {
       groupUsers: groups.map((group) => presentGroupUser(group.groupUsers[0])),
       // The collaboration token is only for the client and should not be issued
       // to API or OAuth consumers
-      collaborationToken:
-        type === AuthenticationType.APP
-          ? user.getCollaborationToken()
-          : undefined,
+      collaborationToken: payload?.iat
+        ? user.getCollaborationToken(payload.iat)
+        : undefined,
       availableTeams: uniqBy([...rememberedTeams, ...availableTeams], "id").map(
         (availableTeam) =>
           presentAvailableTeam(
