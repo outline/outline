@@ -3195,6 +3195,10 @@ del {
   th {
     min-width: 0 !important;
     overflow-wrap: anywhere;
+
+    .${EditorStyleHelper.codeWord} {
+      white-space: normal;
+    }
   }
 
   em,
