@@ -50,19 +50,20 @@ export default class Multiplayer extends Extension<MultiplayerOptions> {
     const { user, provider, document: doc } = this.options;
     const type = doc.get("default", Y.XmlFragment);
 
-    // Assign a user to a client ID once they've made a change and then remove the listener
+    // Map the client to the user on the first local change.
     const assignUser = (tr: Y.Transaction) => {
-      const clientIds = Array.from(doc.store.clients.keys());
+      // The first insertion already added the client ID to the current state.
+      if (!tr.local || !tr.changed.size || tr.beforeState.has(doc.clientID)) {
+        return;
+      }
+      doc.off("afterTransaction", assignUser);
 
-      if (
-        tr.local &&
-        tr.changed.size > 0 &&
-        !clientIds.includes(doc.clientID)
-      ) {
+      // Yjs would include writes made here in both the current update and
+      // their own updates. The server only echoes the first copy.
+      doc.once("afterAllTransactions", () => {
         const permanentUserData = new Y.PermanentUserData(doc);
         permanentUserData.setUserMapping(doc, doc.clientID, user.id);
-        doc.off("afterTransaction", assignUser);
-      }
+      });
     };
 
     const userAwarenessCache = new Map<
