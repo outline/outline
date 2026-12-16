@@ -132,10 +132,13 @@ function useConnectionHandlers() {
       }
     });
 
-    socket.on("unauthorized", (err: unknown) => {
+    socket.on("unauthorized", (err: unknown, ack?: () => void) => {
       if (socket) {
         socket.authenticated = false;
       }
+
+      // Lets the server disconnect, otherwise the client reconnects in a loop.
+      ack?.();
 
       const message =
         err instanceof Error
