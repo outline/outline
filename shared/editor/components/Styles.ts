@@ -3176,6 +3176,31 @@ del {
     white-space: pre-wrap;
   }
 
+  // A page cannot scroll, so wide tables drop their column widths and wrap
+  // their content to fit the page instead of being cut off at the edge.
+  .${EditorStyleHelper.tableScrollable} {
+    overflow: visible;
+  }
+
+  table {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  col {
+    width: auto !important;
+  }
+
+  td,
+  th {
+    min-width: 0 !important;
+    overflow-wrap: anywhere;
+
+    .${EditorStyleHelper.codeWord} {
+      white-space: normal;
+    }
+  }
+
   em,
   blockquote {
     font-family: "SF Pro Text", ${props.theme.fontFamily};
