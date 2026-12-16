@@ -3,6 +3,35 @@ import { replaceMarkdownLinks } from "./markdown";
 describe("replaceMarkdownLinks", () => {
   const toUpper = (href: string) => href.toUpperCase();
 
+  it("replaces the destination of a link with brackets in its label", () => {
+    expect(replaceMarkdownLinks("[a [b] c](./x.md)", toUpper)).toBe(
+      "[a [b] c](./X.MD)"
+    );
+  });
+
+  it("keeps escaped brackets in the label", () => {
+    expect(
+      replaceMarkdownLinks(String.raw`[Q \[Draft](./x.md)`, (href, label) =>
+        label === String.raw`Q \[Draft` ? href.toUpperCase() : undefined
+      )
+    ).toBe(String.raw`[Q \[Draft](./X.MD)`);
+  });
+
+  it("replaces a destination with balanced parentheses", () => {
+    expect(replaceMarkdownLinks("![](pic(copy).png)", toUpper)).toBe(
+      "![](PIC(COPY).PNG)"
+    );
+    expect(replaceMarkdownLinks("![](<image (1).png>)", toUpper)).toBe(
+      "![](IMAGE (1).PNG)"
+    );
+  });
+
+  it("replaces the destinations of a linked image", () => {
+    expect(replaceMarkdownLinks("[![img](a.png)](b.md)", toUpper)).toBe(
+      "[![img](A.PNG)](B.MD)"
+    );
+  });
+
   it("replaces the destination of a link, leaving its label", () => {
     expect(replaceMarkdownLinks("see [other](./other.md)", toUpper)).toBe(
       "see [other](./OTHER.MD)"

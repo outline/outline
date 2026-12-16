@@ -1,10 +1,13 @@
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { escapeRegExp, truncate } from "es-toolkit/compat";
+import { truncate } from "es-toolkit/compat";
 import mime from "mime-types";
 import type { Node } from "prosemirror-model";
 import { UniqueConstraintError } from "sequelize";
-import { replaceMarkdownLinks } from "@shared/utils/markdown";
+import {
+  markdownLinkLabel,
+  replaceMarkdownLinks,
+} from "@shared/utils/markdown";
 import {
   CollectionValidation,
   DocumentValidation,
@@ -64,61 +67,51 @@ interface AttachmentRef {
 }
 
 /**
- * Rewrites local attachment paths in markdown text into `<<attachmentId>>`
- * placeholders. Supports legacy bucket layouts (`uploads/`, `public/`),
- * arbitrary nested folder names, and `./attachments/...` rooted paths. Both
- * encoded and unencoded path forms are matched.
+ * Rewrites local attachment links and images in markdown text into
+ * `<<attachmentId>>` placeholders. Each destination is resolved against the
+ * folder of the document, then against the archive root, and is matched
+ * exactly against the attachment paths. Legacy bucket layouts (`uploads/`,
+ * `public/`) are matched by the path from the bucket folder when the exact
+ * match fails.
  *
  * Exported for tests; not part of the module's public surface.
  *
  * @param markdown The raw markdown text from a single document.
+ * @param documentPath Zip-relative path of the document being rewritten.
  * @param attachments Attachment manifest entries to substitute.
  * @returns Markdown text with local paths replaced by `<<id>>` references.
  */
 export function rewriteAttachmentPaths(
   markdown: string,
+  documentPath: string,
   attachments: AttachmentRef[]
 ): string {
-  let text = markdown;
+  const basePath = path.posix.dirname(documentPath);
+  const byPath = new Map<string, string>();
+  const byBucketPath = new Map<string, string>();
 
   for (const attachment of attachments) {
-    const encodedPath = encodeURI(attachment.pathInZip);
-    const attachmentFileName = path.basename(attachment.pathInZip);
-    const reference = `<<${attachment.id}>>`;
+    const pathInZip = attachment.pathInZip.normalize("NFC");
+    byPath.set(pathInZip, attachment.id);
 
-    const normalizedAttachmentPath = encodedPath
-      .replace(new RegExp(`(.*)/${Buckets.uploads}/`), `${Buckets.uploads}/`)
-      .replace(new RegExp(`(.*)/${Buckets.public}/`), `${Buckets.public}/`);
-
-    const attachmentDir = path.basename(path.dirname(attachment.pathInZip));
-    const genericNormalizedPath = `${attachmentDir}/${encodeURI(attachmentFileName)}`;
-
-    text = text
-      .replace(new RegExp(escapeRegExp(encodedPath), "g"), reference)
-      .replace(
-        new RegExp(`\\.?/?${escapeRegExp(normalizedAttachmentPath)}`, "g"),
-        reference
-      );
-
-    const segments = attachment.pathInZip.split(path.sep);
-    const attachmentsIdx = segments.findIndex(
-      (seg) => seg.toLowerCase() === "attachments"
-    );
-    if (attachmentsIdx >= 0) {
-      const relFromAttachments = segments.slice(attachmentsIdx).join("/");
-      text = text.replace(
-        new RegExp(`\\.?/?${escapeRegExp(encodeURI(relFromAttachments))}`, "g"),
-        reference
-      );
+    const bucketPath = bucketPathOf(pathInZip);
+    if (bucketPath && !byBucketPath.has(bucketPath)) {
+      byBucketPath.set(bucketPath, attachment.id);
     }
-
-    text = text.replace(
-      new RegExp(`\\.?/?${escapeRegExp(genericNormalizedPath)}`, "g"),
-      reference
-    );
   }
 
-  return text;
+  return replaceDestinations(markdown, (href) => {
+    const rooted = linkPaths(href, "");
+    const id =
+      [...linkPaths(href, basePath), ...rooted]
+        .map((candidate) => byPath.get(candidate))
+        .find(Boolean) ??
+      rooted
+        .map((candidate) => byBucketPath.get(bucketPathOf(candidate) ?? ""))
+        .find(Boolean);
+
+    return id ? `<<${id}>>` : undefined;
+  });
 }
 
 /**
@@ -132,8 +125,8 @@ export function rewriteAttachmentPaths(
  * @param documentPath Zip-relative path of the document being rewritten
  *                     (e.g. `Collection/parent.md`); used as the base for
  *                     resolving relative link targets against docMap keys.
- * @param docMap Map of document path (as it appeared in the zip) to its
- *               pre-assigned externalId.
+ * @param docMap Map of document path (as it appeared in the zip, in NFC form)
+ *               to its pre-assigned externalId.
  * @param resolve Optional fallback called with the destination and label of
  *                links the path lookup cannot resolve; returns the
  *                externalId of the linked document, or undefined to leave
@@ -147,22 +140,79 @@ export function rewriteInternalLinks(
   docMap: Record<string, string>,
   resolve?: (href: string, label: string) => string | undefined
 ): string {
-  const basePath = path.dirname(documentPath);
+  const basePath = path.posix.dirname(documentPath);
 
   return replaceMarkdownLinks(markdown, (href, label) => {
-    let referredDocId: string | undefined;
-    try {
-      const normalizedDocPath = decodeURI(
-        path.normalize(`${basePath}/${href}`)
-      );
-      referredDocId = docMap[normalizedDocPath];
-    } catch {
-      referredDocId = undefined;
+    // A mention cannot show an image, so a linked image is left as it is.
+    if (label.includes("![")) {
+      return undefined;
     }
 
-    referredDocId ??= resolve?.(href, label);
+    const referredDocId =
+      linkPaths(href, basePath)
+        .map((candidate) => docMap[candidate])
+        .find(Boolean) ?? resolve?.(href, label);
+
     return referredDocId ? `<<${referredDocId}>>` : undefined;
   });
+}
+
+/**
+ * Replaces the destination of every markdown link, image and link reference
+ * definition in a string.
+ *
+ * @param markdown The markdown text to rewrite.
+ * @param replace Called with each destination; return the replacement, or
+ *   undefined to leave the destination as it was written.
+ * @returns The markdown with replaced destinations.
+ */
+function replaceDestinations(
+  markdown: string,
+  replace: (href: string) => string | undefined
+): string {
+  return replaceMarkdownLinks(markdown, replace).replace(
+    /^( {0,3}\[[^\]]+\]:[ \t]*)(?:<([^>\n]*)>|(\S+))/gm,
+    (match, prefix: string, angled?: string, bare?: string) => {
+      const replacement = replace(angled ?? bare ?? "");
+      return replacement === undefined ? match : `${prefix}${replacement}`;
+    }
+  );
+}
+
+/**
+ * Resolves a link destination to the archive paths it can refer to: the
+ * destination as written, then without its fragment or query. Each is
+ * percent-decoded, resolved against the given folder and put in NFC form.
+ *
+ * @param href The link destination as written in the markdown.
+ * @param basePath The folder to resolve relative destinations against.
+ * @returns Candidate archive paths, in priority order.
+ */
+function linkPaths(href: string, basePath: string): string[] {
+  const candidates = new Set([href, href.split(/[?#]/, 1)[0]]);
+
+  return [...candidates].filter(Boolean).map((candidate) => {
+    let decoded = candidate;
+    try {
+      decoded = decodeURIComponent(candidate);
+    } catch {
+      // Leave as-is if not validly percent-encoded.
+    }
+    return path.posix.join(basePath, decoded).normalize("NFC");
+  });
+}
+
+/**
+ * Returns the part of an archive path from its last legacy bucket folder
+ * (`uploads/` or `public/`), if it has one.
+ *
+ * @param pathInZip An archive path.
+ * @returns The path from the bucket folder, or undefined.
+ */
+function bucketPathOf(pathInZip: string): string | undefined {
+  return pathInZip.match(
+    new RegExp(`^(?:.*/)?((?:${Buckets.uploads}|${Buckets.public})/.+)$`)
+  )?.[1];
 }
 
 export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
@@ -412,13 +462,13 @@ export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
       const docMap: Record<string, string> = {};
       const collectDocMap = (docs: DiscoveredDocument[]) => {
         for (const d of docs) {
-          docMap[d.pathInZip] = d.id;
+          docMap[d.pathInZip.normalize("NFC")] = d.id;
           collectDocMap(d.children);
         }
       };
       for (const c of rootNodes) {
         if (c.contentFile) {
-          docMap[c.contentFile.pathInZip] = c.id;
+          docMap[c.contentFile.pathInZip.normalize("NFC")] = c.id;
         }
         collectDocMap(c.children);
       }
@@ -607,13 +657,14 @@ export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
     // Convert `[label](<<id>>)` links from rewriteInternalLinks into mention
     // markdown the editor recognises: `@[label](mention://<uuid>/document/<id>)`.
     text = text.replace(
-      /\[([^\]]+)\]\(<<([^>]+)>>\)/g,
+      new RegExp(String.raw`\[(${markdownLinkLabel})\]\(<<([^>]+)>>\)`, "g"),
       (_full, label: string, externalId: string) =>
         `@[${label}](mention://${randomUUID()}/document/${externalId})`
     );
 
     text = rewriteAttachmentPaths(
       text,
+      page.path,
       page.attachmentMap.map((m) => ({ id: m.id, pathInZip: m.pathInZip }))
     );
 
@@ -631,18 +682,23 @@ export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
    *
    * @param markdown Raw markdown text for a single document.
    * @param manifest The full attachment manifest from the bootstrap phase.
-   * @returns Manifest entries that appear (by filename) in the markdown.
+   * @returns Manifest entries whose file name a link in the markdown uses.
    */
   private attachmentsReferencedBy(
     markdown: string,
     manifest: MarkdownAttachmentManifestItem[]
   ): MarkdownAttachmentManifestItem[] {
-    return manifest.filter((item) => {
-      const fileName = path.basename(item.pathInZip);
-      return (
-        markdown.includes(fileName) || markdown.includes(encodeURI(fileName))
-      );
+    const fileNames = new Set<string>();
+    replaceDestinations(markdown, (href) => {
+      for (const candidate of linkPaths(href, "")) {
+        fileNames.add(path.posix.basename(candidate));
+      }
+      return undefined;
     });
+
+    return manifest.filter((item) =>
+      fileNames.has(path.basename(item.pathInZip).normalize("NFC"))
+    );
   }
 
   /**
