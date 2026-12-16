@@ -47,6 +47,8 @@ const IssueSchema = z.object({
   author: UserSchema.nullish(),
   labels: z.array(LabelSchema),
   created_at: z.string(),
+  assignees: z.array(UserSchema).nullish(),
+  due_date: z.string().nullish(),
 });
 
 // Epics are returned without label color details.
@@ -511,6 +513,7 @@ export class GitLab {
 
   private static transformIssue(issue: Issue | Epic) {
     const labels: (string | z.infer<typeof LabelSchema>)[] = issue.labels;
+    const assignee = issue.assignees?.[0];
 
     return {
       type: UnfurlResourceType.Issue,
@@ -532,6 +535,10 @@ export class GitLab {
         color: GitLabUtils.getColorForStatus(issue.state),
       },
       createdAt: issue.created_at,
+      assignee: assignee
+        ? { name: assignee.username, avatarUrl: assignee.avatar_url ?? "" }
+        : null,
+      dueDate: issue.due_date ?? null,
     } satisfies UnfurlIssueOrPR;
   }
 

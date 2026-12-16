@@ -44,6 +44,9 @@ const TaskSchema = z.object({
   approval_status: z.string().nullish(),
   created_at: z.string(),
   created_by: UserSchema.nullish(),
+  assignee: UserSchema.nullish(),
+  due_on: z.string().nullish(),
+  due_at: z.string().nullish(),
   custom_fields: z
     .array(
       z.object({
@@ -222,6 +225,10 @@ export class Asana {
       "created_at",
       "created_by.name",
       "created_by.photo.image_60x60",
+      "assignee.name",
+      "assignee.photo.image_60x60",
+      "due_on",
+      "due_at",
       "custom_fields.representation_type",
       "custom_fields.display_value",
       "tags.name",
@@ -299,6 +306,13 @@ export class Asana {
         color: AsanaUtils.getStatusColor(status),
       },
       createdAt: task.created_at,
+      assignee: task.assignee
+        ? {
+            name: task.assignee.name ?? t("Unknown", opts(actor)),
+            avatarUrl: task.assignee.photo?.image_60x60 ?? "",
+          }
+        : null,
+      dueDate: task.due_at ?? task.due_on ?? null,
     } satisfies UnfurlIssueOrPR;
   }
 

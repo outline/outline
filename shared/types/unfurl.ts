@@ -119,6 +119,10 @@ export type UnfurlResponse = {
     };
     /** Issue's creation time */
     createdAt: string;
+    /** Issue's assignee */
+    assignee?: { name: string; avatarUrl: string } | null;
+    /** Issue's due date */
+    dueDate?: string | null;
   };
   [UnfurlResourceType.PR]: {
     /** The resource type */

@@ -45,6 +45,8 @@ const IssueSchema = z.object({
   user: UserSchema,
   labels: z.array(LabelSchema).nullish(),
   created_at: z.string(),
+  assignee: UserSchema.nullish(),
+  due_date: z.string().nullish(),
 });
 
 const PullRequestSchema = IssueSchema.extend({
@@ -418,6 +420,13 @@ export class Gitea {
         color: GiteaUtils.getColorForStatus(issue.state),
       },
       createdAt: issue.created_at,
+      assignee: issue.assignee
+        ? {
+            name: issue.assignee.login,
+            avatarUrl: issue.assignee.avatar_url,
+          }
+        : null,
+      dueDate: issue.due_date ?? null,
     } satisfies UnfurlIssueOrPR;
   }
 
