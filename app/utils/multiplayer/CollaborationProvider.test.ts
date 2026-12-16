@@ -130,7 +130,9 @@ describe("CollaborationProvider", () => {
         provider,
         user: { id: "user", color: "red" },
       });
-       extension.plugins;
+
+      // Reading the plugins installs the user mapping listener.
+      expect(extension.plugins).not.toHaveLength(0);
 
       // The server only echoes updates that change its document.
       const echoes: Uint8Array[] = [];
