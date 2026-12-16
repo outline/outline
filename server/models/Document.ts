@@ -1033,6 +1033,37 @@ class Document extends ArchivableModel<
     return this.findByIdentifier(id, options);
   }
 
+  /**
+   * Locks the document row and reloads the attributes that place it in a
+   * collection structure. Call it before the document is changed.
+   *
+   * @param document the document to lock.
+   * @param transaction the transaction to hold the lock in.
+   * @returns the document.
+   */
+  static async lockForStructureChange(
+    document: Document,
+    transaction?: Transaction
+  ): Promise<Document> {
+    // FOR UPDATE, not NO KEY UPDATE, so that it waits for a child insert.
+    const locked = await this.unscoped().findOne({
+      attributes: [
+        "collectionId",
+        "parentDocumentId",
+        "publishedAt",
+        "archivedAt",
+      ],
+      where: { id: document.id },
+      transaction,
+      lock: transaction
+        ? { level: transaction.LOCK.UPDATE, of: this }
+        : undefined,
+      paranoid: false,
+      rejectOnEmpty: true,
+    });
+    return document.set(locked.get(), { raw: true });
+  }
+
   // instance methods
 
   /**
@@ -1393,13 +1424,21 @@ class Document extends ArchivableModel<
       this.collectionId = collectionId;
     }
 
-    // A parent outside the destination collection is stale, so publish at the root.
+    // A parent that is not published in the destination collection is stale, so publish at the root.
     if (this.parentDocumentId && this.collectionId) {
-      const parentDocument = await Document.unscoped().findByPk(
-        this.parentDocumentId,
-        { attributes: ["collectionId"], transaction }
-      );
-      if (parentDocument?.collectionId !== this.collectionId) {
+      const parentDocument = await Document.unscoped().findOne({
+        attributes: ["collectionId", "publishedAt", "archivedAt"],
+        where: { id: this.parentDocumentId },
+        transaction,
+        lock: transaction
+          ? { level: transaction.LOCK.KEY_SHARE, of: Document }
+          : undefined,
+      });
+      if (
+        !parentDocument?.publishedAt ||
+        parentDocument.archivedAt ||
+        parentDocument.collectionId !== this.collectionId
+      ) {
         this.parentDocumentId = null;
       }
     }
@@ -1471,6 +1510,8 @@ class Document extends ArchivableModel<
    * @throws if the document has child documents.
    */
   unpublishWithCtx = async (ctx: Context, options: { detach: boolean }) => {
+    await Document.lockForStructureChange(this, ctx.transaction);
+
     // If the document is already a draft then calling unpublish should act like save
     if (!this.publishedAt) {
       return this.save();
@@ -1542,6 +1583,8 @@ class Document extends ArchivableModel<
   // to the archived area, where it can be subsequently restored.
   archiveWithCtx = async (ctx: Context) => {
     const { transaction } = ctx;
+    await Document.lockForStructureChange(this, transaction);
+
     const collection = this.collectionId
       ? await Collection.findByPk(this.collectionId, {
           includeDocumentStructure: true,
