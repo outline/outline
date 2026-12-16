@@ -110,13 +110,15 @@ function HoverPreviewIssue({
                 </>
               )}
 
-              <Flex wrap gap={6} style={{ marginTop: 8 }}>
-                {labels.map((label, index) => (
-                  <Label key={index} color={label.color}>
-                    {label.name}
-                  </Label>
-                ))}
-              </Flex>
+              {labels.length > 0 && (
+                <Flex wrap gap={6} style={{ marginTop: 8 }}>
+                  {labels.map((label, index) => (
+                    <Label key={index} color={label.color}>
+                      {label.name}
+                    </Label>
+                  ))}
+                </Flex>
+              )}
             </Flex>
           </CardContent>
         </Card>
