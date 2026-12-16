@@ -544,6 +544,12 @@ export class GitHub {
           color: GitHubUtils.getColorForStatus(issueState),
         },
         createdAt: issue.created_at,
+        assignee: issue.assignee
+          ? {
+              name: issue.assignee.login,
+              avatarUrl: issue.assignee.avatar_url,
+            }
+          : null,
       } satisfies UnfurlIssueOrPR;
     }
 

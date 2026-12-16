@@ -461,6 +461,8 @@
   "{{ count }} members": "{{ count }} member",
   "{{ count }} members_plural": "{{ count }} members",
   "{{authorName}} created <3></3>": "{{authorName}} created <3></3>",
+  "Assignee": "Assignee",
+  "Due date": "Due date",
   "Lead": "Lead",
   "Target date": "Target date",
   "Labels": "Labels",
