@@ -1,6 +1,7 @@
 import env from "@server/env";
 import {
   buildAdmin,
+  buildApiKey,
   buildUser,
   buildWebhookSubscription,
 } from "@server/test/factories";
@@ -79,6 +80,41 @@ describe("#webhookSubscriptions.list", () => {
         webhook.name.toLowerCase().includes("webhook")
       )
     ).toBe(true);
+  });
+
+  it("should not return the secret to a read-only credential", async () => {
+    const user = await buildAdmin();
+    await buildWebhookSubscription({
+      createdById: user.id,
+      teamId: user.teamId,
+      secret: "super-secret",
+    });
+    const apiKey = await buildApiKey({ userId: user.id, scope: ["read"] });
+
+    const res = await server.post("/api/webhookSubscriptions.list", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: {},
+    });
+    const body = await res.json();
+
+    expect(res.status).toEqual(200);
+    expect(body.data.length).toEqual(1);
+    expect(body.data[0].secret).toBeUndefined();
+  });
+
+  it("should return the secret to a session", async () => {
+    const user = await buildAdmin();
+    await buildWebhookSubscription({
+      createdById: user.id,
+      teamId: user.teamId,
+      secret: "super-secret",
+    });
+
+    const res = await server.post("/api/webhookSubscriptions.list", user);
+    const body = await res.json();
+
+    expect(res.status).toEqual(200);
+    expect(body.data[0].secret).toEqual("super-secret");
   });
 
   it("should filter webhook subscriptions by query case-insensitively", async () => {

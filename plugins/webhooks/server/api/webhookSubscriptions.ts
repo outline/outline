@@ -1,6 +1,7 @@
 import Router from "@koa/router";
 import { compact, isEmpty } from "es-toolkit/compat";
 import { Op, Sequelize, type WhereOptions } from "sequelize";
+import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import { UserRole } from "@shared/types";
 import auth from "@server/middlewares/authentication";
 import { transaction } from "@server/middlewares/transaction";
@@ -71,7 +72,14 @@ router.post(
 
     ctx.body = {
       pagination,
-      data: results.map(presentWebhookSubscription),
+      data: results.map((webhook) =>
+        presentWebhookSubscription(webhook, {
+          includeSecret: AuthenticationHelper.canAccess(
+            "/api/webhookSubscriptions.update",
+            ctx.auth.scope ?? ["*"]
+          ),
+        })
+      ),
     };
   }
 );
@@ -101,7 +109,9 @@ router.post(
     });
 
     ctx.body = {
-      data: presentWebhookSubscription(webhookSubscription),
+      data: presentWebhookSubscription(webhookSubscription, {
+        includeSecret: true,
+      }),
     };
   }
 );
@@ -171,7 +181,9 @@ router.post(
     );
 
     ctx.body = {
-      data: presentWebhookSubscription(webhookSubscription),
+      data: presentWebhookSubscription(webhookSubscription, {
+        includeSecret: true,
+      }),
     };
   }
 );
