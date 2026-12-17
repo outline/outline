@@ -75,6 +75,23 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@aws-sdk/client-sesv2@npm:^3.1184.0":
+  version: 3.1184.0
+  resolution: "@aws-sdk/client-sesv2@npm:3.1184.0"
+  dependencies:
+    "@aws-sdk/core": "npm:^3.981.2"
+    "@aws-sdk/credential-provider-node": "npm:^3.972.100"
+    "@aws-sdk/signature-v4-multi-region": "npm:^3.996.52"
+    "@aws-sdk/types": "npm:^3.975.1"
+    "@smithy/core": "npm:^3.41.1"
+    "@smithy/fetch-http-handler": "npm:^5.8.1"
+    "@smithy/node-http-handler": "npm:^4.14.2"
+    "@smithy/types": "npm:^4.20.0"
+    tslib: "npm:^2.6.2"
+  checksum: 10c0/950a42178b055b1b979d53971d631f7ad773d817acfac56a4efc65467932d44cee07d7ae06c43b485b9450307d4f6e1eadeffdbda2e5524a386311835b2867c0
+  languageName: node
+  linkType: hard
+
 "@aws-sdk/cloudfront-signer@npm:^3.1177.0":
   version: 3.1177.0
   resolution: "@aws-sdk/cloudfront-signer@npm:3.1177.0"
@@ -14280,6 +14297,7 @@ __metadata:
   resolution: "outline@workspace:."
   dependencies:
     "@aws-sdk/client-s3": "npm:^3.1184.0"
+    "@aws-sdk/client-sesv2": "npm:^3.1184.0"
     "@aws-sdk/cloudfront-signer": "npm:^3.1177.0"
     "@aws-sdk/lib-storage": "npm:^3.1184.0"
     "@aws-sdk/s3-presigned-post": "npm:^3.1184.0"
