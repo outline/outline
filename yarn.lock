@@ -11462,10 +11462,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"i18next-http-backend@npm:^4.1.2":
-  version: 4.1.2
-  resolution: "i18next-http-backend@npm:4.1.2"
-  checksum: 10c0/a7323c3661d1b7fe2831f6d1fb2d6ec0bc5a16dfb2ee949fcdcca1a86b6304cbc425af79cae567ff83f90a5d02aff733932f6dcf936ba6bc1a2a2858fa19e2c5
+"i18next-http-backend@npm:^4.1.3":
+  version: 4.1.3
+  resolution: "i18next-http-backend@npm:4.1.3"
+  checksum: 10c0/60e7a102b130469e7112477bdb4bcc4db1d4a265022219f3acfd2d4bdf1dfb5fa0d334ac9a6c66be83cffd5e5cfc509b810e2bb0caedf6365d0080dbc02647b0
   languageName: node
   linkType: hard
 
@@ -14411,7 +14411,7 @@ __metadata:
     husky: "npm:^9.1.7"
     i18next: "npm:^22.5.1"
     i18next-fs-backend: "npm:^2.7.3"
-    i18next-http-backend: "npm:^4.1.2"
+    i18next-http-backend: "npm:^4.1.3"
     i18next-parser: "npm:^9.4.0"
     invariant: "npm:^2.2.4"
     ioredis: "npm:^5.11.1"
