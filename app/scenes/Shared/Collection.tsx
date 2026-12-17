@@ -22,10 +22,8 @@ import useMobile from "~/hooks/useMobile";
 import usePolicy from "~/hooks/usePolicy";
 import { collectionPath } from "~/utils/routeHelpers";
 import Overview from "../Collection/components/Overview";
-import {
-  AppearanceAction,
-  SearchAction,
-} from "~/components/Sharing/components/Actions";
+import { SearchAction } from "~/components/Sharing/components/Actions";
+import { PublicShareMenu } from "~/menus/PublicShareMenu";
 
 type Props = {
   collection: CollectionModel;
@@ -69,7 +67,9 @@ function SharedCollection({ collection }: Props) {
       }
       actions={
         <>
-          <AppearanceAction />
+          <Action>
+            <PublicShareMenu />
+          </Action>
           {hasSidebar && <SearchAction />}
           {can.update ? editAction : null}
         </>

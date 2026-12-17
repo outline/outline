@@ -36,6 +36,7 @@ import DelayedMount from "~/components/DelayedMount";
 import lazyWithRetry from "@shared/utils/lazyWithRetry";
 import { ShareContext } from "@shared/hooks/useShare";
 import ClickablePadding from "~/components/ClickablePadding";
+import Presentation from "~/components/Presentation";
 
 const Login = lazyWithRetry(() => import("../Login"));
 
@@ -272,6 +273,7 @@ function SharedScene() {
               ) : null}
             </Layout>
             <SharedCommandBar />
+            <Presentation />
             <ClickablePadding minHeight="20vh" />
           </DocumentContextProvider>
         </ThemeProvider>
