@@ -43,6 +43,8 @@ const minimumResetVersion = "17.1.0";
  * matches all of them.
  */
 export interface AuthorizationScope {
+  /** Restrict to connections belonging to members of this team. */
+  teamId?: string;
   /** Restrict to connections belonging to one of these users. */
   userIds?: string[];
   /** Restrict to connections belonging to members of this group. */
@@ -214,6 +216,9 @@ export default class AuthenticationExtension implements Extension {
         const userId = context.user?.id;
 
         if (!userId || (scope.userIds && !scope.userIds.includes(userId))) {
+          continue;
+        }
+        if (scope.teamId && context.user?.teamId !== scope.teamId) {
           continue;
         }
 
