@@ -205,7 +205,7 @@
     "react": "^19.3.1",
     "react-avatar-editor": "^15.2.0",
     "react-colorful": "^5.9.0",
-    "react-day-picker": "^10.0.2",
+    "react-day-picker": "^10.0.3",
     "react-dom": "^19.3.1",
     "react-dropzone": "^20.2.3",
     "react-hook-form": "^7.92.0",
