@@ -32,10 +32,10 @@ describe("WebhookProcessor", () => {
       ip,
     };
 
-    await processor.perform(event);
+    await processor.run(event);
 
     expect(schedule).toHaveBeenCalled();
-    expect(schedule).toHaveBeenCalledWith({
+    expect(schedule).toHaveBeenCalledWith(expect.anything(), {
       event,
       subscriptionId: subscription.id,
     });
@@ -56,7 +56,7 @@ describe("WebhookProcessor", () => {
       ip,
     };
 
-    await processor.perform(event);
+    await processor.run(event);
 
     expect(schedule).toHaveBeenCalledTimes(0);
   });
@@ -82,15 +82,15 @@ describe("WebhookProcessor", () => {
       ip,
     };
 
-    await processor.perform(event);
+    await processor.run(event);
 
     expect(schedule).toHaveBeenCalled();
     expect(schedule).toHaveBeenCalledTimes(2);
-    expect(schedule).toHaveBeenCalledWith({
+    expect(schedule).toHaveBeenCalledWith(expect.anything(), {
       event,
       subscriptionId: subscription.id,
     });
-    expect(schedule).toHaveBeenCalledWith({
+    expect(schedule).toHaveBeenCalledWith(expect.anything(), {
       event,
       subscriptionId: subscriptionTwo.id,
     });
@@ -173,7 +173,7 @@ describe("WebhookProcessor", () => {
       data: { done: true },
     };
     schedule.mockClear();
-    await processor.perform(event);
+    await processor.run(event);
 
     expect(schedule).not.toHaveBeenCalled();
   });
@@ -206,7 +206,7 @@ describe("WebhookProcessor", () => {
       data: { name: attachment.name },
     };
     schedule.mockClear();
-    await new WebhookProcessor().perform(event);
+    await new WebhookProcessor().run(event);
 
     expect(schedule).not.toHaveBeenCalled();
   });

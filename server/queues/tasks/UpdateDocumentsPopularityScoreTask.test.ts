@@ -50,7 +50,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
       revisionCount: 1,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const updatedDocument = await Document.findByPk(document.id);
     expect(updatedDocument?.popularityScore).toBe(0);
@@ -70,7 +70,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
       revisionCount: 3,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const updatedDocument = await Document.findByPk(document.id);
     expect(updatedDocument?.popularityScore).toBeGreaterThan(0);
@@ -90,7 +90,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
       viewCount: 5,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const updatedDocument = await Document.findByPk(document.id);
     expect(updatedDocument?.popularityScore).toBeGreaterThan(0);
@@ -110,7 +110,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
       commentCount: 2,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const updatedDocument = await Document.findByPk(document.id);
     expect(updatedDocument?.popularityScore).toBeGreaterThan(0);
@@ -130,7 +130,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
       reactionCount: 4,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const updatedDocument = await Document.findByPk(document.id);
     expect(updatedDocument?.popularityScore).toBeGreaterThan(0);
@@ -162,7 +162,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
       revisionCount: 1,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const updatedDoc1 = await Document.findByPk(doc1.id);
     const updatedDoc2 = await Document.findByPk(doc2.id);
@@ -194,7 +194,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
       revisionCount: 1,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const updatedDocument = await Document.findByPk(document.id);
     expect(updatedDocument?.popularityScore).toBeGreaterThan(0);
@@ -214,7 +214,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
       viewCount: 100,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const updatedDocument = await Document.findByPk(document.id);
     expect(Number(updatedDocument?.popularityScore)).toBe(0);
@@ -237,7 +237,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
       viewCount: 100,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const updatedDocument = await Document.findByPk(document.id);
     expect(Number(updatedDocument?.popularityScore)).toBe(0);
@@ -260,18 +260,24 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
     const partitionIndex =
       document.id < "80000000-0000-0000-0000-000000000000" ? 0 : 1;
 
-    await task.perform({
-      limit: 10000,
-      partition: { partitionIndex: 1 - partitionIndex, partitionCount: 2 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 10000,
+        partition: { partitionIndex: 1 - partitionIndex, partitionCount: 2 },
+      }
+    );
 
     const untouched = await Document.findByPk(document.id);
     expect(Number(untouched?.popularityScore)).toBe(0);
 
-    await task.perform({
-      limit: 10000,
-      partition: { partitionIndex, partitionCount: 2 },
-    });
+    await task.run(
+      {},
+      {
+        limit: 10000,
+        partition: { partitionIndex, partitionCount: 2 },
+      }
+    );
 
     const updated = await Document.findByPk(document.id);
     expect(Number(updated?.popularityScore)).toBeGreaterThan(0);
@@ -297,7 +303,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
     const offInterval = new Date();
     offInterval.setHours(1, 0, 0, 0);
 
-    await task.perform({ ...props, scheduledAt: offInterval.getTime() });
+    await task.run({}, { ...props, scheduledAt: offInterval.getTime() });
 
     const untouched = await Document.findByPk(document.id);
     expect(Number(untouched?.popularityScore)).toBe(0);
@@ -305,7 +311,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
     const onInterval = new Date();
     onInterval.setHours(0, 0, 0, 0);
 
-    await task.perform({ ...props, scheduledAt: onInterval.getTime() });
+    await task.run({}, { ...props, scheduledAt: onInterval.getTime() });
 
     const updated = await Document.findByPk(document.id);
     expect(Number(updated?.popularityScore)).toBeGreaterThan(0);
@@ -337,7 +343,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
       revisionCount: 1,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const updatedDraft = await Document.unscoped().findByPk(draft.id);
     const updatedDeleted = await Document.unscoped().findByPk(deleted.id, {
@@ -369,7 +375,7 @@ describe("UpdateDocumentsPopularityScoreTask", () => {
         { replacements: { id: document.id }, transaction }
       );
 
-      await task.perform(props);
+      await task.run({}, props);
     } finally {
       await transaction.rollback();
     }

@@ -10,6 +10,7 @@ import { TaskPriority } from "./base/BaseTask";
 import type { PartitionInfo, Props } from "./base/CronTask";
 import { CronTask, TaskInterval } from "./base/CronTask";
 import { sequelize, sequelizeReadOnly } from "@server/storage/database";
+import type { Context } from "@server/types";
 
 /**
  * Number of hours to add to age to smooth the decay curve,
@@ -61,7 +62,7 @@ export default class UpdateDocumentsPopularityScoreTask extends CronTask {
    */
   private workingTable: string = "";
 
-  public async perform({ partition, scheduledAt }: Props) {
+  public async perform(ctx: Context, { partition, scheduledAt }: Props) {
     // Only run every X hours, skip other hours. Partitions of a single run are
     // spread over several hours, so this is based on when the run was
     // scheduled rather than when this partition happens to execute.

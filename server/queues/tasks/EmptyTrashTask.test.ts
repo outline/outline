@@ -15,9 +15,12 @@ describe("EmptyTrashTask", () => {
     );
     const active = await buildDocument({ teamId: team.id });
 
-    await new EmptyTrashTask().perform({
-      documentIds: [...deleted.map((doc) => doc.id), active.id],
-    });
+    await new EmptyTrashTask().run(
+      {},
+      {
+        documentIds: [...deleted.map((doc) => doc.id), active.id],
+      }
+    );
 
     const remaining = await Document.unscoped().findAll({
       attributes: ["id"],

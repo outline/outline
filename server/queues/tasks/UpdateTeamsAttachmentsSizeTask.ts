@@ -3,6 +3,7 @@ import { Op } from "sequelize";
 import Logger from "@server/logging/Logger";
 import { Attachment } from "@server/models";
 import { sequelize } from "@server/storage/database";
+import type { Context } from "@server/types";
 import { TaskPriority } from "./base/BaseTask";
 import { CronTask, TaskInterval } from "./base/CronTask";
 import UpdateTeamAttachmentsSizeTask from "./UpdateTeamAttachmentsSizeTask";
@@ -12,7 +13,7 @@ type Props = {
 };
 
 export default class UpdateTeamsAttachmentsSizeTask extends CronTask {
-  public async perform({ limit }: Props) {
+  public async perform(ctx: Context, { limit }: Props) {
     Logger.info(
       "task",
       `Recalculating attachment sizes for upto ${limit} teams…`
@@ -40,7 +41,7 @@ export default class UpdateTeamsAttachmentsSizeTask extends CronTask {
         const teamIds = rows.map((row) => row.teamId);
 
         for (const teamId of teamIds) {
-          await new UpdateTeamAttachmentsSizeTask().schedule({ teamId });
+          await new UpdateTeamAttachmentsSizeTask().schedule(ctx, { teamId });
         }
       }
     );

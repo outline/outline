@@ -11,6 +11,7 @@ import { DocumentReset } from "@shared/collaboration/CloseEvents";
 import { parseDocumentName } from "@shared/collaboration/documentName";
 import { Day, Minute } from "@shared/utils/time";
 import { toError } from "@shared/utils/error";
+import { createContext } from "@server/context";
 import Logger from "@server/logging/Logger";
 import { trace } from "@server/logging/tracing";
 import Document from "@server/models/Document";
@@ -315,6 +316,7 @@ export default class PersistenceExtension implements Extension {
     }
 
     await new FlattenDocumentStateTask().scheduleOptional(
+      createContext({ user: context.user }),
       { documentId, actorId: context.user.id },
       { delay: Minute.ms }
     );

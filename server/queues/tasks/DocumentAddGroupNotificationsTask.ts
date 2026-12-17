@@ -1,11 +1,15 @@
 import { Op } from "sequelize";
 import { GroupUser } from "@server/models";
-import type { DocumentGroupEvent, DocumentUserEvent } from "@server/types";
+import type {
+  Context,
+  DocumentGroupEvent,
+  DocumentUserEvent,
+} from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 import DocumentAddUserNotificationsTask from "./DocumentAddUserNotificationsTask";
 
 export default class DocumentAddGroupNotificationsTask extends BaseTask<DocumentGroupEvent> {
-  public async perform(event: DocumentGroupEvent) {
+  public async perform(ctx: Context, event: DocumentGroupEvent) {
     await GroupUser.findAllInBatches<GroupUser>(
       {
         where: {
@@ -19,7 +23,7 @@ export default class DocumentAddGroupNotificationsTask extends BaseTask<Document
       async (groupUsers) => {
         await Promise.all(
           groupUsers.map(async (groupUser) => {
-            await new DocumentAddUserNotificationsTask().schedule({
+            await new DocumentAddUserNotificationsTask().schedule(ctx, {
               ...event,
               name: "documents.add_user",
               modelId: event.data.membershipId,

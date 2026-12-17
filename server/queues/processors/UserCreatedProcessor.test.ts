@@ -10,7 +10,7 @@ describe("UserCreatedProcessor", () => {
     const spy = vi.spyOn(WelcomeEmail.prototype, "schedule");
     const user = await buildUser();
 
-    await new UserCreatedProcessor().perform({
+    await new UserCreatedProcessor().run({
       name: "users.invite_accepted",
       userId: user.id,
       actorId: user.id,
@@ -26,7 +26,7 @@ describe("UserCreatedProcessor", () => {
     const spy = vi.spyOn(WelcomeEmail.prototype, "schedule");
     const invite = await buildInvite();
 
-    await new UserCreatedProcessor().perform({
+    await new UserCreatedProcessor().run({
       name: "users.create",
       userId: invite.id,
       actorId: invite.id,

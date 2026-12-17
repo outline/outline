@@ -21,6 +21,7 @@ import {
 import fileOperationPresenter from "@server/presenters/fileOperation";
 import { sequelizeReadOnly } from "@server/storage/database";
 import FileStorage from "@server/storage/files";
+import type { Context } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 type Props = {
@@ -37,7 +38,7 @@ export default abstract class ExportTask extends BaseTask<Props> {
    *
    * @param props The props
    */
-  public async perform({ fileOperationId }: Props) {
+  public async perform(ctx: Context, { fileOperationId }: Props) {
     Logger.info("task", `ExportTask fetching data for ${fileOperationId}`);
     const fileOperation = await FileOperation.findByPk(fileOperationId, {
       rejectOnEmpty: true,

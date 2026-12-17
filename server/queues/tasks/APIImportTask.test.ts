@@ -54,7 +54,7 @@ describe("APIImportTask", () => {
         ImportTaskState.Completed
       );
 
-      await new TestImportTask().perform({ importTaskId: importTask.id });
+      await new TestImportTask().run({}, { importTaskId: importTask.id });
 
       await importModel.reload();
       expect(importModel.state).toBe(ImportState.Processed);
@@ -73,7 +73,7 @@ describe("APIImportTask", () => {
           { where: { id: importModel.id } }
         );
       };
-      await task.perform({ importTaskId: importTask.id });
+      await task.run({}, { importTaskId: importTask.id });
 
       await importModel.reload();
       expect(importModel.state).toBe(ImportState.Canceled);

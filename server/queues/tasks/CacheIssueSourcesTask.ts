@@ -1,6 +1,7 @@
 import { Integration } from "@server/models";
 import { sequelize } from "@server/storage/database";
 import { Hook, PluginManager } from "@server/utils/PluginManager";
+import type { Context } from "@server/types";
 import { BaseTask } from "./base/BaseTask";
 
 type Props = {
@@ -12,7 +13,7 @@ export default class CacheIssueSourcesTask extends BaseTask<Props> {
     return `cache-issue-sources:${integrationId}`;
   }
 
-  async perform({ integrationId }: Props) {
+  async perform(ctx: Context, { integrationId }: Props) {
     const integration = await Integration.findByPk(integrationId);
     if (!integration) {
       return;

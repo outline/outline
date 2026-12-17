@@ -1,6 +1,8 @@
 import { subMonths } from "date-fns";
 import { OAuthAuthorizationCode } from "@server/models";
+import { createContext } from "@server/context";
 import { buildOAuthAuthorizationCode } from "@server/test/factories";
+import { AuthenticationType } from "@server/types";
 import CleanupOAuthAuthorizationCodeTask from "./CleanupOAuthAuthorizationCodeTask";
 
 const codeExists = async (code: OAuthAuthorizationCode) => {
@@ -18,7 +20,9 @@ describe("CleanupOAuthAuthorizationCodeTask", () => {
     });
 
     const task = new CleanupOAuthAuthorizationCodeTask();
-    await task.perform();
+    await task.perform(
+      createContext({ authType: AuthenticationType.INTERNAL })
+    );
 
     expect(await codeExists(brandNewCode)).toBe(true);
     expect(await codeExists(oldCode)).toBe(false);
@@ -30,7 +34,9 @@ describe("CleanupOAuthAuthorizationCodeTask", () => {
     });
 
     const task = new CleanupOAuthAuthorizationCodeTask();
-    await task.perform();
+    await task.perform(
+      createContext({ authType: AuthenticationType.INTERNAL })
+    );
 
     expect(await codeExists(recentCode)).toBe(true);
   });

@@ -2,6 +2,7 @@ import { IntegrationService } from "@shared/types";
 import type { Import, ImportTask } from "@server/models";
 import MarkdownImportsProcessor from "@server/queues/processors/MarkdownImportsProcessor";
 import SlabAPIImportTask from "../tasks/SlabAPIImportTask";
+import type { Context } from "@server/types";
 
 // Supertype of the base processor's generic so the overrides below remain
 // valid (contravariant) overrides of MarkdownImportsProcessor's Markdown-typed
@@ -18,7 +19,12 @@ export class SlabImportsProcessor extends MarkdownImportsProcessor {
     return importModel.service === IntegrationService.Slab;
   }
 
-  protected async scheduleTask(importTask: ImportTask<Service>): Promise<void> {
-    await new SlabAPIImportTask().schedule({ importTaskId: importTask.id });
+  protected async scheduleTask(
+    ctx: Context,
+    importTask: ImportTask<Service>
+  ): Promise<void> {
+    await new SlabAPIImportTask().schedule(ctx, {
+      importTaskId: importTask.id,
+    });
   }
 }

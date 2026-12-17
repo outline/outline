@@ -7,6 +7,7 @@ import { errToString } from "@shared/utils/error";
 import { Day, Minute, Second } from "@shared/utils/time";
 import { getHostname } from "@shared/utils/urls";
 import { OAuthClientValidation } from "@shared/validations";
+import { createContext } from "@server/context";
 import env from "@server/env";
 import { AuthorizationError, InvalidClientMetadataError } from "@server/errors";
 import Logger from "@server/logging/Logger";
@@ -14,6 +15,7 @@ import { OAuthClient, Share, Team } from "@server/models";
 import UploadOAuthClientLogoTask from "@server/queues/tasks/UploadOAuthClientLogoTask";
 import type { Response } from "@server/utils/fetch";
 import fetch from "@server/utils/fetch";
+import { AuthenticationType } from "@server/types";
 import { OAuthHelper } from "./OAuthHelper";
 
 /** JWK members that hold private or symmetric key material (RFC 7518 §6). */
@@ -166,10 +168,13 @@ export class ClientMetadataHelper {
     const logoUrl = document.logo_uri;
 
     if (client && logoUrl) {
-      await new UploadOAuthClientLogoTask().scheduleOptional({
-        oauthClientId: client.id,
-        logoUrl,
-      });
+      await new UploadOAuthClientLogoTask().scheduleOptional(
+        createContext({ authType: AuthenticationType.INTERNAL }),
+        {
+          oauthClientId: client.id,
+          logoUrl,
+        }
+      );
     }
     return client;
   }

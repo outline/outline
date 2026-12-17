@@ -1,12 +1,12 @@
 import { serializer } from "@server/editor";
 import { Document } from "@server/models";
-import type { DocumentEvent } from "@server/types";
+import type { Context, DocumentEvent } from "@server/types";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import { iso6393To1 } from "@shared/utils/language";
 import { BaseTask } from "./base/BaseTask";
 
 export default class DocumentUpdateTextTask extends BaseTask<DocumentEvent> {
-  public async perform(event: DocumentEvent) {
+  public async perform(ctx: Context, event: DocumentEvent) {
     const document = await Document.findByPk(event.documentId);
     if (!document?.content) {
       return;

@@ -70,7 +70,7 @@ describe("#granola.webhooks", () => {
     });
 
     expect(res.status).toEqual(202);
-    expect(schedule).toHaveBeenCalledWith({
+    expect(schedule).toHaveBeenCalledWith(expect.anything(), {
       integrationId: integration.id,
       noteId: "not_1",
     });
@@ -84,7 +84,7 @@ describe("#granola.webhooks", () => {
     );
 
     expect(res.status).toEqual(202);
-    expect(schedule).toHaveBeenCalledWith({
+    expect(schedule).toHaveBeenCalledWith(expect.anything(), {
       integrationId: integration.id,
       noteId: "not_1",
     });

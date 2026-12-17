@@ -3,6 +3,7 @@ import env from "@server/env";
 import { Document, Collection, Comment } from "@server/models";
 import BaseProcessor from "@server/queues/processors/BaseProcessor";
 import type {
+  Context,
   DocumentEvent,
   DocumentMovedEvent,
   CollectionEvent,
@@ -46,6 +47,7 @@ export default class SearchIndexProcessor extends BaseProcessor {
   }
 
   async perform(
+    ctx: Context,
     event: DocumentEvent | DocumentMovedEvent | CollectionEvent | CommentEvent
   ): Promise<void> {
     const provider = SearchProviderManager.getProvider();

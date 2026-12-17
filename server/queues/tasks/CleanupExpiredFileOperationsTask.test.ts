@@ -28,7 +28,7 @@ describe("CleanupExpiredFileOperationsTask", () => {
     });
 
     const task = new CleanupExpiredFileOperationsTask();
-    await task.perform(props);
+    await task.run({}, props);
 
     const data = await FileOperation.count({
       where: {
@@ -55,7 +55,7 @@ describe("CleanupExpiredFileOperationsTask", () => {
     });
 
     const task = new CleanupExpiredFileOperationsTask();
-    await task.perform(props);
+    await task.run({}, props);
 
     const data = await FileOperation.count({
       where: {

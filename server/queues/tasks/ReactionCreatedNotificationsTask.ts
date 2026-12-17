@@ -1,11 +1,11 @@
 import { NotificationEventType } from "@shared/types";
 import { Comment, Document, Notification, User } from "@server/models";
-import type { CommentReactionEvent } from "@server/types";
+import type { Context, CommentReactionEvent } from "@server/types";
 import { canUserAccessDocument } from "@server/utils/permissions";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 export default class ReactionCreatedNotificationsTask extends BaseTask<CommentReactionEvent> {
-  public async perform(event: CommentReactionEvent) {
+  public async perform(ctx: Context, event: CommentReactionEvent) {
     const { emoji } = event.data;
 
     // Only handle add_reaction events, not remove_reaction

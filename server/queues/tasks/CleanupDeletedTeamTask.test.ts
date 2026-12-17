@@ -14,7 +14,7 @@ describe("CleanupDeletedTeamTask", () => {
       deletedAt: subDays(new Date(), 31),
     });
 
-    await new CleanupDeletedTeamTask().perform({ teamId: team.id });
+    await new CleanupDeletedTeamTask().run({}, { teamId: team.id });
 
     expect(
       await Team.count({ where: { id: team.id }, paranoid: false })
@@ -27,7 +27,7 @@ describe("CleanupDeletedTeamTask", () => {
     });
     vi.mocked(MutexLock.tryUsing).mockResolvedValueOnce(undefined);
 
-    await new CleanupDeletedTeamTask().perform({ teamId: team.id });
+    await new CleanupDeletedTeamTask().run({}, { teamId: team.id });
 
     expect(
       await Team.count({ where: { id: team.id }, paranoid: false })
@@ -43,8 +43,8 @@ describe("CleanupDeletedTeamTask", () => {
     });
     const task = new CleanupDeletedTeamTask();
 
-    await task.perform({ teamId: first.id });
-    await task.perform({ teamId: second.id });
+    await task.run({}, { teamId: first.id });
+    await task.run({}, { teamId: second.id });
 
     const calls = vi
       .mocked(MutexLock.tryUsing)

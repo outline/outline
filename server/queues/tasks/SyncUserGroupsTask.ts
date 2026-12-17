@@ -13,6 +13,7 @@ import { teamHasEntitlement } from "@server/policies/utils";
 import { sequelize } from "@server/storage/database";
 import { PluginManager } from "@server/utils/PluginManager";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
+import type { Context } from "@server/types";
 
 type Props = {
   /** The user authentication record holding the provider access token. */
@@ -31,18 +32,19 @@ export default class SyncUserGroupsTask extends BaseTask<Props> {
    * Schedules the task with a job id derived from the user authentication so
    * that only one sync per authentication is queued at a time.
    *
+   * @param ctx The API context the task is scheduled from
    * @param props Properties to be used by the task
    * @param options Job options such as priority and retry strategy, as defined by Bull.
    * @returns A promise that resolves once the job is placed on the task queue
    */
-  public schedule(props: Props, options?: JobOptions) {
-    return super.schedule(props, {
+  public schedule(ctx: Context, props: Props, options?: JobOptions) {
+    return super.schedule(ctx, props, {
       ...options,
       jobId: `sync-user-groups:${props.userAuthenticationId}`,
     });
   }
 
-  public async perform({ userAuthenticationId }: Props) {
+  public async perform(ctx: Context, { userAuthenticationId }: Props) {
     const authentication = await UserAuthentication.findByPk(
       userAuthenticationId,
       {

@@ -6,9 +6,10 @@ import { UserFlag } from "@server/models/User";
 import { sequelize } from "@server/storage/database";
 import { TaskPriority } from "./base/BaseTask";
 import { CronTask, TaskInterval } from "./base/CronTask";
+import type { Context } from "@server/types";
 
 export default class InviteReminderTask extends CronTask {
-  public async perform() {
+  public async perform(_ctx: Context) {
     const users = await User.scope("invited").findAll({
       attributes: ["id"],
       where: {

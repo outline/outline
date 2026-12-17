@@ -22,7 +22,6 @@ import type {
 import type { IntegrationService, ProsemirrorDoc } from "@shared/types";
 import { AttachmentPreset } from "@shared/types";
 import attachmentCreator from "@server/commands/attachmentCreator";
-import { createContext } from "@server/context";
 import env from "@server/env";
 import { FileImportError } from "@server/errors";
 import Logger from "@server/logging/Logger";
@@ -32,7 +31,8 @@ import AttachmentHelper, {
   Buckets,
 } from "@server/models/helpers/AttachmentHelper";
 import { ProsemirrorDataHelper } from "@shared/utils/ProsemirrorDataHelper";
-import { sequelize } from "@server/storage/database";
+import { runInTransaction } from "@server/storage/database";
+import type { Context } from "@server/types";
 import FileStorage from "@server/storage/files";
 import type { ZipTreeNode } from "@server/utils/ZipHelper";
 import ZipHelper from "@server/utils/ZipHelper";
@@ -239,11 +239,17 @@ export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
     return true;
   }
 
-  protected async scheduleNextTask(importTask: ImportTask<Markdown>) {
-    await new MarkdownAPIImportTask().schedule({ importTaskId: importTask.id });
+  protected async scheduleNextTask(
+    ctx: Context,
+    importTask: ImportTask<Markdown>
+  ) {
+    await new MarkdownAPIImportTask().schedule(ctx, {
+      importTaskId: importTask.id,
+    });
   }
 
   protected async onAllTasksCompleted(
+    ctx: Context,
     lastImportTask: ImportTask<Markdown>
   ): Promise<void> {
     const scratch = lastImportTask.import.scratch;
@@ -254,7 +260,6 @@ export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
     const handle = await FileStorage.getFileHandle(scratch.storageKey);
 
     try {
-      const createdBy = lastImportTask.import.createdBy;
       const manifestByPath = new Map<string, MarkdownAttachmentManifestItem>(
         scratch.manifest.map((item) => [item.pathInZip, item])
       );
@@ -283,7 +288,7 @@ export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
           const buffer = await entry.readBuffer(maxAttachmentSize);
 
           try {
-            await sequelize.transaction(async (transaction) =>
+            await runInTransaction(ctx, (ctx) =>
               attachmentCreator({
                 source: "import",
                 preset: AttachmentPreset.DocumentAttachment,
@@ -291,8 +296,8 @@ export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
                 name: item.name,
                 type: item.mimeType,
                 buffer,
-                user: createdBy,
-                ctx: createContext({ user: createdBy, transaction }),
+                user: ctx.auth.user,
+                ctx,
                 fetchOptions: {
                   timeout: env.FILE_STORAGE_IMPORT_TIMEOUT,
                 },

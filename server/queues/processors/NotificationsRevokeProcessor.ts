@@ -1,6 +1,7 @@
 import { Op } from "sequelize";
 import { Document, GroupUser, Notification } from "@server/models";
 import type {
+  Context,
   CollectionEvent,
   CollectionGroupEvent,
   CollectionUserEvent,
@@ -45,29 +46,29 @@ export default class NotificationsRevokeProcessor extends BaseProcessor {
     "users.demote",
   ];
 
-  async perform(event: ReceivedEvent) {
+  async perform(ctx: Context, event: ReceivedEvent) {
     switch (event.name) {
       case "collections.remove_user":
-        await new RevokeUserNotificationsTask().schedule({
+        await new RevokeUserNotificationsTask().schedule(ctx, {
           userId: event.userId,
           collectionId: event.collectionId,
         });
         return;
 
       case "documents.remove_user":
-        await new RevokeUserNotificationsTask().schedule({
+        await new RevokeUserNotificationsTask().schedule(ctx, {
           userId: event.userId,
           documentId: event.documentId,
         });
         return;
 
       case "collections.remove_group":
-        return this.handleRemoveGroup(event.modelId, {
+        return this.handleRemoveGroup(ctx, event.modelId, {
           collectionId: event.collectionId,
         });
 
       case "documents.remove_group":
-        return this.handleRemoveGroup(event.modelId, {
+        return this.handleRemoveGroup(ctx, event.modelId, {
           documentId: event.documentId,
         });
 
@@ -75,32 +76,37 @@ export default class NotificationsRevokeProcessor extends BaseProcessor {
       // document, so all of the user's notifications are re-checked.
       case "groups.remove_user":
       case "users.demote":
-        await new RevokeUserNotificationsTask().schedule({
+        await new RevokeUserNotificationsTask().schedule(ctx, {
           userId: event.userId,
         });
         return;
 
       case "groups.delete":
-        return this.handleRemoveGroup(event.modelId, {});
+        return this.handleRemoveGroup(ctx, event.modelId, {});
 
       case "collections.permission_changed":
-        return this.handlePermissionChanged(event);
+        return this.handlePermissionChanged(ctx, event);
 
       case "documents.move":
         return this.handleDocumentMoved(
+          ctx,
           event.documentId,
           event.data.documentIds
         );
 
       case "documents.restore":
       case "documents.unarchive":
-        return this.handleDocumentRestored(event.documentId);
+        return this.handleDocumentRestored(ctx, event.documentId);
     }
   }
 
   // A move carries the document into a different collection or parent, which the recipient of a
   // notification about it may not be able to read.
-  private async handleDocumentMoved(documentId: string, documentIds: string[]) {
+  private async handleDocumentMoved(
+    ctx: Context,
+    documentId: string,
+    documentIds: string[]
+  ) {
     const notifications = await Notification.unscoped().findAll({
       attributes: ["userId"],
       where: { documentId: documentIds },
@@ -109,7 +115,7 @@ export default class NotificationsRevokeProcessor extends BaseProcessor {
 
     await Promise.all(
       notifications.map((notification) =>
-        new RevokeUserNotificationsTask().schedule({
+        new RevokeUserNotificationsTask().schedule(ctx, {
           userId: notification.userId,
           documentId,
         })
@@ -118,20 +124,24 @@ export default class NotificationsRevokeProcessor extends BaseProcessor {
   }
 
   // A restore can place the document in a different collection or parent, in the same way as a move.
-  private async handleDocumentRestored(documentId: string) {
+  private async handleDocumentRestored(ctx: Context, documentId: string) {
     const document = await Document.findByPk(documentId);
     if (!document) {
       return;
     }
 
     const childDocumentIds = await document.findAllChildDocumentIds();
-    return this.handleDocumentMoved(document.id, [
+    return this.handleDocumentMoved(ctx, document.id, [
       document.id,
       ...childDocumentIds,
     ]);
   }
 
-  private async handleRemoveGroup(groupId: string, scope: RevokeScope) {
+  private async handleRemoveGroup(
+    ctx: Context,
+    groupId: string,
+    scope: RevokeScope
+  ) {
     await GroupUser.findAllInBatches<GroupUser>(
       {
         attributes: ["userId"],
@@ -141,7 +151,7 @@ export default class NotificationsRevokeProcessor extends BaseProcessor {
       async (groupUsers) => {
         await Promise.all(
           groupUsers.map((groupUser) =>
-            new RevokeUserNotificationsTask().schedule({
+            new RevokeUserNotificationsTask().schedule(ctx, {
               ...scope,
               userId: groupUser.userId,
             })
@@ -151,7 +161,7 @@ export default class NotificationsRevokeProcessor extends BaseProcessor {
     );
   }
 
-  private async handlePermissionChanged(event: CollectionEvent) {
+  private async handlePermissionChanged(ctx: Context, event: CollectionEvent) {
     const notifications = await Notification.unscoped().findAll({
       attributes: ["userId"],
       where: {
@@ -174,7 +184,7 @@ export default class NotificationsRevokeProcessor extends BaseProcessor {
 
     await Promise.all(
       notifications.map((notification) =>
-        new RevokeUserNotificationsTask().schedule({
+        new RevokeUserNotificationsTask().schedule(ctx, {
           userId: notification.userId,
           collectionId: event.collectionId,
         })

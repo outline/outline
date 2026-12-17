@@ -9,6 +9,7 @@ import {
   User,
 } from "@server/models";
 import { can } from "@server/policies";
+import type { Context } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 export type RevokeScope = {
@@ -32,7 +33,10 @@ export default class RevokeUserNotificationsTask extends BaseTask<Props> {
     return `revoke-notifications:${userId}:${documentId ?? collectionId ?? "all"}`;
   }
 
-  public async perform({ userId, documentId, collectionId }: Props) {
+  public async perform(
+    ctx: Context,
+    { userId, documentId, collectionId }: Props
+  ) {
     const user = await User.findByPk(userId);
 
     if (!user) {

@@ -1,18 +1,23 @@
 import { CollectionPermission } from "@shared/types";
 import AuthenticationExtension from "@server/collaboration/AuthenticationExtension";
-import { buildDocument } from "@server/test/factories";
+import { buildDocument, buildUser } from "@server/test/factories";
 import type { CollectionUserEvent } from "@server/types";
 import CollaborationAuthorizationProcessor from "./CollaborationAuthorizationProcessor";
 
 describe("CollaborationAuthorizationProcessor", () => {
   const processor = new CollaborationAuthorizationProcessor();
+  let actorId: string;
+
+  beforeAll(async () => {
+    actorId = (await buildUser()).id;
+  });
 
   const buildAddUserEvent = (
     overrides: Partial<CollectionUserEvent> = {}
   ): CollectionUserEvent => ({
     name: "collections.add_user",
     teamId: "team-id",
-    actorId: "actor-id",
+    actorId,
     ip: null,
     userId: "user-id",
     modelId: "membership-id",
@@ -29,7 +34,7 @@ describe("CollaborationAuthorizationProcessor", () => {
   it("should invalidate when a membership is created", async () => {
     const spy = invalidate();
 
-    await processor.perform(buildAddUserEvent());
+    await processor.run(buildAddUserEvent());
 
     expect(spy).toHaveBeenCalledWith({
       userIds: ["user-id"],
@@ -40,7 +45,7 @@ describe("CollaborationAuthorizationProcessor", () => {
   it("should invalidate when a membership permission changed", async () => {
     const spy = invalidate();
 
-    await processor.perform(
+    await processor.run(
       buildAddUserEvent({
         data: { isNew: false },
         changes: {
@@ -56,7 +61,7 @@ describe("CollaborationAuthorizationProcessor", () => {
   it("should not invalidate when a membership index changed", async () => {
     const spy = invalidate();
 
-    await processor.perform(
+    await processor.run(
       buildAddUserEvent({
         data: { isNew: false },
         changes: {
@@ -73,7 +78,7 @@ describe("CollaborationAuthorizationProcessor", () => {
     const spy = invalidate();
 
     // Removal events carry no data at all.
-    await processor.perform(
+    await processor.run(
       buildAddUserEvent({ name: "collections.remove_user", data: undefined })
     );
 
@@ -86,10 +91,10 @@ describe("CollaborationAuthorizationProcessor", () => {
   it("should not scope a document membership to the document, as it is inherited", async () => {
     const spy = invalidate();
 
-    await processor.perform({
+    await processor.run({
       name: "documents.remove_user",
       teamId: "team-id",
-      actorId: "actor-id",
+      actorId,
       ip: null,
       userId: "user-id",
       modelId: "membership-id",
@@ -102,10 +107,10 @@ describe("CollaborationAuthorizationProcessor", () => {
   it("should not scope a document group membership to the document", async () => {
     const spy = invalidate();
 
-    await processor.perform({
+    await processor.run({
       name: "documents.remove_group",
       teamId: "team-id",
-      actorId: "actor-id",
+      actorId,
       ip: null,
       modelId: "group-id",
       documentId: "document-id",
@@ -135,7 +140,7 @@ describe("CollaborationAuthorizationProcessor", () => {
     // Descendants are already in their new state when the event is processed.
     await grandchild.destroy();
 
-    await processor.perform({
+    await processor.run({
       name,
       teamId: document.teamId,
       actorId: document.createdById,
@@ -152,10 +157,10 @@ describe("CollaborationAuthorizationProcessor", () => {
   it("should invalidate the document on documents.permanent_delete", async () => {
     const spy = invalidate();
 
-    await processor.perform({
+    await processor.run({
       name: "documents.permanent_delete",
       teamId: "team-id",
-      actorId: "actor-id",
+      actorId,
       ip: null,
       documentId: "document-id",
       collectionId: "collection-id",
@@ -174,10 +179,10 @@ describe("CollaborationAuthorizationProcessor", () => {
     async (name) => {
       const spy = invalidate();
 
-      await processor.perform({
+      await processor.run({
         name,
         teamId: "team-id",
-        actorId: "actor-id",
+        actorId,
         ip: null,
         userId: "user-id",
         data: { name: "User" },

@@ -1,5 +1,5 @@
 import documentStateFlattener from "@server/commands/documentStateFlattener";
-import type { DocumentEvent, Event } from "@server/types";
+import type { Context, DocumentEvent, Event } from "@server/types";
 import BaseProcessor from "./BaseProcessor";
 
 export default class DocumentStateProcessor extends BaseProcessor {
@@ -12,7 +12,7 @@ export default class DocumentStateProcessor extends BaseProcessor {
    * @param event the debounced update event.
    * @returns a promise resolving when the event is processed.
    */
-  async perform(event: DocumentEvent) {
+  async perform(_ctx: Context, event: DocumentEvent) {
     if (event.name !== "documents.update.debounced") {
       return;
     }

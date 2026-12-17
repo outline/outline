@@ -96,7 +96,7 @@ router.get(
       );
 
       await afterCommit(transaction, () =>
-        new UploadIntegrationLogoTask().schedule({
+        new UploadIntegrationLogoTask().schedule(ctx, {
           integrationId: integration.id,
           logoUrl: figmaAccount.img_url,
           settingsPath: ["figma", "account", "avatarUrl"],

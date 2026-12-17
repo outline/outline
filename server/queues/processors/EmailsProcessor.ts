@@ -14,7 +14,7 @@ import DocumentSharedEmail from "@server/emails/templates/DocumentSharedEmail";
 import ExportFailureEmail from "@server/emails/templates/ExportFailureEmail";
 import ExportSuccessEmail from "@server/emails/templates/ExportSuccessEmail";
 import { FileOperation, Notification } from "@server/models";
-import type { Event, NotificationEvent } from "@server/types";
+import type { Context, Event, NotificationEvent } from "@server/types";
 import BaseProcessor from "./BaseProcessor";
 import GroupDocumentMentionedEmail from "@server/emails/templates/GroupDocumentMentionedEmail";
 import GroupCommentMentionedEmail from "@server/emails/templates/GroupCommentMentionedEmail";
@@ -22,7 +22,7 @@ import GroupCommentMentionedEmail from "@server/emails/templates/GroupCommentMen
 export default class EmailsProcessor extends BaseProcessor {
   static applicableEvents: Event["name"][] = ["notifications.create"];
 
-  async perform(event: NotificationEvent) {
+  async perform(ctx: Context, event: NotificationEvent) {
     const notification = await Notification.scope([
       "withTeam",
       "withUser",

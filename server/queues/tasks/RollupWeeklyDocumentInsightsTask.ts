@@ -6,6 +6,7 @@ import { DocumentInsightPeriod } from "@server/models/DocumentInsight";
 import { sequelize } from "@server/storage/database";
 import { TaskPriority } from "./base/BaseTask";
 import type { Props } from "./base/CronTask";
+import type { Context } from "@server/types";
 import { CronTask, TaskInterval } from "./base/CronTask";
 
 /**
@@ -15,7 +16,7 @@ import { CronTask, TaskInterval } from "./base/CronTask";
 const CUTOFF_DAYS = 30;
 
 export default class RollupWeeklyDocumentInsightsTask extends CronTask {
-  public async perform({ partition }: Props) {
+  public async perform(ctx: Context, { partition }: Props) {
     const [startUuid, endUuid] = this.getPartitionBounds(partition);
 
     // Find ISO week starts (Monday) whose Sunday end is older than the cutoff

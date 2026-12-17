@@ -4,6 +4,7 @@ import { DocumentInsight } from "@server/models";
 import { DocumentInsightPeriod } from "@server/models/DocumentInsight";
 import { TaskPriority } from "./base/BaseTask";
 import type { Props } from "./base/CronTask";
+import type { Context } from "@server/types";
 import { CronTask, TaskInterval } from "./base/CronTask";
 
 /**
@@ -15,7 +16,7 @@ import { CronTask, TaskInterval } from "./base/CronTask";
 const RECOMPUTE_DAYS = 2;
 
 export default class RollupDocumentInsightsTask extends CronTask {
-  public async perform({ partition }: Props) {
+  public async perform(ctx: Context, { partition }: Props) {
     const [startUuid, endUuid] = this.getPartitionBounds(partition);
 
     for (let offset = RECOMPUTE_DAYS; offset >= 0; offset--) {

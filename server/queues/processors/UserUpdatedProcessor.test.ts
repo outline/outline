@@ -16,7 +16,7 @@ describe("UserUpdatedProcessor", () => {
     const spy = vi.spyOn(EmailUpdatedEmail.prototype, "schedule");
 
     const processor = new UserUpdatedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "users.update",
       userId: user.id,
       teamId: user.teamId,
@@ -39,7 +39,7 @@ describe("UserUpdatedProcessor", () => {
     const spy = vi.spyOn(EmailUpdatedEmail.prototype, "schedule");
 
     const processor = new UserUpdatedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "users.update",
       userId: user.id,
       teamId: user.teamId,

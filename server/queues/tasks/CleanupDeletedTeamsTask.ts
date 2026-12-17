@@ -6,10 +6,11 @@ import { Team } from "@server/models";
 import { TaskPriority } from "./base/BaseTask";
 import CleanupDeletedTeamTask from "./CleanupDeletedTeamTask";
 import type { Props } from "./base/CronTask";
+import type { Context } from "@server/types";
 import { CronTask, TaskInterval } from "./base/CronTask";
 
 export default class CleanupDeletedTeamsTask extends CronTask {
-  public async perform({ limit, partition }: Props) {
+  public async perform(ctx: Context, { limit, partition }: Props) {
     Logger.info(
       "task",
       `Permanently destroying upto ${limit} teams older than 30 days…`
@@ -27,7 +28,7 @@ export default class CleanupDeletedTeamsTask extends CronTask {
     });
 
     for (const team of teams) {
-      await new CleanupDeletedTeamTask().schedule({
+      await new CleanupDeletedTeamTask().schedule(ctx, {
         teamId: team.id,
       });
     }

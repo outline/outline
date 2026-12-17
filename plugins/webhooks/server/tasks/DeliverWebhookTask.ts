@@ -47,14 +47,15 @@ import {
 } from "@server/presenters";
 import { BaseTask } from "@server/queues/tasks/base/BaseTask";
 import type {
+  Context,
   AttachmentEvent,
   CollectionEvent,
   CollectionGroupEvent,
   CollectionUserEvent,
   CommentEvent,
   DocumentEvent,
-  DocumentUserEvent,
   DocumentGroupEvent,
+  DocumentUserEvent,
   Event,
   FileOperationEvent,
   GroupEvent,
@@ -139,7 +140,7 @@ export default class DeliverWebhookTask extends BaseTask<Props> {
   // Minimum number of deliveries required in time window before considering disabling
   private static readonly MIN_DELIVERIES_FOR_ANALYSIS = 10;
 
-  public async perform({ subscriptionId, event }: Props) {
+  public async perform(ctx: Context, { subscriptionId, event }: Props) {
     const subscription = await WebhookSubscription.findByPk(subscriptionId, {
       rejectOnEmpty: true,
     });

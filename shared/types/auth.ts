@@ -17,6 +17,8 @@ export enum Scope {
 export enum AuthenticationType {
   API = "api",
   APP = "app",
+  /** Work started by the system itself, such as a cron task. */
+  INTERNAL = "internal",
   MCP = "mcp",
   OAUTH = "oauth",
 }

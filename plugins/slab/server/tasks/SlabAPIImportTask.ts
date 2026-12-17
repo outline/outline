@@ -7,6 +7,7 @@ import type { ImportTask } from "@server/models";
 import MarkdownAPIImportTask from "@server/queues/tasks/MarkdownAPIImportTask";
 import { deserializeFilename } from "@server/utils/fs";
 import type { ZipTreeNode } from "@server/utils/ZipHelper";
+import type { Context } from "@server/types";
 
 // Supertype of the base task's generic so the `scheduleNextTask` override
 // remains a valid override of MarkdownAPIImportTask's Markdown-typed method.
@@ -227,9 +228,12 @@ function attachmentTitle(text: string, href: string): string {
  */
 export default class SlabAPIImportTask extends MarkdownAPIImportTask {
   protected async scheduleNextTask(
+    ctx: Context,
     importTask: ImportTask<Service>
   ): Promise<void> {
-    await new SlabAPIImportTask().schedule({ importTaskId: importTask.id });
+    await new SlabAPIImportTask().schedule(ctx, {
+      importTaskId: importTask.id,
+    });
   }
 
   /**

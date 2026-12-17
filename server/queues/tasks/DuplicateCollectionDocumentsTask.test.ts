@@ -30,12 +30,10 @@ describe("DuplicateCollectionDocumentsTask", () => {
       parentDocumentId: parent.id,
     });
 
-    await new DuplicateCollectionDocumentsTask().perform({
-      collectionId: collection.id,
-      originalCollectionId: original.id,
-      actorId: user.id,
-      ip: null,
-    });
+    await new DuplicateCollectionDocumentsTask().run(
+      { actorId: user.id },
+      { collectionId: collection.id, originalCollectionId: original.id }
+    );
 
     const documents = await Document.findAll({
       where: {
@@ -78,12 +76,10 @@ describe("DuplicateCollectionDocumentsTask", () => {
       ].join("\n\n"),
     });
 
-    await new DuplicateCollectionDocumentsTask().perform({
-      collectionId: collection.id,
-      originalCollectionId: original.id,
-      actorId: user.id,
-      ip: null,
-    });
+    await new DuplicateCollectionDocumentsTask().run(
+      { actorId: user.id },
+      { collectionId: collection.id, originalCollectionId: original.id }
+    );
 
     const documents = await Document.findAll({
       where: {
@@ -125,12 +121,10 @@ describe("DuplicateCollectionDocumentsTask", () => {
       collectionId: original.id,
     });
 
-    await new DuplicateCollectionDocumentsTask().perform({
-      collectionId: collection.id,
-      originalCollectionId: original.id,
-      actorId: user.id,
-      ip: null,
-    });
+    await new DuplicateCollectionDocumentsTask().run(
+      { actorId: user.id },
+      { collectionId: collection.id, originalCollectionId: original.id }
+    );
 
     const documents = await Document.findAll({
       where: {
@@ -157,12 +151,10 @@ describe("DuplicateCollectionDocumentsTask", () => {
       collectionId: original.id,
     });
 
-    await new DuplicateCollectionDocumentsTask().perform({
-      collectionId: collection.id,
-      originalCollectionId: original.id,
-      actorId: user.id,
-      ip: null,
-    });
+    await new DuplicateCollectionDocumentsTask().run(
+      { actorId: user.id },
+      { collectionId: collection.id, originalCollectionId: original.id }
+    );
 
     const documents = await Document.findAll({
       where: {

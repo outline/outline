@@ -7,15 +7,18 @@ const ip = "127.0.0.1";
 
 describe("CollectionSubscriptionAddOwnerTask", () => {
   const perform = (userId: string, collectionId: string, teamId: string) =>
-    new CollectionSubscriptionAddOwnerTask().perform({
-      name: "collections.add_owner",
-      userId,
-      modelId: collectionId,
-      collectionId,
-      teamId,
-      actorId: userId,
-      ip,
-    });
+    new CollectionSubscriptionAddOwnerTask().run(
+      {},
+      {
+        name: "collections.add_owner",
+        userId,
+        modelId: collectionId,
+        collectionId,
+        teamId,
+        actorId: userId,
+        ip,
+      }
+    );
 
   it("should subscribe an owner to the collection", async () => {
     const owner = await buildUser();

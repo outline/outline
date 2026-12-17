@@ -1,4 +1,5 @@
 import { Attachment } from "@server/models";
+import type { Context } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 type Props = {
@@ -11,7 +12,7 @@ export default class DeleteAttachmentTask extends BaseTask<Props> {
     return `delete-attachment:${attachmentId}`;
   }
 
-  public async perform({ attachmentId, teamId }: Props) {
+  public async perform(ctx: Context, { attachmentId, teamId }: Props) {
     const attachment = await Attachment.findOne({
       where: {
         teamId,

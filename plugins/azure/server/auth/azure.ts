@@ -155,7 +155,7 @@ if (env.AZURE_CLIENT_ID && env.AZURE_CLIENT_SECRET) {
           !result.user.avatarUrl &&
           !result.user.getFlag(UserFlag.AvatarUpdated)
         ) {
-          await new UploadUserAvatarTask().schedule({
+          await new UploadUserAvatarTask().schedule(ctx, {
             userId: result.user.id,
             avatarUrl: "https://graph.microsoft.com/v1.0/me/photo/$value",
             userAuthenticationId: result.authentication.id,

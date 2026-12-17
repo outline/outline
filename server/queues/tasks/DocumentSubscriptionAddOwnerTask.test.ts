@@ -11,15 +11,18 @@ const ip = "127.0.0.1";
 
 describe("DocumentSubscriptionAddOwnerTask", () => {
   const perform = (userId: string, documentId: string, teamId: string) =>
-    new DocumentSubscriptionAddOwnerTask().perform({
-      name: "documents.add_owner",
-      userId,
-      modelId: documentId,
-      documentId,
-      teamId,
-      actorId: userId,
-      ip,
-    });
+    new DocumentSubscriptionAddOwnerTask().run(
+      {},
+      {
+        name: "documents.add_owner",
+        userId,
+        modelId: documentId,
+        documentId,
+        teamId,
+        actorId: userId,
+        ip,
+      }
+    );
 
   it("should subscribe an owner to the document", async () => {
     const owner = await buildUser();

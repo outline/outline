@@ -25,7 +25,7 @@ describe("UserDeletedProcessor", () => {
     ).toBe(1);
 
     const processor = new UserDeletedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "users.delete",
       userId: user.id,
       actorId: user.id,
@@ -50,7 +50,7 @@ describe("UserDeletedProcessor", () => {
     });
 
     const processor = new UserDeletedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "users.delete",
       userId: user.id,
       actorId: user.id,
@@ -68,7 +68,7 @@ describe("UserDeletedProcessor", () => {
     const personal = await buildPersonalCollection(user);
 
     const processor = new UserDeletedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "users.delete",
       userId: user.id,
       actorId: admin.id,
@@ -103,7 +103,7 @@ describe("UserDeletedProcessor", () => {
     });
 
     const processor = new UserDeletedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "users.delete",
       userId: user.id,
       actorId: user.id,
@@ -130,7 +130,7 @@ describe("UserDeletedProcessor", () => {
     });
 
     const processor = new UserDeletedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "users.delete",
       userId: user.id,
       actorId: user.id,

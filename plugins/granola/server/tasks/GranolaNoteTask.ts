@@ -9,6 +9,7 @@ import { Document, Integration, User } from "@server/models";
 import { BaseTask } from "@server/queues/tasks/base/BaseTask";
 import { sequelize } from "@server/storage/database";
 import { Granola, GranolaApiError } from "../granola";
+import type { Context } from "@server/types";
 
 interface Props {
   /** The Granola integration that received the note. */
@@ -22,7 +23,7 @@ interface Props {
  * integration's rules choose.
  */
 export default class GranolaNoteTask extends BaseTask<Props> {
-  public async perform({ integrationId, noteId }: Props) {
+  public async perform(_ctx: Context, { integrationId, noteId }: Props) {
     const integration = (await Integration.scope("withAuthentication").findByPk(
       integrationId
     )) as Integration<IntegrationType.LinkedAccount> | null;

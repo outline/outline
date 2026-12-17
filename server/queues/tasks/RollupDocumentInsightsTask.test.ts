@@ -30,7 +30,7 @@ describe("RollupDocumentInsightsTask", () => {
     const team = await buildTeam();
     await buildDocument({ teamId: team.id });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const count = await DocumentInsight.count({ where: { teamId: team.id } });
     expect(count).toBe(0);
@@ -68,7 +68,7 @@ describe("RollupDocumentInsightsTask", () => {
       createdAt: yesterday,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const insight = await DocumentInsight.findOne({
       where: { documentId: document.id, date: dayStr(yesterday) },
@@ -112,7 +112,7 @@ describe("RollupDocumentInsightsTask", () => {
       { hooks: false }
     );
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const insight = await DocumentInsight.findOne({
       where: { documentId: document.id, date: dayStr(yesterday) },
@@ -154,7 +154,7 @@ describe("RollupDocumentInsightsTask", () => {
       createdAt: yesterday,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const insight = await DocumentInsight.findOne({
       where: { documentId: document.id, date: dayStr(yesterday) },
@@ -181,8 +181,8 @@ describe("RollupDocumentInsightsTask", () => {
       createdAt: yesterday,
     });
 
-    await task.perform(props);
-    await task.perform(props);
+    await task.run({}, props);
+    await task.run({}, props);
 
     const rows = await DocumentInsight.findAll({
       where: { documentId: document.id, date: dayStr(yesterday) },
@@ -208,7 +208,7 @@ describe("RollupDocumentInsightsTask", () => {
       createdAt: daysAgo(1),
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const count = await DocumentInsight.count({
       where: { documentId: document.id },
@@ -232,7 +232,7 @@ describe("RollupDocumentInsightsTask", () => {
       createdAt: daysAgo(1),
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const insight = await DocumentInsight.findOne({
       where: { documentId: draft.id, date: dayStr(daysAgo(1)) },

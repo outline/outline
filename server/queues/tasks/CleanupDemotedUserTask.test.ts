@@ -21,7 +21,7 @@ describe("CleanupDemotedUserTask", () => {
     });
 
     const task = new CleanupDemotedUserTask();
-    await task.perform({ userId: user.id });
+    await task.run({}, { userId: user.id });
     expect(await ApiKey.findByPk(apiKey.id)).toBeNull();
   });
 
@@ -32,7 +32,7 @@ describe("CleanupDemotedUserTask", () => {
     });
 
     const task = new CleanupDemotedUserTask();
-    await task.perform({ userId: user.id });
+    await task.run({}, { userId: user.id });
     expect(await ApiKey.findByPk(apiKey.id)).not.toBeNull();
   });
 
@@ -43,7 +43,7 @@ describe("CleanupDemotedUserTask", () => {
     });
 
     const task = new CleanupDemotedUserTask();
-    await task.perform({ userId: user.id });
+    await task.run({}, { userId: user.id });
     expect(await ApiKey.findByPk(apiKey.id)).toBeTruthy();
   });
 
@@ -60,7 +60,7 @@ describe("CleanupDemotedUserTask", () => {
     });
 
     const task = new CleanupDemotedUserTask();
-    await task.perform({ userId: user.id });
+    await task.run({}, { userId: user.id });
 
     await webhook.reload();
     expect(webhook.enabled).toEqual(false);
@@ -77,7 +77,7 @@ describe("CleanupDemotedUserTask", () => {
     });
 
     const task = new CleanupDemotedUserTask();
-    await task.perform({ userId: user.id });
+    await task.run({}, { userId: user.id });
 
     await webhook.reload();
     expect(webhook.enabled).toEqual(false);
@@ -91,7 +91,7 @@ describe("CleanupDemotedUserTask", () => {
     });
 
     const task = new CleanupDemotedUserTask();
-    await task.perform({ userId: user.id });
+    await task.run({}, { userId: user.id });
 
     await webhook.reload();
     expect(webhook.enabled).toEqual(true);

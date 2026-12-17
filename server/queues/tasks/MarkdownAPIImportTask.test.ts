@@ -377,7 +377,7 @@ describe("MarkdownImportsProcessor destination", () => {
       ],
     } as Parameters<typeof ImportTask.create>[0]);
 
-    await new MarkdownImportsProcessor().perform({
+    await new MarkdownImportsProcessor().run({
       name: "imports.processed",
       modelId: importModel.id,
       teamId: admin.teamId,
@@ -442,7 +442,7 @@ describe("MarkdownImportsProcessor legacy task input", () => {
       ],
     } as Parameters<typeof ImportTask.create>[0]);
 
-    await new MarkdownImportsProcessor().perform({
+    await new MarkdownImportsProcessor().run({
       name: "imports.processed",
       modelId: importModel.id,
       teamId: admin.teamId,
@@ -524,22 +524,28 @@ describe("MarkdownAPIImportTask document export archives", () => {
       importId: importModel.id,
     } as Parameters<typeof ImportTask.create>[0]);
 
-    await new MarkdownAPIImportTask().perform({
-      importTaskId: bootstrapTask.id,
-    });
+    await new MarkdownAPIImportTask().run(
+      {},
+      {
+        importTaskId: bootstrapTask.id,
+      }
+    );
     const findNext = () =>
       ImportTask.findOne<ImportTask<IntegrationService.Markdown>>({
         where: { state: ImportTaskState.Created, importId: importModel.id },
         order: [["createdAt", "ASC"]],
       });
     for (let task = await findNext(); task; task = await findNext()) {
-      await new MarkdownAPIImportTask().perform({ importTaskId: task.id });
+      await new MarkdownAPIImportTask().run({}, { importTaskId: task.id });
     }
-    await new MarkdownAPIImportTask().perform({
-      importTaskId: bootstrapTask.id,
-    });
+    await new MarkdownAPIImportTask().run(
+      {},
+      {
+        importTaskId: bootstrapTask.id,
+      }
+    );
 
-    await new MarkdownImportsProcessor().perform({
+    await new MarkdownImportsProcessor().run({
       name: "imports.processed",
       modelId: importModel.id,
       teamId: admin.teamId,
@@ -695,7 +701,7 @@ describe("MarkdownAPIImportTask document export archives", () => {
         schedule.mock.contexts[index] instanceof UploadAttachmentsForImportTask
     );
     expect(uploads).toHaveLength(1);
-    const urls = uploads[0][0].map((item) => item.url);
+    const urls = uploads[0][1].map((item) => item.url);
     expect(urls.sort()).toEqual([base64Url, remoteUrl].sort());
   });
 
@@ -723,7 +729,7 @@ describe("MarkdownAPIImportTask document export archives", () => {
     });
     await withContext(admin, (ctx) => archivable.archiveWithCtx(ctx));
 
-    await new MarkdownImportsProcessor().perform({
+    await new MarkdownImportsProcessor().run({
       name: "imports.delete",
       modelId: importId,
       teamId: admin.teamId,

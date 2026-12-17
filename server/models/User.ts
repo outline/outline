@@ -38,6 +38,7 @@ import type {
   NotificationEventType,
 } from "@shared/types";
 import {
+  AuthenticationType,
   CollectionPermission,
   NotificationEventDefaults,
   UserRole,
@@ -47,6 +48,7 @@ import { UserRoleHelper } from "@shared/utils/UserRoleHelper";
 import { stringToColor } from "@shared/utils/color";
 import type { locales } from "@shared/utils/date";
 import { UserValidation } from "@shared/validations";
+import { createContext } from "@server/context";
 import env from "@server/env";
 import DeleteAttachmentTask from "@server/queues/tasks/DeleteAttachmentTask";
 import { LockHelper } from "@server/storage/LockHelper";
@@ -68,6 +70,7 @@ import Team from "./Team";
 import UserAuthentication from "./UserAuthentication";
 import UserMembership from "./UserMembership";
 import UserPasskey from "./UserPasskey";
+import type { HookContext } from "./base/Model";
 import ParanoidModel from "./base/ParanoidModel";
 import Encrypted from "./decorators/Encrypted";
 import IsUrlOrRelativePath from "./validators/IsUrlOrRelativePath";
@@ -884,7 +887,10 @@ class User extends ParanoidModel<
   }
 
   @AfterUpdate
-  static deletePreviousAvatar = async (model: User) => {
+  static deletePreviousAvatar = async (
+    model: User,
+    options: Partial<HookContext>
+  ) => {
     const previousAvatarUrl = model.previous("avatarUrl");
     if (previousAvatarUrl && previousAvatarUrl !== model.avatarUrl) {
       const attachmentIds = parseAttachmentIds(previousAvatarUrl, true);
@@ -901,7 +907,13 @@ class User extends ParanoidModel<
       });
 
       if (attachment) {
-        await new DeleteAttachmentTask().schedule({
+        const ctx = createContext({
+          user: options.auth?.user,
+          authType: options.auth?.type ?? AuthenticationType.INTERNAL,
+          ip: options.ip,
+          transaction: options.transaction,
+        });
+        await new DeleteAttachmentTask().schedule(ctx, {
           attachmentId: attachment.id,
           teamId: model.teamId,
         });

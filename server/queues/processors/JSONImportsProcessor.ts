@@ -4,6 +4,7 @@ import { ImportTaskPhase, IntegrationService } from "@shared/types";
 import type { Import, ImportTask } from "@server/models";
 import JSONAPIImportTask from "../tasks/JSONAPIImportTask";
 import ImportsProcessor from "./ImportsProcessor";
+import type { Context } from "@server/types";
 
 export default class JSONImportsProcessor extends ImportsProcessor<IntegrationService.JSON> {
   protected canProcess(importModel: Import<IntegrationService.JSON>): boolean {
@@ -28,8 +29,11 @@ export default class JSONImportsProcessor extends ImportsProcessor<IntegrationSe
   }
 
   protected async scheduleTask(
+    ctx: Context,
     importTask: ImportTask<IntegrationService.JSON>
   ): Promise<void> {
-    await new JSONAPIImportTask().schedule({ importTaskId: importTask.id });
+    await new JSONAPIImportTask().schedule(ctx, {
+      importTaskId: importTask.id,
+    });
   }
 }

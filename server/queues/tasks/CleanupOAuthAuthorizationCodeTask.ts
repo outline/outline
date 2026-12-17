@@ -4,9 +4,10 @@ import Logger from "@server/logging/Logger";
 import { OAuthAuthorizationCode } from "@server/models";
 import { TaskPriority } from "./base/BaseTask";
 import { CronTask, TaskInterval } from "./base/CronTask";
+import type { Context } from "@server/types";
 
 export default class CleanupOAuthAuthorizationCodeTask extends CronTask {
-  public async perform() {
+  public async perform(_ctx: Context) {
     Logger.info(
       "task",
       `Deleting OAuth authorization codes older than one month…`

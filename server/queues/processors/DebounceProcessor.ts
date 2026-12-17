@@ -1,6 +1,6 @@
 import env from "@server/env";
 import Document from "@server/models/Document";
-import type { Event } from "@server/types";
+import type { Context, Event } from "@server/types";
 import { globalEventQueue } from "..";
 import BaseProcessor from "./BaseProcessor";
 
@@ -10,7 +10,7 @@ export default class DebounceProcessor extends BaseProcessor {
     "documents.update.delayed",
   ];
 
-  async perform(event: Event) {
+  async perform(ctx: Context, event: Event) {
     switch (event.name) {
       case "documents.update": {
         await globalEventQueue().add(

@@ -1,7 +1,7 @@
 import { subscribeUserToCollection } from "@server/commands/subscriptionCreator";
 import { Collection, User } from "@server/models";
 import { can } from "@server/policies";
-import type { CollectionOwnerEvent } from "@server/types";
+import type { CollectionOwnerEvent, Context } from "@server/types";
 import { BaseTask } from "./base/BaseTask";
 
 /**
@@ -9,7 +9,7 @@ import { BaseTask } from "./base/BaseTask";
  * owner of it.
  */
 export default class CollectionSubscriptionAddOwnerTask extends BaseTask<CollectionOwnerEvent> {
-  public async perform(event: CollectionOwnerEvent) {
+  public async perform(_ctx: Context, event: CollectionOwnerEvent) {
     const user = await User.findByPk(event.userId);
     if (!user || user.isSuspended) {
       return;

@@ -4,12 +4,13 @@ import Logger from "@server/logging/Logger";
 import { Import, ImportTask } from "@server/models";
 import { TaskPriority } from "./base/BaseTask";
 import { CronTask, TaskInterval } from "./base/CronTask";
+import type { Context } from "@server/types";
 
 /**
  * A task that deletes the import_tasks for old imports which are completed, errored (or) canceled.
  */
 export default class CleanupOldImportsTask extends CronTask {
-  public async perform() {
+  public async perform(_ctx: Context) {
     const retentionDays = 1;
     const cutoffDate = subDays(new Date(), retentionDays);
     const maxImportsPerTask = 1000;

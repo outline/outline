@@ -31,19 +31,22 @@ describe("DocumentAddUserNotificationsTask", () => {
       permission: DocumentPermission.Admin,
     });
 
-    await new DocumentAddUserNotificationsTask().perform({
-      name: "documents.add_user",
-      userId: user.id,
-      modelId: membership.id,
-      documentId: document.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-      changes: {
-        attributes: { permission: DocumentPermission.Admin },
-        previous: {},
-      },
-    });
+    await new DocumentAddUserNotificationsTask().run(
+      {},
+      {
+        name: "documents.add_user",
+        userId: user.id,
+        modelId: membership.id,
+        documentId: document.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        ip,
+        changes: {
+          attributes: { permission: DocumentPermission.Admin },
+          previous: {},
+        },
+      }
+    );
 
     return Notification.count({
       where: {

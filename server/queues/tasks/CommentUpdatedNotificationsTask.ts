@@ -4,23 +4,26 @@ import { MentionType, NotificationEventType } from "@shared/types";
 import { Comment, Document, Group, Notification, User } from "@server/models";
 import NotificationHelper from "@server/models/helpers/NotificationHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
-import type { CommentEvent, CommentUpdateEvent } from "@server/types";
+import type { Context, CommentEvent, CommentUpdateEvent } from "@server/types";
 import { canUserAccessDocument } from "@server/utils/permissions";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 import GroupMentionedInCommentNotificationsTask from "./GroupMentionedInCommentNotificationsTask";
 
 export default class CommentUpdatedNotificationsTask extends BaseTask<CommentEvent> {
-  public async perform(event: CommentUpdateEvent) {
+  public async perform(ctx: Context, event: CommentUpdateEvent) {
     const isResolving =
       event.changes?.previous?.resolvedAt === null &&
       event.changes?.attributes?.resolvedAt !== null;
 
     return isResolving
       ? await this.handleResolvedComment(event)
-      : await this.handleMentionedComment(event);
+      : await this.handleMentionedComment(ctx, event);
   }
 
-  private async handleMentionedComment(event: CommentUpdateEvent) {
+  private async handleMentionedComment(
+    ctx: Context,
+    event: CommentUpdateEvent
+  ) {
     const newMentionIds = event.data?.newMentionIds;
     if (!newMentionIds) {
       return;
@@ -90,7 +93,7 @@ export default class CommentUpdatedNotificationsTask extends BaseTask<CommentEve
       }
 
       // Schedule a separate task to handle group member notifications
-      await new GroupMentionedInCommentNotificationsTask().schedule({
+      await new GroupMentionedInCommentNotificationsTask().schedule(ctx, {
         ...event,
         data: {
           groupId: group.modelId,

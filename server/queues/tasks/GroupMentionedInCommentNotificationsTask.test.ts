@@ -54,18 +54,21 @@ describe("GroupMentionedInCommentNotificationsTask", () => {
     await member2.save();
 
     const task = new GroupMentionedInCommentNotificationsTask();
-    await task.perform({
-      name: "comments.create",
-      modelId: comment.id,
-      documentId: document.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-      data: {
-        groupId: group.id,
+    await task.run(
+      {},
+      {
+        name: "comments.create",
+        modelId: comment.id,
+        documentId: document.id,
+        teamId: actor.teamId,
         actorId: actor.id,
-      },
-    });
+        ip,
+        data: {
+          groupId: group.id,
+          actorId: actor.id,
+        },
+      }
+    );
 
     expect(spy).toHaveBeenCalledTimes(2);
     expect(spy).toHaveBeenCalledWith(
@@ -116,18 +119,21 @@ describe("GroupMentionedInCommentNotificationsTask", () => {
     await actor.save();
 
     const task = new GroupMentionedInCommentNotificationsTask();
-    await task.perform({
-      name: "comments.create",
-      modelId: comment.id,
-      documentId: document.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-      data: {
-        groupId: group.id,
+    await task.run(
+      {},
+      {
+        name: "comments.create",
+        modelId: comment.id,
+        documentId: document.id,
+        teamId: actor.teamId,
         actorId: actor.id,
-      },
-    });
+        ip,
+        data: {
+          groupId: group.id,
+          actorId: actor.id,
+        },
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -160,18 +166,21 @@ describe("GroupMentionedInCommentNotificationsTask", () => {
     await member.save();
 
     const task = new GroupMentionedInCommentNotificationsTask();
-    await task.perform({
-      name: "comments.create",
-      modelId: comment.id,
-      documentId: document.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-      data: {
-        groupId: group.id,
+    await task.run(
+      {},
+      {
+        name: "comments.create",
+        modelId: comment.id,
+        documentId: document.id,
+        teamId: actor.teamId,
         actorId: actor.id,
-      },
-    });
+        ip,
+        data: {
+          groupId: group.id,
+          actorId: actor.id,
+        },
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -205,18 +214,21 @@ describe("GroupMentionedInCommentNotificationsTask", () => {
     await member.save();
 
     const task = new GroupMentionedInCommentNotificationsTask();
-    await task.perform({
-      name: "comments.create",
-      modelId: comment.id,
-      documentId: document.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-      data: {
-        groupId: group.id,
+    await task.run(
+      {},
+      {
+        name: "comments.create",
+        modelId: comment.id,
+        documentId: document.id,
+        teamId: actor.teamId,
         actorId: actor.id,
-      },
-    });
+        ip,
+        data: {
+          groupId: group.id,
+          actorId: actor.id,
+        },
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
@@ -252,18 +264,21 @@ describe("GroupMentionedInCommentNotificationsTask", () => {
     }
 
     const task = new GroupMentionedInCommentNotificationsTask();
-    await task.perform({
-      name: "comments.create",
-      modelId: comment.id,
-      documentId: document.id,
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-      data: {
-        groupId: group.id,
+    await task.run(
+      {},
+      {
+        name: "comments.create",
+        modelId: comment.id,
+        documentId: document.id,
+        teamId: actor.teamId,
         actorId: actor.id,
-      },
-    });
+        ip,
+        data: {
+          groupId: group.id,
+          actorId: actor.id,
+        },
+      }
+    );
 
     expect(spy).toHaveBeenCalledTimes(25);
   });
@@ -295,18 +310,21 @@ describe("GroupMentionedInCommentNotificationsTask", () => {
     await member.save();
 
     const task = new GroupMentionedInCommentNotificationsTask();
-    await task.perform({
-      name: "comments.create",
-      modelId: comment.id,
-      documentId: "non-existent-id",
-      teamId: actor.teamId,
-      actorId: actor.id,
-      ip,
-      data: {
-        groupId: group.id,
+    await task.run(
+      {},
+      {
+        name: "comments.create",
+        modelId: comment.id,
+        documentId: "non-existent-id",
+        teamId: actor.teamId,
         actorId: actor.id,
-      },
-    });
+        ip,
+        data: {
+          groupId: group.id,
+          actorId: actor.id,
+        },
+      }
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });

@@ -11,15 +11,18 @@ describe("DocumentUpdateTextTask", () => {
     );
 
     const task = new DocumentUpdateTextTask();
-    await task.perform({
-      name: "documents.update",
-      documentId: document.id,
-      collectionId: document.collectionId!,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      createdAt: new Date().toISOString(),
-      ip: "127.0.0.1",
-    });
+    await task.run(
+      {},
+      {
+        name: "documents.update",
+        documentId: document.id,
+        collectionId: document.collectionId!,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        createdAt: new Date().toISOString(),
+        ip: "127.0.0.1",
+      }
+    );
 
     const updated = await Document.unscoped().findByPk(document.id, {
       rejectOnEmpty: true,
@@ -35,15 +38,18 @@ describe("DocumentUpdateTextTask", () => {
     );
 
     const task = new DocumentUpdateTextTask();
-    await task.perform({
-      name: "documents.update",
-      documentId: document.id,
-      collectionId: document.collectionId!,
-      teamId: document.teamId,
-      actorId: document.createdById,
-      createdAt: new Date().toISOString(),
-      ip: "127.0.0.1",
-    });
+    await task.run(
+      {},
+      {
+        name: "documents.update",
+        documentId: document.id,
+        collectionId: document.collectionId!,
+        teamId: document.teamId,
+        actorId: document.createdById,
+        createdAt: new Date().toISOString(),
+        ip: "127.0.0.1",
+      }
+    );
 
     const updated = await Document.unscoped().findByPk(document.id, {
       rejectOnEmpty: true,

@@ -17,9 +17,11 @@ import { Sequelize } from "sequelize-typescript";
 import type { MigrationError } from "umzug";
 import { Umzug, SequelizeStorage } from "umzug";
 import { toError } from "@shared/utils/error";
+import { createContext } from "@server/context";
 import env from "@server/env";
 import { ClientClosedRequestError } from "@server/errors";
 import type Model from "@server/models/base/Model";
+import type { Context } from "@server/types";
 import Logger from "../logging/Logger";
 import Metrics from "../logging/Metrics";
 import * as models from "../models";
@@ -480,6 +482,39 @@ export function monkeyPatchSequelizeErrorsForTests(instance: Sequelize) {
 }
 
 export const sequelize = createDatabaseInstance(databaseConfig, models);
+
+/**
+ * Run a function inside a database transaction with a context bound to that
+ * transaction. When the context already carries a transaction it is reused and
+ * no new transaction is started. The derived context carries only the auth,
+ * ip and transaction of the source context.
+ *
+ * @param ctx The context to derive the transaction-bound context from.
+ * @param fn The function to run with the transaction-bound context and the
+ * transaction itself.
+ * @returns a promise that resolves to the return value of `fn`.
+ */
+export function runInTransaction<T>(
+  ctx: Context,
+  fn: (ctx: Context, transaction: Transaction) => Promise<T>
+): Promise<T> {
+  const existing = ctx.transaction;
+  if (existing) {
+    return fn(ctx, existing);
+  }
+
+  return sequelize.transaction((transaction) =>
+    fn(
+      createContext({
+        user: ctx.auth.user,
+        authType: ctx.auth.type,
+        ip: ctx.ip,
+        transaction,
+      }),
+      transaction
+    )
+  );
+}
 
 /**
  * Read-only database connection for read replicas.

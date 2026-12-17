@@ -1,5 +1,6 @@
 import documentStateFlattener from "@server/commands/documentStateFlattener";
 import { BaseTask } from "./base/BaseTask";
+import type { Context } from "@server/types";
 
 interface Props {
   /** The document ID to flatten. */
@@ -14,7 +15,7 @@ interface Props {
  * it checks the conditions at the time it runs.
  */
 export default class FlattenDocumentStateTask extends BaseTask<Props> {
-  public async perform({ documentId, actorId }: Props) {
+  public async perform(_ctx: Context, { documentId, actorId }: Props) {
     await documentStateFlattener({ documentId, actorId, since: new Date() });
   }
 

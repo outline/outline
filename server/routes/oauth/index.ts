@@ -264,7 +264,7 @@ router.post(
     // screen never loads it from a host that the client controls.
     if (logo_uri) {
       await afterCommit(ctx.transaction, () =>
-        new UploadOAuthClientLogoTask().scheduleOptional({
+        new UploadOAuthClientLogoTask().scheduleOptional(ctx, {
           oauthClientId: client.id,
           logoUrl: logo_uri,
         })
@@ -330,7 +330,7 @@ router.put(
     // The stored logo is kept until the background task replaces it.
     if (logo_uri) {
       await afterCommit(ctx.transaction, () =>
-        new UploadOAuthClientLogoTask().scheduleOptional({
+        new UploadOAuthClientLogoTask().scheduleOptional(ctx, {
           oauthClientId: client.id,
           logoUrl: logo_uri,
         })

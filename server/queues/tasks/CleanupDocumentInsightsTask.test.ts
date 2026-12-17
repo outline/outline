@@ -1,6 +1,8 @@
 import { format, subDays } from "date-fns";
 import { DocumentInsight } from "@server/models";
+import { createContext } from "@server/context";
 import { buildDocument, buildTeam } from "@server/test/factories";
+import { AuthenticationType } from "@server/types";
 import CleanupDocumentInsightsTask from "./CleanupDocumentInsightsTask";
 
 const daysAgo = (n: number) => subDays(new Date(), n);
@@ -27,7 +29,9 @@ describe("CleanupDocumentInsightsTask", () => {
       viewCount: 1,
     });
 
-    await new CleanupDocumentInsightsTask().perform();
+    await new CleanupDocumentInsightsTask().perform(
+      createContext({ authType: AuthenticationType.INTERNAL })
+    );
 
     const dates = (
       await DocumentInsight.findAll({

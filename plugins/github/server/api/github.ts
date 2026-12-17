@@ -133,7 +133,7 @@ router.post(
     const { headers } = ctx.request;
     const body = RequestHelper.getBodyObject(ctx.request);
 
-    await new GitHubWebhookTask().schedule({
+    await new GitHubWebhookTask().schedule(ctx, {
       payload: body,
       headers,
     });

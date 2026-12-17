@@ -37,7 +37,7 @@ describe("RollupWeeklyDocumentInsightsTask", () => {
       viewCount: 3,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const rows = await DocumentInsight.findAll({
       where: { documentId: document.id },
@@ -76,7 +76,7 @@ describe("RollupWeeklyDocumentInsightsTask", () => {
       createdAt: aDayInOldWeek,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const rows = await DocumentInsight.findAll({
       where: { documentId: document.id },
@@ -106,7 +106,7 @@ describe("RollupWeeklyDocumentInsightsTask", () => {
       viewCount: 7,
     });
 
-    await task.perform(props);
+    await task.run({}, props);
 
     const rows = await DocumentInsight.findAll({
       where: { documentId: document.id },
@@ -143,8 +143,8 @@ describe("RollupWeeklyDocumentInsightsTask", () => {
       createdAt: aDayInOldWeek,
     });
 
-    await task.perform(props);
-    await task.perform(props);
+    await task.run({}, props);
+    await task.run({}, props);
 
     const rows = await DocumentInsight.findAll({
       where: { documentId: document.id },

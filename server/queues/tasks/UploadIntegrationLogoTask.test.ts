@@ -14,10 +14,13 @@ describe("UploadIntegrationLogoTask", () => {
       settings,
     });
 
-    await new UploadIntegrationLogoTask().perform({
-      integrationId: integration.id,
-      logoUrl: "https://example.com/logo.png",
-    });
+    await new UploadIntegrationLogoTask().run(
+      {},
+      {
+        integrationId: integration.id,
+        logoUrl: "https://example.com/logo.png",
+      }
+    );
 
     await integration.reload();
     expect(integration.settings).toEqual(settings);

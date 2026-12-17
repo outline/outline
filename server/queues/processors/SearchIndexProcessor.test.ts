@@ -7,7 +7,7 @@ import {
 import SearchProviderManager from "@server/utils/SearchProviderManager";
 import SearchIndexProcessor from "./SearchIndexProcessor";
 
-type PerformArg = Parameters<SearchIndexProcessor["perform"]>[0];
+type PerformArg = Parameters<SearchIndexProcessor["perform"]>[1];
 
 const processor = new SearchIndexProcessor();
 
@@ -44,7 +44,7 @@ describe("SearchIndexProcessor", () => {
     const provider = SearchProviderManager.getProvider();
     const indexSpy = vi.spyOn(provider, "index");
 
-    await processor.perform({
+    await processor.run({
       name: "documents.publish",
       documentId: document.id,
       collectionId: collection.id,
@@ -65,7 +65,7 @@ describe("SearchIndexProcessor", () => {
     const provider = SearchProviderManager.getProvider();
     const removeSpy = vi.spyOn(provider, "remove");
 
-    await processor.perform({
+    await processor.run({
       name: "documents.permanent_delete",
       documentId: "deleted-doc-id",
       collectionId: "some-collection-id",

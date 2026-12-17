@@ -27,7 +27,7 @@ describe("NotificationsProcessor", () => {
       const user = await buildUser({ teamId: actor.teamId });
       const group = await buildGroup({ teamId: actor.teamId });
 
-      await new NotificationsProcessor().perform({
+      await new NotificationsProcessor().run({
         name: "groups.add_user",
         userId: user.id,
         modelId: group.id,
@@ -43,7 +43,7 @@ describe("NotificationsProcessor", () => {
       const user = await buildUser();
       const group = await buildGroup({ teamId: user.teamId });
 
-      await new NotificationsProcessor().perform({
+      await new NotificationsProcessor().run({
         name: "groups.add_user",
         userId: user.id,
         modelId: group.id,
@@ -81,7 +81,7 @@ describe("NotificationsProcessor", () => {
         documentId: document.id,
       });
 
-      await new NotificationsProcessor().perform({
+      await new NotificationsProcessor().run({
         name: "comments.create",
         modelId: comment.id,
         documentId: document.id,

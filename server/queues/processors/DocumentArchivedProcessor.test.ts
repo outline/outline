@@ -29,7 +29,7 @@ describe("DocumentArchivedProcessor", () => {
 
     // Run the processor
     const processor = new DocumentArchivedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.archive",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -77,7 +77,7 @@ describe("DocumentArchivedProcessor", () => {
 
     // Run the processor (actor archives the document)
     const processor = new DocumentArchivedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.archive",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -126,7 +126,7 @@ describe("DocumentArchivedProcessor", () => {
 
     // Run the processor (should not fail)
     const processor = new DocumentArchivedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.archive",
       documentId: document.id,
       collectionId: document.collectionId!,

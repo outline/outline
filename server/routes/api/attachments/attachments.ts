@@ -256,7 +256,7 @@ router.post(
       })
     );
 
-    const job = await new UploadAttachmentFromUrlTask().schedule({
+    const job = await new UploadAttachmentFromUrlTask().schedule(ctx, {
       attachmentId: attachment.id,
       url,
     });

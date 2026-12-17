@@ -1,5 +1,6 @@
 import { GroupUser } from "@server/models";
 import type {
+  Context,
   CollectionGroupEvent,
   CollectionOwnerEvent,
   CollectionUserEvent,
@@ -32,31 +33,31 @@ export default class DocumentSubscriptionProcessor extends BaseProcessor {
     "collections.add_owner",
   ];
 
-  async perform(event: ReceivedEvent) {
+  async perform(ctx: Context, event: ReceivedEvent) {
     switch (event.name) {
       case "collections.remove_user": {
-        await new CollectionSubscriptionRemoveUserTask().schedule(event);
+        await new CollectionSubscriptionRemoveUserTask().schedule(ctx, event);
         return;
       }
 
       case "collections.remove_group":
-        return this.handleRemoveGroupFromCollection(event);
+        return this.handleRemoveGroupFromCollection(ctx, event);
 
       case "documents.remove_user": {
-        await new DocumentSubscriptionRemoveUserTask().schedule(event);
+        await new DocumentSubscriptionRemoveUserTask().schedule(ctx, event);
         return;
       }
 
       case "documents.remove_group":
-        return this.handleRemoveGroupFromDocument(event);
+        return this.handleRemoveGroupFromDocument(ctx, event);
 
       case "documents.add_owner": {
-        await new DocumentSubscriptionAddOwnerTask().schedule(event);
+        await new DocumentSubscriptionAddOwnerTask().schedule(ctx, event);
         return;
       }
 
       case "collections.add_owner": {
-        await new CollectionSubscriptionAddOwnerTask().schedule(event);
+        await new CollectionSubscriptionAddOwnerTask().schedule(ctx, event);
         return;
       }
 
@@ -64,7 +65,10 @@ export default class DocumentSubscriptionProcessor extends BaseProcessor {
     }
   }
 
-  private async handleRemoveGroupFromCollection(event: CollectionGroupEvent) {
+  private async handleRemoveGroupFromCollection(
+    ctx: Context,
+    event: CollectionGroupEvent
+  ) {
     await GroupUser.findAllInBatches<GroupUser>(
       {
         where: {
@@ -75,7 +79,7 @@ export default class DocumentSubscriptionProcessor extends BaseProcessor {
       async (groupUsers) => {
         await Promise.all(
           groupUsers.map((groupUser) =>
-            new CollectionSubscriptionRemoveUserTask().schedule({
+            new CollectionSubscriptionRemoveUserTask().schedule(ctx, {
               ...event,
               name: "collections.remove_user",
               userId: groupUser.userId,
@@ -86,7 +90,10 @@ export default class DocumentSubscriptionProcessor extends BaseProcessor {
     );
   }
 
-  private async handleRemoveGroupFromDocument(event: DocumentGroupEvent) {
+  private async handleRemoveGroupFromDocument(
+    ctx: Context,
+    event: DocumentGroupEvent
+  ) {
     await GroupUser.findAllInBatches<GroupUser>(
       {
         where: {
@@ -97,7 +104,7 @@ export default class DocumentSubscriptionProcessor extends BaseProcessor {
       async (groupUsers) => {
         await Promise.all(
           groupUsers.map((groupUser) =>
-            new DocumentSubscriptionRemoveUserTask().schedule({
+            new DocumentSubscriptionRemoveUserTask().schedule(ctx, {
               ...event,
               name: "documents.remove_user",
               userId: groupUser.userId,

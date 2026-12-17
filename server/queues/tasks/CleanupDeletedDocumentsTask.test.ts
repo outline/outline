@@ -20,7 +20,7 @@ describe("CleanupDeletedDocumentsTask", () => {
     });
 
     const task = new CleanupDeletedDocumentsTask();
-    await task.perform(props);
+    await task.run({}, props);
 
     expect(
       await Document.unscoped().count({
@@ -41,7 +41,7 @@ describe("CleanupDeletedDocumentsTask", () => {
     });
 
     const task = new CleanupDeletedDocumentsTask();
-    await task.perform(props);
+    await task.run({}, props);
 
     expect(
       await Document.unscoped().count({
@@ -62,7 +62,7 @@ describe("CleanupDeletedDocumentsTask", () => {
     });
 
     const task = new CleanupDeletedDocumentsTask();
-    await task.perform(props);
+    await task.run({}, props);
 
     expect(
       await Document.unscoped().count({
@@ -83,7 +83,7 @@ describe("CleanupDeletedDocumentsTask", () => {
     });
 
     const task = new CleanupDeletedDocumentsTask();
-    await task.perform(props);
+    await task.run({}, props);
 
     expect(
       await Document.unscoped().count({

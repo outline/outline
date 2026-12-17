@@ -1,6 +1,7 @@
 import AuthenticationExtension from "@server/collaboration/AuthenticationExtension";
 import { Document } from "@server/models";
 import type {
+  Context,
   CollectionUserEvent,
   DocumentUserEvent,
   Event as TEvent,
@@ -40,7 +41,7 @@ export default class CollaborationAuthorizationProcessor extends BaseProcessor {
     "users.signout",
   ];
 
-  async perform(event: TEvent) {
+  async perform(ctx: Context, event: TEvent) {
     switch (event.name) {
       // A membership was created, removed, or had its permission changed.
       case "collections.add_user":

@@ -226,6 +226,7 @@ describe("#github.webhooks", () => {
 
     expect(res.status).toEqual(202);
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({
         payload: { action: "opened", title: "Café ☕" },
       })

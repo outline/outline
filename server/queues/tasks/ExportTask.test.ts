@@ -41,9 +41,12 @@ describe("ExportTask", () => {
     });
     exportToTempFile();
 
-    await new ExportMarkdownZipTask().perform({
-      fileOperationId: fileOperation.id,
-    });
+    await new ExportMarkdownZipTask().run(
+      {},
+      {
+        fileOperationId: fileOperation.id,
+      }
+    );
 
     const notifications = await Notification.findAll({
       where: { userId: user.id },
@@ -71,9 +74,12 @@ describe("ExportTask", () => {
     ).mockRejectedValue(new Error("Export failed"));
 
     await expect(
-      new ExportMarkdownZipTask().perform({
-        fileOperationId: fileOperation.id,
-      })
+      new ExportMarkdownZipTask().run(
+        {},
+        {
+          fileOperationId: fileOperation.id,
+        }
+      )
     ).rejects.toThrow("Export failed");
 
     const notification = await Notification.findOne({
@@ -97,19 +103,25 @@ describe("ExportTask", () => {
     });
     exportToTempFile();
 
-    await new ExportMarkdownZipTask().perform({
-      fileOperationId: fileOperation.id,
-    });
+    await new ExportMarkdownZipTask().run(
+      {},
+      {
+        fileOperationId: fileOperation.id,
+      }
+    );
     const notification = await Notification.findOne({
       where: { userId: user.id },
       rejectOnEmpty: true,
     });
     expect(notification.collectionId).toEqual(collection.id);
 
-    await new RevokeUserNotificationsTask().perform({
-      userId: user.id,
-      collectionId: collection.id,
-    });
+    await new RevokeUserNotificationsTask().run(
+      {},
+      {
+        userId: user.id,
+        collectionId: collection.id,
+      }
+    );
 
     expect(await Notification.findByPk(notification.id)).toBeNull();
   });
@@ -124,9 +136,12 @@ describe("ExportTask", () => {
     });
     exportToTempFile();
 
-    await new ExportMarkdownZipTask().perform({
-      fileOperationId: fileOperation.id,
-    });
+    await new ExportMarkdownZipTask().run(
+      {},
+      {
+        fileOperationId: fileOperation.id,
+      }
+    );
 
     const count = await Notification.count({ where: { userId: user.id } });
     expect(count).toEqual(0);

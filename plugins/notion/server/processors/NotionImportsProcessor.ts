@@ -9,6 +9,7 @@ import { Integration } from "@server/models";
 import ImportsProcessor from "@server/queues/processors/ImportsProcessor";
 import { NotionClient } from "../notion";
 import NotionAPIImportTask from "../tasks/NotionAPIImportTask";
+import type { Context } from "@server/types";
 
 export class NotionImportsProcessor extends ImportsProcessor<IntegrationService.Notion> {
   /**
@@ -70,8 +71,11 @@ export class NotionImportsProcessor extends ImportsProcessor<IntegrationService.
    * @returns Promise that resolves when the task is scheduled.
    */
   protected async scheduleTask(
+    ctx: Context,
     importTask: ImportTask<IntegrationService.Notion>
   ): Promise<void> {
-    await new NotionAPIImportTask().schedule({ importTaskId: importTask.id });
+    await new NotionAPIImportTask().schedule(ctx, {
+      importTaskId: importTask.id,
+    });
   }
 }

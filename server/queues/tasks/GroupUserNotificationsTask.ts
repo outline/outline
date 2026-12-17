@@ -1,8 +1,7 @@
 import { NotificationEventType } from "@shared/types";
-import { createContext } from "@server/context";
 import { Group, Notification, User } from "@server/models";
-import { sequelize } from "@server/storage/database";
-import type { GroupUserEvent } from "@server/types";
+import { runInTransaction } from "@server/storage/database";
+import type { Context, GroupUserEvent } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 /**
@@ -10,14 +9,14 @@ import { BaseTask, TaskPriority } from "./base/BaseTask";
  * that is not managed by an external provider.
  */
 export default class GroupUserNotificationsTask extends BaseTask<GroupUserEvent> {
-  public async perform(event: GroupUserEvent) {
+  public async perform(ctx: Context, event: GroupUserEvent) {
     const notificationEvent =
       GroupUserNotificationsTask.notificationEvents[event.name];
     if (!notificationEvent) {
       return;
     }
 
-    await this.deleteUnreadNotifications(event);
+    await this.deleteUnreadNotifications(ctx, event);
 
     // Additions and removals share a single preference.
     const recipient = await User.findByPk(event.userId);
@@ -63,28 +62,19 @@ export default class GroupUserNotificationsTask extends BaseTask<GroupUserEvent>
    * Deletes the user's unread membership notifications for the group, so that
    * only the latest change is shown.
    *
+   * @param ctx The API context of the actor.
    * @param event The group membership event.
    */
-  private async deleteUnreadNotifications(event: GroupUserEvent) {
-    const actor = await User.findByPk(event.actorId);
-
-    await sequelize.transaction((transaction) =>
-      Notification.destroyWithCtx(
-        createContext({
-          user: actor ?? undefined,
-          authType: event.authType,
-          ip: event.ip,
-          transaction,
-        }),
-        {
-          where: {
-            event: Object.values(GroupUserNotificationsTask.notificationEvents),
-            userId: event.userId,
-            groupId: event.modelId,
-            viewedAt: null,
-          },
-        }
-      )
+  private async deleteUnreadNotifications(ctx: Context, event: GroupUserEvent) {
+    await runInTransaction(ctx, (ctx) =>
+      Notification.destroyWithCtx(ctx, {
+        where: {
+          event: Object.values(GroupUserNotificationsTask.notificationEvents),
+          userId: event.userId,
+          groupId: event.modelId,
+          viewedAt: null,
+        },
+      })
     );
   }
 }

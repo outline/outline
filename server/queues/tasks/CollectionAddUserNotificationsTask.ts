@@ -1,10 +1,10 @@
 import { NotificationEventType } from "@shared/types";
 import { Collection, Notification, User } from "@server/models";
-import type { CollectionUserEvent } from "@server/types";
+import type { Context, CollectionUserEvent } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 export default class CollectionAddUserNotificationsTask extends BaseTask<CollectionUserEvent> {
-  public async perform(event: CollectionUserEvent) {
+  public async perform(ctx: Context, event: CollectionUserEvent) {
     const recipient = await User.findByPk(event.userId);
     if (!recipient) {
       return;

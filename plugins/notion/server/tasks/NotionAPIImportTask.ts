@@ -14,6 +14,7 @@ import { PageType } from "../../shared/types";
 import { NotionClient } from "../notion";
 import type { NotionPage } from "../utils/NotionConverter";
 import { NotionConverter } from "../utils/NotionConverter";
+import type { Context } from "@server/types";
 
 type ChildPage = { type: PageType; externalId: string };
 
@@ -120,9 +121,12 @@ export default class NotionAPIImportTask extends APIImportTask<IntegrationServic
    * @returns Promise that resolves when the task is scheduled.
    */
   protected async scheduleNextTask(
+    ctx: Context,
     importTask: ImportTask<IntegrationService.Notion>
   ) {
-    await new NotionAPIImportTask().schedule({ importTaskId: importTask.id });
+    await new NotionAPIImportTask().schedule(ctx, {
+      importTaskId: importTask.id,
+    });
     return;
   }
 

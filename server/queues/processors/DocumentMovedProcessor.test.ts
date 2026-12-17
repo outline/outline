@@ -52,7 +52,7 @@ describe("DocumentMovedProcessor", () => {
 
     // trigger move event on childDocument
     const processor = new DocumentMovedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.move",
       documentId: childDocument.id,
       collectionId: collection.id,
@@ -123,7 +123,7 @@ describe("DocumentMovedProcessor", () => {
 
     // trigger move event on doc1
     const processor = new DocumentMovedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.move",
       documentId: doc1.id,
       collectionId: collection.id,
@@ -184,7 +184,7 @@ describe("DocumentMovedProcessor", () => {
 
     // Trigger move event on doc1
     const processor = new DocumentMovedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.move",
       documentId: doc1.id,
       collectionId: collection.id,
@@ -257,7 +257,7 @@ describe("DocumentMovedProcessor", () => {
 
     // Trigger move event on childDocument
     const processor = new DocumentMovedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.move",
       documentId: childDocument.id,
       collectionId: collection.id,
@@ -337,7 +337,7 @@ describe("DocumentMovedProcessor", () => {
 
     // Trigger move event on childDocument
     const processor = new DocumentMovedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.move",
       documentId: childDocument.id,
       collectionId: collection.id,
@@ -449,7 +449,7 @@ describe("DocumentMovedProcessor", () => {
 
     // Trigger move event
     const processor = new DocumentMovedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.move",
       documentId: childDocument.id,
       collectionId: collection.id,
@@ -530,7 +530,7 @@ describe("DocumentMovedProcessor", () => {
     await childDocument.save();
 
     const processor = new DocumentMovedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.move",
       documentId: childDocument.id,
       collectionId: collection.id,
@@ -604,7 +604,7 @@ describe("DocumentMovedProcessor", () => {
     await childDocument.save();
 
     const processor = new DocumentMovedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.move",
       documentId: childDocument.id,
       collectionId: collection.id,
@@ -677,7 +677,7 @@ describe("DocumentMovedProcessor", () => {
 
     // Trigger move event on the document itself
     const processor = new DocumentMovedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.move",
       documentId: document.id,
       collectionId: collection.id,
@@ -749,7 +749,7 @@ describe("DocumentMovedProcessor", () => {
     });
 
     const processor = new DocumentMovedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.move",
       documentId: document.id,
       collectionId: collection.id,
@@ -828,7 +828,7 @@ describe("DocumentMovedProcessor", () => {
     await document.save();
 
     const processor = new DocumentMovedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.move",
       documentId: document.id,
       collectionId: collection.id,
@@ -910,7 +910,7 @@ describe("DocumentMovedProcessor", () => {
     });
 
     const processor = new DocumentMovedProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.move",
       documentId: movedDocument.id,
       collectionId: collection.id,
@@ -970,7 +970,7 @@ describe("DocumentMovedProcessor", () => {
       // The restore placed the document at the collection root.
       await childDocument.update({ parentDocumentId: null });
 
-      await new DocumentMovedProcessor().perform({
+      await new DocumentMovedProcessor().run({
         name,
         documentId: childDocument.id,
         collectionId: collection.id,

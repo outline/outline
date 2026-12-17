@@ -1,5 +1,6 @@
 import { subDays } from "date-fns";
 import { errToString } from "@shared/utils/error";
+import { createContext } from "@server/context";
 import { parser } from "@server/editor";
 import { Attachment, Document } from "@server/models";
 import {
@@ -18,7 +19,9 @@ describe("documentPermanentDeleter", () => {
       publishedAt: subDays(new Date(), 90),
       deletedAt: new Date(),
     });
-    const countDeletedDoc = await documentPermanentDeleter([document]);
+    const countDeletedDoc = await documentPermanentDeleter(createContext({}), [
+      document,
+    ]);
     expect(countDeletedDoc).toEqual(1);
     expect(
       await Document.unscoped().count({
@@ -37,7 +40,7 @@ describe("documentPermanentDeleter", () => {
     let error;
 
     try {
-      await documentPermanentDeleter([document]);
+      await documentPermanentDeleter(createContext({}), [document]);
     } catch (err) {
       error = errToString(err);
     }
@@ -62,7 +65,9 @@ describe("documentPermanentDeleter", () => {
     });
     document.text = `![text](${attachment.redirectUrl})`;
     await document.save();
-    const countDeletedDoc = await documentPermanentDeleter([document]);
+    const countDeletedDoc = await documentPermanentDeleter(createContext({}), [
+      document,
+    ]);
     expect(countDeletedDoc).toEqual(1);
     expect(schedule).toHaveBeenCalledTimes(2);
     expect(
@@ -92,7 +97,9 @@ describe("documentPermanentDeleter", () => {
     await attachment.destroy({
       force: true,
     });
-    const countDeletedDoc = await documentPermanentDeleter([document]);
+    const countDeletedDoc = await documentPermanentDeleter(createContext({}), [
+      document,
+    ]);
     expect(countDeletedDoc).toEqual(1);
     expect(
       await Attachment.count({
@@ -126,7 +133,9 @@ describe("documentPermanentDeleter", () => {
 
     // The stale in-memory object still has deletedAt set (as it would in the
     // real cleanup task flow), but the DB row is now active.
-    const countDeletedDoc = await documentPermanentDeleter([document]);
+    const countDeletedDoc = await documentPermanentDeleter(createContext({}), [
+      document,
+    ]);
     expect(countDeletedDoc).toEqual(0);
 
     // Document must survive — it was restored.
@@ -153,7 +162,7 @@ describe("documentPermanentDeleter", () => {
       { where: { id: parent.id }, paranoid: false }
     );
 
-    await documentPermanentDeleter([parent]);
+    await documentPermanentDeleter(createContext({}), [parent]);
 
     await child.reload();
     expect(child.parentDocumentId).toEqual(parent.id);
@@ -169,7 +178,9 @@ describe("documentPermanentDeleter", () => {
       parentDocumentId: parent.id,
     });
 
-    const countDeletedDoc = await documentPermanentDeleter([parent]);
+    const countDeletedDoc = await documentPermanentDeleter(createContext({}), [
+      parent,
+    ]);
     expect(countDeletedDoc).toEqual(1);
 
     const reloaded = await Document.unscoped().findByPk(child.id);
@@ -198,7 +209,9 @@ describe("documentPermanentDeleter", () => {
         },
       })
     ).toEqual(1);
-    const countDeletedDoc = await documentPermanentDeleter([document]);
+    const countDeletedDoc = await documentPermanentDeleter(createContext({}), [
+      document,
+    ]);
     expect(countDeletedDoc).toEqual(1);
     expect(
       await Attachment.count({
@@ -236,13 +249,14 @@ describe("documentPermanentDeleter", () => {
     document2.text = `![text](${attachment.redirectUrl})`;
     await document2.save();
 
-    const countDeletedDoc = await documentPermanentDeleter([
+    const countDeletedDoc = await documentPermanentDeleter(createContext({}), [
       document1,
       document2,
     ]);
     expect(countDeletedDoc).toEqual(2);
     expect(schedule).toHaveBeenCalledTimes(1);
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({ attachmentId: attachment.id })
     );
   });
@@ -268,9 +282,12 @@ describe("documentPermanentDeleter", () => {
     document.content = content;
     await document.save();
 
-    await documentPermanentDeleter([otherTeamDocument, document]);
+    await documentPermanentDeleter(createContext({}), [
+      otherTeamDocument,
+      document,
+    ]);
     expect(schedule).toHaveBeenCalledTimes(1);
-    expect(schedule).toHaveBeenCalledWith({
+    expect(schedule).toHaveBeenCalledWith(expect.anything(), {
       attachmentId: attachment.id,
       teamId: document.teamId,
     });

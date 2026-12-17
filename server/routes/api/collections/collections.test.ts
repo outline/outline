@@ -1904,9 +1904,13 @@ describe("#collections.duplicate", () => {
     expect(res.status).toEqual(200);
     expect(schedule).toHaveBeenCalledWith(
       expect.objectContaining({
+        auth: expect.objectContaining({
+          user: expect.objectContaining({ id: user.id }),
+        }),
+      }),
+      expect.objectContaining({
         collectionId: body.data.id,
         originalCollectionId: collection.id,
-        actorId: user.id,
       })
     );
   });

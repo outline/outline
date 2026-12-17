@@ -2,6 +2,7 @@ import Logger from "@server/logging/Logger";
 import { WebhookSubscription, ApiKey, User } from "@server/models";
 import { cannot } from "@server/policies";
 import { sequelize } from "@server/storage/database";
+import type { Context } from "@server/types";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 type Props = {
@@ -17,7 +18,7 @@ export default class CleanupDemotedUserTask extends BaseTask<Props> {
     return `cleanup-demoted-user:${userId}`;
   }
 
-  public async perform(props: Props) {
+  public async perform(ctx: Context, props: Props) {
     const user = await User.scope("withTeam").findByPk(props.userId);
 
     if (!user) {

@@ -7,6 +7,7 @@ import {
   Team,
   UserAuthentication,
 } from "@server/models";
+import { createContext } from "@server/context";
 import { buildUser } from "@server/test/factories";
 import { mockTaskSchedule } from "@server/test/support";
 import { PluginManager } from "@server/utils/PluginManager";
@@ -51,11 +52,12 @@ describe("SyncUserGroupsTask", () => {
   it("should schedule with a job id unique to the user authentication", async () => {
     const { authentication } = await setup();
 
-    await new SyncUserGroupsTask().schedule({
+    await new SyncUserGroupsTask().schedule(createContext({}), {
       userAuthenticationId: authentication.id,
     });
 
     expect(schedule).toHaveBeenCalledWith(
+      expect.anything(),
       { userAuthenticationId: authentication.id },
       { jobId: `sync-user-groups:${authentication.id}` }
     );
@@ -64,9 +66,12 @@ describe("SyncUserGroupsTask", () => {
   it("should sync groups using the stored access token", async () => {
     const { user, authentication, fetchUserGroups } = await setup();
 
-    await new SyncUserGroupsTask().perform({
-      userAuthenticationId: authentication.id,
-    });
+    await new SyncUserGroupsTask().run(
+      {},
+      {
+        userAuthenticationId: authentication.id,
+      }
+    );
 
     expect(fetchUserGroups).toHaveBeenCalledWith("access-token", {
       groupSyncEnabled: true,
@@ -87,9 +92,12 @@ describe("SyncUserGroupsTask", () => {
     const { user, authentication, fetchUserGroups } = await setup();
     await user.update({ suspendedAt: new Date() });
 
-    await new SyncUserGroupsTask().perform({
-      userAuthenticationId: authentication.id,
-    });
+    await new SyncUserGroupsTask().run(
+      {},
+      {
+        userAuthenticationId: authentication.id,
+      }
+    );
 
     expect(fetchUserGroups).not.toHaveBeenCalled();
   });
@@ -103,9 +111,12 @@ describe("SyncUserGroupsTask", () => {
       settings: { groupSyncEnabled: false },
     });
 
-    await new SyncUserGroupsTask().perform({
-      userAuthenticationId: authentication.id,
-    });
+    await new SyncUserGroupsTask().run(
+      {},
+      {
+        userAuthenticationId: authentication.id,
+      }
+    );
 
     expect(fetchUserGroups).not.toHaveBeenCalled();
   });
@@ -115,9 +126,12 @@ describe("SyncUserGroupsTask", () => {
     fetchUserGroups.mockRejectedValue(new Error("provider unavailable"));
 
     await expect(
-      new SyncUserGroupsTask().perform({
-        userAuthenticationId: authentication.id,
-      })
+      new SyncUserGroupsTask().run(
+        {},
+        {
+          userAuthenticationId: authentication.id,
+        }
+      )
     ).rejects.toThrow("provider unavailable");
   });
 });

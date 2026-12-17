@@ -6,9 +6,10 @@ import { TaskPriority } from "@server/queues/tasks/base/BaseTask";
 import type { Props } from "@server/queues/tasks/base/CronTask";
 import { CronTask, TaskInterval } from "@server/queues/tasks/base/CronTask";
 import { Hour } from "@shared/utils/time";
+import type { Context } from "@server/types";
 
 export default class CleanupWebhookDeliveriesTask extends CronTask {
-  public async perform({ partition }: Props) {
+  public async perform(ctx: Context, { partition }: Props) {
     Logger.info("task", `Deleting WebhookDeliveries older than one week…`);
     const count = await WebhookDelivery.unscoped().destroy({
       where: {

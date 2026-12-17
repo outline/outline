@@ -1,6 +1,6 @@
 import { WebhookSubscription } from "@server/models";
 import BaseProcessor from "@server/queues/processors/BaseProcessor";
-import type { Event } from "@server/types";
+import type { Context, Event } from "@server/types";
 import { WebhookEventHelper } from "../helpers/WebhookEventHelper";
 import DeliverWebhookTask from "../tasks/DeliverWebhookTask";
 
@@ -29,7 +29,7 @@ export default class WebhookProcessor extends BaseProcessor {
     );
   }
 
-  async perform(event: Event) {
+  async perform(ctx: Context, event: Event) {
     if (!event.teamId) {
       return;
     }
@@ -50,7 +50,7 @@ export default class WebhookProcessor extends BaseProcessor {
 
     await Promise.all(
       applicableSubscriptions.map((subscription) =>
-        new DeliverWebhookTask().schedule({
+        new DeliverWebhookTask().schedule(ctx, {
           event,
           subscriptionId: subscription.id,
         })

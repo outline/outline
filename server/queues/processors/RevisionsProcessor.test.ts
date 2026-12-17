@@ -27,7 +27,7 @@ describe("documents.update.debounced", () => {
     });
 
     const processor = new RevisionsProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.update.debounced",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -67,7 +67,7 @@ describe("documents.update.debounced", () => {
     await Redis.defaultClient.zadd(key, 1, collaborator.id);
 
     const processor = new RevisionsProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.update.debounced",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -103,7 +103,7 @@ describe("documents.update.debounced", () => {
     await document.save();
 
     const processor = new RevisionsProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.update.debounced",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -133,7 +133,7 @@ describe("documents.update.debounced", () => {
     await document.save();
 
     const processor = new RevisionsProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.update.debounced",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -162,7 +162,7 @@ describe("documents.update.debounced", () => {
     await Redis.defaultClient.zadd(key, 2, later.id);
 
     const processor = new RevisionsProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.update",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -193,7 +193,7 @@ describe("documents.update", () => {
     schedule.mockClear();
 
     const processor = new RevisionsProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.update",
       documentId: document.id,
       collectionId: document.collectionId!,
@@ -223,7 +223,7 @@ describe("documents.update", () => {
     schedule.mockClear();
 
     const processor = new RevisionsProcessor();
-    await processor.perform({
+    await processor.run({
       name: "documents.update",
       documentId: document.id,
       collectionId: document.collectionId!,

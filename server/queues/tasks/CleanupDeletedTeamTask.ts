@@ -2,6 +2,7 @@ import { Minute } from "@shared/utils/time";
 import teamPermanentDeleter from "@server/commands/teamPermanentDeleter";
 import Logger from "@server/logging/Logger";
 import { Team } from "@server/models";
+import type { Context } from "@server/types";
 import { MutexLock } from "@server/utils/MutexLock";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
@@ -20,10 +21,11 @@ export default class CleanupDeletedTeamTask extends BaseTask<Props> {
    * all workers. If another team is in progress the team is skipped, and the
    * next run of CleanupDeletedTeamsTask schedules it again.
    *
+   * @param _ctx The API context the task was scheduled with.
    * @param props The properties of the task.
    * @returns A promise that resolves once the task has completed.
    */
-  public async perform({ teamId }: Props) {
+  public async perform(_ctx: Context, { teamId }: Props) {
     const ran = await MutexLock.tryUsing(
       "CleanupDeletedTeamTask",
       5 * Minute.ms,
