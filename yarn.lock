@@ -11677,10 +11677,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"helmet@npm:^8.3.0":
-  version: 8.3.0
-  resolution: "helmet@npm:8.3.0"
-  checksum: 10c0/69f33ca716ed3ce34f1f2f48ce8618846dfa9c89e3a15d6bccefc882541e8b028517448c6b0e7450792fd23e5580bfe6d410d4f22bedc2a94f6b1188817a059a
+"helmet@npm:^8.3.1":
+  version: 8.3.1
+  resolution: "helmet@npm:8.3.1"
+  checksum: 10c0/206713452d45ac26550faeae494003a5d832214547a4eb94f2348a4b757906ed5af50229d6d5a75b0cdeef3d3b0c76d13bd4fa0aa5acfc3ea94462b6fa4638fe
   languageName: node
   linkType: hard
 
@@ -14865,7 +14865,7 @@ __metadata:
     fuse.js: "npm:^7.5.0"
     fuzzy-search: "npm:^3.3.0"
     glob: "npm:^14.0.9"
-    helmet: "npm:^8.3.0"
+    helmet: "npm:^8.3.1"
     hot-shots: "npm:^12.1.0"
     http-errors: "npm:2.0.1"
     http-proxy-agent: "npm:^7.0.2"
