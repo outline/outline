@@ -7296,13 +7296,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/mailparser@npm:^3.9.0":
-  version: 3.9.0
-  resolution: "@types/mailparser@npm:3.9.0"
+"@types/mailparser@npm:^3.10.0":
+  version: 3.10.0
+  resolution: "@types/mailparser@npm:3.10.0"
   dependencies:
-    "@types/node": "npm:*"
-    iconv-lite: "npm:^0.6.3"
-  checksum: 10c0/45c6566dd88b0bb3ca98674fe4dc08a8b3f6020f21ce3d215d4809a90c34a609cdc27f962368ccf248c03ec561a470ec524f45a8b3f4b3a26e68773653d9c32a
+    mailparser: "npm:*"
+  checksum: 10c0/efc33d49da8a1ab7471af53d5c07534d296b8eadbc1533dd2006bfd4e6197e8167aa51f1de6ce36b9f9441ccfa90840930b19a2b24ce94313e3b2f3b34e7d305
   languageName: node
   linkType: hard
 
@@ -13410,12 +13409,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"linkify-it@npm:6.1.0, linkify-it@npm:^6.1.0":
-  version: 6.1.0
-  resolution: "linkify-it@npm:6.1.0"
+"linkify-it@npm:6.1.1":
+  version: 6.1.1
+  resolution: "linkify-it@npm:6.1.1"
   dependencies:
     uc.micro: "npm:^3.0.0"
-  checksum: 10c0/9b2b25244088dc345698fae7d3801c505f001dd0fa052298236bbc49f34e9c744ea73b53801635909a6a411e3b046074b13047aba47b72e26922114a89fea691
+  checksum: 10c0/c45e04672edbef85d7c8592cf11f097bcfd1d7a7ac2988cf9824391d902c745a66d7ea5d3da705c4dba5bbb63674c6fb8fd7314e685bcd6f054925e484677a4b
   languageName: node
   linkType: hard
 
@@ -13425,6 +13424,15 @@ __metadata:
   dependencies:
     uc.micro: "npm:^2.0.0"
   checksum: 10c0/dd70b1735a13d41a2cff0a058ac3771166038f23f6aff004dd53873cf985c64b107902fe0b544a5b3d1ff6e63249cf9c648fb3ae9f285481db48f56887adb0d6
+  languageName: node
+  linkType: hard
+
+"linkify-it@npm:^6.1.0":
+  version: 6.1.0
+  resolution: "linkify-it@npm:6.1.0"
+  dependencies:
+    uc.micro: "npm:^3.0.0"
+  checksum: 10c0/9b2b25244088dc345698fae7d3801c505f001dd0fa052298236bbc49f34e9c744ea73b53801635909a6a411e3b046074b13047aba47b72e26922114a89fea691
   languageName: node
   linkType: hard
 
@@ -13684,20 +13692,20 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mailparser@npm:^3.15.2":
-  version: 3.15.2
-  resolution: "mailparser@npm:3.15.2"
+"mailparser@npm:*, mailparser@npm:^3.15.5":
+  version: 3.15.5
+  resolution: "mailparser@npm:3.15.5"
   dependencies:
     "@zone-eu/mailsplit": "npm:5.4.31"
     he: "npm:1.2.0"
     html-to-text: "npm:10.0.1"
     htmlparser2: "npm:10.1.0"
     libmime: "npm:5.6.5"
-    linkify-it: "npm:6.1.0"
-    nodemailer: "npm:10.6.3"
+    linkify-it: "npm:6.1.1"
+    nodemailer: "npm:10.6.7"
     punycode.js: "npm:2.3.1"
     tlds: "npm:1.261.0"
-  checksum: 10c0/68547fcf2a39f5f87dd8aed4624bbefdc772df2ac762f973116489cf5789e1350646e1a6c9d66bb38dfede2e59f5b6b5673445308504b26136a1479160828867
+  checksum: 10c0/b417c6c35aa36d024886ff5a47c886664225717574cf95e4db68825242ea69fb8d06bf6710a14c8390bb488bd15c1b8744384299cc2b3d56f95e3243ebbe3987
   languageName: node
   linkType: hard
 
@@ -14437,10 +14445,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nodemailer@npm:10.6.3":
-  version: 10.6.3
-  resolution: "nodemailer@npm:10.6.3"
-  checksum: 10c0/d9b27e6dadeeaed8418851316be8d7ff59826712c2399cb07ceb89fc70e216d0db7dd801e1ec14ac31f03a1b3beed3d3e9d0489e3283bdc066fd1e6c8fcd95e7
+"nodemailer@npm:10.6.7":
+  version: 10.6.7
+  resolution: "nodemailer@npm:10.6.7"
+  checksum: 10c0/1934eda4d79a7c0767ef2a964bcd312eb1d38e578da4e29500935b029b5e146d7e8eb995f64b2305bae92156a063603d80b176ab352e355d31d5e45580851b06
   languageName: node
   linkType: hard
 
@@ -14808,7 +14816,7 @@ __metadata:
     "@types/koa-logger": "npm:^3.1.5"
     "@types/koa-mount": "npm:^4.0.5"
     "@types/koa-sslify": "npm:^4.0.6"
-    "@types/mailparser": "npm:^3.9.0"
+    "@types/mailparser": "npm:^3.10.0"
     "@types/markdown-it": "npm:14.2.0"
     "@types/markdown-it-container": "npm:^2.0.11"
     "@types/markdown-it-emoji": "npm:^3.0.1"
@@ -14896,7 +14904,7 @@ __metadata:
     koa-sslify: "npm:5.0.1"
     lib0: "npm:^0.2.121"
     lint-staged: "npm:^16.4.0"
-    mailparser: "npm:^3.15.2"
+    mailparser: "npm:^3.15.5"
     mammoth: "npm:^1.13.1"
     markdown-it: "npm:^14.3.3"
     markdown-it-container: "npm:^3.0.0"
