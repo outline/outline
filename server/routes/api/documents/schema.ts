@@ -688,6 +688,8 @@ export const DocumentsAddUserSchema = BaseSchema.extend({
     permission: z.enum(DocumentPermission).optional(),
     /** Whether the user is an owner of the document, owners can manage it */
     owner: z.boolean().optional(),
+    /** Whether to notify the added user or group members, defaults to true */
+    notify: z.boolean().default(true),
   }),
 }).refine(
   (req) =>
@@ -712,6 +714,8 @@ export const DocumentsAddGroupSchema = BaseSchema.extend({
   body: BaseIdSchema.extend({
     groupId: z.uuid(),
     permission: z.enum(DocumentPermission).optional(),
+    /** Whether to notify the added user or group members, defaults to true */
+    notify: z.boolean().default(true),
   }),
 });
 

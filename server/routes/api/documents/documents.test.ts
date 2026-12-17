@@ -9553,6 +9553,26 @@ describe("#documents.add_user", () => {
       DocumentPermission.ReadWrite
     );
   });
+
+  it("should record notify in the event data", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const member = await buildUser({ teamId: user.teamId });
+
+    const res = await server.post("/api/documents.add_user", user, {
+      body: { id: document.id, userId: member.id, notify: false },
+    });
+
+    expect(res.status).toEqual(200);
+    const event = await Event.findOne({
+      where: { name: "documents.add_user", documentId: document.id },
+      rejectOnEmpty: true,
+    });
+    expect(event.data).toMatchObject({ isNew: true, notify: false });
+  });
 });
 
 describe("#documents.remove_user", () => {
@@ -9701,6 +9721,26 @@ describe("#documents.add_group", () => {
     expect(res.status).toEqual(200);
     await membership.reload();
     expect(membership.permission).toEqual(DocumentPermission.Admin);
+  });
+
+  it("should record notify in the event data", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const group = await buildGroup({ teamId: user.teamId });
+
+    const res = await server.post("/api/documents.add_group", user, {
+      body: { id: document.id, groupId: group.id, notify: false },
+    });
+
+    expect(res.status).toEqual(200);
+    const event = await Event.findOne({
+      where: { name: "documents.add_group", documentId: document.id },
+      rejectOnEmpty: true,
+    });
+    expect(event.data).toMatchObject({ isNew: true, notify: false });
   });
 
   it("should require id", async () => {

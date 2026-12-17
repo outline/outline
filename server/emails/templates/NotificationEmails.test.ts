@@ -5,7 +5,7 @@ import {
   NotificationEventType,
 } from "@shared/types";
 import mailer from "@server/emails/mailer";
-import { UserMembership } from "@server/models";
+import { GroupMembership, UserMembership } from "@server/models";
 import {
   buildCollection,
   buildDocument,
@@ -112,6 +112,29 @@ describe("notification emails", () => {
     }).send();
 
     expectUnsubscribe("collections.add_user", user.id);
+  });
+
+  it("should send CollectionSharedEmail for a group membership", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({ teamId: user.teamId });
+    const group = await buildGroup({ teamId: user.teamId });
+    const membership = await GroupMembership.create({
+      groupId: group.id,
+      collectionId: collection.id,
+      createdById: collection.createdById,
+      permission: CollectionPermission.Read,
+    });
+
+    await new CollectionSharedEmail({
+      to: user.email,
+      userId: user.id,
+      collectionId: collection.id,
+      membershipId: membership.id,
+      actorName: "Actor",
+      teamUrl,
+    }).send();
+
+    expect(mailer.sendMail).toHaveBeenCalledTimes(1);
   });
 
   it("should include an unsubscribe link in DocumentAccessRequestEmail", async () => {

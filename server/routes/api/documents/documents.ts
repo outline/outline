@@ -104,6 +104,7 @@ import { sequelize } from "@server/storage/database";
 import FileStorage from "@server/storage/files";
 import type { Context } from "@server/types";
 import { toHookContext } from "@server/context";
+import type { HookContext } from "@server/models/base/Model";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import { convertBareUrlsToEmbedMarkdown } from "@server/utils/embeds";
 import { getClientAbortSignal, streamZipResponse } from "@server/utils/koa";
@@ -1831,7 +1832,7 @@ router.post(
   async (ctx: Context<T.DocumentsAddUserReq>) => {
     const { transaction } = ctx;
     const { user: actor } = ctx.auth;
-    const { id, userId, permission, owner } = ctx.input.body;
+    const { id, userId, permission, owner, notify } = ctx.input.body;
 
     // Users can only change their own ownership, not their own access.
     const isSelf = userId === actor.id;
@@ -1935,7 +1936,11 @@ router.post(
           permission: permission || user.defaultDocumentPermission,
           createdById: actor.id,
         },
-        toHookContext(ctx)
+        {
+          ...toHookContext(ctx),
+          // Read by the membership event hooks, which publish the event.
+          event: { data: { notify }, publish: false },
+        } satisfies HookContext
       );
     }
 
@@ -2016,7 +2021,7 @@ router.post(
   validate(T.DocumentsAddGroupSchema),
   transaction(),
   async (ctx: Context<T.DocumentsAddGroupsReq>) => {
-    const { id, groupId, permission } = ctx.input.body;
+    const { id, groupId, permission, notify } = ctx.input.body;
     const { transaction } = ctx;
     const { user } = ctx.auth;
 
@@ -2052,7 +2057,11 @@ router.post(
           permission: permission ?? DocumentPermission.ReadWrite,
           createdById: user.id,
         },
-        toHookContext(ctx)
+        {
+          ...toHookContext(ctx),
+          // Read by the membership event hooks, which publish the event.
+          event: { data: { notify }, publish: false },
+        } satisfies HookContext
       );
     }
 

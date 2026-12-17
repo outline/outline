@@ -49,6 +49,7 @@ import {
 } from "@server/presenters";
 import type { Context } from "@server/types";
 import { toHookContext } from "@server/context";
+import type { HookContext } from "@server/models/base/Model";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import { collectionIndexing } from "@server/utils/indexing";
 import { QueryHelper } from "@server/storage/QueryHelper";
@@ -238,7 +239,7 @@ router.post(
   validate(T.CollectionsAddGroupSchema),
   transaction(),
   async (ctx: Context<T.CollectionsAddGroupsReq>) => {
-    const { id, groupId, permission } = ctx.input.body;
+    const { id, groupId, permission, notify } = ctx.input.body;
     const { transaction } = ctx;
     const { user } = ctx.auth;
 
@@ -267,7 +268,11 @@ router.post(
           permission: permission ?? CollectionPermission.ReadWrite,
           createdById: user.id,
         },
-        toHookContext(ctx)
+        {
+          ...toHookContext(ctx),
+          // Read by the membership event hooks, which publish the event.
+          event: { data: { notify }, publish: false },
+        } satisfies HookContext
       );
     }
 
@@ -391,7 +396,7 @@ router.post(
   async (ctx: Context<T.CollectionsAddUserReq>) => {
     const { transaction } = ctx;
     const { user: actor } = ctx.auth;
-    const { id, userId, permission, owner } = ctx.input.body;
+    const { id, userId, permission, owner, notify } = ctx.input.body;
 
     const [collection, user] = await Promise.all([
       Collection.findByPkWithCtx(ctx, id),
@@ -440,7 +445,11 @@ router.post(
           permission: permission || user.defaultCollectionPermission,
           createdById: actor.id,
         },
-        toHookContext(ctx)
+        {
+          ...toHookContext(ctx),
+          // Read by the membership event hooks, which publish the event.
+          event: { data: { notify }, publish: false },
+        } satisfies HookContext
       );
     }
 

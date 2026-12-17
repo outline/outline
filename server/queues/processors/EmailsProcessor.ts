@@ -118,6 +118,7 @@ export default class EmailsProcessor extends BaseProcessor {
             language: notification.user.language,
             userId: notification.userId,
             collectionId: notification.collectionId,
+            membershipId: notification.membershipId,
             teamUrl: notification.team.url,
             actorName: notification.actor.name,
           },

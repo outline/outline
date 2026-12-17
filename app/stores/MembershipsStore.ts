@@ -38,17 +38,20 @@ export default class MembershipsStore extends Store<Membership> {
     userId,
     permission,
     owner,
+    notify,
   }: {
     collectionId: string;
     userId: string;
     permission?: CollectionPermission;
     owner?: boolean;
+    notify?: boolean;
   }) {
     const res = await client.post("/collections.add_user", {
       id: collectionId,
       userId,
       permission,
       owner,
+      notify,
     });
     invariant(res?.data, "Membership data should be available");
     res.data.users.forEach(this.rootStore.users.add);
