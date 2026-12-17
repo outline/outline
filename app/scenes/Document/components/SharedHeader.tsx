@@ -16,7 +16,6 @@ import { useDocumentContext } from "~/components/DocumentContext";
 import Flex from "~/components/Flex";
 import Header from "~/components/Header";
 import {
-  AppearanceAction,
   SearchAction,
   SubscribeAction,
 } from "~/components/Sharing/components/Actions";
@@ -29,6 +28,7 @@ import useEditingFocus from "~/hooks/useEditingFocus";
 import useKeyDown from "~/hooks/useKeyDown";
 import useMobile from "~/hooks/useMobile";
 import useStores from "~/hooks/useStores";
+import { PublicShareMenu } from "~/menus/PublicShareMenu";
 import TableOfContentsMenu from "~/menus/TableOfContentsMenu";
 import type Document from "~/models/Document";
 import PublicBreadcrumb from "./PublicBreadcrumb";
@@ -151,7 +151,9 @@ function SharedDocumentHeader({ document }: Props) {
           {allowSubscriptions !== false && env.EMAIL_ENABLED && (
             <SubscribeAction shareId={shareId} documentId={document.id} />
           )}
-          <AppearanceAction />
+          <Action>
+            <PublicShareMenu />
+          </Action>
           {hasSidebar && <SearchAction />}
           <AuthenticatedIsland
             document={document}

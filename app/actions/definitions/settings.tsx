@@ -26,14 +26,19 @@ export const changeToLightTheme = createAction({
 });
 
 export const toggleTheme = createAction({
-  name: ({ t }) => t("Toggle theme"),
+  name: ({ t, isMenu, stores }) =>
+    isMenu
+      ? stores.ui.resolvedTheme === "light"
+        ? t("Switch to dark")
+        : t("Switch to light")
+      : t("Toggle theme"),
   analyticsName: "Change theme",
-  iconInContextMenu: false,
   icon: ({ stores }) =>
     stores.ui.resolvedTheme === "light" ? <MoonIcon /> : <SunIcon />,
   keywords: "theme light day",
   section: SettingsSection,
   shortcut: ["Meta+Shift+l"],
+  visible: ({ stores }) => !stores.ui.themeOverride,
   perform: ({ stores }) =>
     stores.ui.setTheme(
       stores.ui.resolvedTheme === "light" ? Theme.Dark : Theme.Light
