@@ -14464,7 +14464,7 @@ __metadata:
     pluralize: "npm:^8.0.0"
     png-chunks-extract: "npm:^1.0.0"
     polished: "npm:^4.3.1"
-    prosemirror-changeset: "npm:2.4.6"
+    prosemirror-changeset: "npm:2.4.7"
     prosemirror-codemark: "npm:^0.4.2"
     prosemirror-commands: "npm:^1.7.2"
     prosemirror-dropcursor: "npm:^1.8.4"
@@ -15556,12 +15556,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prosemirror-changeset@npm:2.4.6":
-  version: 2.4.6
-  resolution: "prosemirror-changeset@npm:2.4.6"
+"prosemirror-changeset@npm:2.4.7":
+  version: 2.4.7
+  resolution: "prosemirror-changeset@npm:2.4.7"
   dependencies:
     prosemirror-transform: "npm:^1.0.0"
-  checksum: 10c0/c85b09b27c65234e192e3f5c153cc90f988547b03b7e59dc8acde5498557bc5862677502548315f55ad5106d050ea3bc339e25359d3944b3346f21b5d671b0df
+  checksum: 10c0/906c51806b242ef1e8f45fa8204b33a7e819f3c536f7b5a9c17d8b535170720c97dab0a8757ba41862b24a250c6bfd00fe75e3d6935ce1acb8d9d3f66700e81d
   languageName: node
   linkType: hard
 
