@@ -79,6 +79,11 @@ function SharedDocumentHeader({ document }: Props) {
     }
   );
 
+  useKeyDown(
+    (event) => event.ctrlKey && event.altKey && event.code === "KeyP",
+    () => ui.setPresentingDocument(ui.presentationData ? null : document)
+  );
+
   if (!shareId) {
     return null;
   }
