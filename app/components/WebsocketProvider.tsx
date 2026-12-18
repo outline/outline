@@ -132,6 +132,13 @@ function useConnectionHandlers() {
       }
     });
 
+    // Socket.IO does not automatically reconnect after a server disconnect.
+    socket.on("disconnect", (reason) => {
+      if (reason === "io server disconnect" && socket.authenticated) {
+        socket.connect();
+      }
+    });
+
     socket.on("unauthorized", (err: unknown, ack?: () => void) => {
       if (socket) {
         socket.authenticated = false;
