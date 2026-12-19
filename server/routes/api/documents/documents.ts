@@ -747,10 +747,12 @@ router.post(
       },
     };
 
+    // Drafts are not shared through the collection, only with the creator.
+    const { isDraft } = document;
     const [collection, memberIds, collectionMemberIds] = await Promise.all([
-      document.$get("collection"),
+      isDraft ? null : document.$get("collection"),
       Document.membershipUserIds(document.id),
-      document.collectionId
+      document.collectionId && !isDraft
         ? Collection.membershipUserIds(document.collectionId)
         : [],
     ]);
@@ -760,7 +762,11 @@ router.post(
       [Op.or]: [
         {
           id: {
-            [Op.in]: uniq([...memberIds, ...collectionMemberIds]),
+            [Op.in]: uniq([
+              ...memberIds,
+              ...collectionMemberIds,
+              ...(isDraft ? [document.createdById] : []),
+            ]),
           },
         },
         collection?.permission
