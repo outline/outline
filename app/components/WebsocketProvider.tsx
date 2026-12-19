@@ -554,16 +554,13 @@ function useCollectionHandlers() {
     );
 
     socket.on("collections.add_user", async (event: Membership) => {
-      const membership = memberships.add(event);
+      memberships.add(event);
       try {
-        // The event only references related models by ID, load any that are not
-        // already in memory so that the membership can be displayed.
-        await Promise.all([
-          collections.fetch(event.collectionId, {
-            force: event.userId === currentUserId,
-          }),
-          membership.loadRelations({ withoutPolicies: true }),
-        ]);
+        // Users are not loaded here: the event reaches every client in the
+        // collection, and the share popover loads members in bulk when opened.
+        await collections.fetch(event.collectionId, {
+          force: event.userId === currentUserId,
+        });
       } catch (err) {
         Logger.error("Failed to fetch collection after add_user", toError(err));
       }
