@@ -97,6 +97,9 @@ export const DocumentValidation = {
 
   /** The maximum number of owners of a document */
   maxOwners: 5,
+
+  /** The maximum length of a search query */
+  maxSearchQueryLength: 1000,
 };
 
 export const GroupValidation = {

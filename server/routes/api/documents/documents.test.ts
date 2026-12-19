@@ -2905,6 +2905,19 @@ describe("#documents.list", () => {
       expect(res.status).toEqual(400);
     });
 
+    it("must reject a query over the maximum length", async () => {
+      const user = await buildUser();
+      for (const endpoint of [
+        "/api/documents.search",
+        "/api/documents.search_titles",
+      ]) {
+        const res = await server.post(endpoint, user, {
+          body: { query: "a".repeat(1001) },
+        });
+        expect(res.status).toEqual(400);
+      }
+    });
+
     it("must reject a filter expression over the node limit", async () => {
       const user = await buildUser();
       const leaf = { field: "title", operator: "eq", value: "x" };
