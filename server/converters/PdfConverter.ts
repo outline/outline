@@ -1,4 +1,5 @@
 import { errToString, toError } from "@shared/utils/error";
+import { DocumentValidation } from "@shared/validations";
 import { FileImportError } from "@server/errors";
 import Logger from "@server/logging/Logger";
 import { traceFunction } from "@server/logging/tracing";
@@ -15,22 +16,22 @@ export class PdfConverter extends BaseConverter {
    *
    * @param content The PDF file content as a Buffer.
    * @returns The markdown representation of the document.
-   * @throws {FileImportError} if the file is not a readable PDF, or holds no
-   *   text that can be extracted.
+   * @throws {FileImportError} if the file is not a readable PDF, holds no
+   *   text that can be extracted, or holds too much text to import.
    */
   public static async toMarkdown(content: Buffer | string): Promise<string> {
     if (!(content instanceof Buffer)) {
       throw FileImportError("Unsupported PDF file");
     }
 
-    const { processPdf } = await this.parser();
+    const { processPdfAsync } = await this.parser();
     let markdown: string | undefined;
 
     try {
-      // Parsing is native and synchronous, holding the event loop until done.
-      ({ markdown } = traceFunction({ spanName: "processPdf" })(processPdf)(
-        content
-      ));
+      // Parse on the libuv thread pool so that the event loop is not held.
+      ({ markdown } = await traceFunction({ spanName: "processPdf" })(
+        processPdfAsync
+      )(content));
     } catch (err) {
       throw FileImportError(
         `There was an error parsing the PDF file: ${errToString(err)}`
@@ -41,6 +42,11 @@ export class PdfConverter extends BaseConverter {
       throw FileImportError(
         "The PDF file contains no text that could be imported, it may be a scanned document"
       );
+    }
+
+    // Compressed streams can expand far past the upload size.
+    if (markdown.length > DocumentValidation.maxLength) {
+      throw FileImportError("The PDF file is too large to import");
     }
 
     return this.replaceUnderlineTags(markdown);
