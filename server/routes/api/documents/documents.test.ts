@@ -9327,6 +9327,77 @@ describe("#documents.users", () => {
     expect(memberIds).toContain(ken.id);
   });
 
+  it("should return the creator and members of a shared draft", async () => {
+    const owner = await buildUser();
+    const [member, other] = await Promise.all([
+      buildUser({ teamId: owner.teamId }),
+      buildUser({ teamId: owner.teamId }),
+    ]);
+    const collection = await buildCollection({
+      teamId: owner.teamId,
+      userId: owner.id,
+    });
+    const document = await buildDraftDocument({
+      collectionId: collection.id,
+      userId: owner.id,
+      teamId: owner.teamId,
+    });
+    await Promise.all([
+      UserMembership.create({
+        userId: member.id,
+        documentId: document.id,
+        permission: DocumentPermission.ReadWrite,
+        createdById: owner.id,
+      }),
+      UserMembership.create({
+        userId: other.id,
+        collectionId: collection.id,
+        permission: CollectionPermission.ReadWrite,
+        createdById: owner.id,
+      }),
+    ]);
+
+    const res = await server.post("/api/documents.users", member, {
+      body: {
+        id: document.id,
+      },
+    });
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    const memberIds = body.data.map((u: User) => u.id);
+    expect(memberIds).toContain(owner.id);
+    expect(memberIds).toContain(member.id);
+    expect(memberIds).not.toContain(other.id);
+  });
+
+  it("should return the creator of a shared draft without a collection", async () => {
+    const owner = await buildUser();
+    const member = await buildUser({ teamId: owner.teamId });
+    const document = await buildDraftDocument({
+      collectionId: null,
+      userId: owner.id,
+      teamId: owner.teamId,
+    });
+    await UserMembership.create({
+      userId: member.id,
+      documentId: document.id,
+      permission: DocumentPermission.ReadWrite,
+      createdById: owner.id,
+    });
+
+    const res = await server.post("/api/documents.users", member, {
+      body: {
+        id: document.id,
+        userId: owner.id,
+      },
+    });
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.map((u: User) => u.id)).toEqual([owner.id]);
+  });
+
   it("should not allow guests to list users", async () => {
     const owner = await buildUser();
     const guest = await buildGuestUser({ teamId: owner.teamId });
