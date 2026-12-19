@@ -141,6 +141,10 @@ const insertFiles = async function (
     return;
   }
 
+  // the document can change while the files are read above, for example from
+  // a collaborator's edit, so the requested position may no longer exist
+  const insertPos = Math.min(pos, view.state.doc.content.size);
+
   // the user might have dropped multiple files at once, we need to loop
   for (const upload of filesToUpload) {
     const { tr } = view.state;
@@ -151,8 +155,8 @@ const insertFiles = async function (
         id: upload.id,
         // a block placeholder must not be shown inside a paragraph
         pos: options.replaceExisting
-          ? pos
-          : findBlockInsertPos(tr.doc, pos, type),
+          ? insertPos
+          : findBlockInsertPos(tr.doc, insertPos, type),
         file: upload.file,
         type: type.name,
         attrs: upload.attrs,
@@ -161,10 +165,10 @@ const insertFiles = async function (
     });
 
     // the replaced node is hidden, so it must not stay selected
-    const replaced = options.replaceExisting ? tr.doc.nodeAt(pos) : null;
+    const replaced = options.replaceExisting ? tr.doc.nodeAt(insertPos) : null;
     if (replaced) {
       tr.setSelection(
-        TextSelection.near(tr.doc.resolve(pos + replaced.nodeSize))
+        TextSelection.near(tr.doc.resolve(insertPos + replaced.nodeSize))
       );
     }
     view.dispatch(tr);
