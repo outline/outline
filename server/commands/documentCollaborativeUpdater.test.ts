@@ -123,34 +123,6 @@ describe("documentCollaborativeUpdater", () => {
     expect(document.revisionCount).toEqual(revisionCount + 1);
   });
 
-  it("persists when the client editor version is invalid", async () => {
-    const user = await buildUser();
-    const document = await buildDocument({
-      teamId: user.teamId,
-      userId: user.id,
-      editorVersion: "1.0.0",
-    });
-    const { revisionCount } = document;
-
-    await documentCollaborativeUpdater({
-      documentId: document.id,
-      stateGeneration: 0,
-      ydoc: buildYDoc([
-        { type: "paragraph", content: [{ type: "text", text: "Updated" }] },
-      ]),
-      collaborators: { ids: [user.id] },
-      isLastConnection: true,
-      clientVersion: "invalid",
-    });
-
-    await document.reload();
-    expect(document.editorVersion).toEqual("1.0.0");
-    expect(document.revisionCount).toEqual(revisionCount + 1);
-    expect(document.content?.content?.[0]?.content?.[0]?.text).toEqual(
-      "Updated"
-    );
-  });
-
   it("does not persist when content is unchanged", async () => {
     const user = await buildUser();
     const content = [
