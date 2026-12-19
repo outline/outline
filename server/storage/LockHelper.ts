@@ -20,15 +20,36 @@ export class LockHelper {
    * @param name the name of the lock, shared by everything that must serialize.
    * @param transaction the transaction to hold the lock for. When none is given
    * the lock cannot be held and is skipped.
+   * @param lockTimeoutMs the maximum time to wait for the lock.
    * @returns a promise that resolves when the lock is held.
+   * @throws if the lock is not acquired within the timeout.
    */
   public static async acquire(
     sequelize: Sequelize,
     name: string,
-    transaction?: Transaction | null
+    transaction?: Transaction | null,
+    lockTimeoutMs?: number
   ): Promise<void> {
     if (!transaction) {
       return;
+    }
+
+    let previousLockTimeout: string | undefined;
+
+    if (lockTimeoutMs !== undefined) {
+      const [setting] = await sequelize.query<{ lockTimeout: string }>(
+        `SELECT current_setting('lock_timeout') AS "lockTimeout"`,
+        {
+          type: QueryTypes.SELECT,
+          transaction,
+        }
+      );
+      previousLockTimeout = setting?.lockTimeout ?? "0";
+      await this.setTransactionLockTimeout(
+        sequelize,
+        transaction,
+        `${lockTimeoutMs}ms`
+      );
     }
 
     await sequelize.query("SELECT pg_advisory_xact_lock(hashtext(:name))", {
@@ -36,6 +57,14 @@ export class LockHelper {
       type: QueryTypes.SELECT,
       transaction,
     });
+
+    if (previousLockTimeout !== undefined) {
+      await this.setTransactionLockTimeout(
+        sequelize,
+        transaction,
+        previousLockTimeout
+      );
+    }
   }
 
   /**
@@ -65,5 +94,25 @@ export class LockHelper {
     );
 
     return rows[0]?.locked ?? false;
+  }
+
+  /**
+   * Sets the lock timeout for the remainder of the transaction.
+   *
+   * @param sequelize the database connection.
+   * @param transaction the transaction whose setting is updated.
+   * @param timeout the PostgreSQL lock timeout value.
+   * @returns a promise that resolves when the setting is applied.
+   */
+  private static async setTransactionLockTimeout(
+    sequelize: Sequelize,
+    transaction: Transaction,
+    timeout: string
+  ): Promise<void> {
+    await sequelize.query("SELECT set_config('lock_timeout', :timeout, true)", {
+      replacements: { timeout },
+      type: QueryTypes.SELECT,
+      transaction,
+    });
   }
 }

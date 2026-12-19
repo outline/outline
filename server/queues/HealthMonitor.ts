@@ -50,7 +50,7 @@ export default class HealthMonitor {
    * Starts a health monitor for the given queue. If the queue stops processing jobs, or the
    * health check itself cannot complete, then the process is exited so that it is restarted.
    *
-   * @param queue The queue to monitor
+   * @param queue the queue to monitor.
    */
   public static start(queue: Queue) {
     let lastActivityTime = Date.now();
