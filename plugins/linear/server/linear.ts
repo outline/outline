@@ -139,12 +139,7 @@ export class Linear {
       ) ?? integrations[0];
 
     try {
-      const accessToken = await integration.authentication.refreshTokenIfNeeded(
-        async (refreshToken: string) => Linear.refreshToken(refreshToken),
-        5 * Minute.ms
-      );
-
-      const client = await Linear.createClient(accessToken);
+      const client = await Linear.clientForIntegration(integration);
 
       switch (resource.type) {
         case UnfurlResourceType.Issue:
@@ -160,6 +155,34 @@ export class Linear {
       return { error: error.message || "Unknown error" };
     }
   };
+
+  /**
+   * Whether an integration was authorized with the scope needed to add and
+   * remove links on Linear issues and projects.
+   *
+   * @param integration the Linear integration, loaded with its authentication.
+   * @returns true if the integration can write to Linear.
+   */
+  static canWrite(integration: Integration) {
+    return !!integration.authentication?.scopes.includes("write");
+  }
+
+  /**
+   * Creates a Linear API client for an integration, refreshing its access
+   * token if needed.
+   *
+   * @param integration the Linear integration, loaded with its authentication.
+   * @returns a configured Linear client.
+   */
+  static async clientForIntegration(
+    integration: Integration<IntegrationType.Embed>
+  ) {
+    const accessToken = await integration.authentication.refreshTokenIfNeeded(
+      async (refreshToken: string) => Linear.refreshToken(refreshToken),
+      5 * Minute.ms
+    );
+    return Linear.createClient(accessToken);
+  }
 
   /**
    * Creates a Linear API client, loading the ESM-only SDK on demand.
@@ -333,7 +356,7 @@ export class Linear {
    * @param url URL to parse
    * @returns An object containing resource identifiers - `workspaceKey`, `type`, `id` and `name`.
    */
-  private static parseUrl(url: string) {
+  static parseUrl(url: string) {
     try {
       const { hostname, pathname } = new URL(url);
       if (hostname !== "linear.app") {

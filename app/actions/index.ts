@@ -167,6 +167,10 @@ export function actionToMenuItem(
             visible,
             disabled,
             tooltip: resolve<React.ReactNode>(action.tooltip, context),
+            description: resolve<string | undefined>(
+              action.description,
+              context
+            ),
             selected: resolve<boolean>(action.selected, context),
             dangerous: action.dangerous,
             shortcut,

@@ -26,6 +26,8 @@ export type MenuItemButton = {
   disabled?: boolean;
   icon?: React.ReactNode;
   tooltip?: React.ReactNode;
+  /** Secondary text displayed below the title. */
+  description?: string;
   shortcut?: string[];
   badge?: React.ReactNode;
 };
