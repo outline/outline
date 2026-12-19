@@ -9342,12 +9342,20 @@ describe("#documents.users", () => {
       userId: owner.id,
       teamId: owner.teamId,
     });
-    await UserMembership.create({
-      userId: member.id,
-      documentId: document.id,
-      permission: DocumentPermission.ReadWrite,
-      createdById: owner.id,
-    });
+    await Promise.all([
+      UserMembership.create({
+        userId: member.id,
+        documentId: document.id,
+        permission: DocumentPermission.ReadWrite,
+        createdById: owner.id,
+      }),
+      UserMembership.create({
+        userId: other.id,
+        collectionId: collection.id,
+        permission: CollectionPermission.ReadWrite,
+        createdById: owner.id,
+      }),
+    ]);
 
     const res = await server.post("/api/documents.users", member, {
       body: {
