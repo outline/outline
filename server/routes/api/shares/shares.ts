@@ -4,8 +4,10 @@ import { Op } from "sequelize";
 import { randomString } from "@shared/random";
 import { errToId } from "@shared/utils/error";
 import { QueryNotices, TeamPreference } from "@shared/types";
+import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import {
   AuthenticationError,
+  AuthorizationError,
   InvalidRequestError,
   NotFoundError,
 } from "@server/errors";
@@ -311,6 +313,16 @@ router.post(
     }
     if (collectionId && !collection) {
       throw NotFoundError();
+    }
+
+    // A share exposes the content, so the credential must be able to read it.
+    if (
+      !AuthenticationHelper.canAccess(
+        document ? "/api/documents.info" : "/api/collections.info",
+        ctx.auth.scope ?? ["*"]
+      )
+    ) {
+      throw AuthorizationError("API key does not have access to this resource");
     }
 
     if (document) {
