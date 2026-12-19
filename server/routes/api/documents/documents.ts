@@ -1,4 +1,5 @@
 import path from "node:path";
+import semver from "semver";
 import fractionalIndex from "fractional-index";
 import fs from "fs-extra";
 import invariant from "invariant";
@@ -1388,7 +1389,9 @@ router.post(
       Object.keys(ctx.input.body).every(
         (key) => key === "id" || key === "deprecatedReason"
       );
-    const editorVersion = ctx.headers["x-editor-version"] as string | undefined;
+    const editorVersion =
+      semver.valid(ctx.headers["x-editor-version"] as string | undefined) ??
+      undefined;
 
     const { user } = ctx.auth;
     let collection: Collection | null | undefined;
@@ -1772,7 +1775,9 @@ router.post(
       createdAt,
       ownerIds,
     } = ctx.input.body;
-    const editorVersion = ctx.headers["x-editor-version"] as string | undefined;
+    const editorVersion =
+      semver.valid(ctx.headers["x-editor-version"] as string | undefined) ??
+      undefined;
 
     const { user } = ctx.auth;
 

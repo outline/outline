@@ -160,16 +160,16 @@ export default async function documentCollaborativeUpdater({
       ...pudIds,
     ]);
 
-    // Either the client or server version could be null, or they could both be
-    // set. In that case we want to use the greater (newer) version.
+    // Either version could be missing or invalid, if both are valid we want to
+    // use the greater (newer) version.
+    const validClientVersion = semver.valid(clientVersion);
+    const validStoredVersion = semver.valid(document.editorVersion);
     const editorVersion =
-      document.editorVersion && clientVersion
-        ? semver.gt(clientVersion, document.editorVersion)
-          ? clientVersion
-          : document.editorVersion
-        : clientVersion
-          ? clientVersion
-          : document.editorVersion;
+      validClientVersion && validStoredVersion
+        ? semver.gt(validClientVersion, validStoredVersion)
+          ? validClientVersion
+          : validStoredVersion
+        : (validClientVersion ?? validStoredVersion);
 
     await document.update(
       {
