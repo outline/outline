@@ -204,4 +204,45 @@ describe("fetchOIDCConfiguration", () => {
     );
     expect(result).toEqual(mockConfig);
   });
+
+  it("should retry until the configuration is available", async () => {
+    const mockConfig = {
+      issuer: "https://example.com",
+      authorization_endpoint: "https://example.com/auth",
+      token_endpoint: "https://example.com/token",
+      userinfo_endpoint: "https://example.com/userinfo",
+    };
+    let requests = 0;
+    server.use(
+      http.get("https://example.com/.well-known/openid-configuration", () => {
+        requests++;
+        return requests < 3
+          ? new HttpResponse("Not Found", { status: 404 })
+          : HttpResponse.json(mockConfig);
+      })
+    );
+
+    const result = await fetchOIDCConfiguration("https://example.com", {
+      retries: 3,
+      delay: 1,
+    });
+
+    expect(requests).toBe(3);
+    expect(result).toEqual(mockConfig);
+  });
+
+  it("should throw after all retries fail", async () => {
+    let requests = 0;
+    server.use(
+      http.get("https://example.com/.well-known/openid-configuration", () => {
+        requests++;
+        return new HttpResponse("Not Found", { status: 404 });
+      })
+    );
+
+    await expect(
+      fetchOIDCConfiguration("https://example.com", { retries: 2, delay: 1 })
+    ).rejects.toThrow("Failed to fetch OIDC configuration: 404 Not Found");
+    expect(requests).toBe(3);
+  });
 });
