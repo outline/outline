@@ -17,15 +17,48 @@ import { rejectUpgrade } from "@server/onupgrade";
 import { isDatabaseUnavailableError } from "@server/storage/database";
 import Redis from "@server/storage/redis";
 import { ShutdownHelper, ShutdownOrder } from "@server/utils/ShutdownHelper";
+import { assertAccessAllowed } from "@server/policies/accessGuard";
+import { getRequestIp } from "@server/utils/ip";
 import { getUserForJWT } from "@server/utils/jwt";
+import { AccessSource } from "@server/utils/PluginManager";
 import { websocketQueue } from "../queues";
 import WebsocketsProcessor from "../queues/processors/WebsocketsProcessor";
 
-type SocketWithAuth = IO.Socket & {
+export type SocketWithAuth = IO.Socket & {
   client: IO.Socket["client"] & {
     auth?: { userId: string; teamId: string };
   };
 };
+
+/**
+ * Authenticate the socket with the given token, returning the user model and
+ * attaching lightweight auth identifiers for the lifetime of the connection.
+ *
+ * @param socket the connecting socket.
+ * @returns the authenticated user.
+ * @throws AuthenticationError if the token is missing or invalid.
+ * @throws AccessRestrictedError if an access guard denies access.
+ */
+export async function authenticate(socket: SocketWithAuth): Promise<User> {
+  const cookies = socket.request.headers.cookie
+    ? cookie.parse(socket.request.headers.cookie)
+    : {};
+  const { accessToken } = cookies;
+
+  if (!accessToken) {
+    throw AuthenticationError("No access token");
+  }
+
+  const { user } = await getUserForJWT(accessToken);
+  await assertAccessAllowed({
+    team: user.team,
+    user,
+    ip: getRequestIp(socket.request),
+    source: AccessSource.Websockets,
+  });
+  socket.client.auth = { userId: user.id, teamId: user.teamId };
+  return user;
+}
 
 export default function init(
   app: Koa,
@@ -214,23 +247,4 @@ async function authenticated(
 
   // join all of the rooms at once
   await socket.join(rooms);
-}
-
-/**
- * Authenticate the socket with the given token, returning the user model and
- * attaching lightweight auth identifiers for the lifetime of the connection.
- */
-async function authenticate(socket: SocketWithAuth): Promise<User> {
-  const cookies = socket.request.headers.cookie
-    ? cookie.parse(socket.request.headers.cookie)
-    : {};
-  const { accessToken } = cookies;
-
-  if (!accessToken) {
-    throw AuthenticationError("No access token");
-  }
-
-  const { user } = await getUserForJWT(accessToken);
-  socket.client.auth = { userId: user.id, teamId: user.teamId };
-  return user;
 }

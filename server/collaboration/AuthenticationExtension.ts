@@ -1,3 +1,4 @@
+import type { IncomingMessage } from "node:http";
 import type {
   Connection,
   Extension,
@@ -25,8 +26,11 @@ import Document from "@server/models/Document";
 import GroupUser from "@server/models/GroupUser";
 import type User from "@server/models/User";
 import { can } from "@server/policies";
+import { assertAccessAllowed } from "@server/policies/accessGuard";
 import RedisAdapter from "@server/storage/redis";
+import { getRequestIp } from "@server/utils/ip";
 import { getUserForJWT } from "@server/utils/jwt";
+import { AccessSource } from "@server/utils/PluginManager";
 import { AuthenticationError, InternalError } from "../errors";
 
 /**
@@ -91,7 +95,11 @@ export default class AuthenticationExtension implements Extension {
     token,
     documentName,
     requestParameters,
-  }: onAuthenticatePayload) {
+    request,
+  }: onAuthenticatePayload & {
+    // Passed at runtime by Hocuspocus, but missing from its payload type.
+    request?: IncomingMessage;
+  }) {
     // allows for different entity types to use this multiplayer provider later
     const [, documentId] = documentName.split(".");
 
@@ -103,6 +111,12 @@ export default class AuthenticationExtension implements Extension {
       "session",
       "collaboration",
     ]);
+    await assertAccessAllowed({
+      team: user.team,
+      user,
+      ip: request ? getRequestIp(request) : undefined,
+      source: AccessSource.Collaboration,
+    });
     const document = await Document.findByPk(documentId, {
       userId: user.id,
     });

@@ -12,7 +12,8 @@ import {
   buildSubdomain,
   buildTeam,
 } from "@server/test/factories";
-import { getTestServer } from "@server/test/support";
+import { AccessRestrictedError } from "@server/errors";
+import { getTestServer, mockAccessGuard } from "@server/test/support";
 import {
   buildOAuthUser,
   callMcpTool,
@@ -24,6 +25,39 @@ import {
 const server = getTestServer();
 
 describe("POST /mcp/", () => {
+  describe("access guard", () => {
+    const accessGuard = mockAccessGuard();
+
+    it("should pass the mcp source to the guard", async () => {
+      const { user, accessToken } = await buildOAuthUser();
+      const { body } = mcpRequest("tools/list");
+      const res = await server.post("/mcp/", {
+        headers: mcpHeaders(accessToken),
+        body,
+      });
+      expect(res.status).toEqual(200);
+      expect(accessGuard).toHaveBeenCalledWith(
+        expect.objectContaining({
+          user: expect.objectContaining({ id: user.id }),
+          source: "mcp",
+        })
+      );
+    });
+
+    it("should deny the request when the guard throws", async () => {
+      accessGuard.mockImplementation(() => {
+        throw AccessRestrictedError();
+      });
+      const { accessToken } = await buildOAuthUser();
+      const { body } = mcpRequest("tools/list");
+      const res = await server.post("/mcp/", {
+        headers: mcpHeaders(accessToken),
+        body,
+      });
+      expect(res.status).toEqual(403);
+    });
+  });
+
   describe("protocol", () => {
     it("should require authentication", async () => {
       const { body } = mcpRequest("tools/list");

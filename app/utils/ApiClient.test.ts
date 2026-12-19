@@ -59,3 +59,25 @@ describe("ApiClient.batch", () => {
     expect(result.status).toEqual("rejected");
   });
 });
+
+describe("ApiClient unauthorized handler", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(["user_suspended", "access_restricted"])(
+    "should pass the %s reason to the handler",
+    async (code) => {
+      const handler = vi.fn();
+      client.setUnauthorizedHandler(handler);
+      vi.spyOn(window, "fetch").mockResolvedValue(
+        new Response(JSON.stringify({ error: code }), { status: 403 })
+      );
+
+      await expect(
+        client.post("/auth.info", undefined, { retry: false })
+      ).rejects.toThrow();
+      expect(handler).toHaveBeenCalledWith(code);
+    }
+  );
+});

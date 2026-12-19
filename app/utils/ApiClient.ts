@@ -42,7 +42,10 @@ interface ApiErrorResponse {
 }
 
 /** Reason the server rejected a request as unauthenticated. */
-export type UnauthorizedReason = "unauthorized" | "user_suspended";
+export type UnauthorizedReason =
+  | "unauthorized"
+  | "user_suspended"
+  | "access_restricted";
 
 /** Handler invoked when a request is rejected as unauthenticated. */
 type UnauthorizedHandler = (reason: UnauthorizedReason) => void | Promise<void>;
@@ -354,8 +357,8 @@ class ApiClient {
     }
 
     if (status === 403) {
-      if (code === "user_suspended") {
-        await this.onUnauthorized?.("user_suspended");
+      if (code === "user_suspended" || code === "access_restricted") {
+        await this.onUnauthorized?.(code);
       }
 
       if (code === "csrf_error") {
