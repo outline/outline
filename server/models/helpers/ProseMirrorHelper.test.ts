@@ -11,7 +11,13 @@ import { createContext } from "@server/context";
 import { parser, schema, serializer } from "@server/editor";
 import env from "@server/env";
 import { Attachment } from "@server/models";
-import { buildProseMirrorDoc, buildUser } from "@server/test/factories";
+import {
+  buildCollection,
+  buildDocument,
+  buildProseMirrorDoc,
+  buildTeam,
+  buildUser,
+} from "@server/test/factories";
 import type { MentionAttrs } from "./ProsemirrorHelper";
 import { ProsemirrorHelper } from "./ProsemirrorHelper";
 
@@ -1268,6 +1274,214 @@ describe("ProsemirrorHelper", () => {
       expect(await Attachment.count({ where: { teamId: user.teamId } })).toBe(
         0
       );
+    });
+  });
+
+  describe("convertDocumentMentionLinks", () => {
+    const firstMention = (doc: Node) => {
+      let mention: Node | undefined;
+      doc.descendants((node) => {
+        if (!mention && node.type.name === "mention") {
+          mention = node;
+        }
+      });
+      return mention;
+    };
+
+    it("should convert a link written with an @ prefix into a document mention", async () => {
+      const user = await buildUser();
+      const document = await buildDocument({
+        teamId: user.teamId,
+        userId: user.id,
+        title: "Roadmap",
+      });
+      const ctx = createContext({ user });
+      const doc = parser.parse(`@[Roadmap](${user.team.url}${document.path})`)!;
+
+      const result = await ProsemirrorHelper.convertDocumentMentionLinks(
+        ctx,
+        doc,
+        user
+      );
+      const mention = firstMention(result);
+
+      expect(mention?.attrs.type).toBe(MentionType.Document);
+      expect(mention?.attrs.modelId).toBe(document.id);
+      expect(mention?.attrs.href).toBeUndefined();
+    });
+
+    it("should leave a document card as a url mention", async () => {
+      const user = await buildUser();
+      const document = await buildDocument({
+        teamId: user.teamId,
+        userId: user.id,
+      });
+      const ctx = createContext({ user });
+      const href = `${user.team.url}${document.path}`;
+      const doc = parser.parse(`@[Document](${href} "card")`)!;
+
+      const result = await ProsemirrorHelper.convertDocumentMentionLinks(
+        ctx,
+        doc,
+        user
+      );
+      const mention = firstMention(result);
+
+      expect(mention?.attrs.type).toBe(MentionType.URL);
+      expect(mention?.attrs.display).toBe("card");
+      expect(mention?.attrs.href).toBe(href);
+    });
+
+    it("should set the anchor from the url hash", async () => {
+      const user = await buildUser();
+      const document = await buildDocument({
+        teamId: user.teamId,
+        userId: user.id,
+      });
+      const ctx = createContext({ user });
+      const doc = parser.parse(
+        `@[Document](${user.team.url}${document.path}#install)`
+      )!;
+
+      const result = await ProsemirrorHelper.convertDocumentMentionLinks(
+        ctx,
+        doc,
+        user
+      );
+      const mention = firstMention(result);
+
+      expect(mention?.attrs.type).toBe(MentionType.Document);
+      expect(mention?.attrs.anchorId).toBe("install");
+    });
+
+    it("should convert a link on the team custom domain", async () => {
+      const team = await buildTeam({ domain: faker.internet.domainName() });
+      const user = await buildUser({ teamId: team.id });
+      const document = await buildDocument({
+        teamId: team.id,
+        userId: user.id,
+      });
+      const ctx = createContext({ user });
+      const doc = parser.parse(`@[Document](${team.url}${document.path})`)!;
+
+      const result = await ProsemirrorHelper.convertDocumentMentionLinks(
+        ctx,
+        doc,
+        user
+      );
+
+      expect(firstMention(result)?.attrs.type).toBe(MentionType.Document);
+      expect(firstMention(result)?.attrs.modelId).toBe(document.id);
+    });
+
+    it("should convert a link on the team subdomain", async () => {
+      const team = await buildTeam({
+        subdomain: faker.string.alpha({ length: 8, casing: "lower" }),
+      });
+      const user = await buildUser({ teamId: team.id });
+      const document = await buildDocument({
+        teamId: team.id,
+        userId: user.id,
+      });
+      const ctx = createContext({ user });
+      const doc = parser.parse(`@[Document](${team.url}${document.path})`)!;
+
+      const result = await ProsemirrorHelper.convertDocumentMentionLinks(
+        ctx,
+        doc,
+        user
+      );
+
+      expect(firstMention(result)?.attrs.type).toBe(MentionType.Document);
+      expect(firstMention(result)?.attrs.modelId).toBe(document.id);
+    });
+
+    it("should leave a public share url as a url mention", async () => {
+      const user = await buildUser();
+      const document = await buildDocument({
+        teamId: user.teamId,
+        userId: user.id,
+      });
+      const ctx = createContext({ user });
+      const href = `${user.team.url}/s/share-123${document.path}`;
+      const doc = parser.parse(`@[Document](${href})`)!;
+
+      const result = await ProsemirrorHelper.convertDocumentMentionLinks(
+        ctx,
+        doc,
+        user
+      );
+      const mention = firstMention(result);
+
+      expect(mention?.attrs.type).toBe(MentionType.URL);
+      expect(mention?.attrs.href).toBe(href);
+    });
+
+    it("should leave a link to a document in another team as a url mention", async () => {
+      const user = await buildUser();
+      const otherTeam = await buildTeam();
+      const otherUser = await buildUser({ teamId: otherTeam.id });
+      const otherDocument = await buildDocument({
+        teamId: otherTeam.id,
+        userId: otherUser.id,
+      });
+      const ctx = createContext({ user });
+      const href = `${user.team.url}${otherDocument.path}`;
+      const doc = parser.parse(`@[Document](${href})`)!;
+
+      const result = await ProsemirrorHelper.convertDocumentMentionLinks(
+        ctx,
+        doc,
+        user
+      );
+      const mention = firstMention(result);
+
+      expect(mention?.attrs.type).toBe(MentionType.URL);
+      expect(mention?.attrs.href).toBe(href);
+    });
+
+    it("should leave a link to an unreadable document as a url mention", async () => {
+      const user = await buildUser();
+      const otherUser = await buildUser({ teamId: user.teamId });
+      const collection = await buildCollection({
+        teamId: user.teamId,
+        userId: otherUser.id,
+        permission: null,
+      });
+      const hiddenDocument = await buildDocument({
+        teamId: user.teamId,
+        userId: otherUser.id,
+        collectionId: collection.id,
+      });
+      const ctx = createContext({ user });
+      const href = `${user.team.url}${hiddenDocument.path}`;
+      const doc = parser.parse(`@[Document](${href})`)!;
+
+      const result = await ProsemirrorHelper.convertDocumentMentionLinks(
+        ctx,
+        doc,
+        user
+      );
+      const mention = firstMention(result);
+
+      expect(mention?.attrs.type).toBe(MentionType.URL);
+      expect(mention?.attrs.href).toBe(href);
+    });
+
+    it("should leave an external url unchanged", async () => {
+      const user = await buildUser();
+      const ctx = createContext({ user });
+      const doc = parser.parse("@[Example](https://example.com/page)")!;
+
+      const result = await ProsemirrorHelper.convertDocumentMentionLinks(
+        ctx,
+        doc,
+        user
+      );
+      const mention = firstMention(result);
+
+      expect(mention?.attrs.type).toBe(MentionType.URL);
+      expect(mention?.attrs.href).toBe("https://example.com/page");
     });
   });
 

@@ -20,7 +20,10 @@ import {
   ImportTaskPhase,
   ImportTaskState,
   IntegrationService,
+  MentionType,
 } from "@shared/types";
+import { parser } from "@server/editor";
+import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import {
   buildAdmin,
   buildAttachment,
@@ -322,6 +325,59 @@ describe("JSONAPIImportTask", () => {
 
   afterEach(async () => {
     await zip.cleanup();
+  });
+
+  it("passes url mentions through page output unchanged", async () => {
+    const admin = await buildAdmin();
+    const target = await buildDocument({
+      teamId: admin.teamId,
+      userId: admin.id,
+      title: "Target",
+    });
+    const href = `${admin.team.url}${target.path}`;
+    const externalId = randomUUID();
+
+    const importModel = await buildImport({
+      teamId: admin.teamId,
+      createdById: admin.id,
+      service: IntegrationService.JSON,
+      integrationId: null,
+      input: [{ externalId }],
+      scratch: { storageKey: "fixture-key" },
+      state: ImportState.InProgress,
+    });
+    const importTask = await ImportTask.create({
+      state: ImportTaskState.Created,
+      phase: ImportTaskPhase.Page,
+      importId: importModel.id,
+      input: [
+        {
+          externalId,
+          title: "Page",
+          data: parser.parse(`@[Target](${href})`)!.toJSON(),
+          attachmentIdMap: {},
+        },
+      ],
+    } as Parameters<typeof ImportTask.create>[0]);
+
+    const schedule = vi
+      .spyOn(JSONAPIImportTask.prototype, "schedule")
+      .mockResolvedValue(undefined as never);
+    try {
+      await new JSONAPIImportTask().perform({
+        importTaskId: importTask.id,
+      });
+    } finally {
+      schedule.mockRestore();
+    }
+    await importTask.reload();
+
+    const content = importTask.output?.[0].content;
+    const mention = ProsemirrorHelper.parseMentions(
+      ProsemirrorHelper.toProsemirror(content!)
+    )[0];
+
+    expect(mention).toMatchObject({ type: MentionType.URL, href });
   });
 
   it("imports collections, documents and attachments from the fixture", async () => {
