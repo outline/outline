@@ -6,6 +6,7 @@ import { commentTools } from "./tools/comments";
 import { documentTools } from "./tools/documents";
 import { fetchTool } from "./tools/fetch";
 import { notificationTools } from "./tools/notifications";
+import { proposalTools } from "./tools/proposals";
 import { revisionTools } from "./tools/revisions";
 import { templateTools } from "./tools/templates";
 import { userTools } from "./tools/users";
@@ -97,6 +98,7 @@ export function createMcpServer(
   documentTools(server, scopes);
   fetchTool(server, scopes);
   notificationTools(server, scopes);
+  proposalTools(server, scopes);
   revisionTools(server, scopes);
   templateTools(server, scopes);
   userTools(server, scopes);
@@ -113,5 +115,7 @@ Read images and attachments with the "fetch" tool by setting resource to "attach
 Base64-encoded images are supported in document content for all formats. When creating a document from HTML that includes images or videos, pass the markup with format "html" — remote URLs and base64 media are imported as attachments automatically. Do not convert such HTML to markdown, and do not upload the HTML file itself as an attachment.
 
 Each user can have a personal collection, marked with isPersonal. It is private to that user, cannot be shared as a collection, and cannot be renamed or archived. Use the collectionId "personal" in create_document, move_document or update_document to place a document in it; the collection is created if it does not exist yet.
+
+In an interactive session, where a person directs the work, use "propose_document_update" for text edits to existing documents. The person then reviews and accepts the changes in Outline. Use "update_document" for text edits only when the user explicitly asks to edit the document directly. Give each proposal a short title and a rationale, keep related edits in one proposal, and use "withdraw_proposal" to remove a proposal that is wrong or replaced. Proposals only contain text edits, so use "update_document" for other changes such as a new title, an icon or publishing.
 
 When asked to create a document that follows a template, use the "list_templates" tool to find a matching template. To use it unchanged, pass its ID as templateId to "create_document" and the new document is pre-filled from it. To adapt it first, read its body with the "fetch" tool (resource "template"), modify it, and pass the result as the text parameter to "create_document".`;

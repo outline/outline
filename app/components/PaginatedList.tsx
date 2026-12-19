@@ -206,27 +206,23 @@ const PaginatedList = <T extends PaginatedItem>({
     }
   }, [fetch, fetchCounter, offset, options]);
 
+  // Pinned items can extend the list beyond the last page from the server.
+  const leftToRender = items.length - renderCount;
+
   const loadMoreResults = React.useCallback(async () => {
-    // Don't paginate if there aren't more results or we're currently fetching
-    if (!allowLoadMore || isFetching) {
+    if (isFetching) {
       return;
     }
-
-    // If there are already cached results that we haven't yet rendered because
-    // of lazy rendering then show another page.
-    const leftToRender = (items?.length ?? 0) - renderCount;
 
     if (leftToRender > 0) {
       setRenderCount((prevCount) => prevCount + Pagination.defaultLimit);
     }
 
-    // If there are less than a pages results in the cache go ahead and fetch
-    // another page from the server
-    if (leftToRender <= Pagination.defaultLimit) {
+    if (allowLoadMore && leftToRender <= Pagination.defaultLimit) {
       setIsFetchingMore(true);
       await fetchResults();
     }
-  }, [allowLoadMore, isFetching, items?.length, renderCount, fetchResults]);
+  }, [allowLoadMore, isFetching, leftToRender, fetchResults]);
 
   const prevFetch = usePrevious(fetch);
   const prevOptions = usePrevious(options);
@@ -352,7 +348,7 @@ const PaginatedList = <T extends PaginatedItem>({
           });
         }}
       </ArrowKeyNavigation>
-      {allowLoadMore && (
+      {(allowLoadMore || leftToRender > 0) && (
         <div style={{ height: "1px" }}>
           <Waypoint
             key={items?.length + renderCount}

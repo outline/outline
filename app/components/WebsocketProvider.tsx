@@ -26,6 +26,7 @@ import type Import from "~/models/Import";
 import type Membership from "~/models/Membership";
 import type Notification from "~/models/Notification";
 import type Pin from "~/models/Pin";
+import type Proposal from "~/models/Proposal";
 import type Share from "~/models/Share";
 import type Star from "~/models/Star";
 import type Subscription from "~/models/Subscription";
@@ -832,6 +833,20 @@ function usePinHandlers() {
   };
 }
 
+function useProposalHandlers() {
+  const { proposals } = useStores();
+
+  return (socket: SocketWithAuthentication) => {
+    socket.on("proposals.update", (event: PartialExcept<Proposal, "id">) => {
+      proposals.add(event);
+    });
+
+    socket.on("proposals.delete", (event: WebsocketEntityDeletedEvent) => {
+      proposals.remove(event.modelId);
+    });
+  };
+}
+
 function useShareHandlers() {
   const { shares } = useStores();
 
@@ -929,6 +944,7 @@ function WebsocketProvider({ children }: React.PropsWithChildren<object>) {
   const registerUserHandlers = useUserHandlers();
   const registerNotificationHandlers = useNotificationHandlers();
   const registerPinHandlers = usePinHandlers();
+  const registerProposalHandlers = useProposalHandlers();
   const registerShareHandlers = useShareHandlers();
   const registerStarHandlers = useStarHandlers();
   const registerImportHandlers = useImportHandlers();
@@ -958,6 +974,7 @@ function WebsocketProvider({ children }: React.PropsWithChildren<object>) {
       registerUserHandlers(currentSocket);
       registerNotificationHandlers(currentSocket);
       registerPinHandlers(currentSocket);
+      registerProposalHandlers(currentSocket);
       registerShareHandlers(currentSocket);
       registerStarHandlers(currentSocket);
       registerImportHandlers(currentSocket);

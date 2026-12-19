@@ -46,6 +46,10 @@ export { default as OAuthClient } from "./oauth/OAuthClient";
 
 export { default as Pin } from "./Pin";
 
+export { default as Proposal } from "./Proposal";
+
+export { default as ProposalPatch } from "./ProposalPatch";
+
 export { default as Reaction } from "./Reaction";
 
 export { default as Revision } from "./Revision";

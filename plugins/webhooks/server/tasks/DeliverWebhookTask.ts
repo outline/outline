@@ -327,6 +327,12 @@ export default class DeliverWebhookTask extends BaseTask<Props> {
       case "passkeys.create":
       case "passkeys.update":
       case "passkeys.delete":
+      case "proposals.create":
+      case "proposals.update":
+      case "proposals.delete":
+      case "proposals.accept":
+      case "proposals.reject":
+      case "proposals.withdraw":
         // Ignored
         return;
       default:

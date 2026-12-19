@@ -6,6 +6,7 @@ import { toError } from "@shared/utils/error";
 import { ProsemirrorDataHelper } from "@shared/utils/ProsemirrorDataHelper";
 import { RevisionHelper } from "@shared/utils/RevisionHelper";
 import type Document from "~/models/Document";
+import type Proposal from "~/models/Proposal";
 import type Revision from "~/models/Revision";
 import Error402 from "~/scenes/Errors/Error402";
 import Error403 from "~/scenes/Errors/Error403";
@@ -30,6 +31,7 @@ import {
 } from "~/utils/errors";
 import history from "~/utils/history";
 import {
+  documentPath,
   matchDocumentEdit,
   settingsPath,
   updateDocumentPath,
@@ -55,6 +57,7 @@ type LocationState = {
 type Children = (options: {
   document: Document;
   revision: Revision | undefined;
+  proposal: Proposal | undefined;
   abilities: Record<string, boolean>;
   readOnly: boolean;
   onCreateLink: (
@@ -68,8 +71,16 @@ type Props = RouteComponentProps<Params, StaticContext, LocationState> & {
 };
 
 function DataLoader({ match, children }: Props) {
-  const { ui, views, shares, comments, documents, revisions, collections } =
-    useStores();
+  const {
+    ui,
+    views,
+    shares,
+    comments,
+    documents,
+    proposals,
+    revisions,
+    collections,
+  } = useStores();
   const team = useCurrentTeam();
   const user = useCurrentUser();
   const { setDocument } = useDocumentContext();
@@ -83,13 +94,19 @@ function DataLoader({ match, children }: Props) {
     setDocument(document);
   }
 
-  const revision = revisionId
-    ? revisions.get(
-        revisionId === "latest"
-          ? RevisionHelper.latestId(document?.id)
-          : revisionId
-      )
-    : undefined;
+  // Proposals are viewed through the history route as future revisions, using
+  // a pseudo revision id in the revisionId slot.
+  const proposalId = RevisionHelper.proposalIdFromRevisionId(revisionId);
+  const proposal = proposalId ? proposals.get(proposalId) : undefined;
+
+  const revision =
+    revisionId && !proposalId
+      ? revisions.get(
+          revisionId === "latest"
+            ? RevisionHelper.latestId(document?.id)
+            : revisionId
+        )
+      : undefined;
 
   const isEditRoute =
     match.path === matchDocumentEdit || match.path.startsWith(settingsPath());
@@ -141,14 +158,21 @@ function DataLoader({ match, children }: Props) {
     [revisions, document?.id]
   );
 
+  const [loadedProposalId, setLoadedProposalId] = React.useState<string>();
+
   React.useEffect(() => {
     setError(null);
-    if (revisionId) {
+    if (proposalId) {
+      proposals
+        .fetch(proposalId)
+        .then(() => setLoadedProposalId(proposalId))
+        .catch((err) => setError(toError(err)));
+    } else if (revisionId) {
       void fetchRevisionById(revisionId, setError);
     }
-  }, [fetchRevisionById, revisionId]);
+  }, [fetchRevisionById, proposals, proposalId, revisionId]);
 
-  const compareTo = query.get("compareTo");
+  const compareTo = proposalId ? null : query.get("compareTo");
 
   React.useEffect(() => {
     if (compareTo) {
@@ -298,7 +322,12 @@ function DataLoader({ match, children }: Props) {
     return <Error404 />;
   }
 
-  if (!document || (revisionId && !revision)) {
+  // A loaded proposal leaves the store once all of its patches are resolved.
+  if (document && proposalId && !proposal && loadedProposalId === proposalId) {
+    return <Redirect to={documentPath(document)} />;
+  }
+
+  if (!document || (revisionId && !revision && !proposal)) {
     return (
       <>
         <Loading location={location} />
@@ -321,11 +350,12 @@ function DataLoader({ match, children }: Props) {
           }}
         />
       )}
-      {!revision && <MarkAsViewed document={document} />}
+      {!revision && !proposal && <MarkAsViewed document={document} />}
       <React.Fragment key={canEdit ? "edit" : "read"}>
         {children({
           document,
           revision,
+          proposal,
           abilities: can,
           readOnly,
           onCreateLink,

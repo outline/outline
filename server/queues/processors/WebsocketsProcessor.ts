@@ -9,6 +9,8 @@ import {
   GroupMembership,
   GroupUser,
   Pin,
+  Proposal,
+  ProposalPatch,
   Share,
   Star,
   Team,
@@ -27,6 +29,7 @@ import {
   presentFileOperation,
   presentGroup,
   presentPin,
+  presentProposal,
   presentShare,
   presentStar,
   presentSubscription,
@@ -746,6 +749,36 @@ export default class WebsocketsProcessor {
           commentId: event.modelId,
           user: presentUser(user),
         });
+      }
+
+      case "proposals.create":
+      case "proposals.update":
+      case "proposals.delete":
+      case "proposals.accept":
+      case "proposals.reject":
+      case "proposals.withdraw": {
+        const document = await Document.findByPk(event.documentId);
+        if (!document) {
+          return;
+        }
+
+        const channels = await this.getDocumentEventChannels(event, document);
+
+        // The proposal is destroyed once every patch is resolved.
+        const proposal = await Proposal.findByPk(event.modelId);
+        if (!proposal) {
+          return socketio.to(channels).emit("proposals.delete", {
+            modelId: event.modelId,
+          });
+        }
+
+        const patches = await ProposalPatch.findAll({
+          where: { proposalId: proposal.id },
+          order: [["sequence", "ASC"]],
+        });
+        return socketio
+          .to(channels)
+          .emit("proposals.update", presentProposal(proposal, { patches }));
       }
 
       case "notifications.create":

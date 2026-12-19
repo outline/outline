@@ -31,4 +31,6 @@ export type SourceMetadata = {
   originalCollectionId?: string;
   /** The type of authentication used to make the change. */
   authType?: AuthenticationType;
+  /** The name of the client application used to make the change. */
+  clientName?: string;
 };
