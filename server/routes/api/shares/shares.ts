@@ -316,10 +316,12 @@ router.post(
     }
 
     // A share exposes the content, so the credential must be able to read it.
+    const readPaths = collection
+      ? ["/api/collections.info", "/api/documents.info"]
+      : ["/api/documents.info"];
     if (
-      !AuthenticationHelper.canAccess(
-        document ? "/api/documents.info" : "/api/collections.info",
-        ctx.auth.scope ?? ["*"]
+      !readPaths.every((path) =>
+        AuthenticationHelper.canAccess(path, ctx.auth.scope ?? ["*"])
       )
     ) {
       throw AuthorizationError("API key does not have access to this resource");
