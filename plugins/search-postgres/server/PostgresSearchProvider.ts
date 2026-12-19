@@ -13,6 +13,7 @@ import type { Filter } from "@shared/helpers/FilterHelper";
 import type { SearchableModel } from "@shared/types";
 import { DirectionFilter, SortFilter } from "@shared/types";
 import { regexIndexOf, regexLastIndexOf } from "@shared/utils/string";
+import { DocumentValidation } from "@shared/validations";
 import { getUrls } from "@shared/utils/urls";
 import { ValidationError } from "@server/errors";
 import { createContext } from "@server/context";
@@ -74,7 +75,7 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
   /**
    * The maximum length of a search query.
    */
-  public static maxQueryLength = 1000;
+  public static maxQueryLength = DocumentValidation.maxSearchQueryLength;
 
   /**
    * Cached regex pattern for single quotes to avoid recompilation.
@@ -471,8 +472,15 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
   private static async rankedSearch(
     options: RankedSearchOptions
   ): Promise<RankedSearch> {
-    const search = await PostgresSearchProvider.runRankedSearch(options);
-    const { query } = options;
+    // URL stripping below is quadratic, so cap untrusted input first.
+    const query = options.query?.slice(
+      0,
+      PostgresSearchProvider.maxQueryLength
+    );
+    const search = await PostgresSearchProvider.runRankedSearch({
+      ...options,
+      query,
+    });
 
     if (search.results.length || !query || query.includes('"')) {
       return search;
