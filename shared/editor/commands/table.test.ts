@@ -280,11 +280,7 @@ describe("table insert commands with a view", () => {
       const editorView: Pick<EditorView, "state" | "dispatch"> = view;
 
       expect(() =>
-        command(
-          view.state,
-          view.dispatch,
-          editorView as EditorView
-        )
+        command(view.state, view.dispatch, editorView as EditorView)
       ).not.toThrow();
     }
   );

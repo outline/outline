@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Op } from "sequelize";
+import { NavigationNodeType, type NavigationNode } from "@shared/types";
 import { Collection, Comment, Document } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import type { DocumentReference } from "@server/models/helpers/ProsemirrorHelper";
@@ -58,6 +59,8 @@ type DuplicateItem = {
   title: string;
   /** The children to duplicate under the duplicate */
   children: DuplicateItem[];
+  /** The links to copy under the duplicate, with their position among the siblings */
+  links: { node: NavigationNode; index: number }[];
 };
 
 /**
@@ -162,20 +165,32 @@ async function duplicateRoots(
     references.set(original.id, reference);
     references.set(original.urlId, reference);
 
+    const [tree] = recursive
+      ? ((await originalCollection?.structureFor(ctx.auth.user, {
+          documentId: original.id,
+          transaction: ctx.transaction,
+        })) ?? [])
+      : [];
+    const structure = tree?.children ?? [];
+
     return {
       original,
       id,
       urlId,
       title: itemTitle,
       children: recursive
-        ? await buildChildItems(original, originalCollection)
+        ? await buildChildItems(original, originalCollection, structure)
         : [],
+      links: structure.flatMap((node, index) =>
+        node.type === NavigationNodeType.Link ? [{ node, index }] : []
+      ),
     };
   }
 
   async function buildChildItems(
     original: Document,
-    originalCollection: Collection | null
+    originalCollection: Collection | null,
+    structure: NavigationNode[]
   ) {
     // Structural fields only – content is re-fetched per document in
     // `duplicateItem`, so a large tree isn't held in memory at once.
@@ -201,14 +216,9 @@ async function duplicateRoots(
       }
     );
 
-    const [tree] =
-      (await originalCollection?.structureFor(ctx.auth.user, {
-        documentId: original.id,
-        transaction: ctx.transaction,
-      })) ?? [];
     const sorted = DocumentHelper.sortDocumentsByStructure(
       childDocuments,
-      tree?.children ?? []
+      structure
     ).reverse(); // we have to reverse since the child documents will be added in reverse order
 
     const items: DuplicateItem[] = [];
@@ -314,6 +324,26 @@ async function duplicateRoots(
         ...options,
         parentDocumentId: duplicated.id,
       });
+    }
+
+    // Links exist only in the structure, so a draft duplicate cannot have them.
+    if (item.links.length && duplicated.publishedAt && collection) {
+      const target = await Collection.findByPkWithCtx(ctx, collection.id, {
+        includeMemberships: false,
+        includeDocumentStructure: true,
+        rejectOnEmpty: true,
+        lock: ctx.transaction?.LOCK.NO_KEY_UPDATE,
+      });
+
+      // Inserted after the child documents, in order, to keep their positions.
+      for (const { node, index } of item.links) {
+        await target.addLinkToStructure(
+          { ...node, id: randomUUID() },
+          duplicated.id,
+          index,
+          { transaction: ctx.transaction }
+        );
+      }
     }
   }
 
