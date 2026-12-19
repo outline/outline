@@ -1,4 +1,5 @@
 import path from "node:path";
+import { randomBytes } from "node:crypto";
 import fs from "fs-extra";
 import { buildZip } from "@server/test/support";
 import { DocumentConverter } from "./DocumentConverter";
@@ -22,6 +23,14 @@ const BASIC_BUNDLE = {
   "Note.textbundle/text.markdown":
     "# My Note\n\nHello world!\n\n![a photo](assets/image.png)\n",
   "Note.textbundle/assets/image.png": PNG_PIXEL,
+};
+
+/** The smallest set of parts that mammoth can convert. */
+const MINIMAL_DOCX = {
+  "_rels/.rels":
+    '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+  "word/document.xml":
+    '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hello world</w:t></w:r></w:p></w:body></w:document>',
 };
 
 describe("DocumentConverter", () => {
@@ -223,6 +232,40 @@ John,25`;
           id: "import_error",
           message: "The Word document is too large to import when uncompressed",
         });
+      });
+
+      it("should reject a Word document with too much XML", async () => {
+        // Random text compresses poorly, so it stays under the expansion limit.
+        const docx = await buildZip({
+          ...MINIMAL_DOCX,
+          "word/document.xml": randomBytes(8 * 1024 * 1024).toString("base64"),
+        });
+
+        await expect(
+          DocumentConverter.convert(
+            docx,
+            "test.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          )
+        ).rejects.toMatchObject({
+          id: "import_error",
+          message: "The Word document is too large to import when uncompressed",
+        });
+      });
+
+      it("should not read embedded objects in a Word document", async () => {
+        const docx = await buildZip({
+          ...MINIMAL_DOCX,
+          "word/embeddings/object1.bin": "a".repeat(11 * 1024 * 1024),
+        });
+
+        const result = await DocumentConverter.convert(
+          docx,
+          "test.docx",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        );
+
+        expect(result.text).toContain("Hello world");
       });
 
       it("should reject a Word document whose entries share stored data", async () => {
