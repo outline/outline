@@ -4,7 +4,10 @@ import { v4 as uuidv4 } from "uuid";
 import type { EditorView } from "prosemirror-view";
 import type { EditorNotice } from "../types";
 import FileHelper from "../lib/FileHelper";
-import { recreateTransform } from "../lib/prosemirror-recreate-transform";
+import {
+  MAX_RECREATE_COMPLEXITY,
+  recreateTransform,
+} from "../lib/prosemirror-recreate-transform";
 import { findBlockInsertPos } from "../queries/findBlockInsertPos";
 import uploadPlaceholderPlugin, {
   findPlaceholder,
@@ -144,14 +147,24 @@ const insertFiles = async function (
 
   // the document can change while the files are read above, so map the position
   let insertPos = pos;
+  let replaceExisting = !!options.replaceExisting;
   if (view.state.doc !== docBefore) {
     try {
-      insertPos = recreateTransform(docBefore, view.state.doc).mapping.map(pos);
+      const mapped = recreateTransform(docBefore, view.state.doc, {
+        maxComplexity: MAX_RECREATE_COMPLEXITY,
+      }).mapping.mapResult(pos);
+      insertPos = mapped.pos;
+
+      // a deleted node must not be replaced, as another node is now in its place
+      replaceExisting = replaceExisting && !mapped.deleted;
     } catch {
-      // the diff is too large to compute, keep the position inside the document
-      insertPos = Math.min(pos, view.state.doc.content.size);
+      // the diff is too large to compute, so the node to replace is unknown
+      replaceExisting = false;
     }
   }
+
+  // the position can be stale before this function is called, e.g. a remote image drop
+  insertPos = Math.min(insertPos, view.state.doc.content.size);
 
   // the user might have dropped multiple files at once, we need to loop
   for (const upload of filesToUpload) {
@@ -162,18 +175,18 @@ const insertFiles = async function (
       add: {
         id: upload.id,
         // a block placeholder must not be shown inside a paragraph
-        pos: options.replaceExisting
+        pos: replaceExisting
           ? insertPos
           : findBlockInsertPos(tr.doc, insertPos, type),
         file: upload.file,
         type: type.name,
         attrs: upload.attrs,
-        replaceExisting: options.replaceExisting,
+        replaceExisting,
       },
     });
 
     // the replaced node is hidden, so it must not stay selected
-    const replaced = options.replaceExisting ? tr.doc.nodeAt(insertPos) : null;
+    const replaced = replaceExisting ? tr.doc.nodeAt(insertPos) : null;
     if (replaced) {
       tr.setSelection(
         TextSelection.near(tr.doc.resolve(insertPos + replaced.nodeSize))
