@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from "uuid";
 import type { EditorView } from "prosemirror-view";
 import type { EditorNotice } from "../types";
 import FileHelper from "../lib/FileHelper";
+import { recreateTransform } from "../lib/prosemirror-recreate-transform";
 import { findBlockInsertPos } from "../queries/findBlockInsertPos";
 import uploadPlaceholderPlugin, {
   findPlaceholder,
@@ -66,7 +67,7 @@ const insertFiles = async function (
   // let the user know we're starting to process the files
   onFileUploadStart?.();
 
-  const { schema } = view.state;
+  const { schema, doc: docBefore } = view.state;
 
   // we'll use this to track of how many files have succeeded or failed
   let complete = 0;
@@ -141,9 +142,16 @@ const insertFiles = async function (
     return;
   }
 
-  // the document can change while the files are read above, for example from
-  // a collaborator's edit, so the requested position may no longer exist
-  const insertPos = Math.min(pos, view.state.doc.content.size);
+  // the document can change while the files are read above, so map the position
+  let insertPos = pos;
+  if (view.state.doc !== docBefore) {
+    try {
+      insertPos = recreateTransform(docBefore, view.state.doc).mapping.map(pos);
+    } catch {
+      // the diff is too large to compute, keep the position inside the document
+      insertPos = Math.min(pos, view.state.doc.content.size);
+    }
+  }
 
   // the user might have dropped multiple files at once, we need to loop
   for (const upload of filesToUpload) {
