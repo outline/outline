@@ -173,6 +173,7 @@ import {
 } from "outline-icons";
 import * as React from "react";
 import styled from "styled-components";
+import { words } from "es-toolkit";
 import LetterIcon from "../components/LetterIcon";
 import { wordPrefixSearch } from "./wordPrefixSearch";
 
@@ -232,6 +233,7 @@ export class IconLibrary {
   public static findIcons(query: string) {
     return wordPrefixSearch(Object.keys(this.mapping), query, (key) => [
       key.toLowerCase(),
+      ...words(key).map((word) => word.toLowerCase()),
       ...(this.mapping[key].keywords?.split(" ") ?? []),
     ]);
   }
