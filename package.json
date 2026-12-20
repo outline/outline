@@ -116,6 +116,8 @@
     "docx": "^9.16.2",
     "email-providers": "^2.29.0",
     "emoji-regex": "^10.6.0",
+    "emojibase": "^18.0.0",
+    "emojibase-data": "^18.0.0",
     "es-toolkit": "^1.53.2",
     "express-useragent": "^1.0.15",
     "fast-deep-equal": "^3.1.3",

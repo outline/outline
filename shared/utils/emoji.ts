@@ -1,5 +1,6 @@
 import RawData from "@emoji-mart/data";
 import type { EmojiMartData, Emoji as RawEmoji, Skin } from "@emoji-mart/data";
+import type { CompactEmoji } from "emojibase";
 import { capitalize, sortBy } from "es-toolkit/compat";
 import type { Emoji, EmojiVariants } from "../types";
 import { EmojiCategory, EmojiSkinTone } from "../types";
@@ -24,6 +25,54 @@ export function getEmojiSearchTerms(emoji: RawEmoji): Set<string> {
     .filter(Boolean);
 
   return new Set([...terms, ...emoji.skins.map(({ native }) => native)]);
+}
+
+/**
+ * Merge localized emoji labels and tags into the search terms of each emoji.
+ *
+ * @param data the localized emojibase data.
+ * @param locale the locale of the data, in BCP 47 format.
+ * @returns the search terms for each emoji id, including the English terms.
+ */
+export function getLocalizedEmojiTerms(
+  data: Pick<CompactEmoji, "label" | "tags" | "unicode">[],
+  locale: string
+): Map<string, Set<string>> {
+  // Words are not split by spaces in languages such as Japanese and Thai.
+  const segmenter =
+    typeof Intl.Segmenter === "function"
+      ? new Intl.Segmenter(locale, { granularity: "word" })
+      : undefined;
+  const split = (value: string) =>
+    segmenter
+      ? Array.from(segmenter.segment(value))
+          .filter(({ isWordLike }) => isWordLike)
+          .map(({ segment }) => segment)
+      : value.split(/[-|_\s]+/);
+  const englishTerms = new Map(
+    searchableEmojis.map(({ id, terms }) => [id, terms])
+  );
+  const result = new Map<string, Set<string>>();
+
+  for (const { label, tags = [], unicode } of data) {
+    const id = getEmojiId(unicode);
+    const english = id ? englishTerms.get(id) : undefined;
+    if (!id || !english) {
+      continue;
+    }
+
+    const terms = new Set(english);
+    for (const value of [label, ...tags]) {
+      for (const term of [value, ...split(value)]) {
+        const lower = term.trim().toLocaleLowerCase(locale);
+        if (lower) {
+          terms.add(lower);
+        }
+      }
+    }
+    result.set(id, terms);
+  }
+  return result;
 }
 
 const TypedData = RawData as EmojiMartData;
@@ -248,10 +297,13 @@ export const search = ({
   query,
   skinTone,
   customEmojis = [],
+  localizedTerms,
 }: {
   query: string;
   skinTone?: EmojiSkinTone;
   customEmojis?: CustomEmoji[];
+  /** Search terms by emoji id from getLocalizedEmojiTerms. */
+  localizedTerms?: Map<string, Set<string>>;
 }) => {
   const queryLowercase = query.toLowerCase();
   const emojiSkinTone = skinTone ?? EmojiSkinTone.Default;
@@ -260,7 +312,7 @@ export const search = ({
   const matchedEmojis = wordPrefixSearch(
     searchableEmojis,
     query,
-    ({ terms }) => terms
+    ({ id, terms }) => localizedTerms?.get(id) ?? terms
   ).map(
     (emoji) =>
       EMOJI_ID_TO_VARIANTS[emoji.id][emojiSkinTone] ??

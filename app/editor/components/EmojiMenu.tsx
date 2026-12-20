@@ -14,6 +14,7 @@ import type { Emoji as EmojiData } from "@shared/types";
 import type EmojiModel from "~/models/Emoji";
 import type { MenuItem } from "@shared/editor/types";
 import { iconFrequencies } from "~/components/IconPicker/utils";
+import { useLocalizedEmojiTerms } from "~/hooks/useLocalizedEmojiTerms";
 
 type Emoji = {
   id: string;
@@ -32,6 +33,7 @@ type Props = Omit<
 const EmojiMenu = (props: Props) => {
   const { emojis } = useStores();
   const { search = "" } = props;
+  const localizedTerms = useLocalizedEmojiTerms(props.isActive);
 
   // Read on open so the list reflects emojis chosen since the menu last showed.
   const recent = useMemo<RecentEmojiIds | undefined>(
@@ -61,10 +63,14 @@ const EmojiMenu = (props: Props) => {
       search || !recent ? [] : getRecentEmojis(recent, emojis.orderedData);
     const results = recentEmojis.length
       ? recentEmojis
-      : emojiSearch({ customEmojis: emojis.orderedData, query: search });
+      : emojiSearch({
+          customEmojis: emojis.orderedData,
+          query: search,
+          localizedTerms,
+        });
 
     return results.slice(0, 15).map(toMenuItem);
-  }, [search, recent, emojis.orderedData]);
+  }, [search, recent, emojis.orderedData, localizedTerms]);
 
   const handleSelect = useCallback(
     (item: MenuItem) => {

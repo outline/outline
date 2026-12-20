@@ -3702,13 +3702,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@oxc-project/types@npm:0.160.0, @oxc-project/types@npm:=0.160.0":
-  version: 0.160.0
-  resolution: "@oxc-project/types@npm:0.160.0"
-  checksum: 10c0/dd8d6d2f18ff7d7b379bd034ee6695004aada0a79e62e04e87e6705dd02ed030146fcdb2eb5340d95557246456afc64794e881a4f20bf5f5d9c5b61f52482730
-  languageName: node
-  linkType: hard
-
 "@oxc-project/types@npm:0.161.0, @oxc-project/types@npm:=0.161.0":
   version: 0.161.0
   resolution: "@oxc-project/types@npm:0.161.0"
@@ -4409,19 +4402,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/react-compose-refs@npm:1.1.6":
-  version: 1.1.6
-  resolution: "@radix-ui/react-compose-refs@npm:1.1.6"
-  peerDependencies:
-    "@types/react": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-  checksum: 10c0/d5592704c882ebde6ae5af63670d3a95e4800d61e2415d2f849ba7eadc008db35878cf553496bf48895df5b5adbadab20b35603d97150850921583b452bb38a3
-  languageName: node
-  linkType: hard
-
 "@radix-ui/react-compose-refs@npm:1.1.7":
   version: 1.1.7
   resolution: "@radix-ui/react-compose-refs@npm:1.1.7"
@@ -4458,19 +4438,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/react-context@npm:1.3.1":
-  version: 1.3.1
-  resolution: "@radix-ui/react-context@npm:1.3.1"
-  peerDependencies:
-    "@types/react": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-  checksum: 10c0/3ca3a4385b94b0036d9b8b4ad61ff2de87bef28c4912002a1fae5a94f0a9b28e93e0da941f45ee68ef5658d53840786e749dacc43b94ed2c85d6821a5f7a5127
-  languageName: node
-  linkType: hard
-
 "@radix-ui/react-context@npm:1.3.2":
   version: 1.3.2
   resolution: "@radix-ui/react-context@npm:1.3.2"
@@ -4484,7 +4451,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/react-dialog@npm:1.3.4":
+"@radix-ui/react-dialog@npm:1.3.4, @radix-ui/react-dialog@npm:^1.1.1":
   version: 1.3.4
   resolution: "@radix-ui/react-dialog@npm:1.3.4"
   dependencies:
@@ -4516,38 +4483,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/react-dialog@npm:^1.1.1":
-  version: 1.3.3
-  resolution: "@radix-ui/react-dialog@npm:1.3.3"
-  dependencies:
-    "@radix-ui/react-compose-refs": "npm:1.1.6"
-    "@radix-ui/react-context": "npm:1.3.1"
-    "@radix-ui/react-dismissable-layer": "npm:1.2.3"
-    "@radix-ui/react-focus-guards": "npm:1.2.1"
-    "@radix-ui/react-focus-scope": "npm:1.3.3"
-    "@radix-ui/react-id": "npm:1.1.5"
-    "@radix-ui/react-portal": "npm:1.2.2"
-    "@radix-ui/react-presence": "npm:1.1.12"
-    "@radix-ui/react-primitive": "npm:2.2.2"
-    "@radix-ui/react-slot": "npm:1.5.2"
-    "@radix-ui/react-use-controllable-state": "npm:1.3.2"
-    "@radix-ui/react-use-layout-effect": "npm:1.1.5"
-    "@radix-ui/utils": "npm:0.0.4"
-    react-remove-scroll: "npm:^2.7.2"
-  peerDependencies:
-    "@types/react": "*"
-    "@types/react-dom": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-    "@types/react-dom":
-      optional: true
-  checksum: 10c0/4d07a22918ebf0799bd607771ba178bf43a84c40d2393630d48cbaed6ae2cad7a27d08d66e4f82b55a13e89ec64ca053f700a1f6ce7a421dee7170e70e0bb535
-  languageName: node
-  linkType: hard
-
 "@radix-ui/react-direction@npm:1.2.2":
   version: 1.2.2
   resolution: "@radix-ui/react-direction@npm:1.2.2"
@@ -4558,29 +4493,6 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10c0/eb7999bfaa05c71244408a4fee60b82b830123aa5236acd4a685d75d6c98efb6046c8ccf7eba54c50f46cc1be019ea4ed0e7f8e143462c0716d26b202fab166c
-  languageName: node
-  linkType: hard
-
-"@radix-ui/react-dismissable-layer@npm:1.2.3":
-  version: 1.2.3
-  resolution: "@radix-ui/react-dismissable-layer@npm:1.2.3"
-  dependencies:
-    "@radix-ui/react-compose-refs": "npm:1.1.6"
-    "@radix-ui/react-primitive": "npm:2.2.2"
-    "@radix-ui/react-use-callback-ref": "npm:1.1.6"
-    "@radix-ui/react-use-effect-event": "npm:0.0.6"
-    "@radix-ui/utils": "npm:0.0.4"
-  peerDependencies:
-    "@types/react": "*"
-    "@types/react-dom": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-    "@types/react-dom":
-      optional: true
-  checksum: 10c0/1a3b99399baef608c704e1938e9d2ce830c22e6e5d8442cfca82df9ee0d2c142e304f958e8826c79751b98ca0f2d7219cc814c0d4a21792ce8f390d7941fb60d
   languageName: node
   linkType: hard
 
@@ -4632,19 +4544,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/react-focus-guards@npm:1.2.1":
-  version: 1.2.1
-  resolution: "@radix-ui/react-focus-guards@npm:1.2.1"
-  peerDependencies:
-    "@types/react": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-  checksum: 10c0/4ad622f1e38dbe81be76ff381f99bd42e5cce3242cc7b31e0dd8368928bd94d39120805387352613fb174a35750ba24d65bc8123e319afd257b37e422829b4a9
-  languageName: node
-  linkType: hard
-
 "@radix-ui/react-focus-guards@npm:1.2.2":
   version: 1.2.2
   resolution: "@radix-ui/react-focus-guards@npm:1.2.2"
@@ -4655,27 +4554,6 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10c0/7043752a10959fe3f5436e6e3118a2dab3fd256ffe66d83601ecba89c6bb1a05902e81a1c270eebb65018683071235d28cb1be5cc41ff5bf76e3f906da0e56b0
-  languageName: node
-  linkType: hard
-
-"@radix-ui/react-focus-scope@npm:1.3.3":
-  version: 1.3.3
-  resolution: "@radix-ui/react-focus-scope@npm:1.3.3"
-  dependencies:
-    "@radix-ui/react-compose-refs": "npm:1.1.6"
-    "@radix-ui/react-primitive": "npm:2.2.2"
-    "@radix-ui/react-use-callback-ref": "npm:1.1.6"
-  peerDependencies:
-    "@types/react": "*"
-    "@types/react-dom": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-    "@types/react-dom":
-      optional: true
-  checksum: 10c0/488ffa252f97b426dba9440da74bacbef8f0e0162c6733cbdea6c2f02920b21d2387c5b39968bed18e82316118c0d193eb6f844e94045b1a8193ac12bfca89b9
   languageName: node
   linkType: hard
 
@@ -4749,21 +4627,6 @@ __metadata:
     "@types/react-dom":
       optional: true
   checksum: 10c0/2c12f4e9a5387366fdd809ba2a112d203529090e4149b1107d770085c1d65cfdd362bf0e93fed76d7301534db27b504eb6844135daefb34cbf07266f6a94983c
-  languageName: node
-  linkType: hard
-
-"@radix-ui/react-id@npm:1.1.5":
-  version: 1.1.5
-  resolution: "@radix-ui/react-id@npm:1.1.5"
-  dependencies:
-    "@radix-ui/react-use-layout-effect": "npm:1.1.5"
-  peerDependencies:
-    "@types/react": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-  checksum: 10c0/db2280a8f8986d1c25e65779a19d7a15534e54be0852941de31c1184c78eae1d9a5567780c3be2c6a50639bf254702189d461c83e61cd93bb87b1159244a3bb5
   languageName: node
   linkType: hard
 
@@ -5012,27 +4875,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/react-portal@npm:1.2.2, @radix-ui/react-portal@npm:^1.1.17":
-  version: 1.2.2
-  resolution: "@radix-ui/react-portal@npm:1.2.2"
-  dependencies:
-    "@radix-ui/react-primitive": "npm:2.2.2"
-    "@radix-ui/react-use-layout-effect": "npm:1.1.5"
-  peerDependencies:
-    "@types/react": "*"
-    "@types/react-dom": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-    "@types/react-dom":
-      optional: true
-  checksum: 10c0/95c266bab166694029ca54baf9e40450ab123c5e5a964106f928278d940ecba9c76b74bd88df0976467114a6efbbe685e8868569de25a6ef61fab6af91639f70
-  languageName: node
-  linkType: hard
-
-"@radix-ui/react-portal@npm:1.2.3":
+"@radix-ui/react-portal@npm:1.2.3, @radix-ui/react-portal@npm:^1.1.17":
   version: 1.2.3
   resolution: "@radix-ui/react-portal@npm:1.2.3"
   dependencies:
@@ -5052,25 +4895,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/react-presence@npm:1.1.12":
-  version: 1.1.12
-  resolution: "@radix-ui/react-presence@npm:1.1.12"
-  dependencies:
-    "@radix-ui/react-use-layout-effect": "npm:1.1.5"
-  peerDependencies:
-    "@types/react": "*"
-    "@types/react-dom": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-    "@types/react-dom":
-      optional: true
-  checksum: 10c0/71c822abf04c884a7c42654400d0ce4ced09a28fffd7568ae8730786fae10b3a898ff697bb7af1f014a92d52f8fff1c36c55d759befc75feaaf44a693c7e3036
-  languageName: node
-  linkType: hard
-
 "@radix-ui/react-presence@npm:1.1.13":
   version: 1.1.13
   resolution: "@radix-ui/react-presence@npm:1.1.13"
@@ -5087,25 +4911,6 @@ __metadata:
     "@types/react-dom":
       optional: true
   checksum: 10c0/57057f04939c97ba1695839d85acf2c2245d2df66e8a220cbb20c3b4cffd2b445b8c1252d4bbb160dab60f084782bb3a2198d77cac57accb9277ad5d2a5d2244
-  languageName: node
-  linkType: hard
-
-"@radix-ui/react-primitive@npm:2.2.2":
-  version: 2.2.2
-  resolution: "@radix-ui/react-primitive@npm:2.2.2"
-  dependencies:
-    "@radix-ui/react-slot": "npm:1.5.2"
-  peerDependencies:
-    "@types/react": "*"
-    "@types/react-dom": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-    "@types/react-dom":
-      optional: true
-  checksum: 10c0/4eb8c5d9d013d8a5d6afb9deb0454ba364d683e93941ec6798b786a233368d45b1d4b33bfa3b57ed7948fa4394b2717cf66d4ce34da8c4324d41928886b3d9fb
   languageName: node
   linkType: hard
 
@@ -5315,22 +5120,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/react-slot@npm:1.5.2":
-  version: 1.5.2
-  resolution: "@radix-ui/react-slot@npm:1.5.2"
-  dependencies:
-    "@radix-ui/react-compose-refs": "npm:1.1.6"
-    "@radix-ui/utils": "npm:0.0.4"
-  peerDependencies:
-    "@types/react": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-  checksum: 10c0/21fb383729e40cc44dd9adc6fc7a7d1932c4de81f690b6575829436bb5c934d2c0d01f576377650148cbb97fd32bcb172f3554b01791e68dfd1a046ef3f14980
-  languageName: node
-  linkType: hard
-
 "@radix-ui/react-slot@npm:1.5.3":
   version: 1.5.3
   resolution: "@radix-ui/react-slot@npm:1.5.3"
@@ -5530,21 +5319,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/react-use-callback-ref@npm:1.1.6":
-  version: 1.1.6
-  resolution: "@radix-ui/react-use-callback-ref@npm:1.1.6"
-  dependencies:
-    "@radix-ui/react-use-layout-effect": "npm:1.1.5"
-  peerDependencies:
-    "@types/react": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-  checksum: 10c0/482a4dd241a769c44a380a131d63cd2d92c750a002a575891099c982068264dfa90dd5aa5fcd6825e7d2fd7099d2068765a2600d72409cbae55b6e919f5168e4
-  languageName: node
-  linkType: hard
-
 "@radix-ui/react-use-callback-ref@npm:1.1.7":
   version: 1.1.7
   resolution: "@radix-ui/react-use-callback-ref@npm:1.1.7"
@@ -5557,23 +5331,6 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10c0/f01838ec379e1001584ad83fccace04d4adf3f724dab6f47917c7f471301365dce5c247c2415b51de75dd9a129be3743851d3ccc7951d430490e3b830718fc99
-  languageName: node
-  linkType: hard
-
-"@radix-ui/react-use-controllable-state@npm:1.3.2":
-  version: 1.3.2
-  resolution: "@radix-ui/react-use-controllable-state@npm:1.3.2"
-  dependencies:
-    "@radix-ui/react-use-effect-event": "npm:0.0.6"
-    "@radix-ui/react-use-layout-effect": "npm:1.1.5"
-    "@radix-ui/utils": "npm:0.0.4"
-  peerDependencies:
-    "@types/react": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-  checksum: 10c0/55403d238a8d2b170e5fcd2f75fcf9e38c89d45cd7f46610a7aabfb825543cb1f4d699df2a973c857a128452bc17564da1e1e50390ed523819e86ace7675f8d0
   languageName: node
   linkType: hard
 
@@ -5591,21 +5348,6 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10c0/f2a47b3d26f7942e10ecc0f874f4b9afc6d3ce9fb44246eeb27a48716fb9dca3b0df306f30d4c188570773f3f90f29713043e50e2974bb8db72a5c60d88da549
-  languageName: node
-  linkType: hard
-
-"@radix-ui/react-use-effect-event@npm:0.0.6":
-  version: 0.0.6
-  resolution: "@radix-ui/react-use-effect-event@npm:0.0.6"
-  dependencies:
-    "@radix-ui/react-use-layout-effect": "npm:1.1.5"
-  peerDependencies:
-    "@types/react": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-  checksum: 10c0/a900cffacfec7eebbfeb76bc84eef74faa444162f554f1289915bb2511b93d2f8c7d3779c9105d105f08cf325970f756931ed6081176a70e98a6e26b415e892b
   languageName: node
   linkType: hard
 
@@ -5649,19 +5391,6 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10c0/1c1f56ae33228c94e5d511ab03b75eb438f688d7893c1162179e9aa861636f3646a57ea8138310bbf20ba47b37ac35617877e99879142ac056ad3f1ab267c69c
-  languageName: node
-  linkType: hard
-
-"@radix-ui/react-use-layout-effect@npm:1.1.5":
-  version: 1.1.5
-  resolution: "@radix-ui/react-use-layout-effect@npm:1.1.5"
-  peerDependencies:
-    "@types/react": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-  checksum: 10c0/09f87bc206bd2b16669cd3b849768e01deb57b0ab190c13e7d1cda3501d33368a5636db69440ffda12958a510ba06b6e098bd95f9c5c55b1b2985ab7a66cd849
   languageName: node
   linkType: hard
 
@@ -5725,27 +5454,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/utils@npm:0.0.4":
-  version: 0.0.4
-  resolution: "@radix-ui/utils@npm:0.0.4"
-  peerDependencies:
-    "@types/react": "*"
-    "@types/react-dom": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-    "@types/react-dom":
-      optional: true
-    react:
-      optional: true
-    react-dom:
-      optional: true
-  checksum: 10c0/88761694d39fff8d28c2cd7ac84e056eab500f43e62039e6f80d31e58363b1642d6d67c95ccc16080d732f17b5a2128cdefc78ac0e22f32d3914d916beb66019
-  languageName: node
-  linkType: hard
-
 "@radix-ui/utils@npm:0.0.5":
   version: 0.0.5
   resolution: "@radix-ui/utils@npm:0.0.5"
@@ -5794,24 +5502,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-android-arm-eabi@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-android-arm-eabi@npm:1.3.4"
-  conditions: os=android & cpu=arm
-  languageName: node
-  linkType: hard
-
 "@rolldown/binding-android-arm-eabi@npm:1.4.0":
   version: 1.4.0
   resolution: "@rolldown/binding-android-arm-eabi@npm:1.4.0"
   conditions: os=android & cpu=arm
-  languageName: node
-  linkType: hard
-
-"@rolldown/binding-android-arm64@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-android-arm64@npm:1.3.4"
-  conditions: os=android & cpu=arm64
   languageName: node
   linkType: hard
 
@@ -5822,24 +5516,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-darwin-arm64@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-darwin-arm64@npm:1.3.4"
-  conditions: os=darwin & cpu=arm64
-  languageName: node
-  linkType: hard
-
 "@rolldown/binding-darwin-arm64@npm:1.4.0":
   version: 1.4.0
   resolution: "@rolldown/binding-darwin-arm64@npm:1.4.0"
   conditions: os=darwin & cpu=arm64
-  languageName: node
-  linkType: hard
-
-"@rolldown/binding-darwin-x64@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-darwin-x64@npm:1.3.4"
-  conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
@@ -5850,24 +5530,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-freebsd-x64@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-freebsd-x64@npm:1.3.4"
-  conditions: os=freebsd & cpu=x64
-  languageName: node
-  linkType: hard
-
 "@rolldown/binding-freebsd-x64@npm:1.4.0":
   version: 1.4.0
   resolution: "@rolldown/binding-freebsd-x64@npm:1.4.0"
   conditions: os=freebsd & cpu=x64
-  languageName: node
-  linkType: hard
-
-"@rolldown/binding-linux-arm-gnueabihf@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-linux-arm-gnueabihf@npm:1.3.4"
-  conditions: os=linux & cpu=arm
   languageName: node
   linkType: hard
 
@@ -5878,24 +5544,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-linux-arm64-gnu@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-linux-arm64-gnu@npm:1.3.4"
-  conditions: os=linux & cpu=arm64 & libc=glibc
-  languageName: node
-  linkType: hard
-
 "@rolldown/binding-linux-arm64-gnu@npm:1.4.0":
   version: 1.4.0
   resolution: "@rolldown/binding-linux-arm64-gnu@npm:1.4.0"
   conditions: os=linux & cpu=arm64 & libc=glibc
-  languageName: node
-  linkType: hard
-
-"@rolldown/binding-linux-arm64-musl@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-linux-arm64-musl@npm:1.3.4"
-  conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
 
@@ -5906,24 +5558,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-linux-ppc64-gnu@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-linux-ppc64-gnu@npm:1.3.4"
-  conditions: os=linux & cpu=ppc64 & libc=glibc
-  languageName: node
-  linkType: hard
-
 "@rolldown/binding-linux-ppc64-gnu@npm:1.4.0":
   version: 1.4.0
   resolution: "@rolldown/binding-linux-ppc64-gnu@npm:1.4.0"
   conditions: os=linux & cpu=ppc64 & libc=glibc
-  languageName: node
-  linkType: hard
-
-"@rolldown/binding-linux-s390x-gnu@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-linux-s390x-gnu@npm:1.3.4"
-  conditions: os=linux & cpu=s390x & libc=glibc
   languageName: node
   linkType: hard
 
@@ -5934,24 +5572,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-linux-x64-gnu@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-linux-x64-gnu@npm:1.3.4"
-  conditions: os=linux & cpu=x64 & libc=glibc
-  languageName: node
-  linkType: hard
-
 "@rolldown/binding-linux-x64-gnu@npm:1.4.0":
   version: 1.4.0
   resolution: "@rolldown/binding-linux-x64-gnu@npm:1.4.0"
   conditions: os=linux & cpu=x64 & libc=glibc
-  languageName: node
-  linkType: hard
-
-"@rolldown/binding-linux-x64-musl@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-linux-x64-musl@npm:1.3.4"
-  conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
 
@@ -5962,26 +5586,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-openharmony-arm64@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-openharmony-arm64@npm:1.3.4"
-  conditions: os=openharmony & cpu=arm64
-  languageName: node
-  linkType: hard
-
 "@rolldown/binding-openharmony-arm64@npm:1.4.0":
   version: 1.4.0
   resolution: "@rolldown/binding-openharmony-arm64@npm:1.4.0"
   conditions: os=openharmony & cpu=arm64
-  languageName: node
-  linkType: hard
-
-"@rolldown/binding-wasm32-wasi@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-wasm32-wasi@npm:1.3.4"
-  dependencies:
-    "@oxc-project/types": "npm:0.160.0"
-  conditions: cpu=wasm32
   languageName: node
   linkType: hard
 
@@ -5994,24 +5602,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-win32-arm64-msvc@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-win32-arm64-msvc@npm:1.3.4"
-  conditions: os=win32 & cpu=arm64
-  languageName: node
-  linkType: hard
-
 "@rolldown/binding-win32-arm64-msvc@npm:1.4.0":
   version: 1.4.0
   resolution: "@rolldown/binding-win32-arm64-msvc@npm:1.4.0"
   conditions: os=win32 & cpu=arm64
-  languageName: node
-  linkType: hard
-
-"@rolldown/binding-win32-x64-msvc@npm:1.3.4":
-  version: 1.3.4
-  resolution: "@rolldown/binding-win32-x64-msvc@npm:1.3.4"
-  conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
 
@@ -6841,7 +6435,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/react-virtual@npm:^3.14.34":
+"@tanstack/react-virtual@npm:^3.14.34, @tanstack/react-virtual@npm:^3.14.9":
   version: 3.14.34
   resolution: "@tanstack/react-virtual@npm:3.14.34"
   dependencies:
@@ -6853,29 +6447,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/react-virtual@npm:^3.14.9":
-  version: 3.14.32
-  resolution: "@tanstack/react-virtual@npm:3.14.32"
-  dependencies:
-    "@tanstack/virtual-core": "npm:3.19.17"
-  peerDependencies:
-    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-    react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10c0/b3ca3e3b80682296fb2bfb93337d0b6e462921704473a3c0d2cced53ea9226cfd154ac871b90e454c314ac293e086164154a64d102c43c50f50a9e7235be1bdb
-  languageName: node
-  linkType: hard
-
 "@tanstack/table-core@npm:8.21.3":
   version: 8.21.3
   resolution: "@tanstack/table-core@npm:8.21.3"
   checksum: 10c0/40e3560e6d55e07cc047024aa7f83bd47a9323d21920d4adabba8071fd2d21230c48460b26cedf392588f8265b9edc133abb1b0d6d0adf4dae0970032900a8c9
-  languageName: node
-  linkType: hard
-
-"@tanstack/virtual-core@npm:3.19.17":
-  version: 3.19.17
-  resolution: "@tanstack/virtual-core@npm:3.19.17"
-  checksum: 10c0/1f08378fe656712982d30b1c7c24f172178440fc4a48ea9fb1ddc6809ebfa14362b2e8bf07ad96c1b63f900fce4556fb149ae89d49dfd8ad78f8b9e1bad9b24c
   languageName: node
   linkType: hard
 
@@ -10156,6 +9731,22 @@ __metadata:
   languageName: node
   linkType: hard
 
+"emojibase-data@npm:^18.0.0":
+  version: 18.0.0
+  resolution: "emojibase-data@npm:18.0.0"
+  peerDependencies:
+    emojibase: "*"
+  checksum: 10c0/f00e0ace7b4cd53b19d70512180d0e79331aa7251351a524cfc9ee038785b27f284de4fe9fe8e1ef5817a0d8c037cde9f1194f6ac6c95cb32b5241bcfaa4539b
+  languageName: node
+  linkType: hard
+
+"emojibase@npm:^18.0.0":
+  version: 18.0.0
+  resolution: "emojibase@npm:18.0.0"
+  checksum: 10c0/77ed3a9abe5f5a1a998e6bef8451fefbf8ba20698d3cbe0cefb73afe181b6d4bbda19c586f96906ead4d072846f2f3b7d84a798553b706853f1f5103328595b1
+  languageName: node
+  linkType: hard
+
 "enabled@npm:2.0.x":
   version: 2.0.0
   resolution: "enabled@npm:2.0.0"
@@ -11020,20 +10611,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"form-data@npm:^4.0.4, form-data@npm:^4.0.6":
-  version: 4.0.6
-  resolution: "form-data@npm:4.0.6"
-  dependencies:
-    asynckit: "npm:^0.4.0"
-    combined-stream: "npm:^1.0.8"
-    es-set-tostringtag: "npm:^2.1.0"
-    hasown: "npm:^2.0.4"
-    mime-types: "npm:^2.1.35"
-  checksum: 10c0/43947a77bf0ff45c6ceed789778982d47a3f3e720a74b71721174ebf3310a5f1a8be1d6b38a3ee3688e8a18a2c4273073ec0844cd37efda3eaf46d41c9c318ff
-  languageName: node
-  linkType: hard
-
-"form-data@npm:^4.0.7":
+"form-data@npm:^4.0.4, form-data@npm:^4.0.6, form-data@npm:^4.0.7":
   version: 4.0.7
   resolution: "form-data@npm:4.0.7"
   dependencies:
@@ -11456,18 +11034,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^14.0.6":
-  version: 14.0.8
-  resolution: "glob@npm:14.0.8"
-  dependencies:
-    minimatch: "npm:^11.0.8"
-    minipass: "npm:^7.1.3"
-    path-scurry: "npm:^3.0.0"
-  checksum: 10c0/c852e11935b3c1c28e2208633deeacebf1f1e3ee54edbd66c160ca706836e10804dfb1db2a524ec7ec3cad1cf08f2ad51a43bff774bf5bb72b3dd7cfc6da37a5
-  languageName: node
-  linkType: hard
-
-"glob@npm:^14.0.9":
+"glob@npm:^14.0.6, glob@npm:^14.0.9":
   version: 14.0.9
   resolution: "glob@npm:14.0.9"
   dependencies:
@@ -13217,20 +12784,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lib0@npm:^0.2.109, lib0@npm:^0.2.46, lib0@npm:^0.2.47, lib0@npm:^0.2.85, lib0@npm:^0.2.99":
-  version: 0.2.120
-  resolution: "lib0@npm:0.2.120"
-  dependencies:
-    isomorphic.js: "npm:^0.2.4"
-  bin:
-    0ecdsa-generate-keypair: bin/0ecdsa-generate-keypair.js
-    0gentesthtml: bin/gentesthtml.js
-    0serve: bin/0serve.js
-  checksum: 10c0/c5f6b2073df5be17269c71651b9b7a28947ae208f511c514538d23b8895ee408568f9739eb335e00e884b8b4f6cb4f44ff8f241e907e8b1337a779349852681c
-  languageName: node
-  linkType: hard
-
-"lib0@npm:^0.2.121":
+"lib0@npm:^0.2.109, lib0@npm:^0.2.121, lib0@npm:^0.2.46, lib0@npm:^0.2.47, lib0@npm:^0.2.85, lib0@npm:^0.2.99":
   version: 0.2.121
   resolution: "lib0@npm:0.2.121"
   dependencies:
@@ -13419,7 +12973,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"linkify-it@npm:6.1.1":
+"linkify-it@npm:6.1.1, linkify-it@npm:^6.1.0":
   version: 6.1.1
   resolution: "linkify-it@npm:6.1.1"
   dependencies:
@@ -13434,15 +12988,6 @@ __metadata:
   dependencies:
     uc.micro: "npm:^2.0.0"
   checksum: 10c0/dd70b1735a13d41a2cff0a058ac3771166038f23f6aff004dd53873cf985c64b107902fe0b544a5b3d1ff6e63249cf9c648fb3ae9f285481db48f56887adb0d6
-  languageName: node
-  linkType: hard
-
-"linkify-it@npm:^6.1.0":
-  version: 6.1.0
-  resolution: "linkify-it@npm:6.1.0"
-  dependencies:
-    uc.micro: "npm:^3.0.0"
-  checksum: 10c0/9b2b25244088dc345698fae7d3801c505f001dd0fa052298236bbc49f34e9c744ea73b53801635909a6a411e3b046074b13047aba47b72e26922114a89fea691
   languageName: node
   linkType: hard
 
@@ -13942,23 +13487,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.13":
+"minimatch@npm:^11.0.13, minimatch@npm:^11.0.8":
   version: 11.0.13
   resolution: "minimatch@npm:11.0.13"
   dependencies:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.0"
     brace-expansion: "npm:^5.0.12"
   checksum: 10c0/4f6e8c5f2a0832c24827452e30006566542ee799146badf286fb15981ba2569d215c42cf975514730b93328a13a172c24d1a6362af3ae09244899efc6edfe308
-  languageName: node
-  linkType: hard
-
-"minimatch@npm:^11.0.8":
-  version: 11.0.9
-  resolution: "minimatch@npm:11.0.9"
-  dependencies:
-    "@isaacs/nonrecursive-glob-match": "npm:^1.1.0"
-    brace-expansion: "npm:^5.0.12"
-  checksum: 10c0/17c8b5caebaa8c1ecc1c6d58028d192f0e94ebe03976bb9f348920c107cde3185614f74543fe40dfc79ecf0bd74158b816633fc9a8f66da32c0d5327ecbb91e9
   languageName: node
   linkType: hard
 
@@ -14465,17 +14000,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nodemailer@npm:10.6.7":
+"nodemailer@npm:10.6.7, nodemailer@npm:^10.6.4":
   version: 10.6.7
   resolution: "nodemailer@npm:10.6.7"
   checksum: 10c0/1934eda4d79a7c0767ef2a964bcd312eb1d38e578da4e29500935b029b5e146d7e8eb995f64b2305bae92156a063603d80b176ab352e355d31d5e45580851b06
-  languageName: node
-  linkType: hard
-
-"nodemailer@npm:^10.6.4":
-  version: 10.6.4
-  resolution: "nodemailer@npm:10.6.4"
-  checksum: 10c0/fc96c445fac1f48e0e3c009ad343a291ebc2263b08aa1d4e0a2daadc8bb5e5d9c5d9ddd1da26c4dab00d9c0d2e6af7c0c6b1d8df5268f5b161662ab3b8bfb4f4
   languageName: node
   linkType: hard
 
@@ -14878,6 +14406,8 @@ __metadata:
     docx: "npm:^9.16.2"
     email-providers: "npm:^2.29.0"
     emoji-regex: "npm:^10.6.0"
+    emojibase: "npm:^18.0.0"
+    emojibase-data: "npm:^18.0.0"
     es-toolkit: "npm:^1.53.2"
     express-useragent: "npm:^1.0.15"
     fake-indexeddb: "npm:^6.2.9"
@@ -15912,17 +15442,6 @@ __metadata:
   version: 4.2.0
   resolution: "postcss-value-parser@npm:4.2.0"
   checksum: 10c0/f4142a4f56565f77c1831168e04e3effd9ffcc5aebaf0f538eee4b2d465adfd4b85a44257bb48418202a63806a7da7fe9f56c330aebb3cac898e46b4cbf49161
-  languageName: node
-  linkType: hard
-
-"postcss@npm:^8.5.34":
-  version: 8.5.34
-  resolution: "postcss@npm:8.5.34"
-  dependencies:
-    nanoid: "npm:^3.3.20"
-    picocolors: "npm:^1.1.1"
-    source-map-js: "npm:^1.2.4"
-  checksum: 10c0/8345019777ceeda8c4a9b8c3155840b591ebb63e1b659762f9ea88f897b3d29dd1d0915fca9359704a515b6d49c3a0761ec77a13d469090979c3b405699960d0
   languageName: node
   linkType: hard
 
@@ -17026,67 +16545,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"rolldown@npm:~1.3.4":
-  version: 1.3.4
-  resolution: "rolldown@npm:1.3.4"
-  dependencies:
-    "@oxc-project/types": "npm:=0.160.0"
-    "@rolldown/binding-android-arm-eabi": "npm:1.3.4"
-    "@rolldown/binding-android-arm64": "npm:1.3.4"
-    "@rolldown/binding-darwin-arm64": "npm:1.3.4"
-    "@rolldown/binding-darwin-x64": "npm:1.3.4"
-    "@rolldown/binding-freebsd-x64": "npm:1.3.4"
-    "@rolldown/binding-linux-arm-gnueabihf": "npm:1.3.4"
-    "@rolldown/binding-linux-arm64-gnu": "npm:1.3.4"
-    "@rolldown/binding-linux-arm64-musl": "npm:1.3.4"
-    "@rolldown/binding-linux-ppc64-gnu": "npm:1.3.4"
-    "@rolldown/binding-linux-s390x-gnu": "npm:1.3.4"
-    "@rolldown/binding-linux-x64-gnu": "npm:1.3.4"
-    "@rolldown/binding-linux-x64-musl": "npm:1.3.4"
-    "@rolldown/binding-openharmony-arm64": "npm:1.3.4"
-    "@rolldown/binding-wasm32-wasi": "npm:1.3.4"
-    "@rolldown/binding-win32-arm64-msvc": "npm:1.3.4"
-    "@rolldown/binding-win32-x64-msvc": "npm:1.3.4"
-    "@rolldown/pluginutils": "npm:^1.0.0"
-  dependenciesMeta:
-    "@rolldown/binding-android-arm-eabi":
-      optional: true
-    "@rolldown/binding-android-arm64":
-      optional: true
-    "@rolldown/binding-darwin-arm64":
-      optional: true
-    "@rolldown/binding-darwin-x64":
-      optional: true
-    "@rolldown/binding-freebsd-x64":
-      optional: true
-    "@rolldown/binding-linux-arm-gnueabihf":
-      optional: true
-    "@rolldown/binding-linux-arm64-gnu":
-      optional: true
-    "@rolldown/binding-linux-arm64-musl":
-      optional: true
-    "@rolldown/binding-linux-ppc64-gnu":
-      optional: true
-    "@rolldown/binding-linux-s390x-gnu":
-      optional: true
-    "@rolldown/binding-linux-x64-gnu":
-      optional: true
-    "@rolldown/binding-linux-x64-musl":
-      optional: true
-    "@rolldown/binding-openharmony-arm64":
-      optional: true
-    "@rolldown/binding-wasm32-wasi":
-      optional: true
-    "@rolldown/binding-win32-arm64-msvc":
-      optional: true
-    "@rolldown/binding-win32-x64-msvc":
-      optional: true
-  bin:
-    rolldown: ./bin/cli.mjs
-  checksum: 10c0/5f225fbdec8f92128f237f8ad33a49c44777fc011e52e61daceb0f4ddbb091ce4f21949ccb6df0a7ba2da3a6bbf26ba2cec2e35e458b901c484517a01a907da0
-  languageName: node
-  linkType: hard
-
 "rolldown@npm:~1.4.0":
   version: 1.4.0
   resolution: "rolldown@npm:1.4.0"
@@ -17906,7 +17364,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"source-map-js@npm:^1.2.1, source-map-js@npm:^1.2.4, source-map-js@npm:^1.3.0":
+"source-map-js@npm:^1.2.1, source-map-js@npm:^1.3.0":
   version: 1.3.0
   resolution: "source-map-js@npm:1.3.0"
   checksum: 10c0/c74634dba914a96d6da21a7adb0a9830f5c42d23e9f63ab7d07d13c1668ea152544ae5ea84de0b111e8c7f1830beb6293587c5649c7e896cb06743b23aba4545
@@ -19589,67 +19047,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vite@npm:^6.0.0 || ^7.0.0 || ^8.0.0":
-  version: 8.4.1
-  resolution: "vite@npm:8.4.1"
-  dependencies:
-    fsevents: "npm:~2.3.3"
-    lightningcss: "npm:^1.33.0"
-    napi-windows-process-start-time: "npm:^0.1.0"
-    picomatch: "npm:^4.0.7"
-    postcss: "npm:^8.5.34"
-    rolldown: "npm:~1.3.4"
-    tinyglobby: "npm:^0.2.17"
-  peerDependencies:
-    "@types/node": ^20.19.0 || >=22.12.0
-    "@vitejs/devtools": ^0.7.1 || ^0.8.0
-    esbuild: ^0.27.0 || ^0.28.0
-    jiti: ">=1.21.0"
-    less: ^4.0.0
-    sass: ^1.70.0
-    sass-embedded: ^1.70.0
-    stylus: ">=0.54.8"
-    sugarss: ^5.0.0
-    terser: ^5.16.0
-    tsx: ^4.8.1
-    yaml: ^2.4.2
-  dependenciesMeta:
-    fsevents:
-      optional: true
-    napi-windows-process-start-time:
-      optional: true
-  peerDependenciesMeta:
-    "@types/node":
-      optional: true
-    "@vitejs/devtools":
-      optional: true
-    esbuild:
-      optional: true
-    jiti:
-      optional: true
-    less:
-      optional: true
-    sass:
-      optional: true
-    sass-embedded:
-      optional: true
-    stylus:
-      optional: true
-    sugarss:
-      optional: true
-    terser:
-      optional: true
-    tsx:
-      optional: true
-    yaml:
-      optional: true
-  bin:
-    vite: bin/vite.js
-  checksum: 10c0/f145f5b14fd70e10e6b748394c399b3768de13a04cdc0a14ad570a083c3a0969156530382118a2bfc6f8b0130ca17512e54471c5b10f49f3a7c62db23519c7b1
-  languageName: node
-  linkType: hard
-
-"vite@npm:^8.4.3":
+"vite@npm:^6.0.0 || ^7.0.0 || ^8.0.0, vite@npm:^8.4.3":
   version: 8.4.3
   resolution: "vite@npm:8.4.3"
   dependencies:
@@ -20281,7 +19679,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ws@npm:^7.5.15":
+"ws@npm:^7.5.15, ws@npm:^7.5.5":
   version: 7.5.15
   resolution: "ws@npm:7.5.15"
   peerDependencies:
@@ -20293,21 +19691,6 @@ __metadata:
     utf-8-validate:
       optional: true
   checksum: 10c0/6ed42f65c38e08e1f190e24ced576831a87696cf0cc98a861de2cc0e55c678232665b22095a81238dcc0c868627b4538d94d949284c704c073d3b2c4f687bb8f
-  languageName: node
-  linkType: hard
-
-"ws@npm:^7.5.5":
-  version: 7.5.14
-  resolution: "ws@npm:7.5.14"
-  peerDependencies:
-    bufferutil: ^4.0.1
-    utf-8-validate: ^5.0.2
-  peerDependenciesMeta:
-    bufferutil:
-      optional: true
-    utf-8-validate:
-      optional: true
-  checksum: 10c0/cdd7bf9a34d35d836c39992bfd22993d33c56c43c8bdbf523958b5517c5654aa500381a41fd71f164996b079fccba67ee60135e87c9c1a1d2fbf30127760e31e
   languageName: node
   linkType: hard
 

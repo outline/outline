@@ -22,6 +22,7 @@ import { MenuButton } from "./MenuButton";
 import useCurrentTeam from "~/hooks/useCurrentTeam";
 import usePolicy from "~/hooks/usePolicy";
 import { IconButton } from "./IconButton";
+import { useLocalizedEmojiTerms } from "~/hooks/useLocalizedEmojiTerms";
 
 const GRID_HEIGHT = 410;
 
@@ -50,6 +51,7 @@ const EmojiPanel = ({
   const can = usePolicy(team);
   const searchRef = React.useRef<HTMLInputElement | null>(null);
   const scrollableRef = React.useRef<ListImperativeAPI>(null);
+  const localizedTerms = useLocalizedEmojiTerms(panelActive);
   const customEmojis = useComputed(
     () => emojis.orderedData.map(toIcon),
     [emojis.orderedData]
@@ -151,6 +153,7 @@ const EmojiPanel = ({
         query: deferredQuery,
         skinTone,
         customEmojis,
+        localizedTerms,
       })
     : getAllEmojis({
         skinTone,
@@ -224,12 +227,14 @@ const getSearchResults = ({
   query,
   skinTone,
   customEmojis,
+  localizedTerms,
 }: {
   query: string;
   skinTone: EmojiSkinTone;
   customEmojis: EmojiNode[];
+  localizedTerms?: Map<string, Set<string>>;
 }): DataNode[] => {
-  const emojis = search({ query, skinTone });
+  const emojis = search({ query, skinTone, localizedTerms });
 
   // Search custom emojis by name
   const matchingCustomEmojis = customEmojis.filter((emoji) =>

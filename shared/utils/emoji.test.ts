@@ -1,5 +1,10 @@
 import type { Emoji as RawEmoji } from "@emoji-mart/data";
-import { getEmojiId, getEmojiSearchTerms, search } from "./emoji";
+import {
+  getEmojiId,
+  getEmojiSearchTerms,
+  getLocalizedEmojiTerms,
+  search,
+} from "./emoji";
 
 const emoji = (overrides: Partial<RawEmoji>): RawEmoji => ({
   id: "id",
@@ -73,6 +78,67 @@ describe("search", () => {
   it("ranks exact word matches above prefix matches", () => {
     const ids = search({ query: "pet" }).map(({ id }) => id);
     expect(ids.indexOf("cat")).toBeLessThan(ids.indexOf("petri_dish"));
+  });
+});
+
+describe("getLocalizedEmojiTerms", () => {
+  it("adds lowercase labels and tags to the English terms", () => {
+    const terms = getLocalizedEmojiTerms(
+      [
+        {
+          label: "Lächelndes Gesicht",
+          tags: ["Fröhlich"],
+          unicode: "\u263A\uFE0F",
+        },
+      ],
+      "de-DE"
+    ).get("relaxed");
+
+    expect([...(terms ?? [])]).toEqual(
+      expect.arrayContaining([
+        "relaxed",
+        "lächelndes gesicht",
+        "lächelndes",
+        "gesicht",
+        "fröhlich",
+      ])
+    );
+  });
+
+  it("splits words in languages without spaces", () => {
+    const terms = getLocalizedEmojiTerms(
+      [{ label: "ネコの顔", tags: ["子猫"], unicode: "🐱" }],
+      "ja-JP"
+    ).get("cat");
+
+    expect([...(terms ?? [])]).toEqual(
+      expect.arrayContaining(["ネコの顔", "顔", "子猫"])
+    );
+  });
+
+  it("skips emoji that are not in the dataset", () => {
+    const terms = getLocalizedEmojiTerms(
+      [{ label: "unbekannt", unicode: "\u{10FFFF}" }],
+      "de-DE"
+    );
+    expect(terms.size).toBe(0);
+  });
+});
+
+describe("search with localized terms", () => {
+  const localizedTerms = getLocalizedEmojiTerms(
+    [{ label: "Katzengesicht", tags: ["Katze", "Haustier"], unicode: "🐱" }],
+    "de-DE"
+  );
+
+  it("finds an emoji by a localized keyword prefix", () => {
+    const ids = search({ query: "katz", localizedTerms }).map(({ id }) => id);
+    expect(ids).toContain("cat");
+  });
+
+  it("still finds emoji by English keyword", () => {
+    const ids = search({ query: "smile", localizedTerms }).map(({ id }) => id);
+    expect(ids).toContain("grinning");
   });
 });
 
