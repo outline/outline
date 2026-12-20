@@ -39,7 +39,8 @@ type EmojiTerms = Map<string, Set<string>>;
 
 type Loader = () => Promise<{ default: CompactEmoji[] }>;
 
-// Each import is a separate lazy chunk, keyed by UI language.
+// Each import is a separate lazy chunk, keyed by UI language. Keep in sync
+// with languageOptions in shared/i18n when a language is added.
 const loaders: Partial<Record<string, Loader>> = {
   da_DK: () => import("emojibase-data/da/compact.json"),
   de_DE: () => import("emojibase-data/de/compact.json"),

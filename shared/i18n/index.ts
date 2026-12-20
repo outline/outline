@@ -6,7 +6,8 @@ type LanguageOption = {
 };
 
 // Note: Updating the available languages? Make sure to also update the
-// locales array in shared/utils/date.ts to enable translation for timestamps.
+// locales array in shared/utils/date.ts to enable translation for timestamps,
+// and the emoji keyword loaders in app/hooks/useLocalizedEmojiTerms.ts.
 export const languageOptions: LanguageOption[] = [
   {
     label: "Català (Catalan)",
