@@ -52,12 +52,12 @@ export default class PasteHandler extends Extension {
       new Plugin({
         key: this.key,
         props: {
-          transformPastedHTML(html: string) {
+          transformPastedHTML: (html: string) => {
             if (isDropboxPaper(html)) {
               // Fixes double paragraphs when pasting from Dropbox Paper
               html = html.replace(/<div><br><\/div>/gi, "<p></p>");
             }
-            return html;
+            return this.nestStrayLists(html);
           },
           transformPasted: (slice) => this.replaceSignedUrls(slice),
           handleDOMEvents: {
@@ -403,6 +403,38 @@ export default class PasteHandler extends Extension {
   private hidePasteMenu = action(() => {
     this.state.open = false;
   });
+
+  /**
+   * Moves a list that is a direct child of another list into the preceding
+   * list item, so that it is parsed as a nested list and not as a new empty
+   * item.
+   *
+   * @param html the HTML to transform.
+   * @returns the HTML with stray nested lists moved into list items.
+   */
+  private nestStrayLists(html: string): string {
+    if (!/<[ou]l[\s>]/i.test(html)) {
+      return html;
+    }
+
+    // A template keeps fragments such as a bare <tr> that a full document drops.
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const strayLists = template.content.querySelectorAll(
+      ":is(ul, ol) > ul, :is(ul, ol) > ol"
+    );
+    if (!strayLists.length) {
+      return html;
+    }
+
+    strayLists.forEach((list) => {
+      const previous = list.previousElementSibling;
+      if (previous?.tagName === "LI") {
+        previous.appendChild(list);
+      }
+    });
+    return template.innerHTML;
+  }
 
   private insertLink(href: string, title?: string) {
     const { view } = this.editor;
