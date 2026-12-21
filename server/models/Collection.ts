@@ -517,22 +517,31 @@ class Collection extends ParanoidModel<
       transaction: options.transaction,
     });
 
-    if (!existing) {
-      return UserMembership.create(
-        {
-          collectionId: model.id,
-          userId: model.createdById,
-          permission: CollectionPermission.Admin,
-          createdById: model.createdById,
-        },
-        {
-          transaction: options.transaction,
-          hooks: false,
-        }
-      );
+    if (existing) {
+      return existing;
     }
 
-    return existing;
+    const membership = await UserMembership.create(
+      {
+        collectionId: model.id,
+        userId: model.createdById,
+        permission: CollectionPermission.Admin,
+        createdById: model.createdById,
+      },
+      {
+        transaction: options.transaction,
+        hooks: false,
+      }
+    );
+
+    // The membership is created without hooks, so clear the cache here.
+    await afterCommit(options.transaction, () =>
+      CacheHelper.removeData(
+        RedisPrefixHelper.getUserCollectionIdsKey(model.createdById)
+      )
+    );
+
+    return membership;
   }
 
   @BeforeUpdate
@@ -1045,11 +1054,6 @@ class Collection extends ParanoidModel<
       ownerId: user.id,
       permission: null,
     });
-
-    // The owner membership is created without hooks, so clear the cache here.
-    await afterCommit(transaction, () =>
-      CacheHelper.removeData(RedisPrefixHelper.getUserCollectionIdsKey(user.id))
-    );
 
     return this.findByPk(collection.id, {
       userId: user.id,
