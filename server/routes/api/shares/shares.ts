@@ -315,17 +315,7 @@ router.post(
       throw NotFoundError();
     }
 
-    // A share exposes the content, so the credential must be able to read it.
-    const readPaths = collection
-      ? ["/api/collections.info", "/api/documents.info"]
-      : ["/api/documents.info"];
-    if (
-      !readPaths.every((path) =>
-        AuthenticationHelper.canAccess(path, ctx.auth.scope ?? ["*"])
-      )
-    ) {
-      throw AuthorizationError("API key does not have access to this resource");
-    }
+    authorizeShareScope(ctx, !!collection);
 
     if (document) {
       authorize(user, "read", document);
@@ -422,6 +412,7 @@ router.post(
     }).findByPk(id);
 
     authorize(user, "update", share);
+    authorizeShareScope(ctx, !!share.collectionId);
 
     // Publishing a share includes child documents unless specified otherwise.
     if (published) {
@@ -663,6 +654,26 @@ router.get(
  * @param ctx The request context.
  * @returns The updated subscription, or undefined if the token is not valid.
  */
+/**
+ * Checks that the request credential is scoped to read the content a share exposes.
+ *
+ * @param ctx the request context.
+ * @param isCollection whether the share is for a collection.
+ * @throws AuthorizationError if the credential cannot read the shared content.
+ */
+const authorizeShareScope = (ctx: Context, isCollection: boolean) => {
+  const readPaths = isCollection
+    ? ["/api/collections.info", "/api/documents.info"]
+    : ["/api/documents.info"];
+  if (
+    !readPaths.every((path) =>
+      AuthenticationHelper.canAccess(path, ctx.auth.scope ?? ["*"])
+    )
+  ) {
+    throw AuthorizationError("API key does not have access to this resource");
+  }
+};
+
 const unsubscribeShare = async (ctx: Context<T.SharesUnsubscribeReq>) => {
   const { id, token } = ctx.input.query;
   const { transaction } = ctx;
