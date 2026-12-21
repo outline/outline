@@ -1204,13 +1204,16 @@ class Collection extends ParanoidModel<
   addOwner = async (ctx: Context, userId: string): Promise<void> => {
     const ownerIds = await this.lockOwnerIds(ctx);
 
+    // Validate the user also when they are already an owner, their role may have changed.
+    const nextOwnerIds = await validateOwnerIds(
+      ctx,
+      [...ownerIds, userId],
+      ownerIds.filter((id) => id !== userId),
+      CollectionValidation.maxOwners
+    );
+
     if (!ownerIds.includes(userId)) {
-      this.ownerIds = await validateOwnerIds(
-        ctx,
-        [...ownerIds, userId],
-        ownerIds,
-        CollectionValidation.maxOwners
-      );
+      this.ownerIds = nextOwnerIds;
       await this.saveWithCtx(ctx, { silent: true });
     }
 
