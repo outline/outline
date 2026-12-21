@@ -53,6 +53,8 @@ interface FetchOptions {
   credentials?: "omit" | "same-origin" | "include";
   headers?: Record<string, string>;
   baseUrl?: string;
+  /** Whether the request should complete even if the page is unloaded. */
+  keepalive?: boolean;
 }
 
 /** A request captured during a batch, awaiting dispatch in a `/batch` call. */
@@ -234,6 +236,7 @@ class ApiClient {
         redirect: "follow",
         credentials: "same-origin",
         cache: "no-cache",
+        keepalive: options.keepalive,
       });
     } catch (_err) {
       if (window.navigator.onLine) {
