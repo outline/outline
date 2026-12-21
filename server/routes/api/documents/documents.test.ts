@@ -11254,6 +11254,50 @@ describe("document owners", () => {
     ).toEqual(0);
   });
 
+  it("should not allow a viewer that is an owner to make themselves an owner", async () => {
+    const admin = await buildAdmin();
+    const viewer = await buildViewer({ teamId: admin.teamId });
+    const document = await buildDocument({
+      userId: admin.id,
+      teamId: admin.teamId,
+      ownerIds: [viewer.id],
+    });
+    await UserMembership.create({
+      documentId: document.id,
+      userId: viewer.id,
+      createdById: admin.id,
+      permission: DocumentPermission.ReadWrite,
+    });
+
+    const res = await server.post("/api/documents.add_user", viewer, {
+      body: { id: document.id, userId: viewer.id, owner: true },
+    });
+    expect(res.status).toEqual(403);
+    const membership = await UserMembership.findOne({
+      where: { documentId: document.id, userId: viewer.id },
+      rejectOnEmpty: true,
+    });
+    expect(membership.permission).toEqual(DocumentPermission.ReadWrite);
+  });
+
+  it("should not add a viewer that is already an owner as an owner", async () => {
+    const admin = await buildAdmin();
+    const viewer = await buildViewer({ teamId: admin.teamId });
+    const document = await buildDocument({
+      userId: admin.id,
+      teamId: admin.teamId,
+      ownerIds: [viewer.id],
+    });
+
+    const res = await server.post("/api/documents.add_user", admin, {
+      body: { id: document.id, userId: viewer.id, owner: true },
+    });
+    expect(res.status).toEqual(400);
+    expect(
+      await UserMembership.count({ where: { documentId: document.id } })
+    ).toEqual(0);
+  });
+
   it.each([
     ["a lower permission", { permission: DocumentPermission.ReadWrite }],
     [
