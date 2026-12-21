@@ -3196,6 +3196,32 @@ describe("collection owners", () => {
     expect(await ownerMembership(collection.id, guest.id)).toBeNull();
   });
 
+  it("should not add a viewer that is already an owner as an owner", async () => {
+    const admin = await buildAdmin();
+    const viewer = await buildViewer({ teamId: admin.teamId });
+    const collection = await buildCollection({
+      teamId: admin.teamId,
+      userId: admin.id,
+      ownerIds: [viewer.id],
+    });
+    await UserMembership.create({
+      collectionId: collection.id,
+      userId: viewer.id,
+      createdById: admin.id,
+      permission: CollectionPermission.Read,
+    });
+
+    const res = await server.post("/api/collections.add_user", admin, {
+      body: { id: collection.id, userId: viewer.id, owner: true },
+    });
+    expect(res.status).toEqual(400);
+    const membership = await UserMembership.findOne({
+      where: { collectionId: collection.id, userId: viewer.id },
+      rejectOnEmpty: true,
+    });
+    expect(membership.permission).toEqual(CollectionPermission.Read);
+  });
+
   it("should add an owner with collections.add_user", async () => {
     const admin = await buildAdmin();
     const owner = await buildUser({ teamId: admin.teamId });
