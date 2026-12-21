@@ -417,8 +417,10 @@ export default class PasteHandler extends Extension {
       return html;
     }
 
-    const parsed = new DOMParser().parseFromString(html, "text/html");
-    const strayLists = parsed.querySelectorAll(
+    // A template keeps fragments such as a bare <tr> that a full document drops.
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const strayLists = template.content.querySelectorAll(
       ":is(ul, ol) > ul, :is(ul, ol) > ol"
     );
     if (!strayLists.length) {
@@ -431,7 +433,7 @@ export default class PasteHandler extends Extension {
         previous.appendChild(list);
       }
     });
-    return parsed.body.innerHTML;
+    return template.innerHTML;
   }
 
   private insertLink(href: string, title?: string) {
