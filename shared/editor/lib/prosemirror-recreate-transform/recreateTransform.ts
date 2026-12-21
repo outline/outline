@@ -11,6 +11,12 @@ import { removeMarks } from "./removeMarks";
 import { simplifyTransform } from "./simplifyTransform";
 import type { JSONObject } from "./types";
 
+/**
+ * A default `maxComplexity`. Above it, copying and validating the document for
+ * each patch operation can block the process for seconds or minutes.
+ */
+export const MAX_RECREATE_COMPLEXITY = 50_000_000;
+
 export interface Options {
   complexSteps?: boolean;
   wordDiffs?: boolean;
