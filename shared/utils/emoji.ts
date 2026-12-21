@@ -1,28 +1,29 @@
 import RawData from "@emoji-mart/data";
 import type { EmojiMartData, Emoji as RawEmoji, Skin } from "@emoji-mart/data";
-import FuzzySearch from "fuzzy-search";
 import { capitalize, sortBy } from "es-toolkit/compat";
 import type { Emoji, EmojiVariants } from "../types";
 import { EmojiCategory, EmojiSkinTone } from "../types";
+import { wordPrefixSearch } from "./wordPrefixSearch";
 
 /**
- * Build the string that an emoji is matched against when searching.
+ * Build the terms that an emoji is matched against when searching.
  *
- * @param emoji the emoji to build the string for.
- * @returns the lowercase search terms followed by the native skin variants, each preceded by a comma.
+ * @param emoji the emoji to build the terms for.
+ * @returns the lowercase id, name words, keywords, emoticons and native skin variants.
  */
-export function getEmojiSearchString(emoji: RawEmoji): string {
+export function getEmojiSearchTerms(emoji: RawEmoji): Set<string> {
+  const split = (value: string) => value.split(/[-|_\s]+/);
   const terms = [
     emoji.id,
-    ...emoji.name.split(/[-|_\s]+/),
+    ...split(emoji.name),
     ...emoji.keywords,
+    ...emoji.keywords.flatMap(split),
     ...(emoji.emoticons ?? []),
   ]
-    .map((term) => term.toLowerCase())
-    .filter((term) => term.trim());
-  const natives = emoji.skins.map(({ native }) => `,${native}`);
+    .map((term) => term.trim().toLowerCase())
+    .filter(Boolean);
 
-  return `,${terms.join(",")}${natives.join("")}`;
+  return new Set([...terms, ...emoji.skins.map(({ native }) => native)]);
 }
 
 const TypedData = RawData as EmojiMartData;
@@ -136,13 +137,19 @@ const Categories = TypedData.categories
 
 const searchableEmojiIds = new Set(Categories.flatMap(({ emojis }) => emojis));
 
-const searcher = new FuzzySearch(
-  Object.values(Emojis)
-    .filter(({ id }) => searchableEmojiIds.has(id))
-    .map((emoji) => ({ ...emoji, search: getEmojiSearchString(emoji) })),
-  ["search"],
-  { caseSensitive: false, sort: true }
-);
+const searchableEmojis = Object.values(Emojis)
+  .filter(({ id }) => searchableEmojiIds.has(id))
+  .map((emoji) => ({ id: emoji.id, terms: getEmojiSearchTerms(emoji) }));
+
+// Variation selectors are optional, so they are not part of the key.
+const toNativeKey = (native: string) => native.replace(/\uFE0F/g, "");
+
+const NATIVE_TO_EMOJI_ID = new Map<string, string>();
+for (const { id, skins } of Object.values(Emojis)) {
+  for (const { native } of skins) {
+    NATIVE_TO_EMOJI_ID.set(toNativeKey(native), id);
+  }
+}
 
 // Codes defined by unicode.org
 const SKINTONE_CODE_TO_ENUM = {
@@ -250,13 +257,15 @@ export const search = ({
   const emojiSkinTone = skinTone ?? EmojiSkinTone.Default;
 
   // Search built-in emojis
-  const matchedEmojis = searcher
-    .search(queryLowercase)
-    .map(
-      (emoji) =>
-        EMOJI_ID_TO_VARIANTS[emoji.id][emojiSkinTone] ??
-        EMOJI_ID_TO_VARIANTS[emoji.id][EmojiSkinTone.Default]
-    );
+  const matchedEmojis = wordPrefixSearch(
+    searchableEmojis,
+    query,
+    ({ terms }) => terms
+  ).map(
+    (emoji) =>
+      EMOJI_ID_TO_VARIANTS[emoji.id][emojiSkinTone] ??
+      EMOJI_ID_TO_VARIANTS[emoji.id][EmojiSkinTone.Default]
+  );
 
   // Search custom emojis
   const matchedCustomEmojis = customEmojis
@@ -276,13 +285,10 @@ export const search = ({
         }) as Emoji
     );
 
-  // Combine and sort all results
-  const allEmojis = [...matchedEmojis, ...matchedCustomEmojis];
-
-  return sortBy(allEmojis, (emoji) => {
-    const nlc = emoji.name.toLowerCase();
-    return query === nlc ? -1 : nlc.startsWith(queryLowercase) ? 0 : 1;
-  });
+  // Custom emojis come first, then an exact name match moves to the top.
+  return sortBy([...matchedCustomEmojis, ...matchedEmojis], (emoji) =>
+    emoji.name.toLowerCase() === queryLowercase ? 0 : 1
+  );
 };
 
 /**
@@ -292,4 +298,4 @@ export const search = ({
  * @returns The emoji id, if found.
  */
 export const getEmojiId = (emoji: string): string | undefined =>
-  searcher.search(emoji)[0]?.id;
+  NATIVE_TO_EMOJI_ID.get(toNativeKey(emoji));
