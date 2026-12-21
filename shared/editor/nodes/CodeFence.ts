@@ -267,6 +267,21 @@ export default class CodeFence extends Node<CodeFenceOptions> {
           }),
         },
         {
+          tag: "pre",
+          preserveWhitespace: "full",
+          getAttrs: (dom: HTMLElement) => {
+            // Single-line content stays inline, see the "code" rule below.
+            if (!dom.textContent?.includes("\n")) {
+              return false;
+            }
+            return {
+              language:
+                dom.dataset.language ??
+                dom.querySelector("code")?.dataset.language,
+            };
+          },
+        },
+        {
           tag: "code",
           preserveWhitespace: "full",
           getAttrs: (dom) => {

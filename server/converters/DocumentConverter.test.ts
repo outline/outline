@@ -394,6 +394,21 @@ John,25`;
         expect(result.text).toContain("__after__");
         expect(result.text).toContain("__styled__");
       });
+
+      it("should convert pre blocks to code blocks", async () => {
+        const code = 'def greet(name):\n    print("hello", name)\n    return 1';
+        const html = `<pre><code><span>def</span> greet(name):\n    print("hello", name)\n    return 1</code></pre><pre>a = 1\n  b = 2</pre><pre><code>c = 3</code>\n<code>d = 4</code></pre>`;
+        const result = await DocumentConverter.convert(
+          html,
+          "test.html",
+          "text/html"
+        );
+
+        expect(result.text).toMatch(/```\w*\n/);
+        expect(result.text).toContain(code + "\n```");
+        expect(result.text).toContain("a = 1\n  b = 2\n```");
+        expect(result.text).toContain("c = 3\nd = 4\n```");
+      });
     });
 
     describe("mhtml", () => {
