@@ -795,21 +795,20 @@ export default abstract class ImportsProcessor<
             try {
               // Unscoped so the lookup also finds unpublished documents, which
               // destination imports create before publishing them at the end.
-              const [document, created] =
-                await Document.unscoped().findOrCreateWithCtx(
+              let document = await Document.unscoped().findByPk(internalId, {
+                transaction,
+              });
+              const created = !document;
+              if (!document) {
+                document = await Document.unscoped().createWithCtx(
                   ctx,
-                  {
-                    where: {
-                      id: internalId,
-                    },
-                    defaults,
-                    silent: true,
-                  },
+                  { ...defaults, id: internalId },
                   {
                     name: "create",
                     data: { title: output.title, source: "import" },
                   }
                 );
+              }
 
               if (destination && created && parentDocumentId) {
                 await Promise.all([
