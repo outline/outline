@@ -38,6 +38,18 @@ export default class CheckboxItem extends Node {
             checked: dom.className.includes("checked"),
           }),
         },
+        {
+          // Task lists from other sites, e.g. GitHub, use a checkbox input.
+          tag: "li",
+          context: "checkbox_list/",
+          priority: 51,
+          getAttrs: (dom: HTMLLIElement) => {
+            const input = dom.querySelector<HTMLInputElement>(
+              ':scope > input[type="checkbox"]'
+            );
+            return input ? { checked: input.checked } : false;
+          },
+        },
       ],
       // Rendering and interaction are handled by CheckboxItemView; this spec is
       // only used for serialization (e.g. clipboard, HTML export).

@@ -33,6 +33,18 @@ export default class CheckboxList extends Node {
         {
           tag: `[class="${this.name}"]`,
         },
+        {
+          // Task lists from other sites, e.g. GitHub, use checkbox inputs.
+          tag: "ul",
+          priority: 51,
+          getAttrs: (dom: HTMLUListElement) =>
+            dom.children.length > 0 &&
+            Array.from(dom.children).every((li) =>
+              li.querySelector(':scope > input[type="checkbox"]')
+            )
+              ? null
+              : false,
+        },
       ],
     };
   }
