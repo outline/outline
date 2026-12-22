@@ -184,6 +184,29 @@ describe("AwarenessIdentityExtension", () => {
     );
   });
 
+  it("should reject a whitespace-padded removal of a client id owned by another user", async () => {
+    const awareness = new Awareness(new Y.Doc());
+    awareness.states.set(2, { user: { id: "user-2" } });
+    awareness.meta.set(2, { clock: 1, lastUpdated: 0 });
+
+    // clientId 2, clock 1, state " null "
+    const entry = [1, 2, 1, 6, ...new TextEncoder().encode(" null ")];
+    const update = new Uint8Array([1, entry.length, ...entry]);
+    const payload = buildPayload(
+      "a",
+      "user-1",
+      toArrayBuffer(update),
+      [
+        { socketId: "a", clients: [1] },
+        { socketId: "b", clients: [2] },
+      ],
+      awareness
+    );
+    await expect(extension.beforeHandleMessage(payload)).rejects.toBe(
+      AuthorizationFailed
+    );
+  });
+
   it("should allow a state of a client owned by another connection of the same user", async () => {
     const payload = buildPayload(
       "a",

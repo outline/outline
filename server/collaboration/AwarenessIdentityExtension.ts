@@ -51,10 +51,10 @@ export default class AwarenessIdentityExtension implements Extension {
     for (let i = 0; i < count; i++) {
       const clientId = readVarUint(payload);
       const clock = readVarUint(payload);
-      const encoded = readVarString(payload);
+      const state: AwarenessState | null = JSON.parse(readVarString(payload));
 
       // The provider echoes states it received from other clients. Awareness ignores these.
-      if (this.isStale(document, clientId, clock, encoded)) {
+      if (this.isStale(document, clientId, clock, state === null)) {
         continue;
       }
 
@@ -70,11 +70,6 @@ export default class AwarenessIdentityExtension implements Extension {
         throw AuthorizationFailed;
       }
 
-      if (encoded === "null") {
-        continue;
-      }
-
-      const state: AwarenessState | null = JSON.parse(encoded);
       const claimedUser = state?.user;
       if (!claimedUser || claimedUser.id === authUser.id) {
         continue;
@@ -96,13 +91,13 @@ export default class AwarenessIdentityExtension implements Extension {
     document: beforeHandleMessagePayload["document"],
     clientId: number,
     clock: number,
-    encoded: string
+    isRemoval: boolean
   ): boolean {
     const currClock = document.awareness.meta.get(clientId)?.clock ?? 0;
     if (clock !== currClock) {
       return clock < currClock;
     }
-    return !(encoded === "null" && document.awareness.states.has(clientId));
+    return !(isRemoval && document.awareness.states.has(clientId));
   }
 
   private findClientOwnerUserId(
