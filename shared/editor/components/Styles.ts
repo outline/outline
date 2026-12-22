@@ -3000,6 +3000,11 @@ th:has(> .${EditorStyleHelper.tableFilterButton}.active) {
   /* the padding overlaps the block above, which must stay clickable */
   pointer-events: none;
 
+  /* keeps the scrollbar visible and draggable after the pointer comes from the table */
+  &:hover {
+    pointer-events: auto;
+  }
+
   /* fades the block above behind the controls, it does not scroll with the table */
   &:has(.${EditorStyleHelper.tableGripColumn}) {
     background: linear-gradient(${transparentize(1, props.theme.background)}, ${transparentize(0.15, props.theme.background)} 50%) 0 0 / 100% ${TABLE_CONTROLS_HEIGHT}px no-repeat;
