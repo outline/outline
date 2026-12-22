@@ -644,7 +644,8 @@ const noticeStyle = () => css`
       background: none;
     }
 
-    .${EditorStyleHelper.codeBlock}.with-line-numbers::after {
+    .${EditorStyleHelper.codeBlock}.with-line-numbers
+    .${EditorStyleHelper.codeBlockLineNumber} {
       background: var(--notice-code-background);
     }
 
