@@ -50,11 +50,17 @@ export default class AwarenessIdentityExtension implements Extension {
 
     for (let i = 0; i < count; i++) {
       const clientId = readVarUint(payload);
-      readVarUint(payload);
-      const encoded = readVarString(payload);
+      const clock = readVarUint(payload);
+      const state: AwarenessState | null = JSON.parse(readVarString(payload));
 
-      const owner = this.findClientOwner(document, clientId);
-      if (owner !== undefined && owner !== socketId) {
+      // The provider echoes states it received from other clients. Awareness ignores these.
+      if (this.isStale(document, clientId, clock, state === null)) {
+        continue;
+      }
+
+      // Tabs of one user share states over BroadcastChannel and forward them.
+      const ownerUserId = this.findClientOwnerUserId(document, clientId);
+      if (ownerUserId !== undefined && ownerUserId !== authUser.id) {
         Logger.warn("Awareness update for foreign client, closing connection", {
           documentName,
           socketId,
@@ -64,11 +70,6 @@ export default class AwarenessIdentityExtension implements Extension {
         throw AuthorizationFailed;
       }
 
-      if (encoded === "null") {
-        continue;
-      }
-
-      const state: AwarenessState | null = JSON.parse(encoded);
       const claimedUser = state?.user;
       if (!claimedUser || claimedUser.id === authUser.id) {
         continue;
@@ -85,13 +86,29 @@ export default class AwarenessIdentityExtension implements Extension {
     }
   }
 
-  private findClientOwner(
+  // Mirrors the condition in y-protocols `applyAwarenessUpdate`.
+  private isStale(
+    document: beforeHandleMessagePayload["document"],
+    clientId: number,
+    clock: number,
+    isRemoval: boolean
+  ): boolean {
+    const currClock = document.awareness.meta.get(clientId)?.clock ?? 0;
+    if (clock !== currClock) {
+      return clock < currClock;
+    }
+    return !(isRemoval && document.awareness.states.has(clientId));
+  }
+
+  private findClientOwnerUserId(
     document: beforeHandleMessagePayload["document"],
     clientId: number
   ): string | undefined {
     for (const entry of document.connections.values()) {
       if (entry.clients.has(clientId)) {
-        return entry.connection.socketId;
+        const context: withContext<beforeHandleMessagePayload>["context"] =
+          entry.connection.context;
+        return context.user?.id;
       }
     }
     return undefined;
