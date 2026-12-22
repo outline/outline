@@ -114,6 +114,7 @@ describe("CsvConverter", () => {
       "==mark==",
       "[a](https://x.y)",
       ":smile:",
+      "!!required!!",
       "AT&amp;T",
       "a) b",
       "+++",
@@ -137,5 +138,12 @@ describe("CsvConverter", () => {
       expect(node.marks).toEqual([]);
       return true;
     });
+  });
+
+  it("should reject a table that needs too much padding", async () => {
+    const csv = `${"a\n".repeat(2000)}${",".repeat(1000)}b`;
+    await expect(CsvConverter.toMarkdown(csv)).rejects.toThrow(
+      "too many rows of different lengths"
+    );
   });
 });

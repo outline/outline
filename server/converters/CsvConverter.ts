@@ -3,6 +3,8 @@ import { escapeRegExp } from "es-toolkit/compat";
 import { FileImportError } from "@server/errors";
 import { BaseConverter } from "./BaseConverter";
 
+const MAX_PADDED_CELLS = 1_000_000;
+
 /**
  * Converts delimiter separated values (CSV, TSV) to a markdown table.
  */
@@ -112,6 +114,17 @@ export class CsvConverter extends BaseConverter {
           // Pad every row to the widest row so no cell is dropped.
           const rows = trimmedLines.slice(headerIndex);
           const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
+
+          // One very wide row would otherwise pad every other row to its width.
+          const cells = rows.reduce((sum, row) => sum + row.length, 0);
+          if (width * rows.length - cells > MAX_PADDED_CELLS) {
+            reject(
+              FileImportError(
+                "The CSV file has too many rows of different lengths to import as a table."
+              )
+            );
+            return;
+          }
           const toLine = (row: string[]) =>
             `| ${Array.from({ length: width }, (_, i) =>
               escapeCell(row[i] ?? "", "<br>")
@@ -143,7 +156,7 @@ function escapeCell(text: string, lineBreak: string): string {
     .split(/\r\n|\r|\n/)
     .map((line) =>
       line
-        .replace(/[\\|`*_~[\]<>$=:&]/g, "\\$&")
+        .replace(/[\\|`*_~[\]<>$=:&!]/g, "\\$&")
         .replace(/^(\s*)([#+-])/, "$1\\$2")
         .replace(/^(\s*(?:\d+|[a-z]))([.)])/i, "$1\\$2")
     )
