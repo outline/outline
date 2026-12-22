@@ -198,6 +198,36 @@ export default class Link extends Mark<LinkOptions> {
     const plugin: Plugin = new Plugin({
       props: {
         decorations: (state: EditorState) => plugin.getState(state),
+
+        // The link mark is not inclusive, so typing over a selected link would
+        // drop it. Keep the link in stored marks until the cursor moves.
+        handleTextInput: (view, from, to, text, deflt) => {
+          if (view.composing) {
+            return false;
+          }
+
+          const { state } = view;
+          const type = state.schema.marks.link;
+          let mark: ProsemirrorMark | undefined;
+
+          if (from === to) {
+            mark = type.isInSet(state.storedMarks ?? []);
+          } else {
+            const range = getMarkRange(state.doc.resolve(from), type);
+            mark = range && to <= range.to ? range.mark : undefined;
+          }
+
+          if (!mark) {
+            return false;
+          }
+
+          const end = from + text.length;
+          const tr = deflt().addMark(from, end, mark);
+          view.dispatch(
+            tr.setStoredMarks(mark.addToSet(tr.doc.resolve(end).marks()))
+          );
+          return true;
+        },
         handleDOMEvents: {
           contextmenu: (view: EditorView, event: MouseEvent) => {
             const result = view.posAtCoords({
