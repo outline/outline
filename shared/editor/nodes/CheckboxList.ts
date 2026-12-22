@@ -13,6 +13,7 @@ import {
   listWrappingInputRule,
 } from "../lib/listInputRule";
 import { RepairPlugin } from "../plugins/RepairPlugin";
+import { getLeadingCheckbox } from "./CheckboxItem";
 import { CheckboxListView } from "./CheckboxListView";
 import Node from "./Node";
 
@@ -39,9 +40,7 @@ export default class CheckboxList extends Node {
           priority: 51,
           getAttrs: (dom: HTMLUListElement) =>
             dom.children.length > 0 &&
-            Array.from(dom.children).every((li) =>
-              li.querySelector(':scope > input[type="checkbox"]')
-            )
+            Array.from(dom.children).every((li) => getLeadingCheckbox(li))
               ? null
               : false,
         },

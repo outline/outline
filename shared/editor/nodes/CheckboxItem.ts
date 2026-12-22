@@ -16,6 +16,25 @@ import checkboxRule from "../rules/checkboxes";
 import { CheckboxItemView } from "./CheckboxItemView";
 import Node from "./Node";
 
+/**
+ * Returns the checkbox input at the start of a list item, as used by task lists
+ * on other sites, e.g. GitHub.
+ *
+ * @param dom the list item element.
+ * @returns the leading checkbox input, or null if there is none.
+ */
+export function getLeadingCheckbox(dom: Element): HTMLInputElement | null {
+  for (const child of Array.from(dom.childNodes)) {
+    if (child.nodeName === "#text" && !child.textContent?.trim()) {
+      continue;
+    }
+    return child instanceof HTMLInputElement && child.type === "checkbox"
+      ? child
+      : null;
+  }
+  return null;
+}
+
 export default class CheckboxItem extends Node {
   get name() {
     return "checkbox_item";
@@ -44,9 +63,7 @@ export default class CheckboxItem extends Node {
           context: "checkbox_list/",
           priority: 51,
           getAttrs: (dom: HTMLLIElement) => {
-            const input = dom.querySelector<HTMLInputElement>(
-              ':scope > input[type="checkbox"]'
-            );
+            const input = getLeadingCheckbox(dom);
             return input ? { checked: input.checked } : false;
           },
         },

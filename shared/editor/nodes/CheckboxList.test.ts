@@ -36,4 +36,12 @@ describe.runIf(typeof document !== "undefined")("checklist parsing", () => {
       ).trim()
     ).toBe("* task\n* plain");
   });
+
+  it("keeps a list with trailing checkbox inputs as bullets", () => {
+    expect(
+      parseHTML(
+        `<ul><li>Email notifications <input type="checkbox" checked></li></ul>`
+      ).trim()
+    ).toBe("* Email notifications");
+  });
 });
