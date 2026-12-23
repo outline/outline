@@ -593,7 +593,10 @@ export default class Image extends SimpleImage {
     )?.attrs;
     if (typeof link?.href === "string" && link.href) {
       // An unbalanced parenthesis would end the link destination early.
-      const href = state.esc(link.href, false).replace(/[()]/g, "\\$&");
+      const href = link.href.replace(
+        state.inTable ? /[`*\\~()|]/g : /[`*\\~()]/g,
+        "\\$&"
+      );
       const title =
         typeof link.title === "string" && link.title
           ? ` "${escTitle(link.title)}"`

@@ -156,7 +156,7 @@ describe("Image node link", () => {
     const doc = parser.parse(
       `[![alt](/images/abstract.png "caption")](${destination}${suffix})`
     );
-    const linkHref = destination.replace("\\", "");
+    const linkHref = destination.replace(/\\/g, "");
     const { attrs } = findImageNode(doc);
 
     expect(attrs.title).toBe("caption");
