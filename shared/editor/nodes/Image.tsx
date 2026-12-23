@@ -26,6 +26,7 @@ import type { CommentAnchor } from "../commands/comment";
 import { addComment, addDraftCommentAnchor } from "../commands/comment";
 import { addLink } from "../commands/link";
 import { commentedImagePlugin } from "../plugins/CommentedImagePlugin";
+import imageLinks from "../rules/imageLinks";
 
 const imageSizeRegex = /\s=(\d+)?x(\d+)?$/;
 
@@ -546,9 +547,14 @@ export default class Image extends SimpleImage {
   toMarkdown(state: MarkdownSerializerState, node: ProsemirrorNode) {
     // Skip the preceding space for images at the start of a list item or Markdown parsers may
     // render them as code blocks
-    let markdown = state.inList ? "" : " ";
+    const prefix = state.inList ? "" : " ";
 
-    markdown +=
+    const escTitle = (title: string) => {
+      const escaped = title.replace(/["\\]/g, "\\$&");
+      return state.inTable ? escaped.replace(/\|/g, "\\|") : escaped;
+    };
+
+    let markdown =
       "![" +
       state.esc((node.attrs.alt || "").replace(/\n/g, "") || "", false) +
       "](" +
@@ -578,25 +584,50 @@ export default class Image extends SimpleImage {
     }
 
     if (titleParts.length > 0 || size) {
-      let title = titleParts.join(" ").replace(/["\\]/g, "\\$&");
-      if (state.inTable) {
-        title = title.replace(/\|/g, "\\|");
-      }
-      markdown += ' "' + title + size + '"';
+      markdown += ' "' + escTitle(titleParts.join(" ")) + size + '"';
     }
     markdown += ")";
-    state.write(markdown);
+
+    const link = (node.attrs.marks as NodeAttrMark[] | undefined)?.find(
+      (mark) => mark.type === "link"
+    )?.attrs;
+    if (typeof link?.href === "string" && link.href) {
+      // An unbalanced parenthesis would end the link destination early.
+      const href = link.href.replace(
+        state.inTable ? /[`*\\~()|]/g : /[`*\\~()]/g,
+        "\\$&"
+      );
+      const title =
+        typeof link.title === "string" && link.title
+          ? ` "${escTitle(link.title)}"`
+          : "";
+      markdown = `[${markdown}](${href}${title})`;
+    }
+
+    state.write(prefix + markdown);
   }
 
   parseMarkdown() {
     return {
       node: "image",
-      getAttrs: (token: Token) => ({
-        src: token.attrGet("src"),
-        alt: token.content || null,
-        ...parseTitleAttribute(token?.attrGet("title") || ""),
-      }),
+      getAttrs: (token: Token) => {
+        // Set by the imageLinks rule when the image is inside a link.
+        const href = token.attrGet("href");
+        const title = token.attrGet("linkTitle");
+        return {
+          src: token.attrGet("src"),
+          alt: token.content || null,
+          ...parseTitleAttribute(token?.attrGet("title") || ""),
+          marks: href
+            ? [{ type: "link", attrs: title ? { href, title } : { href } }]
+            : undefined,
+        };
+      },
     };
+  }
+
+  get rulePlugins() {
+    return [imageLinks];
   }
 
   keys(): Record<string, Command> {
