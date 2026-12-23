@@ -26,6 +26,7 @@ import type { CommentAnchor } from "../commands/comment";
 import { addComment, addDraftCommentAnchor } from "../commands/comment";
 import { addLink } from "../commands/link";
 import { commentedImagePlugin } from "../plugins/CommentedImagePlugin";
+import imageLinks from "../rules/imageLinks";
 
 const imageSizeRegex = /\s=(\d+)?x(\d+)?$/;
 
@@ -546,9 +547,9 @@ export default class Image extends SimpleImage {
   toMarkdown(state: MarkdownSerializerState, node: ProsemirrorNode) {
     // Skip the preceding space for images at the start of a list item or Markdown parsers may
     // render them as code blocks
-    let markdown = state.inList ? "" : " ";
+    const prefix = state.inList ? "" : " ";
 
-    markdown +=
+    let markdown =
       "![" +
       state.esc((node.attrs.alt || "").replace(/\n/g, "") || "", false) +
       "](" +
@@ -585,18 +586,35 @@ export default class Image extends SimpleImage {
       markdown += ' "' + title + size + '"';
     }
     markdown += ")";
-    state.write(markdown);
+
+    const href = (node.attrs.marks as NodeAttrMark[] | undefined)?.find(
+      (mark) => mark.type === "link"
+    )?.attrs?.href;
+    if (typeof href === "string" && href) {
+      markdown = "[" + markdown + "](" + state.esc(href, false) + ")";
+    }
+
+    state.write(prefix + markdown);
   }
 
   parseMarkdown() {
     return {
       node: "image",
-      getAttrs: (token: Token) => ({
-        src: token.attrGet("src"),
-        alt: token.content || null,
-        ...parseTitleAttribute(token?.attrGet("title") || ""),
-      }),
+      getAttrs: (token: Token) => {
+        // Set by the imageLinks rule when the image is inside a link.
+        const href = token.attrGet("href");
+        return {
+          src: token.attrGet("src"),
+          alt: token.content || null,
+          ...parseTitleAttribute(token?.attrGet("title") || ""),
+          marks: href ? [{ type: "link", attrs: { href } }] : undefined,
+        };
+      },
     };
+  }
+
+  get rulePlugins() {
+    return [imageLinks];
   }
 
   keys(): Record<string, Command> {

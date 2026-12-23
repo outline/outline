@@ -115,3 +115,34 @@ describe("Image node markdown escaping", () => {
     );
   });
 });
+
+describe("Image node link", () => {
+  const href = "https://example.com/target";
+  const linkMarks = [{ type: "link", attrs: { href } }];
+
+  it("stores a link around an image in attrs.marks, not as a node mark", () => {
+    const image = parser.parse(`[![alt](/images/abstract.png)](${href})`)
+      ?.firstChild?.firstChild;
+
+    expect(image?.type.name).toBe("image");
+    expect(image?.attrs.marks).toEqual(linkMarks);
+    expect(image?.marks).toEqual([]);
+  });
+
+  it("keeps the link on text in the same link as an image", () => {
+    const paragraph = parser.parse(
+      `[![alt](/images/abstract.png) text](${href})`
+    )?.firstChild;
+
+    expect(paragraph?.child(0).attrs.marks).toEqual(linkMarks);
+    expect(paragraph?.child(1).marks[0]?.attrs.href).toBe(href);
+  });
+
+  it("round-trips a linked image through markdown", () => {
+    const markdown = `[![alt](/images/abstract.png)](${href})`;
+    const output = serializer.serialize(parser.parse(markdown));
+
+    expect(output.trim()).toBe(markdown);
+    expect(findImageNode(parser.parse(output)).attrs.marks).toEqual(linkMarks);
+  });
+});
