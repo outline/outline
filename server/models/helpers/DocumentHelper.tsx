@@ -1375,8 +1375,9 @@ export class DocumentHelper {
       );
       const last = replacementNodes[replacementNodes.length - 1];
       if (last?.isText && node.isText && last.sameMarkup(node)) {
-        replacementNodes[replacementNodes.length - 1] = last.withText(
-          (last.text ?? "") + (node.text ?? "")
+        replacementNodes[replacementNodes.length - 1] = schema.text(
+          (last.text ?? "") + (node.text ?? ""),
+          last.marks
         );
       } else {
         replacementNodes.push(node);
