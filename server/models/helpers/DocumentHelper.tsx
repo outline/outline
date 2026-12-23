@@ -1,6 +1,6 @@
 import { isEqual, omit } from "es-toolkit/compat";
 import fastDeepEqual from "fast-deep-equal";
-import { Node, Fragment, type NodeType } from "prosemirror-model";
+import { Node, Fragment, Mark, type NodeType } from "prosemirror-model";
 import ukkonen from "ukkonen";
 import { updateYFragment, yDocToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
@@ -1303,8 +1303,8 @@ export class DocumentHelper {
 
     // Map the match to text-content positions. When the block's markdown
     // equals its plain text, markdown offsets map 1:1. When they differ
-    // (atoms like mentions, or formatting marks), locate the match in the
-    // block's textContent directly.
+    // (atoms like mentions, or formatting marks), map the same occurrence
+    // through a parse of the block's markdown.
     let localTextFrom = localMdFrom;
     let localTextTo = localMdTo;
 
@@ -1313,13 +1313,17 @@ export class DocumentHelper {
       contentMdStart + blockText.length
     );
     if (contentMd !== blockText) {
-      const findStr = markdown.slice(matchIndex, matchEnd);
-      const textIdx = blockText.indexOf(findStr);
-      if (textIdx < 0) {
+      const range = DocumentHelper.markdownToTextRange(
+        markdown.slice(contentMdStart, nodeMdTo),
+        blockText,
+        localMdFrom,
+        localMdTo
+      );
+      if (!range) {
         return undefined;
       }
-      localTextFrom = textIdx;
-      localTextTo = textIdx + findStr.length;
+      localTextFrom = range.from;
+      localTextTo = range.to;
     }
 
     // Atom inline nodes (mentions, images) have text representations that
@@ -1350,10 +1354,25 @@ export class DocumentHelper {
       return undefined;
     }
 
+    // Like typing over a selection, the replacement keeps the marks that span
+    // the whole match. Its own marks win over a kept mark of the same type.
+    let spanMarks: readonly Mark[] | undefined;
+    blockNode.nodesBetween(pmInlineFrom, pmInlineTo, (child) => {
+      spanMarks = spanMarks
+        ? spanMarks.filter((mark) => mark.isInSet(child.marks))
+        : child.marks;
+    });
+
     // Splice: keep inline content before match + replacement + after match.
-    const inlineBefore = blockNode.content.cut(0, pmInlineFrom);
-    const inlineAfter = blockNode.content.cut(pmInlineTo);
-    const content = inlineBefore.append(replacementContent).append(inlineAfter);
+    let content = blockNode.content.cut(0, pmInlineFrom);
+    replacementContent.forEach((child) => {
+      const marks = child.marks.reduce(
+        (set, mark) => mark.addToSet(set),
+        spanMarks ?? Mark.none
+      );
+      content = content.append(Fragment.from(child.mark(marks)));
+    });
+    content = content.append(blockNode.content.cut(pmInlineTo));
 
     if (!blockNode.type.validContent(content)) {
       return undefined;
@@ -1401,6 +1420,46 @@ export class DocumentHelper {
     }
 
     return firstBlock.content;
+  }
+
+  /**
+   * Map a range in the markdown of a textblock to the same range in its text
+   * content, by parsing the markdown with a sentinel at each end of the range.
+   *
+   * @param blockMd The markdown of the textblock.
+   * @param blockText The text content of the textblock.
+   * @param mdFrom Start of the range in the markdown.
+   * @param mdTo End of the range in the markdown.
+   * @returns The range in the text content, or undefined if the markdown range
+   *   is not the same plain text in the block.
+   */
+  private static markdownToTextRange(
+    blockMd: string,
+    blockText: string,
+    mdFrom: number,
+    mdTo: number
+  ): { from: number; to: number } | undefined {
+    // A private use character is not markdown syntax, so it parses as text.
+    const sentinel = "\uE000";
+    const parts = parser
+      .parse(
+        blockMd.slice(0, mdFrom) +
+          sentinel +
+          blockMd.slice(mdFrom, mdTo) +
+          sentinel +
+          blockMd.slice(mdTo)
+      )
+      .textContent.split(sentinel);
+
+    if (
+      parts.length !== 3 ||
+      parts.join("") !== blockText ||
+      parts[1] !== blockMd.slice(mdFrom, mdTo)
+    ) {
+      return undefined;
+    }
+
+    return { from: parts[0].length, to: parts[0].length + parts[1].length };
   }
 
   /**

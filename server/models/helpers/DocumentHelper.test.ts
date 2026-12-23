@@ -632,6 +632,87 @@ describe("DocumentHelper", () => {
       ]);
     });
 
+    it.each([
+      [
+        "Call **Tom** Smith or Tom Smith",
+        "Tom Smith",
+        "Jane Doe",
+        "Call **Tom** Smith or Jane Doe",
+      ],
+      [
+        "# **Tom** Smith or Tom Smith",
+        "Tom Smith",
+        "Jane Doe",
+        "# **Tom** Smith or Jane Doe",
+      ],
+      [
+        "See the [setup guide](https://example.com) now",
+        "setup guide",
+        "install guide",
+        "See the [install guide](https://example.com) now",
+      ],
+      [
+        "This is **very importnat** text",
+        "importnat",
+        "important",
+        "This is **very important** text",
+      ],
+      ["Plain *teh* word", "teh", "the", "Plain *the* word"],
+      ["Run `npm` now", "npm", "yarn", "Run `yarn` now"],
+      ["Plain **teh** word", "teh", "_the_", "Plain ***the*** word"],
+    ])(
+      "should patch %j at the matched text and keep its marks",
+      async (text, findText, replacement, expected) => {
+        const document = await buildDocument({ text });
+        const result = DocumentHelper.applyMarkdownToDocument(
+          document,
+          replacement,
+          TextEditMode.Patch,
+          findText
+        );
+        expect(result.text.trim()).toBe(expected);
+      }
+    );
+
+    it("should keep a comment mark on other text when patching inside a mark", async () => {
+      const comment = {
+        type: "comment",
+        attrs: {
+          id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+          userId: "u",
+          draft: false,
+          resolved: false,
+        },
+      };
+      const document = await buildDocument({
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                { type: "text", text: "Hello", marks: [comment] },
+                { type: "text", text: " " },
+                { type: "text", text: "wrold", marks: [{ type: "strong" }] },
+              ],
+            },
+          ],
+        },
+      });
+
+      const result = DocumentHelper.applyMarkdownToDocument(
+        document,
+        "world",
+        TextEditMode.Patch,
+        "wrold"
+      );
+      expect(result.content?.content?.[0].content).toEqual([
+        { type: "text", text: "Hello", marks: [comment] },
+        { type: "text", text: " " },
+        { type: "text", text: "world", marks: [{ type: "strong" }] },
+      ]);
+    });
+
     it("should merge prepended text into the first paragraph", async () => {
       const document = await buildDocument({ text: "Existing" });
       const result = DocumentHelper.applyMarkdownToDocument(
