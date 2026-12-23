@@ -145,4 +145,45 @@ describe("Image node link", () => {
     expect(output.trim()).toBe(markdown);
     expect(findImageNode(parser.parse(output)).attrs.marks).toEqual(linkMarks);
   });
+
+  it.each([
+    ["an unbalanced parenthesis", "https://example.com/a\\)b", undefined],
+    ["balanced parentheses", "https://example.com/a_(b)", undefined],
+    ["a title", "https://example.com", "tooltip"],
+    ["quotes and a backslash", "https://example.com", `a "b" 'c' (d) \\ e`],
+  ])("round-trips an image link with %s", (_name, destination, title) => {
+    const suffix = title ? ` "${title.replace(/["\\]/g, "\\$&")}"` : "";
+    const doc = parser.parse(
+      `[![alt](/images/abstract.png "caption")](${destination}${suffix})`
+    );
+    const linkHref = destination.replace("\\", "");
+    const { attrs } = findImageNode(doc);
+
+    expect(attrs.title).toBe("caption");
+    expect(attrs.marks).toEqual([
+      {
+        type: "link",
+        attrs: title ? { href: linkHref, title } : { href: linkHref },
+      },
+    ]);
+    expect(parser.parse(serializer.serialize(doc))?.toJSON()).toEqual(
+      doc?.toJSON()
+    );
+  });
+
+  it("round-trips an image link with pipes inside a table", () => {
+    const doc = parser.parse(
+      `| [![alt](/a.png)](https://example.com/?q=a\\|b "c\\|d") |\n|----|\n| cell |`
+    );
+
+    expect(findImageNode(doc).attrs.marks).toEqual([
+      {
+        type: "link",
+        attrs: { href: expect.stringMatching(/a(\||%7C)b$/), title: "c|d" },
+      },
+    ]);
+    expect(parser.parse(serializer.serialize(doc))?.toJSON()).toEqual(
+      doc?.toJSON()
+    );
+  });
 });

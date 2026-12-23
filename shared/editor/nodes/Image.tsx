@@ -549,6 +549,11 @@ export default class Image extends SimpleImage {
     // render them as code blocks
     const prefix = state.inList ? "" : " ";
 
+    const escTitle = (title: string) => {
+      const escaped = title.replace(/["\\]/g, "\\$&");
+      return state.inTable ? escaped.replace(/\|/g, "\\|") : escaped;
+    };
+
     let markdown =
       "![" +
       state.esc((node.attrs.alt || "").replace(/\n/g, "") || "", false) +
@@ -579,19 +584,21 @@ export default class Image extends SimpleImage {
     }
 
     if (titleParts.length > 0 || size) {
-      let title = titleParts.join(" ").replace(/["\\]/g, "\\$&");
-      if (state.inTable) {
-        title = title.replace(/\|/g, "\\|");
-      }
-      markdown += ' "' + title + size + '"';
+      markdown += ' "' + escTitle(titleParts.join(" ")) + size + '"';
     }
     markdown += ")";
 
-    const href = (node.attrs.marks as NodeAttrMark[] | undefined)?.find(
+    const link = (node.attrs.marks as NodeAttrMark[] | undefined)?.find(
       (mark) => mark.type === "link"
-    )?.attrs?.href;
-    if (typeof href === "string" && href) {
-      markdown = "[" + markdown + "](" + state.esc(href, false) + ")";
+    )?.attrs;
+    if (typeof link?.href === "string" && link.href) {
+      // An unbalanced parenthesis would end the link destination early.
+      const href = state.esc(link.href, false).replace(/[()]/g, "\\$&");
+      const title =
+        typeof link.title === "string" && link.title
+          ? ` "${escTitle(link.title)}"`
+          : "";
+      markdown = `[${markdown}](${href}${title})`;
     }
 
     state.write(prefix + markdown);
@@ -603,11 +610,14 @@ export default class Image extends SimpleImage {
       getAttrs: (token: Token) => {
         // Set by the imageLinks rule when the image is inside a link.
         const href = token.attrGet("href");
+        const title = token.attrGet("linkTitle");
         return {
           src: token.attrGet("src"),
           alt: token.content || null,
           ...parseTitleAttribute(token?.attrGet("title") || ""),
-          marks: href ? [{ type: "link", attrs: { href } }] : undefined,
+          marks: href
+            ? [{ type: "link", attrs: title ? { href, title } : { href } }]
+            : undefined,
         };
       },
     };

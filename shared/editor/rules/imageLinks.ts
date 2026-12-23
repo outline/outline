@@ -3,8 +3,8 @@ import type Token from "markdown-it/lib/token.mjs";
 
 /**
  * A markdown-it plugin that moves the link around an image onto the image
- * token as an `href` attribute. The image node then holds the link in
- * `attrs.marks`, the same form the editor writes, and not as a node mark.
+ * token as `href` and `linkTitle` attributes. The image node then holds the
+ * link in `attrs.marks`, the same form the editor writes, and not as a node mark.
  *
  * @param md the markdown-it instance.
  */
@@ -25,6 +25,7 @@ export default function imageLinks(md: MarkdownIt) {
           link = undefined;
         } else if (token.type === "image" && link) {
           token.attrSet("href", link.attrGet("href") ?? "");
+          token.attrSet("linkTitle", link.attrGet("title") ?? "");
 
           // Close the link before the image and open it again after, so text
           // in the same link keeps it.
