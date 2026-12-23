@@ -713,6 +713,100 @@ describe("DocumentHelper", () => {
       ]);
     });
 
+    it.each([
+      ["after", false],
+      ["before", true],
+    ])(
+      "should keep a comment mark when patching next to an image %s the match",
+      async (_name, imageFirst) => {
+        const comment = {
+          type: "comment",
+          attrs: {
+            id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            userId: "u",
+            draft: false,
+            resolved: false,
+          },
+        };
+        const image = {
+          type: "image",
+          attrs: { src: "https://example.com/a.png", alt: "" },
+        };
+        const text = [
+          { type: "text", text: "Keep", marks: [comment, { type: "strong" }] },
+          { type: "text", text: " wrold " },
+        ];
+        const document = await buildDocument({
+          content: {
+            type: "doc",
+            content: [
+              {
+                type: "paragraph",
+                content: imageFirst ? [image, ...text] : [...text, image],
+              },
+            ],
+          },
+        });
+
+        const result = DocumentHelper.applyMarkdownToDocument(
+          document,
+          "world",
+          TextEditMode.Patch,
+          "wrold"
+        );
+        const paragraph = result.content?.content?.[0].content ?? [];
+        expect(paragraph).toContainEqual(text[0]);
+        expect(paragraph).toContainEqual({ type: "text", text: " world " });
+      }
+    );
+
+    it("should patch the matched text after an image", async () => {
+      const document = await buildDocument({
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                {
+                  type: "image",
+                  attrs: { src: "https://example.com/a.png", alt: "" },
+                },
+                { type: "text", text: "Some plain text then wrold end" },
+              ],
+            },
+          ],
+        },
+      });
+      const result = DocumentHelper.applyMarkdownToDocument(
+        document,
+        "world",
+        TextEditMode.Patch,
+        "wrold"
+      );
+      expect(result.content?.content?.[0].content?.[1]).toEqual({
+        type: "text",
+        text: "Some plain text then world end",
+      });
+    });
+
+    it("should join replacement runs that end up with the same marks", async () => {
+      const document = await buildDocument({
+        text: "This is **very importnat** text",
+      });
+      const result = DocumentHelper.applyMarkdownToDocument(
+        document,
+        "**imp**ortant",
+        TextEditMode.Patch,
+        "importnat"
+      );
+      expect(result.content?.content?.[0].content).toEqual([
+        { type: "text", text: "This is " },
+        { type: "text", text: "very important", marks: [{ type: "strong" }] },
+        { type: "text", text: " text" },
+      ]);
+    });
+
     it("should merge prepended text into the first paragraph", async () => {
       const document = await buildDocument({ text: "Existing" });
       const result = DocumentHelper.applyMarkdownToDocument(

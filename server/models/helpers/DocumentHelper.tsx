@@ -1285,11 +1285,12 @@ export class DocumentHelper {
     let textOffset = 0;
 
     blockNode.forEach((child: Node, offset: number) => {
-      const childTextLen = child.isText
-        ? child.text!.length
-        : child.type.spec.leafText
-          ? (child.type.spec.leafText as (n: Node) => string)(child).length
-          : 0;
+      // Measure the same way as textContent, so offsets match blockText.
+      const childTextLen = blockNode.textBetween(
+        offset,
+        offset + child.nodeSize,
+        ""
+      ).length;
 
       segments.push({
         textFrom: textOffset,
@@ -1363,16 +1364,30 @@ export class DocumentHelper {
         : child.marks;
     });
 
-    // Splice: keep inline content before match + replacement + after match.
-    let content = blockNode.content.cut(0, pmInlineFrom);
+    // Adding marks can make adjacent text runs equal, so join them.
+    const replacementNodes: Node[] = [];
     replacementContent.forEach((child) => {
-      const marks = child.marks.reduce(
-        (set, mark) => mark.addToSet(set),
-        spanMarks ?? Mark.none
+      const node = child.mark(
+        child.marks.reduce(
+          (set, mark) => mark.addToSet(set),
+          spanMarks ?? Mark.none
+        )
       );
-      content = content.append(Fragment.from(child.mark(marks)));
+      const last = replacementNodes[replacementNodes.length - 1];
+      if (last?.isText && node.isText && last.sameMarkup(node)) {
+        replacementNodes[replacementNodes.length - 1] = last.withText(
+          (last.text ?? "") + (node.text ?? "")
+        );
+      } else {
+        replacementNodes.push(node);
+      }
     });
-    content = content.append(blockNode.content.cut(pmInlineTo));
+
+    // Splice: keep inline content before match + replacement + after match.
+    const content = blockNode.content
+      .cut(0, pmInlineFrom)
+      .append(Fragment.fromArray(replacementNodes))
+      .append(blockNode.content.cut(pmInlineTo));
 
     if (!blockNode.type.validContent(content)) {
       return undefined;
@@ -1430,8 +1445,8 @@ export class DocumentHelper {
    * @param blockText The text content of the textblock.
    * @param mdFrom Start of the range in the markdown.
    * @param mdTo End of the range in the markdown.
-   * @returns The range in the text content, or undefined if the markdown range
-   *   is not the same plain text in the block.
+   * @returns The range in the text content, or undefined if the range cannot
+   *   be mapped without ambiguity.
    */
   private static markdownToTextRange(
     blockMd: string,
@@ -1450,16 +1465,32 @@ export class DocumentHelper {
           blockMd.slice(mdTo)
       )
       .textContent.split(sentinel);
+    const [before, match, after] = parts;
 
-    if (
-      parts.length !== 3 ||
-      parts.join("") !== blockText ||
-      parts[1] !== blockMd.slice(mdFrom, mdTo)
-    ) {
+    if (parts.length !== 3 || match !== blockMd.slice(mdFrom, mdTo)) {
       return undefined;
     }
 
-    return { from: parts[0].length, to: parts[0].length + parts[1].length };
+    // The serializer can add whitespace (e.g. before an image), so anchor on
+    // whichever side of the match parses to the exact block text.
+    if (
+      blockText.startsWith(before) &&
+      blockText.startsWith(match, before.length)
+    ) {
+      return { from: before.length, to: before.length + match.length };
+    }
+
+    const to = blockText.length - after.length;
+    const from = to - match.length;
+    if (
+      from >= 0 &&
+      blockText.endsWith(after) &&
+      blockText.startsWith(match, from)
+    ) {
+      return { from, to };
+    }
+
+    return undefined;
   }
 
   /**
