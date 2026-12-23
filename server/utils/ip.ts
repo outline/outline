@@ -1,4 +1,19 @@
+import { ServerResponse } from "node:http";
+import type { IncomingMessage } from "node:http";
 import net from "node:net";
+import type Koa from "koa";
+
+/**
+ * Get the client IP of a raw request, such as a websocket upgrade request,
+ * with the same proxy settings that Koa uses for `ctx.ip`.
+ *
+ * @param app the Koa app that holds the proxy settings.
+ * @param req the incoming request.
+ * @returns the client IP address.
+ */
+export function getRequestIp(app: Koa, req: IncomingMessage): string {
+  return app.createContext(req, new ServerResponse(req)).ip;
+}
 
 /**
  * Normalize an IP address string for storage in audit columns.
