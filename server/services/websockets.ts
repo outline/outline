@@ -34,12 +34,16 @@ export type SocketWithAuth = IO.Socket & {
  * Authenticate the socket with the given token, returning the user model and
  * attaching lightweight auth identifiers for the lifetime of the connection.
  *
+ * @param app the Koa app that holds the proxy settings.
  * @param socket the connecting socket.
  * @returns the authenticated user.
  * @throws AuthenticationError if the token is missing or invalid.
  * @throws AccessRestrictedError if an access guard denies access.
  */
-export async function authenticate(socket: SocketWithAuth): Promise<User> {
+export async function authenticate(
+  app: Koa,
+  socket: SocketWithAuth
+): Promise<User> {
   const cookies = socket.request.headers.cookie
     ? cookie.parse(socket.request.headers.cookie)
     : {};
@@ -53,7 +57,7 @@ export async function authenticate(socket: SocketWithAuth): Promise<User> {
   await assertAccessAllowed({
     team: user.team,
     user,
-    ip: getRequestIp(socket.request),
+    ip: getRequestIp(app, socket.request) || undefined,
     source: AccessSource.Websockets,
   });
   socket.client.auth = { userId: user.id, teamId: user.teamId };
@@ -156,7 +160,7 @@ export default function init(
     });
 
     try {
-      const user = await authenticate(socket);
+      const user = await authenticate(app, socket);
       Logger.debug("websockets", `Authenticated socket ${socket.id}`);
 
       socket.emit("authenticated", true);

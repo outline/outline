@@ -7,6 +7,7 @@ import type {
 import { IncomingMessage } from "node:http";
 import { Socket } from "node:net";
 import { addHours, subSeconds } from "date-fns";
+import Koa from "koa";
 import { Minute } from "@shared/utils/time";
 import { AuthorizationChanged } from "@shared/collaboration/CloseEvents";
 import { CollectionPermission } from "@shared/types";
@@ -78,7 +79,7 @@ describe("AuthenticationExtension", () => {
   };
 
   beforeEach(() => {
-    extension = new AuthenticationExtension();
+    extension = new AuthenticationExtension(new Koa());
   });
 
   afterEach(() => extension.onDestroy({} as onDestroyPayload));

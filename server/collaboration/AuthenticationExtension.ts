@@ -8,6 +8,7 @@ import type {
   onDestroyPayload,
 } from "@hocuspocus/server";
 import { uniq } from "es-toolkit";
+import type Koa from "koa";
 import semver from "semver";
 import {
   AuthorizationChanged,
@@ -90,6 +91,15 @@ export default class AuthenticationExtension implements Extension {
     Logger.debug("multiplayer", "Published access change", scope);
   }
 
+  /**
+   * Creates the extension.
+   *
+   * @param app the Koa app that holds the proxy settings.
+   */
+  constructor(app: Koa) {
+    this.app = app;
+  }
+
   async onAuthenticate({
     connection,
     token,
@@ -114,7 +124,7 @@ export default class AuthenticationExtension implements Extension {
     await assertAccessAllowed({
       team: user.team,
       user,
-      ip: request ? getRequestIp(request) : undefined,
+      ip: request ? getRequestIp(this.app, request) || undefined : undefined,
       source: AccessSource.Collaboration,
     });
     const document = await Document.findByPk(documentId, {
@@ -314,6 +324,8 @@ export default class AuthenticationExtension implements Extension {
       connection.close(AuthorizationChanged);
     }
   }
+
+  private app: Koa;
 
   private instance?: Hocuspocus;
 

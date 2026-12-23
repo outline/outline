@@ -1,5 +1,6 @@
 import { IncomingMessage } from "node:http";
 import { Socket } from "node:net";
+import Koa from "koa";
 import { AccessRestrictedError } from "@server/errors";
 import type User from "@server/models/User";
 import { buildUser } from "@server/test/factories";
@@ -19,7 +20,7 @@ describe("websockets authenticate", () => {
 
   it("should pass the resolved ip and source to the guard", async () => {
     const user = await buildUser();
-    await authenticate(buildSocket(user));
+    await authenticate(new Koa(), buildSocket(user));
 
     expect(accessGuard).toHaveBeenCalledWith({
       team: expect.objectContaining({ id: user.teamId }),
@@ -36,7 +37,7 @@ describe("websockets authenticate", () => {
     const user = await buildUser();
     const socket = buildSocket(user);
 
-    await expect(authenticate(socket)).rejects.toMatchObject({
+    await expect(authenticate(new Koa(), socket)).rejects.toMatchObject({
       id: "access_restricted",
     });
     expect(socket.client.auth).toBeUndefined();

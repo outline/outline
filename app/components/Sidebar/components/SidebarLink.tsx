@@ -388,6 +388,13 @@ const Label = styled.div<{ $ellipsis: boolean }>`
 
   * {
     unicode-bidi: plaintext;
+
+    /* Align with the sidebar direction, not the direction of the title text. */
+    text-align: left;
+
+    [dir="rtl"] & {
+      text-align: right;
+    }
   }
 `;
 
