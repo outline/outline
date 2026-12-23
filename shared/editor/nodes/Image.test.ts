@@ -120,7 +120,7 @@ describe("Image node link", () => {
   const href = "https://example.com/target";
   const linkMarks = [{ type: "link", attrs: { href } }];
 
-  it("stores a link around an image in attrs.marks, not as a node mark", () => {
+  it("stores a link around an image in attrs.marks", () => {
     const image = parser.parse(`[![alt](/images/abstract.png)](${href})`)
       ?.firstChild?.firstChild;
 
