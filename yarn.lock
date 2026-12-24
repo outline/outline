@@ -12651,10 +12651,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"isbot@npm:^5.2.5":
-  version: 5.2.5
-  resolution: "isbot@npm:5.2.5"
-  checksum: 10c0/c0c752106ad7fd7c2c82238c320e7b0f106a7b8682199f0ede5bc3a44c255ddb00111375a39dadae1675921e96646874e85b5591acc69bf9c62a2c1339ae6a5e
+"isbot@npm:^5.2.6":
+  version: 5.2.6
+  resolution: "isbot@npm:5.2.6"
+  checksum: 10c0/69a3fc797328691f5e5477d110b9333a7fdc1da5e700282d50d12f20fce52ecd6c218e4679fbb36ad48c155d4df46ef541b1db1398f1c1dcffa7d5711446c5ee
   languageName: node
   linkType: hard
 
@@ -14906,7 +14906,7 @@ __metadata:
     ioredis: "npm:^5.11.1"
     ioredis-mock: "npm:^8.13.1"
     ipaddr.js: "npm:^2.5.0"
-    isbot: "npm:^5.2.5"
+    isbot: "npm:^5.2.6"
     iso-639-3: "npm:^3.0.1"
     js-yaml: "npm:^4.3.3"
     js.foresight: "npm:^4.2.1"
