@@ -1,13 +1,23 @@
+import { randomUUID } from "node:crypto";
 import { randomString } from "@shared/random";
-import { IntegrationService, IntegrationType } from "@shared/types";
+import {
+  CommentingAccess,
+  DocumentPermission,
+  IntegrationService,
+  IntegrationType,
+  TeamPreference,
+  UserRole,
+} from "@shared/types";
 import type { Document, User } from "@server/models";
 import {
   Integration,
   IntegrationAuthentication,
   SearchQuery,
+  UserMembership,
 } from "@server/models";
 import {
   buildCollection,
+  buildComment,
   buildDocument,
   buildIntegration,
   buildTeam,
@@ -62,7 +72,7 @@ describe("#hooks.unfurl", () => {
   const buildPostIntegration = (user: User) =>
     buildSlackIntegration(user, IntegrationType.Post, ["incoming-webhook"]);
 
-  const unfurl = (user: User, document: Document) =>
+  const unfurl = (user: User, document: Document, url = document.url) =>
     server.post("/api/hooks.unfurl", {
       body: {
         token: env.SLACK_VERIFICATION_TOKEN,
@@ -76,7 +86,7 @@ describe("#hooks.unfurl", () => {
           links: [
             {
               domain: "getoutline.com",
-              url: document.url,
+              url,
             },
           ],
         },
@@ -178,6 +188,162 @@ describe("#hooks.unfurl", () => {
 
     await unfurl(user, document);
     expect(Slack.post).not.toHaveBeenCalled();
+  });
+
+  describe("comment links", () => {
+    const setup = async ({
+      commenting = CommentingAccess.Members,
+      role = UserRole.Member,
+    }: { commenting?: CommentingAccess; role?: UserRole } = {}) => {
+      const team = await buildTeam();
+      team.setPreference(TeamPreference.Commenting, commenting);
+      await team.save();
+
+      const user = await buildUser({ teamId: team.id, role });
+      const author = await buildUser({ teamId: team.id });
+      const collection = await buildCollection({
+        teamId: team.id,
+        userId: author.id,
+        permission: null,
+      });
+      const document = await buildDocument({
+        teamId: team.id,
+        userId: author.id,
+        collectionId: collection.id,
+      });
+      const comment = await buildComment({
+        userId: author.id,
+        documentId: document.id,
+      });
+      await buildCommandIntegration(author);
+
+      return { user, author, collection, document, comment };
+    };
+
+    const addToDocument = (user: User, author: User, document: Document) =>
+      UserMembership.create({
+        userId: user.id,
+        documentId: document.id,
+        createdById: author.id,
+        permission: DocumentPermission.Read,
+      });
+
+    const expectUnfurls = (unfurls: Record<string, unknown>) =>
+      expect(Slack.post).toHaveBeenCalledWith(
+        "chat.unfurl",
+        expect.objectContaining({ unfurls })
+      );
+
+    it.each([UserRole.Member, UserRole.Guest])(
+      "should return the comment for a %s when commenting is enabled",
+      async (role) => {
+        const { user, author, document, comment } = await setup({ role });
+        await addToDocument(user, author, document);
+        const url = `${document.url}?commentId=${comment.id}`;
+
+        const res = await unfurl(user, document, url);
+        expect(res.status).toEqual(200);
+        expectUnfurls({
+          [url]: {
+            title: `Comment by ${author.name} on “${document.title}”`,
+            text: comment.toPlainText(),
+          },
+        });
+      }
+    );
+
+    it.each([UserRole.Member, UserRole.Guest])(
+      "should not return the comment for a %s when commenting is disabled",
+      async (role) => {
+        const { user, author, document, comment } = await setup({
+          commenting: CommentingAccess.None,
+          role,
+        });
+        await addToDocument(user, author, document);
+
+        const res = await unfurl(
+          user,
+          document,
+          `${document.url}?commentId=${comment.id}`
+        );
+        expect(res.status).toEqual(200);
+        expectUnfurls({});
+      }
+    );
+
+    it("should return the document when commenting is disabled", async () => {
+      const { user, author, document } = await setup({
+        commenting: CommentingAccess.None,
+      });
+      await addToDocument(user, author, document);
+
+      const res = await unfurl(user, document);
+      expect(res.status).toEqual(200);
+      expectUnfurls({
+        [document.url]: expect.objectContaining({ title: document.title }),
+      });
+    });
+
+    it("should not return the comment without access to the document", async () => {
+      const { user, document, comment } = await setup();
+
+      const res = await unfurl(
+        user,
+        document,
+        `${document.url}?commentId=${comment.id}`
+      );
+      expect(res.status).toEqual(200);
+      expectUnfurls({});
+    });
+
+    it("should not return a missing comment", async () => {
+      const { user, author, document } = await setup();
+      await addToDocument(user, author, document);
+
+      const res = await unfurl(
+        user,
+        document,
+        `${document.url}?commentId=${randomUUID()}`
+      );
+      expect(res.status).toEqual(200);
+      expectUnfurls({});
+    });
+
+    it("should not return a deleted comment", async () => {
+      const { user, author, document, comment } = await setup();
+      await addToDocument(user, author, document);
+      await comment.destroy();
+
+      const res = await unfurl(
+        user,
+        document,
+        `${document.url}?commentId=${comment.id}`
+      );
+      expect(res.status).toEqual(200);
+      expectUnfurls({});
+    });
+
+    it("should not return a comment from another document", async () => {
+      const { user, author, collection, document } = await setup();
+      await addToDocument(user, author, document);
+      const otherDocument = await buildDocument({
+        teamId: author.teamId,
+        userId: author.id,
+        collectionId: collection.id,
+      });
+      const comment = await buildComment({
+        userId: author.id,
+        documentId: otherDocument.id,
+      });
+
+      const res = await unfurl(
+        user,
+        document,
+        `${document.url}?commentId=${comment.id}`
+      );
+      expect(res.status).toEqual(200);
+      expectUnfurls({});
+    });
   });
 });
 
