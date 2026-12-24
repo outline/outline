@@ -7,6 +7,7 @@ import {
   TeamPreference,
 } from "@shared/types";
 import {
+  buildApiKey,
   buildUser,
   buildViewer,
   buildCollection,
@@ -444,6 +445,63 @@ describe("list_documents", () => {
     });
     expect(searchQuery?.source).toEqual(SearchQuerySource.MCP);
     expect(searchQuery?.query).toEqual("Metaphysics");
+  });
+
+  it("requires the search scope to search documents", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      title: "Metaphysics",
+    });
+    const auth = await buildOAuthAuthentication({
+      user,
+      scope: ["/api/documents.list"],
+    });
+    const apiKey = await buildApiKey({
+      userId: user.id,
+      scope: ["/api/documents.list"],
+    });
+
+    for (const token of [auth.accessToken!, apiKey.value!]) {
+      const search = await callMcpTool(server, token, "list_documents", {
+        query: "Metaphysics",
+      });
+      expect(search?.result?.isError).toBe(true);
+      expect(search?.result?.content?.[0]?.text).toContain(
+        "Access token does not have access to this resource"
+      );
+
+      const list = await callMcpTool(server, token, "list_documents");
+      expect(list?.result?.isError).toBeFalsy();
+      expect(JSON.stringify(list?.result?.content)).toContain(document.id);
+    }
+
+    expect(await SearchQuery.count({ where: { teamId: user.teamId } })).toEqual(
+      0
+    );
+  });
+
+  it.each([
+    [["/api/documents.list", "/api/documents.search"]],
+    [["documents:read"]],
+    [["read"]],
+    [["write"]],
+  ])("searches documents with scope %j", async (scope) => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      title: "Metaphysics",
+    });
+    const auth = await buildOAuthAuthentication({ user, scope });
+
+    const res = await callMcpTool(server, auth.accessToken!, "list_documents", {
+      query: "Metaphysics",
+    });
+
+    expect(res?.result?.isError).toBeFalsy();
+    expect(JSON.stringify(res?.result?.content)).toContain(document.id);
   });
 
   it("does not record a search query when listing recent documents", async () => {
