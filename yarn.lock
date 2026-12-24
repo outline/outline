@@ -1608,10 +1608,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@css-inline/css-inline-wasm@npm:^0.27.0":
-  version: 0.27.0
-  resolution: "@css-inline/css-inline-wasm@npm:0.27.0"
-  checksum: 10c0/d64a5c55f7486cb30e8f7ec73429a6f3623d2e727ef2087e082a6f71e4ec01cb7083e9b1dc744e587ce76535dd1f6a9aff47e80f5811e9c825d226ae7f877559
+"@css-inline/css-inline-wasm@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@css-inline/css-inline-wasm@npm:0.28.0"
+  checksum: 10c0/68bcd7e9670207526c1516b1ab7b09aa3814bd57b049138c99677004630c6718ada89928644dfd9b065fab29a29aa8d932e62e751f5a07a7b26b9165a755aa77
   languageName: node
   linkType: hard
 
@@ -14778,7 +14778,7 @@ __metadata:
     "@bull-board/api": "npm:^6.21.3"
     "@bull-board/koa": "npm:^6.21.3"
     "@bull-board/ui": "npm:^6.21.3"
-    "@css-inline/css-inline-wasm": "npm:^0.27.0"
+    "@css-inline/css-inline-wasm": "npm:^0.28.0"
     "@dnd-kit/core": "npm:^6.3.1"
     "@dnd-kit/modifiers": "npm:^9.0.0"
     "@dnd-kit/sortable": "npm:^10.0.0"
