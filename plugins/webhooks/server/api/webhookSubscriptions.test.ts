@@ -1,4 +1,5 @@
 import env from "@server/env";
+import { WebhookSubscription } from "@server/models";
 import {
   buildAdmin,
   buildApiKey,
@@ -159,6 +160,48 @@ describe("#webhookSubscriptions.list", () => {
 });
 
 describe("#webhookSubscriptions.create", () => {
+  it.each([["create"], ["/api/*.create"]])(
+    "should not allow an api key with the %s scope",
+    async (scope) => {
+      const admin = await buildAdmin();
+      const apiKey = await buildApiKey({ userId: admin.id, scope: [scope] });
+
+      const res = await server.post("/api/webhookSubscriptions.create", {
+        headers: { authorization: `Bearer ${apiKey.value}` },
+        body: {
+          name: "Test webhook",
+          url: "https://www.example.com",
+          events: ["documents"],
+        },
+      });
+
+      expect(res.status).toEqual(403);
+      expect(
+        await WebhookSubscription.count({ where: { teamId: admin.teamId } })
+      ).toBe(0);
+    }
+  );
+
+  it.each([
+    ["write"],
+    ["webhookSubscriptions:create"],
+    ["/api/webhookSubscriptions.create"],
+  ])("should allow an api key with the %s scope", async (scope) => {
+    const admin = await buildAdmin();
+    const apiKey = await buildApiKey({ userId: admin.id, scope: [scope] });
+
+    const res = await server.post("/api/webhookSubscriptions.create", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: {
+        name: "Test webhook",
+        url: "https://www.example.com",
+        events: ["documents"],
+      },
+    });
+
+    expect(res.status).toEqual(200);
+  });
+
   it("should fail with status 401 unauthorized when user token is missing", async () => {
     const res = await server.post("/api/webhookSubscriptions.create", {
       body: {},

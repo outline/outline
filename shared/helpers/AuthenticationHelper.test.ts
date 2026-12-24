@@ -167,12 +167,51 @@ describe("AuthenticationHelper", () => {
         const scopes = ["create"];
 
         expect(canAccess("/api/documents.create", scopes)).toBe(true);
-        expect(canAccess("/api/users.create", scopes)).toBe(true);
+        expect(canAccess("/api/users.create", scopes)).toBe(false);
         expect(canAccess("/api/documents.info?foo=bar", scopes)).toBe(false);
         expect(canAccess("/api/documents.info", scopes)).toBe(false);
         expect(canAccess("/api/documents.list", scopes)).toBe(false);
         expect(canAccess("/api/documents.update", scopes)).toBe(false);
         expect(canAccess("/api/users.info", scopes)).toBe(false);
+      });
+    });
+
+    describe.each(["create", "/api/*.create"])("%s scope", (scope) => {
+      it.each([
+        "attachments",
+        "collections",
+        "comments",
+        "documents",
+        "emojis",
+        "files",
+        "pins",
+        "shares",
+        "stars",
+        "subscriptions",
+        "templates",
+      ])("should grant access to %s.create", (namespace) => {
+        expect(canAccess(`/api/${namespace}.create`, [scope])).toBe(true);
+      });
+
+      it.each([
+        "accessRequests",
+        "apiKeys",
+        "groups",
+        "imports",
+        "integrations",
+        "oauthClients",
+        "teams",
+        "webhookSubscriptions",
+        "unknown",
+      ])("should not grant access to %s.create", (namespace) => {
+        const path = `/api/${namespace}.create`;
+
+        expect(canAccess(path, [scope])).toBe(false);
+        expect(canAccess(path, [scope, "read"])).toBe(false);
+        expect(canAccess(path, ["write"])).toBe(true);
+        expect(canAccess(path, [`${namespace}:create`])).toBe(true);
+        expect(canAccess(path, [`/api/${namespace}.create`])).toBe(true);
+        expect(canAccess(path, [`/api/${namespace}.*`])).toBe(true);
       });
     });
 

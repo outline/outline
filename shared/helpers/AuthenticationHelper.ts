@@ -30,6 +30,24 @@ export default class AuthenticationHelper {
   };
 
   /**
+   * The namespaces that a `create` scope without a namespace can reach. Anything
+   * not listed here needs `Scope.Write`, or a scope that names the namespace.
+   */
+  private static createNamespaces = [
+    "attachments",
+    "collections",
+    "comments",
+    "documents",
+    "emojis",
+    "files",
+    "pins",
+    "shares",
+    "stars",
+    "subscriptions",
+    "templates",
+  ];
+
+  /**
    * Matches exactly one of the supported scope grammars:
    *
    * - `*` — full wildcard
@@ -99,6 +117,14 @@ export default class AuthenticationHelper {
         ? scope.replace("/api/", "").split(/[:.]/g)
         : ["*", scope];
       const isRouteScope = scope.startsWith("/api/");
+
+      if (
+        scopeNamespace === "*" &&
+        scopeMethod === Scope.Create &&
+        !this.createNamespaces.includes(namespace)
+      ) {
+        return false;
+      }
 
       if (isRouteScope) {
         return (
