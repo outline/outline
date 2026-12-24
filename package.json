@@ -111,7 +111,7 @@
     "cookie": "^0.7.2",
     "copy-to-clipboard": "^3.3.3",
     "date-fns": "^4.4.0",
-    "dd-trace": "^5.138.0",
+    "dd-trace": "^5.142.0",
     "diff": "^9.0.0",
     "docx": "^9.16.2",
     "email-providers": "^2.29.0",
