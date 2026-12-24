@@ -2,6 +2,7 @@ import {
   buildCollection,
   buildComment,
   buildDocument,
+  buildOAuthAuthentication,
   buildResolvedComment,
   buildShare,
   buildTemplate,
@@ -81,6 +82,43 @@ describe("fetch", () => {
     expect(content.length).toEqual(2);
     expect(content[1].text).toContain(document.id);
   });
+
+  it.each([
+    { scope: ["/api/collections.info"], includesTree: false },
+    {
+      scope: ["/api/collections.info", "/api/collections.documents"],
+      includesTree: true,
+    },
+    { scope: ["collections:read"], includesTree: true },
+    { scope: ["read"], includesTree: true },
+    { scope: ["write"], includesTree: true },
+  ])(
+    "returns the document tree with scope $scope: $includesTree",
+    async ({ scope, includesTree }) => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        teamId: user.teamId,
+        userId: user.id,
+      });
+      const document = await buildDocument({
+        teamId: user.teamId,
+        userId: user.id,
+        collectionId: collection.id,
+      });
+      const auth = await buildOAuthAuthentication({ user, scope });
+
+      const res = await callMcpTool(server, auth.accessToken!, "fetch", {
+        resource: "collection",
+        id: collection.id,
+      });
+
+      const content = res?.result?.content ?? [];
+      expect(res?.result?.isError).toBeFalsy();
+      expect(JSON.parse(content[0].text ?? "{}").id).toEqual(collection.id);
+      expect(content.length).toEqual(includesTree ? 2 : 1);
+      expect(JSON.stringify(content).includes(document.id)).toBe(includesTree);
+    }
+  );
 
   it("returns document metadata and markdown", async () => {
     const { user, accessToken } = await buildOAuthUser();

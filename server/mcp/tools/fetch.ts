@@ -102,6 +102,10 @@ export function fetchTool(server: McpServer, scopes: string[]) {
     "collections.info",
     scopes
   );
+  const canReadCollectionDocuments = AuthenticationHelper.canAccess(
+    "collections.documents",
+    scopes
+  );
   const canReadUsers = AuthenticationHelper.canAccess("users.info", scopes);
   const canReadAttachments = AuthenticationHelper.canAccess(
     "attachments.info",
@@ -235,8 +239,11 @@ export function fetchTool(server: McpServer, scopes: string[]) {
               ...(shareUrl !== undefined && { shareUrl }),
             };
 
-            // Admins can read private collection metadata without access to its documents.
-            if (!can(actor, "readDocument", collection)) {
+            // Tokens and admins can have access to collection metadata without its documents.
+            if (
+              !canReadCollectionDocuments ||
+              !can(actor, "readDocument", collection)
+            ) {
               return success(metadata);
             }
 

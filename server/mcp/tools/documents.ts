@@ -120,6 +120,10 @@ export function documentTools(server: McpServer, scopes: string[]) {
         "list_documents",
         async ({ query, includeArchived, offset, limit, ...input }, extra) => {
           try {
+            if (query) {
+              authorizeScope("documents.search", scopes);
+            }
+
             const user = getActorFromContext(extra);
             const effectiveOffset = offset ?? 0;
             const effectiveLimit = limit ?? 25;
