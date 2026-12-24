@@ -702,9 +702,48 @@ export class DocumentHelper {
     findText?: string,
     actorId?: string
   ) {
-    const previousDoc = actorId
-      ? DocumentHelper.toProsemirror(document)
-      : undefined;
+    const existingDoc = DocumentHelper.toProsemirror(document);
+    let doc = DocumentHelper.applyMarkdownToNode(
+      existingDoc,
+      text,
+      editMode,
+      findText
+    );
+
+    if (actorId) {
+      doc = ProsemirrorHelper.assignMentionActors(doc, actorId, existingDoc);
+    }
+    doc = ProsemirrorHelper.assignMissingIds(doc);
+    document.text = serializer.serialize(doc);
+
+    // Match the editor's normalized form, so open editors do not write their
+    // own repairs back in response to this change.
+    doc = withTrailingNode(doc);
+    document.content = doc.toJSON();
+    DocumentHelper.applyToState(document, doc);
+
+    return document;
+  }
+
+  /**
+   * Applies the given Markdown to a ProseMirror document node, returning a new
+   * node with the edits applied. Unlike `applyMarkdownToDocument` this does not
+   * touch any persisted state, so it can be used to compute an edit against an
+   * arbitrary document snapshot.
+   *
+   * @param existingDoc The ProseMirror document to apply the changes to
+   * @param text The markdown to apply
+   * @param editMode The edit mode to use: "replace" (default), "append", "prepend", or "patch"
+   * @param findText The markdown text to find when using "patch" edit mode
+   * @returns a new document node with the edits applied.
+   * @throws ValidationError when the patch target cannot be located.
+   */
+  static applyMarkdownToNode(
+    existingDoc: Node,
+    text: string,
+    editMode: TextEditMode = TextEditMode.Replace,
+    findText?: string
+  ): Node {
     let doc: Node;
 
     if (editMode === TextEditMode.Patch) {
@@ -714,7 +753,6 @@ export class DocumentHelper {
         );
       }
 
-      const existingDoc = DocumentHelper.toProsemirror(document);
       const { markdown, blockMap } =
         serializer.serializeWithPositions(existingDoc);
 
@@ -785,7 +823,6 @@ export class DocumentHelper {
         doc = existingDoc.copy(before.append(newContent.content).append(after));
       }
     } else if (editMode === TextEditMode.Append) {
-      const existingDoc = DocumentHelper.toProsemirror(document);
       const newDoc = parser.parse(text);
       const lastChild = existingDoc.lastChild;
       const firstChild = newDoc.firstChild;
@@ -810,7 +847,6 @@ export class DocumentHelper {
         doc = existingDoc.copy(existingDoc.content.append(newDoc.content));
       }
     } else if (editMode === TextEditMode.Prepend) {
-      const existingDoc = DocumentHelper.toProsemirror(document);
       const newDoc = parser.parse(text);
       const lastChild = newDoc.lastChild;
       const firstChild = existingDoc.firstChild;
@@ -838,19 +874,7 @@ export class DocumentHelper {
       doc = parser.parse(text);
     }
 
-    if (actorId) {
-      doc = ProsemirrorHelper.assignMentionActors(doc, actorId, previousDoc);
-    }
-    doc = ProsemirrorHelper.assignMissingIds(doc);
-    document.text = serializer.serialize(doc);
-
-    // Match the editor's normalized form, so open editors do not write their
-    // own repairs back in response to this change.
-    doc = withTrailingNode(doc);
-    document.content = doc.toJSON();
-    DocumentHelper.applyToState(document, doc);
-
-    return document;
+    return doc;
   }
 
   /**

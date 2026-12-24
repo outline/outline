@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
-import { AuthenticationType } from "@shared/types";
+import { ClientNameHelper } from "@shared/helpers/ClientNameHelper";
+import { AuthenticationType, type SourceMetadata } from "@shared/types";
 import type Revision from "~/models/Revision";
 
 /** Authentication types that are surfaced in history, mapped to a display name. */
@@ -25,6 +26,29 @@ export function authTypeSuffix(
   return authTypeName
     ? ` ${t("via {{ authType }}", { authType: authTypeName })}`
     : "";
+}
+
+/**
+ * Returns a suffix describing how a change was made, preferring the name of
+ * the client application over the authentication type.
+ *
+ * @param sourceMetadata metadata about how the change was made.
+ * @param t translation function.
+ * @returns the suffix, or an empty string if it should not be surfaced.
+ */
+export function sourceSuffix(
+  sourceMetadata:
+    | Pick<SourceMetadata, "authType" | "clientName">
+    | null
+    | undefined,
+  t: TFunction
+): string {
+  const clientName = sourceMetadata?.clientName;
+  return clientName
+    ? ` ${t("via {{ clientName }}", {
+        clientName: ClientNameHelper.canonicalName(clientName),
+      })}`
+    : authTypeSuffix(sourceMetadata?.authType, t);
 }
 
 /**

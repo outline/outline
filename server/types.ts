@@ -31,6 +31,7 @@ import type {
   UserPasskey,
   WebhookSubscription,
   Pin,
+  Proposal,
   Star,
   Document,
   Collection,
@@ -63,6 +64,8 @@ export type Authentication = {
   service?: string;
   /** The OAuth scopes granted for this session, if applicable. */
   scope?: string[];
+  /** The name of the OAuth client that made the request, if applicable. */
+  clientName?: string;
 };
 
 export type Pagination = {
@@ -442,6 +445,19 @@ export type PinEvent = BaseEvent<Pin> & {
   collectionId?: string;
 };
 
+export type ProposalEvent = BaseEvent<Proposal> & {
+  name:
+    | "proposals.create"
+    | "proposals.update"
+    | "proposals.delete"
+    | "proposals.accept"
+    | "proposals.reject"
+    | "proposals.withdraw";
+  modelId: string;
+  documentId: string;
+  collectionId?: string | null;
+};
+
 export type CommentUpdateEvent = BaseEvent<Comment> & {
   name: "comments.update";
   modelId: string;
@@ -576,6 +592,7 @@ export type Event =
   | DocumentMovedEvent
   | DocumentGroupEvent
   | PinEvent
+  | ProposalEvent
   | CommentEvent
   | StarEvent
   | CollectionEvent

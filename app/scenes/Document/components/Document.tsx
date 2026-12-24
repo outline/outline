@@ -15,6 +15,7 @@ import { IconType, TOCPosition, TeamPreference } from "@shared/types";
 import { determineIconType } from "@shared/utils/icon";
 import parseDocumentSlug from "@shared/utils/parseDocumentSlug";
 import type Document from "~/models/Document";
+import type Proposal from "~/models/Proposal";
 import type Revision from "~/models/Revision";
 import { useDocumentContext } from "~/components/DocumentContext";
 import DocumentMove from "~/components/DocumentExplorer/DocumentMove";
@@ -46,6 +47,7 @@ import Contents from "./Contents";
 import Editor from "./Editor";
 import Header from "./Header";
 import Notices, { DocumentNotice } from "./Notices";
+import ProposalViewer from "./ProposalViewer";
 import References from "./References";
 import RevisionViewer from "./RevisionViewer";
 import SharedHeader from "./SharedHeader";
@@ -66,6 +68,8 @@ interface Props {
   document: Document;
   /** An optional revision to display instead of the live document. */
   revision?: Revision;
+  /** An optional proposal to display as a future revision of the document. */
+  proposal?: Proposal;
   /** Whether the document is in read-only mode. */
   readOnly: boolean;
   /** The share ID when viewing a publicly shared document. */
@@ -85,6 +89,7 @@ interface Props {
 function DocumentScene({
   document,
   revision,
+  proposal,
   readOnly,
   abilities,
   shareId,
@@ -450,6 +455,12 @@ function DocumentScene({
                     document={document}
                     revision={revision}
                     id={revision.id}
+                  />
+                ) : proposal ? (
+                  <ProposalViewer
+                    ref={editorRef}
+                    document={document}
+                    proposal={proposal}
                   />
                 ) : (
                   <>

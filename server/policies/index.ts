@@ -14,6 +14,7 @@ import "./notification";
 import "./oauthClient";
 import "./oauthAuthentication";
 import "./pins";
+import "./proposal";
 import "./reaction";
 import "./revision";
 import "./searchQuery";

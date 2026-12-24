@@ -23,6 +23,7 @@ import OAuthAuthenticationsStore from "./OAuthAuthenticationsStore";
 import OAuthClientsStore from "./OAuthClientsStore";
 import PinsStore from "./PinsStore";
 import PoliciesStore from "./PoliciesStore";
+import ProposalsStore from "./ProposalsStore";
 import RevisionsStore from "./RevisionsStore";
 import SearchesStore from "./SearchesStore";
 import SharesStore from "./SharesStore";
@@ -59,6 +60,7 @@ export default class RootStore {
   presence: DocumentPresenceStore;
   pins: PinsStore;
   policies: PoliciesStore;
+  proposals: ProposalsStore;
   revisions: RevisionsStore;
   searches: SearchesStore;
   shares: SharesStore;
@@ -93,6 +95,7 @@ export default class RootStore {
     this.registerStore(OAuthClientsStore, "oauthClients");
     this.registerStore(PinsStore);
     this.registerStore(PoliciesStore);
+    this.registerStore(ProposalsStore);
     this.registerStore(RevisionsStore);
     this.registerStore(SearchesStore);
     this.registerStore(SharesStore);
