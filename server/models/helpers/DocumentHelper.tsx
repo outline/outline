@@ -12,7 +12,13 @@ import { HeadingSlugger } from "@shared/editor/lib/headingToSlug";
 import textBetween from "@shared/editor/lib/textBetween";
 import { withTrailingNode } from "@shared/editor/lib/trailingNode";
 import type { NavigationNode, ProsemirrorData } from "@shared/types";
-import { DocumentPreference, IconType, TextEditMode } from "@shared/types";
+import {
+  DocumentPreference,
+  IconType,
+  MentionDisplay,
+  MentionType,
+  TextEditMode,
+} from "@shared/types";
 import { determineIconType } from "@shared/utils/icon";
 import { LineDiffHelper } from "@shared/utils/LineDiffHelper";
 import { ProsemirrorDataHelper } from "@shared/utils/ProsemirrorDataHelper";
@@ -1322,14 +1328,18 @@ export class DocumentHelper {
       return firstBlock.content;
     }
 
-    // Explicit replacement marks take precedence. Fragment.fromArray joins
-    // adjacent text nodes that now have the same marks.
+    // Start with the explicit marks. Skip inherited marks that would remove
+    // them, such as inline code removing a highlight.
     return Fragment.fromArray(
       firstBlock.content.content.map((child) => {
-        const marks = child.marks.reduce(
-          (set, mark) => mark.addToSet(set),
-          inherited
-        );
+        const marks = inherited.reduce((set, mark) => {
+          if (
+            child.marks.some((explicit) => mark.type.excludes(explicit.type))
+          ) {
+            return set;
+          }
+          return mark.addToSet(set);
+        }, child.marks);
         return child.mark(marks);
       })
     );
@@ -1355,13 +1365,21 @@ export class DocumentHelper {
       return undefined;
     }
 
-    // Give images and mentions their ProseMirror width, even when they
-    // contribute no text. Each string index is then an inline position.
-    const inlineText = (node: Node) =>
-      node.content.content
-        .map((child) => child.text ?? "\uFFFC".repeat(child.nodeSize))
-        .join("");
-    const text = inlineText(block);
+    // Inline document and collection mentions serialize as ordinary links.
+    // Compare their labels with the link text returned by the parser.
+    const inlineText = (child: Node): string => {
+      if (
+        child.type === schema.nodes.mention &&
+        child.attrs.display !== MentionDisplay.Card &&
+        (child.attrs.type === MentionType.Document ||
+          child.attrs.type === MentionType.Collection)
+      ) {
+        return child.textContent;
+      }
+      return child.text ?? "\uFFFC".repeat(child.nodeSize);
+    };
+    const runs = block.content.content.map(inlineText);
+    const text = runs.join("");
     if (md === text) {
       return { from, to };
     }
@@ -1377,7 +1395,10 @@ export class DocumentHelper {
       return undefined;
     }
 
-    const parts = inlineText(parsed.firstChild).split(marker);
+    const parts = parsed.firstChild.content.content
+      .map(inlineText)
+      .join("")
+      .split(marker);
     const [before, matched, after] = parts;
     if (parts.length !== 3 || matched !== match) {
       return undefined;
@@ -1385,14 +1406,29 @@ export class DocumentHelper {
 
     // The serializer can add a space before an image. Use the side that
     // still matches the original text including the replacement range.
-    if (text.startsWith(before + match)) {
-      return { from: before.length, to: before.length + match.length };
-    }
-    if (text.endsWith(match + after)) {
-      const end = text.length - after.length;
-      return { from: end - match.length, to: end };
+    let offset = before.length;
+    if (!text.startsWith(before + match)) {
+      if (!text.endsWith(match + after)) {
+        return undefined;
+      }
+      offset = text.length - after.length - match.length;
     }
 
+    // A mention occupies one editor position regardless of its label length.
+    // Only splice matches that start in text, never inside a mention label.
+    let position = 0;
+    for (const [index, run] of runs.entries()) {
+      const child = block.child(index);
+      if (offset < run.length) {
+        if (!child.isText) {
+          return undefined;
+        }
+        const from = position + offset;
+        return { from, to: from + match.length };
+      }
+      offset -= run.length;
+      position += child.nodeSize;
+    }
     return undefined;
   }
 

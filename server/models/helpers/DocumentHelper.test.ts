@@ -697,6 +697,7 @@ describe("DocumentHelper", () => {
       ],
       ["Plain *teh* word", "teh", "the", "Plain *the* word"],
       ["Run `npm` now", "npm", "yarn", "Run `yarn` now"],
+      ["Run `old` now", "old", "==new==", "Run ==new== now"],
       ["Plain **teh** word", "teh", "_the_", "Plain ***the*** word"],
     ])(
       "should patch %j at the matched text and keep its marks",
@@ -711,6 +712,39 @@ describe("DocumentHelper", () => {
         expect(result.text.trim()).toBe(expected);
       }
     );
+
+    it("should preserve mentions and comments around a patch", async () => {
+      const document = {
+        type: "mention",
+        attrs: {
+          type: "document",
+          id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+          modelId: "6f4e9a32-5b1c-4d2e-9f3a-8b7c6d5e4f30",
+          label: "Roadmap",
+        },
+      };
+      const collection = {
+        type: "mention",
+        attrs: {
+          type: "collection",
+          id: "550e8400-e29b-41d4-a716-446655440000",
+          modelId: "123e4567-e89b-42d3-a456-426614174000",
+          label: "Projects",
+        },
+      };
+      const keep = { type: "text", text: " is ", marks: [comment] };
+      const paragraph = await patchParagraph(
+        [document, keep, { type: "text", text: "inside " }, collection],
+        "inside",
+        "in"
+      );
+      expect(paragraph).toMatchObject([
+        document,
+        keep,
+        { type: "text", text: "in " },
+        collection,
+      ]);
+    });
 
     it("should preserve a comment outside a bold match", async () => {
       const paragraph = await patchParagraph(
