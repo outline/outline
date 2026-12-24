@@ -159,7 +159,7 @@
     "lib0": "^0.2.121",
     "mailparser": "^3.15.7",
     "mammoth": "^1.13.1",
-    "markdown-it": "^14.3.3",
+    "markdown-it": "^14.3.4",
     "markdown-it-container": "^3.0.0",
     "markdown-it-emoji": "^3.1.0",
     "mime-types": "^3.0.2",
