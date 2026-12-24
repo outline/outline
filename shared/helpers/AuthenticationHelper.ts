@@ -30,8 +30,9 @@ export default class AuthenticationHelper {
   };
 
   /**
-   * The namespaces that a `create` scope without a namespace can reach. Anything
-   * not listed here needs `Scope.Write`, or a scope that names the namespace.
+   * The namespaces that a `create` scope without a namespace can reach. This should
+   * be limited to "content". Anything not listed here needs `Scope.Write`, or a
+   * scope that explicitly names the namespace.
    */
   private static createNamespaces = [
     "attachments",
