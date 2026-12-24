@@ -3248,10 +3248,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/openapi-webhooks-types@npm:12.2.0, @octokit/openapi-webhooks-types@npm:^12.2.0":
+"@octokit/openapi-webhooks-types@npm:12.2.0":
   version: 12.2.0
   resolution: "@octokit/openapi-webhooks-types@npm:12.2.0"
   checksum: 10c0/6a7a403009469f56370f54806e914c5985caa8515bf1137a7c6cba7fb0f26f545d037ce4c8734ad9206eb4087d17f666ec79d633a9bed734d4aebdc94fdd0935
+  languageName: node
+  linkType: hard
+
+"@octokit/openapi-webhooks-types@npm:^12.2.1":
+  version: 12.2.1
+  resolution: "@octokit/openapi-webhooks-types@npm:12.2.1"
+  checksum: 10c0/9f60f9f62c3fd9033d20286c397e9054fb0e742439671585bb72c5d144c3423553421f12a0581863e44e65a66f9e4813f987efd071085a36304a82eb1bdb003b
   languageName: node
   linkType: hard
 
@@ -14811,7 +14818,7 @@ __metadata:
     "@node-oauth/oauth2-server": "npm:^5.3.1"
     "@notionhq/client": "npm:^2.3.0"
     "@octokit/auth-app": "npm:^8.3.1"
-    "@octokit/openapi-webhooks-types": "npm:^12.2.0"
+    "@octokit/openapi-webhooks-types": "npm:^12.2.1"
     "@outlinewiki/koa-passport": "npm:^4.2.1"
     "@outlinewiki/passport-azure-ad-oauth2": "npm:^0.1.0"
     "@relative-ci/agent": "npm:^4.3.1"
