@@ -1,11 +1,12 @@
 import type { Mark, Node } from "prosemirror-model";
 import type { Selection } from "prosemirror-state";
-import { NodeSelection, TextSelection } from "prosemirror-state";
+import { AllSelection, NodeSelection, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import {
   codeBlock,
   createEditorState,
   doc,
+  heading,
   p,
   schema,
 } from "@shared/test/editor";
@@ -127,13 +128,21 @@ describe("PasteHandler", () => {
       expect(result.doc).toEqual(source.toJSON());
     });
 
-    it("keeps a block that is copied as a whole", () => {
-      const source = doc(schema.nodes.blockquote.create(null, p(url)));
-      const result = copyAndPaste(source, (node) =>
+    it.each([
+      ["blockquote", schema.nodes.blockquote.create(null, p(url))],
+      ["heading", heading(url)],
+    ])("keeps a %s that is copied as a whole", (_name, block) => {
+      const result = copyAndPaste(doc(block), (node) =>
         NodeSelection.create(node, 0)
       );
       expect(result.menuOpen).toBe(false);
-      expect(result.doc.content[0]).toEqual(source.firstChild?.toJSON());
+      expect(result.doc.content[0]).toEqual(block.toJSON());
+    });
+
+    it("opens the menu when the whole document is a url", () => {
+      const result = copyAndPaste(linked, (node) => new AllSelection(node));
+      expect(result.menuOpen).toBe(true);
+      expect(result.doc).toEqual(linked.toJSON());
     });
   });
 });

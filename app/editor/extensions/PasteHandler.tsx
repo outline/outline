@@ -744,11 +744,15 @@ function isBareUrl(slice: Slice): boolean {
     slice.content.childCount === 1 ? slice.content.firstChild : undefined;
 
   // Blocks around copied text are open in the slice. A closed block was copied
-  // as a whole, so it must be kept.
+  // as a whole, so it must be kept unless it is a paragraph.
   for (let depth = 1; depth < slice.openStart; depth++) {
     block = block?.childCount === 1 ? block.firstChild : undefined;
   }
-  if (!block?.isTextblock || block.type.spec.code) {
+  if (
+    !block?.isTextblock ||
+    block.type.spec.code ||
+    (slice.openStart === 0 && block.type.name !== "paragraph")
+  ) {
     return false;
   }
 
