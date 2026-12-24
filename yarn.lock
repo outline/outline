@@ -14977,7 +14977,7 @@ __metadata:
     proxy-from-env: "npm:^1.1.0"
     query-string: "npm:^9.5.1"
     radix-ui: "npm:^1.8.4"
-    rate-limiter-flexible: "npm:^11.7.1"
+    rate-limiter-flexible: "npm:^11.8.0"
     react: "npm:^19.3.1"
     react-avatar-editor: "npm:^15.2.0"
     react-colorful: "npm:^5.9.0"
@@ -16393,10 +16393,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"rate-limiter-flexible@npm:^11.7.1":
-  version: 11.7.1
-  resolution: "rate-limiter-flexible@npm:11.7.1"
-  checksum: 10c0/7cec12d0ed81be57a9e5c0080e2bddbe8556cec1b515e9e708b98a84baec984ffaf048589762ba7bbc98e394449339bc4b7be8d7be72490dba7b8aa5e62e7e8c
+"rate-limiter-flexible@npm:^11.8.0":
+  version: 11.8.0
+  resolution: "rate-limiter-flexible@npm:11.8.0"
+  checksum: 10c0/7bfecec5912de08925617e371cce45af5a72be43819581043ff983f93c542be9178db723fd2a69d42383855c980288f23ed5abf1f0af4a873759edf379382d23
   languageName: node
   linkType: hard
 
