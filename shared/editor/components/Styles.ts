@@ -1267,13 +1267,15 @@ th .image .${EditorStyleHelper.imageWrapper} img {
   cursor: col-resize;
 }
 
-.ProseMirror-hideselection *::selection {
+/* Nested editable content, such as math source and image captions, keeps its
+   own caret and selection while focused. */
+.ProseMirror-hideselection:not(:has([contenteditable="true"]:focus)) *::selection {
   background: transparent;
 }
-.ProseMirror-hideselection *::-moz-selection {
+.ProseMirror-hideselection:not(:has([contenteditable="true"]:focus)) *::-moz-selection {
   background: transparent;
 }
-.ProseMirror-hideselection {
+.ProseMirror-hideselection:not(:has([contenteditable="true"]:focus)) {
   caret-color: transparent;
 }
 
