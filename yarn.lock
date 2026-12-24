@@ -3059,10 +3059,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@noble/hashes@npm:^2.5.0":
-  version: 2.5.0
-  resolution: "@noble/hashes@npm:2.5.0"
-  checksum: 10c0/107dc0923367948e8ef08a61c1c86c60577ad355e6a551602c65cc63bbbc394c8be99ceb9d9615d4a2b4d990696df04ef7def58340ed64cef4e1357091ffb150
+"@noble/hashes@npm:^2.5.1":
+  version: 2.5.1
+  resolution: "@noble/hashes@npm:2.5.1"
+  checksum: 10c0/bfaff549b81b7e8f3c16fc8c4fd38d6c98f5e126d4f3c790c1f991a6f112a45185c5fcb625520a5fb318720941aa10ca596f7dead2f2ff13b8bc8e466fa91d5f
   languageName: node
   linkType: hard
 
@@ -14801,7 +14801,7 @@ __metadata:
     "@koa/send": "npm:^6.0.0"
     "@linear/sdk": "npm:^97.2.0"
     "@modelcontextprotocol/server": "npm:^2.5.0"
-    "@noble/hashes": "npm:^2.5.0"
+    "@noble/hashes": "npm:^2.5.1"
     "@node-oauth/oauth2-server": "npm:^5.3.1"
     "@notionhq/client": "npm:^2.3.0"
     "@octokit/auth-app": "npm:^8.3.1"
