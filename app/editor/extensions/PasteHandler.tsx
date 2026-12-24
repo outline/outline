@@ -107,7 +107,8 @@ export default class PasteHandler extends Extension {
               // If the HTML on the clipboard is from Prosemirror then the best
               // compatibility is to just use the HTML parser, regardless of
               // whether it "looks" like Markdown, see: outline/outline#2416
-              if (html?.includes("data-pm-slice")) {
+              // A bare url is handled below, the same as one from elsewhere.
+              if (html?.includes("data-pm-slice") && !isBareUrl(slice)) {
                 return pasteIntoListItem(slice)(state, dispatch);
               }
 
@@ -729,6 +730,45 @@ function isContainingImage(html: string): boolean {
  */
 function isContainingTable(html: string): boolean {
   return html?.includes("<table");
+}
+
+/**
+ * Checks if the only content of a slice is a url, either as plain text or as a
+ * link to that same url. Formatted text and code are not a bare url.
+ *
+ * @param slice The slice to check.
+ * @returns True if the slice only contains a bare url.
+ */
+function isBareUrl(slice: Slice): boolean {
+  let block =
+    slice.content.childCount === 1 ? slice.content.firstChild : undefined;
+
+  // Blocks around copied text are open in the slice. A closed block was copied
+  // as a whole, so it must be kept unless it is a paragraph.
+  for (let depth = 1; depth < slice.openStart; depth++) {
+    block = block?.childCount === 1 ? block.firstChild : undefined;
+  }
+  if (
+    !block?.isTextblock ||
+    block.type.spec.code ||
+    (slice.openStart === 0 && block.type.name !== "paragraph")
+  ) {
+    return false;
+  }
+
+  const url = block.textContent.trim();
+  return (
+    !/\s/.test(url) &&
+    isUrl(url) &&
+    block.children.every(
+      (node) =>
+        node.isText &&
+        (!node.text?.trim() ||
+          node.marks.every(
+            (mark) => mark.type.name === "link" && mark.attrs.href === url
+          ))
+    )
+  );
 }
 
 function sliceSingleNode(slice: Slice) {
