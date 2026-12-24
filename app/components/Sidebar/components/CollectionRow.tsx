@@ -2,14 +2,13 @@ import type { Location, LocationDescriptor } from "history";
 import { observer } from "mobx-react";
 import { PlusIcon } from "outline-icons";
 import * as React from "react";
-import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { mergeRefs } from "react-merge-refs";
 import type { match } from "react-router";
 import styled from "styled-components";
 import { s } from "@shared/styles";
 import { isTouchDevice } from "@shared/utils/browser";
-import { CollectionValidation, DocumentValidation } from "@shared/validations";
+import { CollectionValidation } from "@shared/validations";
 import type Collection from "~/models/Collection";
 import EditableTitle, { type RefHandle } from "~/components/EditableTitle";
 import Fade from "~/components/Fade";
@@ -19,6 +18,7 @@ import Tooltip from "~/components/Tooltip";
 import useBoolean from "~/hooks/useBoolean";
 import { ActionContextProvider } from "~/hooks/useActionContext";
 import DropToImport from "./DropToImport";
+import { NewChildInput } from "./NewChildInput";
 import SidebarLink from "./SidebarLink";
 import { StaticLink } from "./StaticLink";
 import type { SidebarContextType } from "./SidebarContext";
@@ -74,6 +74,8 @@ export type CollectionRowProps = {
 
   /** When true, the "+" new-child button is rendered in the menu slot. */
   canCreateChild?: boolean;
+  /** Adds a link below the row when a url is entered in the new-child input. When omitted, a url creates a document. */
+  onCreateChildLink?: (url: string) => Promise<void>;
   /** Submit handler for the inline new-child title input. */
   onCreateChild?: (title: string) => Promise<void>;
   /** Depth of the inline new-child SidebarLink. Defaults to one level below the row. */
@@ -114,6 +116,7 @@ function CollectionRow({
   menuOpen,
   canCreateChild,
   onCreateChild,
+  onCreateChildLink,
   newChildDepth,
   parentRef,
   dropRef,
@@ -132,7 +135,6 @@ function CollectionRow({
   );
   const [isAddingNewChild, setIsAddingNewChild, closeAddingNewChild] =
     useBoolean();
-  const newChildTitleRef = React.useRef<RefHandle>(null);
 
   const handleAddChild = React.useCallback(
     (ev: React.MouseEvent<HTMLButtonElement>) => {
@@ -141,24 +143,6 @@ function CollectionRow({
       onExpand?.();
     },
     [setIsAddingNewChild, onExpand]
-  );
-
-  const handleNewChildSubmit = React.useCallback(
-    async (value: string) => {
-      if (!onCreateChild) {
-        return;
-      }
-      try {
-        newChildTitleRef.current?.setIsEditing(false);
-        await onCreateChild(value);
-
-        // Remove the input in the same paint as the new tree item.
-        flushSync(closeAddingNewChild);
-      } catch (_err) {
-        newChildTitleRef.current?.setIsEditing(true);
-      }
-    },
-    [onCreateChild, closeAddingNewChild]
   );
 
   const defaultIsActive = React.useCallback(
@@ -266,22 +250,11 @@ function CollectionRow({
       </StickyRow>
       {children(
         isAddingNewChild && onCreateChild ? (
-          <SidebarLink
-            isActive={() => true}
+          <NewChildInput
             depth={newChildDepth ?? Math.max(depth + 1, 2)}
-            ellipsis={false}
-            label={
-              <EditableTitle
-                title=""
-                canUpdate
-                isEditing
-                placeholder={`${t("New doc")}…`}
-                onCancel={closeAddingNewChild}
-                onSubmit={handleNewChildSubmit}
-                maxLength={DocumentValidation.maxTitleLength}
-                ref={newChildTitleRef}
-              />
-            }
+            onCreateChild={onCreateChild}
+            onCreateChildLink={onCreateChildLink}
+            onClose={closeAddingNewChild}
           />
         ) : undefined
       )}

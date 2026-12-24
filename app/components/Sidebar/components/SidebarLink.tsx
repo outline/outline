@@ -4,6 +4,7 @@ import styled, { useTheme, css } from "styled-components";
 import { breakpoint } from "@shared/styles/breakpoint";
 import { ellipsis, hover, s } from "@shared/styles";
 import { isMobile } from "@shared/utils/browser";
+import { ArrowUpRightIcon } from "~/components/Icons/ArrowIcon";
 import { UnreadBadge } from "~/components/UnreadBadge";
 import useClickIntent from "~/hooks/useClickIntent";
 import { undraggableOnDesktop } from "~/styles";
@@ -87,6 +88,8 @@ type Props = Omit<NavLinkProps, "to"> & {
   scrollIntoViewIfNeeded?: boolean;
   /** Optional context menu action to display */
   contextAction?: ActionWithChildren | ActionFactory;
+  /** Whether to show an arrow that marks the row as a link */
+  external?: boolean;
 };
 
 const activeDropStyle = {
@@ -113,6 +116,7 @@ function SidebarLink({
   disabled,
   unreadBadge,
   contextAction,
+  external,
   ellipsis = true,
   ref,
   ...rest
@@ -188,6 +192,7 @@ function SidebarLink({
       )}
       {icon && <IconWrapper aria-hidden>{icon}</IconWrapper>}
       <Label $ellipsis={ellipsis}>{label}</Label>
+      {external && <ExternalIcon size={16} aria-hidden />}
       {unreadBadge && <UnreadBadge style={unreadStyle} />}
     </Content>
   );
@@ -265,6 +270,13 @@ export const IconWrapper = styled.span`
   overflow: hidden;
   flex-shrink: 0;
   transition: opacity 200ms ease-in-out;
+`;
+
+const ExternalIcon = styled(ArrowUpRightIcon)`
+  flex-shrink: 0;
+  align-self: center;
+  margin-inline-start: 4px;
+  color: ${s("textTertiary")};
 `;
 
 const Content = styled.span`

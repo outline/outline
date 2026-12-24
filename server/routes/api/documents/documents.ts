@@ -13,7 +13,7 @@ import { Op, Sequelize } from "sequelize";
 import { randomUUID } from "node:crypto";
 import { PersonalCollectionId } from "@shared/constants";
 import type { DirectionFilter, SortFilter } from "@shared/types";
-import { type NavigationNode } from "@shared/types";
+import { NavigationNodeType, type NavigationNode } from "@shared/types";
 import {
   DocumentPermission,
   ExportContentType,
@@ -278,7 +278,9 @@ router.post(
         includeDocumentStructure: true,
       });
       authorize(user, "readDocument", collection);
-      const structure = await collection.structureFor(user);
+      const structure = (await collection.structureFor(user)).filter(
+        (node) => node.type !== NavigationNodeType.Link
+      );
       indexTotal = structure.length;
 
       // One extra id lets client requests detect a next page.
