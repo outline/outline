@@ -93,7 +93,11 @@ router.post(
 
           if (commentId) {
             const comment = await Comment.findByPk(commentId as string);
-            if (!comment || comment.documentId !== doc.id) {
+            if (
+              !comment ||
+              comment.documentId !== doc.id ||
+              !can(user, "read", comment)
+            ) {
               continue;
             }
 
