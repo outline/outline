@@ -1,6 +1,6 @@
 import { isEqual, omit } from "es-toolkit/compat";
 import fastDeepEqual from "fast-deep-equal";
-import { Node, Fragment, type NodeType } from "prosemirror-model";
+import { Node, Fragment, Mark, type NodeType } from "prosemirror-model";
 import ukkonen from "ukkonen";
 import { updateYFragment, yDocToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
@@ -12,7 +12,13 @@ import { HeadingSlugger } from "@shared/editor/lib/headingToSlug";
 import textBetween from "@shared/editor/lib/textBetween";
 import { withTrailingNode } from "@shared/editor/lib/trailingNode";
 import type { NavigationNode, ProsemirrorData } from "@shared/types";
-import { DocumentPreference, IconType, TextEditMode } from "@shared/types";
+import {
+  DocumentPreference,
+  IconType,
+  MentionDisplay,
+  MentionType,
+  TextEditMode,
+} from "@shared/types";
 import { determineIconType } from "@shared/utils/icon";
 import { LineDiffHelper } from "@shared/utils/LineDiffHelper";
 import { ProsemirrorDataHelper } from "@shared/utils/ProsemirrorDataHelper";
@@ -33,16 +39,6 @@ import { TextHelper } from "./TextHelper";
 
 /** The minimum width and height, in pixels, of an image used as a preview. */
 const previewImageMinSize = 100;
-
-/** Maps a range of text-content offsets to ProseMirror Fragment offsets. */
-interface InlineSegment {
-  textFrom: number;
-  textTo: number;
-  pmFrom: number;
-  pmTo: number;
-  /** Whether this segment is an atom node whose text length differs from nodeSize. */
-  isAtom?: boolean;
-}
 
 /** The default number of milliseconds a Markdown diff can run before it stops. */
 const MarkdownDiffTimeout = 500;
@@ -1262,107 +1258,33 @@ export class DocumentHelper {
     blockNode: Node,
     patch: PatchContext
   ): Node | undefined {
-    const {
-      markdown,
-      matchIndex,
-      matchEnd,
-      nodeMdFrom,
-      nodeMdTo,
-      replacementText,
-    } = patch;
-    // Strip the leading block separator (newlines) to get the block's own
-    // markdown content and the offset of that content within the full string.
-    const blockMdRaw = markdown.slice(nodeMdFrom, nodeMdTo);
-    const separatorLen =
-      blockMdRaw.length - blockMdRaw.replace(/^\n+/, "").length;
-    const contentMdStart = nodeMdFrom + separatorLen;
-
-    // Positions of the match relative to the block's content markdown.
-    const localMdFrom = matchIndex - contentMdStart;
-    const localMdTo = matchEnd - contentMdStart;
-
-    if (localMdFrom < 0) {
+    const range = DocumentHelper.inlinePatchRange(blockNode, patch);
+    if (!range) {
       return undefined;
     }
 
-    // Build a map from text-content offset to PM Fragment offset by walking
-    // the block's inline children. For text nodes each character maps 1:1;
-    // for atom inline nodes (images, mentions) the nodeSize may differ from
-    // the text they contribute.
-    const blockText = blockNode.textContent;
-    const segments: InlineSegment[] = [];
-    let textOffset = 0;
-
-    blockNode.forEach((child: Node, offset: number) => {
-      const childTextLen = child.isText
-        ? child.text!.length
-        : child.type.spec.leafText
-          ? (child.type.spec.leafText as (n: Node) => string)(child).length
-          : 0;
-
-      segments.push({
-        textFrom: textOffset,
-        textTo: textOffset + childTextLen,
-        pmFrom: offset,
-        pmTo: offset + child.nodeSize,
-        isAtom: !child.isText && childTextLen !== child.nodeSize,
-      });
-      textOffset += childTextLen;
+    // Only inherit marks that span the entire match.
+    const { from, to } = range;
+    let marks: readonly Mark[] | undefined;
+    blockNode.nodesBetween(from, to, (child) => {
+      marks = marks
+        ? marks.filter((mark) => mark.isInSet(child.marks))
+        : child.marks;
     });
 
-    // Map the match to text-content positions. When the block's markdown
-    // equals its plain text, markdown offsets map 1:1. When they differ
-    // (atoms like mentions, or formatting marks), locate the match in the
-    // block's textContent directly.
-    let localTextFrom = localMdFrom;
-    let localTextTo = localMdTo;
-
-    const contentMd = markdown.slice(
-      contentMdStart,
-      contentMdStart + blockText.length
-    );
-    if (contentMd !== blockText) {
-      const findStr = markdown.slice(matchIndex, matchEnd);
-      const textIdx = blockText.indexOf(findStr);
-      if (textIdx < 0) {
-        return undefined;
-      }
-      localTextFrom = textIdx;
-      localTextTo = textIdx + findStr.length;
-    }
-
-    // Atom inline nodes (mentions, images) have text representations that
-    // don't map 1:1 to PM offsets. Only bail when atoms overlap the match
-    // range — atoms outside the range are safely preserved by the splice.
-    const hasOverlappingAtom = segments.some(
-      (seg) =>
-        seg.isAtom && seg.textTo > localTextFrom && seg.textFrom < localTextTo
-    );
-    if (hasOverlappingAtom) {
-      return undefined;
-    }
-
-    // Resolve text-content positions to PM Fragment positions.
-    const pmInlineFrom = DocumentHelper.textToPmOffset(segments, localTextFrom);
-    const pmInlineTo = DocumentHelper.textToPmOffset(segments, localTextTo);
-
-    if (pmInlineFrom < 0 || pmInlineTo < 0) {
-      return undefined;
-    }
-
-    const replacementContent = DocumentHelper.inlineReplacementContent(
+    const replacement = DocumentHelper.inlineReplacementContent(
       blockNode,
-      replacementText
+      patch.replacementText,
+      marks ?? Mark.none
     );
-
-    if (!replacementContent) {
+    if (!replacement) {
       return undefined;
     }
 
-    // Splice: keep inline content before match + replacement + after match.
-    const inlineBefore = blockNode.content.cut(0, pmInlineFrom);
-    const inlineAfter = blockNode.content.cut(pmInlineTo);
-    const content = inlineBefore.append(replacementContent).append(inlineAfter);
+    const content = blockNode.content
+      .cut(0, from)
+      .append(replacement)
+      .append(blockNode.content.cut(to));
 
     if (!blockNode.type.validContent(content)) {
       return undefined;
@@ -1378,13 +1300,15 @@ export class DocumentHelper {
    * whitespace is kept.
    *
    * @param blockNode The textblock node containing the match.
-   * @param replacementText The replacement text.
-   * @returns The inline content, or undefined if the replacement is not a
+   * @param replacementText the replacement text.
+   * @param inherited the marks shared by the matched text.
+   * @returns the inline content, or undefined if the replacement is not a
    *   single textblock.
    */
   private static inlineReplacementContent(
     blockNode: Node,
-    replacementText: string
+    replacementText: string,
+    inherited: readonly Mark[]
   ): Fragment | undefined {
     if (blockNode.type.spec.code) {
       return replacementText
@@ -1415,36 +1339,115 @@ export class DocumentHelper {
       firstBlock.firstChild?.isText &&
       !firstBlock.firstChild.marks.length
     ) {
-      return Fragment.from(schema.text(replacementText));
+      return Fragment.from(schema.text(replacementText, inherited));
     }
 
-    return firstBlock.content;
+    if (!inherited.length) {
+      return firstBlock.content;
+    }
+
+    // Start with the explicit marks. Skip inherited marks that would remove
+    // them, such as inline code removing a highlight.
+    return Fragment.fromArray(
+      firstBlock.content.content.map((child) => {
+        const marks = inherited.reduce((set, mark) => {
+          if (
+            child.marks.some((explicit) => mark.type.excludes(explicit.type))
+          ) {
+            return set;
+          }
+          return mark.addToSet(set);
+        }, child.marks);
+        return child.mark(marks);
+      })
+    );
   }
 
   /**
-   * Convert a text-content offset to a ProseMirror Fragment offset using a
-   * pre-built segment map.
+   * Map the matched Markdown occurrence to inline ProseMirror positions.
    *
-   * @param segments The segment map from text offsets to PM offsets.
-   * @param textPos The text-content offset to convert.
-   * @returns The corresponding PM Fragment offset, or -1.
+   * @param block the textblock containing the match.
+   * @param patch the Markdown patch.
+   * @returns the inline range, or undefined to reparse the block.
    */
-  private static textToPmOffset(
-    segments: InlineSegment[],
-    textPos: number
-  ): number {
-    for (const seg of segments) {
-      if (textPos >= seg.textFrom && textPos <= seg.textTo) {
-        return seg.pmFrom + (textPos - seg.textFrom);
-      }
+  private static inlinePatchRange(
+    block: Node,
+    patch: PatchContext
+  ): { from: number; to: number } | undefined {
+    const { markdown, nodeMdFrom, nodeMdTo, matchIndex, matchEnd } = patch;
+    const md = markdown.slice(nodeMdFrom, nodeMdTo).replace(/^\n+/, "");
+    const start = nodeMdTo - md.length;
+    const from = matchIndex - start;
+    const to = matchEnd - start;
+    if (from < 0) {
+      return undefined;
     }
-    if (segments.length > 0) {
-      const last = segments[segments.length - 1];
-      if (textPos >= last.textTo) {
-        return last.pmTo;
+
+    // Inline document and collection mentions serialize as ordinary links.
+    // Compare their labels with the link text returned by the parser.
+    const inlineText = (child: Node): string => {
+      if (
+        child.type === schema.nodes.mention &&
+        child.attrs.display !== MentionDisplay.Card &&
+        (child.attrs.type === MentionType.Document ||
+          child.attrs.type === MentionType.Collection)
+      ) {
+        return child.textContent;
       }
+      return child.text ?? "\uFFFC".repeat(child.nodeSize);
+    };
+    const runs = block.content.content.map(inlineText);
+    const text = runs.join("");
+    if (md === text) {
+      return { from, to };
     }
-    return -1;
+
+    // Delimit the exact occurrence so an earlier match in the plain text
+    // cannot be mistaken for the one selected in Markdown.
+    const marker = "\uE000";
+    const match = md.slice(from, to);
+    const parsed = parser.parse(
+      md.slice(0, from) + marker + match + marker + md.slice(to)
+    );
+    if (parsed.childCount !== 1 || !parsed.firstChild?.isTextblock) {
+      return undefined;
+    }
+
+    const parts = parsed.firstChild.content.content
+      .map(inlineText)
+      .join("")
+      .split(marker);
+    const [before, matched, after] = parts;
+    if (parts.length !== 3 || matched !== match) {
+      return undefined;
+    }
+
+    // The serializer can add a space before an image. Use the side that
+    // still matches the original text including the replacement range.
+    let offset = before.length;
+    if (!text.startsWith(before + match)) {
+      if (!text.endsWith(match + after)) {
+        return undefined;
+      }
+      offset = text.length - after.length - match.length;
+    }
+
+    // A mention occupies one editor position regardless of its label length.
+    // Only splice matches that start in text, never inside a mention label.
+    let position = 0;
+    for (const [index, run] of runs.entries()) {
+      const child = block.child(index);
+      if (offset < run.length) {
+        if (!child.isText) {
+          return undefined;
+        }
+        const from = position + offset;
+        return { from, to: from + match.length };
+      }
+      offset -= run.length;
+      position += child.nodeSize;
+    }
+    return undefined;
   }
 
   /**

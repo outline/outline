@@ -1,21 +1,34 @@
+import { randomUUID } from "node:crypto";
+import { http, HttpResponse } from "msw";
 import { randomString } from "@shared/random";
-import { IntegrationService, IntegrationType } from "@shared/types";
+import {
+  CommentingAccess,
+  DocumentPermission,
+  IntegrationService,
+  IntegrationType,
+  TeamPreference,
+  UserRole,
+} from "@shared/types";
 import type { Document, User } from "@server/models";
 import {
   Integration,
   IntegrationAuthentication,
   SearchQuery,
+  UserMembership,
 } from "@server/models";
+import { SearchQuerySource } from "@server/models/SearchQuery";
 import {
   buildCollection,
+  buildComment,
   buildDocument,
   buildIntegration,
   buildTeam,
   buildUser,
 } from "@server/test/factories";
+import { server as mswServer } from "@server/test/msw";
 import { getTestServer } from "@server/test/support";
-import env from "../env";
-import * as Slack from "../slack";
+import env from "./env";
+import * as Slack from "./slack";
 
 const server = getTestServer();
 
@@ -47,6 +60,10 @@ describe("#hooks.unfurl", () => {
       type,
       authenticationId: authentication.id,
       createdAt,
+      // A real install stores the Slack workspace that it was installed in.
+      settings: {
+        serviceTeamId: user.team.authenticationProviders[0].providerId,
+      },
     });
     return { integration, authentication };
   };
@@ -62,7 +79,7 @@ describe("#hooks.unfurl", () => {
   const buildPostIntegration = (user: User) =>
     buildSlackIntegration(user, IntegrationType.Post, ["incoming-webhook"]);
 
-  const unfurl = (user: User, document: Document) =>
+  const unfurl = (user: User, document: Document, url = document.url) =>
     server.post("/api/hooks.unfurl", {
       body: {
         token: env.SLACK_VERIFICATION_TOKEN,
@@ -76,7 +93,7 @@ describe("#hooks.unfurl", () => {
           links: [
             {
               domain: "getoutline.com",
-              url: document.url,
+              url,
             },
           ],
         },
@@ -178,6 +195,162 @@ describe("#hooks.unfurl", () => {
 
     await unfurl(user, document);
     expect(Slack.post).not.toHaveBeenCalled();
+  });
+
+  describe("comment links", () => {
+    const setup = async ({
+      commenting = CommentingAccess.Members,
+      role = UserRole.Member,
+    }: { commenting?: CommentingAccess; role?: UserRole } = {}) => {
+      const team = await buildTeam();
+      team.setPreference(TeamPreference.Commenting, commenting);
+      await team.save();
+
+      const user = await buildUser({ teamId: team.id, role });
+      const author = await buildUser({ teamId: team.id });
+      const collection = await buildCollection({
+        teamId: team.id,
+        userId: author.id,
+        permission: null,
+      });
+      const document = await buildDocument({
+        teamId: team.id,
+        userId: author.id,
+        collectionId: collection.id,
+      });
+      const comment = await buildComment({
+        userId: author.id,
+        documentId: document.id,
+      });
+      await buildCommandIntegration(author);
+
+      return { user, author, collection, document, comment };
+    };
+
+    const addToDocument = (user: User, author: User, document: Document) =>
+      UserMembership.create({
+        userId: user.id,
+        documentId: document.id,
+        createdById: author.id,
+        permission: DocumentPermission.Read,
+      });
+
+    const expectUnfurls = (unfurls: Record<string, unknown>) =>
+      expect(Slack.post).toHaveBeenCalledWith(
+        "chat.unfurl",
+        expect.objectContaining({ unfurls })
+      );
+
+    it.each([UserRole.Member, UserRole.Guest])(
+      "should return the comment for a %s when commenting is enabled",
+      async (role) => {
+        const { user, author, document, comment } = await setup({ role });
+        await addToDocument(user, author, document);
+        const url = `${document.url}?commentId=${comment.id}`;
+
+        const res = await unfurl(user, document, url);
+        expect(res.status).toEqual(200);
+        expectUnfurls({
+          [url]: {
+            title: `Comment by ${author.name} on “${document.title}”`,
+            text: comment.toPlainText(),
+          },
+        });
+      }
+    );
+
+    it.each([UserRole.Member, UserRole.Guest])(
+      "should not return the comment for a %s when commenting is disabled",
+      async (role) => {
+        const { user, author, document, comment } = await setup({
+          commenting: CommentingAccess.None,
+          role,
+        });
+        await addToDocument(user, author, document);
+
+        const res = await unfurl(
+          user,
+          document,
+          `${document.url}?commentId=${comment.id}`
+        );
+        expect(res.status).toEqual(200);
+        expectUnfurls({});
+      }
+    );
+
+    it("should return the document when commenting is disabled", async () => {
+      const { user, author, document } = await setup({
+        commenting: CommentingAccess.None,
+      });
+      await addToDocument(user, author, document);
+
+      const res = await unfurl(user, document);
+      expect(res.status).toEqual(200);
+      expectUnfurls({
+        [document.url]: expect.objectContaining({ title: document.title }),
+      });
+    });
+
+    it("should not return the comment without access to the document", async () => {
+      const { user, document, comment } = await setup();
+
+      const res = await unfurl(
+        user,
+        document,
+        `${document.url}?commentId=${comment.id}`
+      );
+      expect(res.status).toEqual(200);
+      expectUnfurls({});
+    });
+
+    it("should not return a missing comment", async () => {
+      const { user, author, document } = await setup();
+      await addToDocument(user, author, document);
+
+      const res = await unfurl(
+        user,
+        document,
+        `${document.url}?commentId=${randomUUID()}`
+      );
+      expect(res.status).toEqual(200);
+      expectUnfurls({});
+    });
+
+    it("should not return a deleted comment", async () => {
+      const { user, author, document, comment } = await setup();
+      await addToDocument(user, author, document);
+      await comment.destroy();
+
+      const res = await unfurl(
+        user,
+        document,
+        `${document.url}?commentId=${comment.id}`
+      );
+      expect(res.status).toEqual(200);
+      expectUnfurls({});
+    });
+
+    it("should not return a comment from another document", async () => {
+      const { user, author, collection, document } = await setup();
+      await addToDocument(user, author, document);
+      const otherDocument = await buildDocument({
+        teamId: author.teamId,
+        userId: author.id,
+        collectionId: collection.id,
+      });
+      const comment = await buildComment({
+        userId: author.id,
+        documentId: otherDocument.id,
+      });
+
+      const res = await unfurl(
+        user,
+        document,
+        `${document.url}?commentId=${comment.id}`
+      );
+      expect(res.status).toEqual(200);
+      expectUnfurls({});
+    });
   });
 });
 
@@ -609,5 +782,49 @@ describe("#hooks.interactive", () => {
       },
     });
     expect(res.status).toEqual(401);
+  });
+});
+
+describe("#hooks.interactive block actions", () => {
+  it("should post the answer through the response URL", async () => {
+    const team = await buildTeam();
+    const user = await buildUser({ teamId: team.id });
+    const searchQuery = await SearchQuery.create({
+      userId: user.id,
+      teamId: team.id,
+      source: SearchQuerySource.Slack,
+      query: "what is this?",
+      answer: "It is **this**",
+      results: 1,
+    });
+    const responseUrl = "https://hooks.slack.com/actions/test";
+    const bodies: Record<string, unknown>[] = [];
+    mswServer.use(
+      http.post(responseUrl, async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.text("ok");
+      })
+    );
+
+    const payload = JSON.stringify({
+      type: "block_actions",
+      token: env.SLACK_VERIFICATION_TOKEN,
+      user: { id: user.authentications[0].providerId },
+      team: { id: team.authenticationProviders[0].providerId },
+      actions: [{ action_id: "post_answer_to_channel", value: searchQuery.id }],
+      response_url: responseUrl,
+    });
+    const res = await server.post("/api/hooks.interactive", {
+      body: { payload },
+    });
+
+    expect(res.status).toEqual(200);
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).toMatchObject({
+      response_type: "in_channel",
+      replace_original: false,
+      text: "It is *this*",
+    });
+    expect(bodies[1]).toEqual({ delete_original: true });
   });
 });

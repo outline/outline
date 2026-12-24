@@ -115,3 +115,75 @@ describe("Image node markdown escaping", () => {
     );
   });
 });
+
+describe("Image node link", () => {
+  const href = "https://example.com/target";
+  const linkMarks = [{ type: "link", attrs: { href } }];
+
+  it("stores a link around an image in attrs.marks", () => {
+    const image = parser.parse(`[![alt](/images/abstract.png)](${href})`)
+      ?.firstChild?.firstChild;
+
+    expect(image?.type.name).toBe("image");
+    expect(image?.attrs.marks).toEqual(linkMarks);
+    expect(image?.marks).toEqual([]);
+  });
+
+  it("keeps the link on text in the same link as an image", () => {
+    const paragraph = parser.parse(
+      `[![alt](/images/abstract.png) text](${href})`
+    )?.firstChild;
+
+    expect(paragraph?.child(0).attrs.marks).toEqual(linkMarks);
+    expect(paragraph?.child(1).marks[0]?.attrs.href).toBe(href);
+  });
+
+  it("round-trips a linked image through markdown", () => {
+    const markdown = `[![alt](/images/abstract.png)](${href})`;
+    const output = serializer.serialize(parser.parse(markdown));
+
+    expect(output.trim()).toBe(markdown);
+    expect(findImageNode(parser.parse(output)).attrs.marks).toEqual(linkMarks);
+  });
+
+  it.each([
+    ["an unbalanced parenthesis", "https://example.com/a\\)b", undefined],
+    ["balanced parentheses", "https://example.com/a_(b)", undefined],
+    ["a title", "https://example.com", "tooltip"],
+    ["quotes and a backslash", "https://example.com", `a "b" 'c' (d) \\ e`],
+  ])("round-trips an image link with %s", (_name, destination, title) => {
+    const suffix = title ? ` "${title.replace(/["\\]/g, "\\$&")}"` : "";
+    const doc = parser.parse(
+      `[![alt](/images/abstract.png "caption")](${destination}${suffix})`
+    );
+    const linkHref = destination.replace(/\\/g, "");
+    const { attrs } = findImageNode(doc);
+
+    expect(attrs.title).toBe("caption");
+    expect(attrs.marks).toEqual([
+      {
+        type: "link",
+        attrs: title ? { href: linkHref, title } : { href: linkHref },
+      },
+    ]);
+    expect(parser.parse(serializer.serialize(doc))?.toJSON()).toEqual(
+      doc?.toJSON()
+    );
+  });
+
+  it("round-trips an image link with pipes inside a table", () => {
+    const doc = parser.parse(
+      `| [![alt](/a.png)](https://example.com/?q=a\\|b "c\\|d") |\n|----|\n| cell |`
+    );
+
+    expect(findImageNode(doc).attrs.marks).toEqual([
+      {
+        type: "link",
+        attrs: { href: expect.stringMatching(/a(\||%7C)b$/), title: "c|d" },
+      },
+    ]);
+    expect(parser.parse(serializer.serialize(doc))?.toJSON()).toEqual(
+      doc?.toJSON()
+    );
+  });
+});

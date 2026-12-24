@@ -120,6 +120,19 @@ describe("AuthenticationExtension", () => {
     await apiUpdates.onDestroy({} as onDestroyPayload);
   });
 
+  it("should disconnect only connections of the team in scope", async () => {
+    const { document, team, user } = await buildPrivateCollection();
+    const other = await buildUser();
+    const connection = buildConnection(user);
+    const otherConnection = buildConnection(other);
+    await configure({ [document.id]: [connection, otherConnection] });
+
+    await extension.disconnect({ teamId: team.id });
+
+    expect(connection.close).toHaveBeenCalledWith(AuthorizationChanged);
+    expect(otherConnection.close).not.toHaveBeenCalled();
+  });
+
   it("should disconnect connections for documents in the collection", async () => {
     const { collection, document, user } = await buildPrivateCollection();
     const connection = buildConnection(user);
@@ -208,7 +221,7 @@ describe("AuthenticationExtension", () => {
     const { document, user } = await buildPrivateCollection();
     const authenticate = (documentName: string) =>
       extension.onAuthenticate({
-        token: user.getCollaborationToken(),
+        token: user.getCollaborationToken(Math.floor(Date.now() / 1000)),
         documentName,
         connection: { readOnly: false },
       } as onAuthenticatePayload);
@@ -237,7 +250,7 @@ describe("AuthenticationExtension", () => {
       const socket = new Socket();
       Object.defineProperty(socket, "remoteAddress", { value: "203.0.113.1" });
       return extension.onAuthenticate({
-        token: user.getCollaborationToken(),
+        token: user.getCollaborationToken(Math.floor(Date.now() / 1000)),
         documentName: `document.${documentId}`,
         connection: { readOnly: false },
         request: new IncomingMessage(socket),
@@ -272,7 +285,7 @@ describe("AuthenticationExtension", () => {
     const { document, user } = await buildPrivateCollection();
 
     const context = await extension.onAuthenticate({
-      token: user.getCollaborationToken(),
+      token: user.getCollaborationToken(Math.floor(Date.now() / 1000)),
       documentName: `document.${document.id}`,
       connection: { readOnly: false },
     } as onAuthenticatePayload);

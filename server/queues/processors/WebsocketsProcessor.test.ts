@@ -1,5 +1,5 @@
 import type { Server } from "socket.io";
-import { CollectionPermission } from "@shared/types";
+import { CollectionPermission, TeamPreference } from "@shared/types";
 import { GroupMembership } from "@server/models";
 import {
   buildAdmin,
@@ -8,6 +8,7 @@ import {
   buildGroup,
   buildGroupUser,
   buildShare,
+  buildTeam,
   buildUser,
 } from "@server/test/factories";
 import WebsocketsProcessor from "./WebsocketsProcessor";
@@ -127,6 +128,49 @@ describe("WebsocketsProcessor", () => {
       const { user, socketio } = await setup(null);
 
       expect(socketio.to).toHaveBeenCalledWith([`user-${user.id}`]);
+    });
+  });
+
+  describe("teams.update", () => {
+    const setup = async (previous: number, next: number) => {
+      const team = await buildTeam();
+      const disconnectSockets = vi.fn();
+      const socketio = {
+        to: vi.fn(() => ({ emit: vi.fn() })),
+        in: vi.fn(() => ({ disconnectSockets })),
+      };
+      await processor.perform(
+        {
+          name: "teams.update",
+          teamId: team.id,
+          actorId: team.id,
+          ip: null,
+          changes: {
+            previous: {
+              preferences: { [TeamPreference.SessionLengthDays]: previous },
+            },
+            attributes: {
+              preferences: { [TeamPreference.SessionLengthDays]: next },
+            },
+          },
+        },
+        socketio as unknown as Server
+      );
+      return { team, socketio, disconnectSockets };
+    };
+
+    it("should reconnect the team when the session length is lowered", async () => {
+      const { team, socketio, disconnectSockets } = await setup(30, 7);
+
+      expect(socketio.in).toHaveBeenCalledWith(`team-${team.id}`);
+      expect(disconnectSockets).toHaveBeenCalledWith(true);
+    });
+
+    it("should not reconnect the team when the session length is raised", async () => {
+      const { socketio } = await setup(7, 30);
+
+      expect(socketio.to).toHaveBeenCalled();
+      expect(socketio.in).not.toHaveBeenCalled();
     });
   });
 });

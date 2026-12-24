@@ -40,6 +40,16 @@ const stickyTableHeader = keyframes`
 /** The space above a table for its column controls, it overlaps the block above. */
 const TABLE_CONTROLS_HEIGHT = 36;
 
+/** The space kept above a heading when the page scrolls to it. */
+const HEADING_SCROLL_OFFSET = 72;
+
+/**
+ * Matches the position anchor of a heading, which is the element before it. The
+ * cursor of a collaborator may be between them.
+ */
+const anchorOf = (heading: string) =>
+  `.${EditorStyleHelper.headingPositionAnchor}:has(+ ${heading}, + .${EditorStyleHelper.multiplayerCursor} + ${heading})`;
+
 /** The frame of a file in the editor, which holds the progress bar of an upload. */
 const uploadFrame = `.${EditorStyleHelper.imageWrapper}, .${EditorStyleHelper.videoWrapper}, .widget, .${EditorStyleHelper.pdfWrapper}`;
 
@@ -986,13 +996,6 @@ img.ProseMirror-separator:has(+ .component-mention [data-display="card"]) {
         margin-right: -24px;
       }
     }
-
-    &:hover,
-    &.${EditorStyleHelper.dragHandleTarget} {
-      .heading-anchor {
-        opacity: 1;
-      }
-    }
   }
 
   // all of heading sizes are stepped down one from global styles, except h1
@@ -1267,13 +1270,15 @@ th .image .${EditorStyleHelper.imageWrapper} img {
   cursor: col-resize;
 }
 
-.ProseMirror-hideselection *::selection {
+/* Nested editable content, such as math source and image captions, keeps its
+   own caret and selection while focused. */
+.ProseMirror-hideselection:not(:has([contenteditable="true"]:focus)) *::selection {
   background: transparent;
 }
-.ProseMirror-hideselection *::-moz-selection {
+.ProseMirror-hideselection:not(:has([contenteditable="true"]:focus)) *::-moz-selection {
   background: transparent;
 }
-.ProseMirror-hideselection {
+.ProseMirror-hideselection:not(:has([contenteditable="true"]:focus)) {
   caret-color: transparent;
 }
 
@@ -1384,10 +1389,10 @@ p:empty:has(+ .image-left-50, + .image-right-50),
   position: relative;
   top: -60px;
   visibility: hidden;
+}
 
-  &:hover {
-    text-decoration: none;
-  }
+.${EditorStyleHelper.headingPositionAnchor} {
+  top: -${HEADING_SCROLL_OFFSET}px;
 }
 
 .${EditorStyleHelper.headingPositionAnchor}:first-child,
@@ -1398,7 +1403,9 @@ p:empty:has(+ .image-left-50, + .image-right-50),
   & + h1,
   & + h2,
   & + h3,
-  & + h4 {
+  & + h4,
+  & + h5,
+  & + h6 {
     margin-top: 0;
   }
 }
@@ -1501,12 +1508,14 @@ h6:not(.placeholder):not([data-heading-prefix])::before {
   top: -0.1em;
 }
 
-.heading-anchor {
+.${EditorStyleHelper.headingCopyLink} {
   display: none;
+  visibility: visible;
+  pointer-events: auto;
   position: absolute;
   left: 0;
-  top: 0;
-  bottom: 0;
+  top: ${HEADING_SCROLL_OFFSET}px;
+  height: 1lh;
 
   /* Sit left of the block drag handle, or in its place when read-only. */
   margin-left: ${props.readOnly ? -26 : -38}px;
@@ -1524,19 +1533,49 @@ h6:not(.placeholder):not([data-heading-prefix])::before {
   padding: 0;
   font-weight: 500;
   font-family: ${props.theme.fontFamilyMono};
-  font-size: 16px;
-  line-height: 1;
+  font-size: inherit;
+  line-height: inherit;
   box-sizing: border-box;
+
+  &::before {
+    content: "#";
+    font-size: 16px;
+    line-height: 1;
+  }
 
   &:hover {
     opacity: 1;
     color: ${props.theme.text};
   }
+}
 
-  &:dir(rtl) {
-    margin-left: 0;
-    margin-right: ${props.readOnly ? -26 : -38}px;
+/* Match the font size and top margin of the heading. The anchor has no height,
+   so their margins collapse and the copy button aligns with the first line. */
+.ProseMirror > .${EditorStyleHelper.headingPositionAnchor} {
+  margin-top: 1em;
+  clear: both;
+
+  > .${EditorStyleHelper.headingCopyLink} {
+    display: inline-flex;
   }
+}
+
+${[1, 2, 3, 4, 5, 6]
+  .map(
+    (level) =>
+      `.ProseMirror > ${anchorOf(`h${level}`)} { font-size: var(--font-size-h${level}); }`
+  )
+  .join("\n")}
+
+${anchorOf(`.heading-content:is(:hover, .${EditorStyleHelper.dragHandleTarget})`)} > .${EditorStyleHelper.headingCopyLink} {
+  opacity: 1;
+}
+
+${anchorOf(".heading-content:dir(rtl)")} > .${EditorStyleHelper.headingCopyLink} {
+  left: auto;
+  right: 0;
+  margin-left: 0;
+  margin-right: ${props.readOnly ? -26 : -38}px;
 }
 
 .ProseMirror > {
@@ -1546,9 +1585,6 @@ h6:not(.placeholder):not([data-heading-prefix])::before {
   h4,
   h5,
   h6 {
-    .heading-anchor {
-      display: inline-flex;
-    }
     &:not(.placeholder):not([data-heading-prefix])::before {
       display: ${props.readOnly ? "none" : "inline-block"};
     }
@@ -3153,7 +3189,7 @@ del {
   // element carries the heading prefix, which is content and must be printed.
   .placeholder::before,
   .block-menu-trigger,
-  .heading-anchor,
+  .${EditorStyleHelper.headingCopyLink},
   button.show-source-button,
   h1:not(.placeholder):not([data-heading-prefix])::before,
   h2:not(.placeholder):not([data-heading-prefix])::before,

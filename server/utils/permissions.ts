@@ -212,7 +212,7 @@ export const getCollectionPermission = async ({
           model: Group.filterByMember(user.id),
           as: "group",
           required: true,
-          attributes: [],
+          attributes: ["id"],
         },
       ],
     }),

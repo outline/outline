@@ -24,6 +24,9 @@ import { AccessSource } from "@server/utils/PluginManager";
 import { websocketQueue } from "../queues";
 import WebsocketsProcessor from "../queues/processors/WebsocketsProcessor";
 
+/** The longest setTimeout delay, a longer session reconnects early and is checked again. */
+const MaxTimeout = 2 ** 31 - 1;
+
 export type SocketWithAuth = IO.Socket & {
   client: IO.Socket["client"] & {
     auth?: { userId: string; teamId: string };
@@ -32,18 +35,19 @@ export type SocketWithAuth = IO.Socket & {
 
 /**
  * Authenticate the socket with the given token, returning the user model and
- * attaching lightweight auth identifiers for the lifetime of the connection.
+ * session expiry, and attaching lightweight auth identifiers for the lifetime
+ * of the connection.
  *
  * @param app the Koa app that holds the proxy settings.
  * @param socket the connecting socket.
- * @returns the authenticated user.
+ * @returns the authenticated user and the session expiry.
  * @throws AuthenticationError if the token is missing or invalid.
  * @throws AccessRestrictedError if an access guard denies access.
  */
 export async function authenticate(
   app: Koa,
   socket: SocketWithAuth
-): Promise<User> {
+): Promise<{ user: User; expiresAt?: Date }> {
   const cookies = socket.request.headers.cookie
     ? cookie.parse(socket.request.headers.cookie)
     : {};
@@ -53,7 +57,7 @@ export async function authenticate(
     throw AuthenticationError("No access token");
   }
 
-  const { user } = await getUserForJWT(accessToken);
+  const { user, expiresAt } = await getUserForJWT(accessToken);
   await assertAccessAllowed({
     team: user.team,
     user,
@@ -61,7 +65,7 @@ export async function authenticate(
     source: AccessSource.Websockets,
   });
   socket.client.auth = { userId: user.id, teamId: user.teamId };
-  return user;
+  return { user, expiresAt };
 }
 
 export default function init(
@@ -147,6 +151,7 @@ export default function init(
         socket.conn.close();
       }
     }, 1000);
+    let expiryTimeout: NodeJS.Timeout | undefined;
 
     socket.on("disconnect", async () => {
       Metrics.increment("websockets.disconnected");
@@ -154,14 +159,24 @@ export default function init(
 
       // Cancel the pending auth timeout, now we're disconnected
       clearTimeout(authTimeout);
+      clearTimeout(expiryTimeout);
 
       // Release the connection's auth reference so it isn't retained
       socket.client.auth = undefined;
     });
 
     try {
-      const user = await authenticate(app, socket);
+      const { user, expiresAt } = await authenticate(app, socket);
       Logger.debug("websockets", `Authenticated socket ${socket.id}`);
+
+      // Close the transport when the session expires so the client reconnects
+      // and authenticates again.
+      if (expiresAt && socket.connected) {
+        expiryTimeout = setTimeout(
+          () => socket.conn.close(),
+          Math.min(expiresAt.getTime() - Date.now(), MaxTimeout)
+        );
+      }
 
       socket.emit("authenticated", true);
       void authenticated(io, socket, user).catch((err) => {
