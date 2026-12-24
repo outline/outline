@@ -1,11 +1,13 @@
 import { DeprecationValidation } from "@shared/validations";
-import { CollectionPermission } from "@shared/types";
-import { Collection, UserMembership } from "@server/models";
+import { CollectionPermission, Scope } from "@shared/types";
+import { Collection, type User, UserMembership } from "@server/models";
 import {
   buildAdmin,
   buildCollection,
+  buildGuestUser,
   buildOAuthAuthentication,
   buildPersonalCollection,
+  buildShare,
   buildUser,
 } from "@server/test/factories";
 import { getTestServer } from "@server/test/support";
@@ -37,6 +39,48 @@ describe("collection tools", () => {
     const match = data.find((c) => c.id === collection.id);
     expect(match).toBeDefined();
     expect(match!.url).toMatch(/^https?:\/\//);
+  });
+
+  it("list_collections only returns shareUrl to users and tokens that can read shares", async () => {
+    const author = await buildUser();
+    const collection = await buildCollection({
+      teamId: author.teamId,
+      userId: author.id,
+      permission: null,
+    });
+    const share = await buildShare({
+      teamId: author.teamId,
+      userId: author.id,
+      collectionId: collection.id,
+    });
+    const guest = await buildGuestUser({ teamId: author.teamId });
+    await UserMembership.create({
+      userId: guest.id,
+      collectionId: collection.id,
+      permission: CollectionPermission.Read,
+      createdById: author.id,
+    });
+
+    const listAs = async (user: User, scope: string[]) => {
+      const auth = await buildOAuthAuthentication({ user, scope });
+      const res = await callMcpTool(
+        server,
+        auth.accessToken!,
+        "list_collections"
+      );
+      const match = parseMcpListContent<{ id: string; shareUrl?: string }>(
+        res?.result?.content
+      ).find((item) => item.id === collection.id);
+      expect(match).toBeDefined();
+      return match?.shareUrl;
+    };
+
+    expect(await listAs(author, [Scope.Read])).toContain(`/s/${share.id}`);
+    expect(await listAs(author, ["collections:read"])).toBeUndefined();
+    expect(await listAs(guest, [Scope.Read])).toBeUndefined();
+
+    await collection.update({ sharing: false });
+    expect(await listAs(author, [Scope.Read])).toBeUndefined();
   });
 
   it("list_collections marks the personal collection", async () => {

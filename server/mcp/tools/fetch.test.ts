@@ -1,7 +1,11 @@
+import { CollectionPermission, DocumentPermission, Scope } from "@shared/types";
+import { Collection, UserMembership } from "@server/models";
 import {
   buildCollection,
   buildComment,
   buildDocument,
+  buildDraftDocument,
+  buildGuestUser,
   buildOAuthAuthentication,
   buildResolvedComment,
   buildShare,
@@ -230,6 +234,202 @@ describe("fetch", () => {
     const data = JSON.parse(res!.result!.content![0].text ?? "{}");
     expect(data.shareUrl).toMatch(/^https?:\/\//);
     expect(data.shareUrl).toContain(`/s/${share.id}`);
+  });
+
+  describe("shareUrl restrictions", () => {
+    const fetchSharedDocument = async (
+      setup: (ids: { teamId: string; collectionId: string }) => Promise<{
+        accessToken: string;
+      }>
+    ) => {
+      const author = await buildUser();
+      const collection = await buildCollection({
+        teamId: author.teamId,
+        userId: author.id,
+      });
+      const document = await buildDocument({
+        teamId: author.teamId,
+        userId: author.id,
+        collectionId: collection.id,
+      });
+      await buildShare({
+        teamId: author.teamId,
+        userId: author.id,
+        documentId: document.id,
+        published: true,
+      });
+      const { accessToken } = await setup({
+        teamId: author.teamId,
+        collectionId: collection.id,
+      });
+
+      const res = await callMcpTool(server, accessToken, "fetch", {
+        resource: "document",
+        id: document.id,
+      });
+      const metadata = JSON.parse(res!.result!.content![0].text ?? "{}");
+      expect(metadata.document.id).toEqual(document.id);
+      return { metadata };
+    };
+
+    it("omits shareUrl for guests", async () => {
+      const author = await buildUser();
+      const document = await buildDocument({
+        teamId: author.teamId,
+        userId: author.id,
+      });
+      await buildShare({
+        teamId: author.teamId,
+        userId: author.id,
+        documentId: document.id,
+        published: true,
+      });
+      const guest = await buildGuestUser({ teamId: author.teamId });
+      await UserMembership.create({
+        userId: guest.id,
+        documentId: document.id,
+        permission: DocumentPermission.Read,
+        createdById: author.id,
+      });
+      const auth = await buildOAuthAuthentication({
+        user: guest,
+        scope: [Scope.Read],
+      });
+
+      const res = await callMcpTool(server, auth.accessToken!, "fetch", {
+        resource: "document",
+        id: document.id,
+      });
+
+      const metadata = JSON.parse(res!.result!.content![0].text ?? "{}");
+      expect(metadata.document.id).toEqual(document.id);
+      expect(metadata.shareUrl).toBeUndefined();
+    });
+
+    it("omits shareUrl when the token lacks share scope", async () => {
+      const { metadata } = await fetchSharedDocument(async ({ teamId }) => {
+        const user = await buildUser({ teamId });
+        const auth = await buildOAuthAuthentication({
+          user,
+          scope: ["documents:read"],
+        });
+        return { accessToken: auth.accessToken! };
+      });
+
+      expect(metadata.shareUrl).toBeUndefined();
+    });
+
+    it("omits shareUrl when sharing is disabled for the workspace", async () => {
+      const { metadata } = await fetchSharedDocument(async ({ teamId }) => {
+        const { user, accessToken } = await buildOAuthUser({ teamId });
+        await user.team.update({ sharing: false });
+        return { accessToken };
+      });
+
+      expect(metadata.shareUrl).toBeUndefined();
+    });
+
+    it("omits shareUrl when sharing is disabled for the collection", async () => {
+      const { metadata } = await fetchSharedDocument(
+        async ({ teamId, collectionId }) => {
+          await Collection.update(
+            { sharing: false },
+            { where: { id: collectionId } }
+          );
+          return buildOAuthUser({ teamId });
+        }
+      );
+
+      expect(metadata.shareUrl).toBeUndefined();
+    });
+
+    it("returns shareUrl for a member with share scope", async () => {
+      const { metadata } = await fetchSharedDocument(({ teamId }) =>
+        buildOAuthUser({ teamId })
+      );
+
+      expect(metadata.shareUrl).toMatch(/^https?:\/\//);
+    });
+
+    it("returns shareUrl for a draft outside a collection", async () => {
+      const { user, accessToken } = await buildOAuthUser();
+      const document = await buildDraftDocument({
+        teamId: user.teamId,
+        userId: user.id,
+        collectionId: null,
+      });
+      const share = await buildShare({
+        teamId: user.teamId,
+        userId: user.id,
+        documentId: document.id,
+      });
+
+      const res = await callMcpTool(server, accessToken, "fetch", {
+        resource: "document",
+        id: document.id,
+      });
+
+      const metadata = JSON.parse(res!.result!.content![0].text ?? "{}");
+      expect(metadata.shareUrl).toContain(`/s/${share.id}`);
+    });
+
+    it("omits the collection shareUrl for guests", async () => {
+      const author = await buildUser();
+      const collection = await buildCollection({
+        teamId: author.teamId,
+        userId: author.id,
+      });
+      await buildShare({
+        teamId: author.teamId,
+        userId: author.id,
+        collectionId: collection.id,
+      });
+      const guest = await buildGuestUser({ teamId: author.teamId });
+      await UserMembership.create({
+        userId: guest.id,
+        collectionId: collection.id,
+        permission: CollectionPermission.Read,
+        createdById: author.id,
+      });
+      const auth = await buildOAuthAuthentication({
+        user: guest,
+        scope: [Scope.Read],
+      });
+
+      const res = await callMcpTool(server, auth.accessToken!, "fetch", {
+        resource: "collection",
+        id: collection.id,
+      });
+
+      const data = JSON.parse(res!.result!.content![0].text ?? "{}");
+      expect(data.id).toEqual(collection.id);
+      expect(data.shareUrl).toBeUndefined();
+    });
+
+    it("omits the collection shareUrl for a non-member admin", async () => {
+      const { user, accessToken } = await buildOAuthUser({ role: "admin" });
+      const author = await buildUser({ teamId: user.teamId });
+      const collection = await buildCollection({
+        teamId: author.teamId,
+        userId: author.id,
+        permission: null,
+      });
+      await buildShare({
+        teamId: author.teamId,
+        userId: author.id,
+        collectionId: collection.id,
+        published: true,
+      });
+
+      const res = await callMcpTool(server, accessToken, "fetch", {
+        resource: "collection",
+        id: collection.id,
+      });
+
+      const data = JSON.parse(res!.result!.content![0].text ?? "{}");
+      expect(data.id).toEqual(collection.id);
+      expect(data.shareUrl).toBeUndefined();
+    });
   });
 
   it("returns unresolved commentCount on documents", async () => {

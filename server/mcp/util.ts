@@ -375,88 +375,118 @@ export async function getBreadcrumbsForDocuments(
 /**
  * Resolves public share URLs for a batch of documents. Only published,
  * non-revoked shares are considered, so the returned URLs are always publicly
- * accessible links.
+ * accessible links. Returns no URLs when the user or token cannot read shares,
+ * or when sharing is disabled for the workspace.
  *
- * @param team - the team the documents belong to, used to build absolute URLs.
+ * @param user - the user requesting the URLs.
+ * @param scopes - the OAuth scopes granted to the access token.
  * @param documentIds - a single document ID or an array of document IDs.
  * @returns a map from document ID to its public share URL.
  */
 export async function getPublicShareUrlsForDocuments(
-  team: Team,
+  user: User,
+  scopes: string[],
   documentIds: string | string[]
 ): Promise<Map<string, string>> {
+  if (!canReadShares(user, scopes)) {
+    return new Map();
+  }
   const shares = await Share.getPublicSharesForDocumentIds(
-    team.id,
+    user.teamId,
     documentIds
   );
-  return toShareUrlMap(team, shares);
+  return toShareUrlMap(user, shares);
 }
 
 /**
  * Resolves public share URLs for a batch of collections. Only published,
  * non-revoked shares are considered, so the returned URLs are always publicly
- * accessible links.
+ * accessible links. Collections whose documents the user cannot read are
+ * skipped.
  *
- * @param team - the team the collections belong to, used to build absolute URLs.
- * @param collectionIds - a single collection ID or an array of collection IDs.
+ * @param user - the user requesting the URLs.
+ * @param scopes - the OAuth scopes granted to the access token.
+ * @param collections - the collections to look up, loaded with the user's membership.
  * @returns a map from collection ID to its public share URL.
  */
 export async function getPublicShareUrlsForCollections(
-  team: Team,
-  collectionIds: string | string[]
+  user: User,
+  scopes: string[],
+  collections: Collection[]
 ): Promise<Map<string, string>> {
+  if (!canReadShares(user, scopes)) {
+    return new Map();
+  }
   const shares = await Share.getPublicSharesForCollectionIds(
-    team.id,
-    collectionIds
+    user.teamId,
+    collections
+      .filter((collection) => can(user, "readDocument", collection))
+      .map((collection) => collection.id)
   );
-  return toShareUrlMap(team, shares);
+  return toShareUrlMap(user, shares);
 }
 
 /**
  * Resolves the public share URL for a single document.
  *
- * @param team - the team the document belongs to, used to build the absolute URL.
+ * @param user - the user requesting the URL.
+ * @param scopes - the OAuth scopes granted to the access token.
  * @param documentId - the document ID to look up.
- * @returns the public share URL, or undefined when the document is not publicly shared.
+ * @returns the public share URL, or undefined when it is not available.
  */
 export async function getPublicShareUrlForDocument(
-  team: Team,
+  user: User,
+  scopes: string[],
   documentId: string
 ): Promise<string | undefined> {
-  const map = await getPublicShareUrlsForDocuments(team, documentId);
+  const map = await getPublicShareUrlsForDocuments(user, scopes, documentId);
   return map.get(documentId);
 }
 
 /**
  * Resolves the public share URL for a single collection.
  *
- * @param team - the team the collection belongs to, used to build the absolute URL.
- * @param collectionId - the collection ID to look up.
- * @returns the public share URL, or undefined when the collection is not publicly shared.
+ * @param user - the user requesting the URL.
+ * @param scopes - the OAuth scopes granted to the access token.
+ * @param collection - the collection to look up, loaded with the user's membership.
+ * @returns the public share URL, or undefined when it is not available.
  */
 export async function getPublicShareUrlForCollection(
-  team: Team,
-  collectionId: string
+  user: User,
+  scopes: string[],
+  collection: Collection
 ): Promise<string | undefined> {
-  const map = await getPublicShareUrlsForCollections(team, collectionId);
-  return map.get(collectionId);
+  const map = await getPublicShareUrlsForCollections(user, scopes, [
+    collection,
+  ]);
+  return map.get(collection.id);
+}
+
+/**
+ * Whether sharing is enabled for the workspace and the token may read shares.
+ */
+function canReadShares(user: User, scopes: string[]) {
+  return (
+    user.team.sharing && AuthenticationHelper.canAccess("shares.info", scopes)
+  );
 }
 
 /**
  * Maps public shares to a lookup of resource ID to canonical share URL, keyed
- * by the share's document or collection ID. The first share wins when more than
- * one points at the same resource.
+ * by the share's document or collection ID. Shares the user cannot read are
+ * skipped, and the first share wins when more than one points at the same
+ * resource.
  */
-function toShareUrlMap(team: Team, shares: Share[]): Map<string, string> {
+function toShareUrlMap(user: User, shares: Share[]): Map<string, string> {
   const map = new Map<string, string>();
   for (const share of shares) {
     const key = share.documentId ?? share.collectionId;
-    if (!key || map.has(key)) {
+    if (!key || map.has(key) || !can(user, "read", share)) {
       continue;
     }
     // canonicalUrl reads the team association, which the unscoped query does
     // not load — supply the already-loaded team.
-    share.team = team;
+    share.team = user.team;
     map.set(key, share.canonicalUrl);
   }
   return map;

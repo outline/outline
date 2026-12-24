@@ -139,8 +139,9 @@ export function collectionTools(server: McpServer, scopes: string[]) {
             ];
             const [shareUrls, presented] = await Promise.all([
               getPublicShareUrlsForCollections(
-                user.team,
-                matchedCollections.map((c) => c.id)
+                user,
+                scopes,
+                matchedCollections
               ),
               Promise.all(
                 matchedCollections.map(async (collection) => ({

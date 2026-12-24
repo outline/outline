@@ -195,7 +195,7 @@ export function fetchTool(server: McpServer, scopes: string[]) {
                   includeCommentCount: true,
                 }),
                 getDocumentBreadcrumb(document, actor),
-                getPublicShareUrlForDocument(actor.team, document.id),
+                getPublicShareUrlForDocument(actor, scopes, document.id),
               ]);
             const page = paginateText(
               typeof text === "string" ? text : "",
@@ -232,7 +232,7 @@ export function fetchTool(server: McpServer, scopes: string[]) {
 
             const [presented, shareUrl] = await Promise.all([
               presentCollection(collection),
-              getPublicShareUrlForCollection(actor.team, collection.id),
+              getPublicShareUrlForCollection(actor, scopes, collection),
             ]);
             const metadata = {
               ...pathToUrl(actor.team, presented),

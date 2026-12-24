@@ -237,7 +237,7 @@ class Share extends IdModel<
 
   /**
    * Finds published, non-revoked, unexpired shares for the given document(s)
-   * within a team.
+   * within a team, skipping documents in collections with sharing disabled.
    *
    * @param teamId - the team the documents belong to.
    * @param documentIds - a single document ID or an array of document IDs.
@@ -252,7 +252,7 @@ class Share extends IdModel<
 
   /**
    * Finds published, non-revoked, unexpired shares for the given collection(s)
-   * within a team.
+   * within a team, skipping collections with sharing disabled.
    *
    * @param teamId - the team the collections belong to.
    * @param collectionIds - a single collection ID or an array of collection IDs.
@@ -330,27 +330,54 @@ class Share extends IdModel<
     return this.saveWithCtx(ctx, undefined, { name: "revoke" });
   }
 
-  private static findPublicShares(
+  private static async findPublicShares(
     teamId: string,
     column: "documentId" | "collectionId",
     ids: string | string[]
   ): Promise<Share[]> {
     const values = Array.isArray(ids) ? ids : [ids];
     if (values.length === 0) {
-      return Promise.resolve([]);
+      return [];
     }
 
-    return this.scope("notExpired").findAll({
+    const shares = await this.scope("notExpired").findAll({
       where: {
         teamId,
         published: true,
         revokedAt: { [Op.is]: null },
         [column]: values,
       },
+      include: [
+        {
+          association: "collection",
+          attributes: ["id", "sharing"],
+          required: false,
+        },
+        {
+          model: Document.unscoped(),
+          as: "document",
+          attributes: ["id", "collectionId", "publishedAt"],
+          required: false,
+          include: [
+            {
+              association: "collection",
+              attributes: ["id", "sharing"],
+              required: false,
+            },
+          ],
+        },
+      ],
       // Deterministic order so the same share consistently wins when a
       // resource has more than one active share.
       order: [["createdAt", "ASC"]],
     });
+
+    // Matches loadPublicShare, a draft outside a collection has no toggle.
+    return shares.filter(
+      ({ collection, document }) =>
+        (document?.isDraft && !document.collectionId) ||
+        (collection ?? document?.collection)?.sharing
+    );
   }
 }
 
