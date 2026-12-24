@@ -632,6 +632,38 @@ describe("DocumentHelper", () => {
       ]);
     });
 
+    async function patchParagraph(
+      content: ProsemirrorData[],
+      findText: string,
+      replacement: string
+    ) {
+      const document = await buildDocument({
+        content: { type: "doc", content: [{ type: "paragraph", content }] },
+      });
+      const result = DocumentHelper.applyMarkdownToDocument(
+        document,
+        replacement,
+        TextEditMode.Patch,
+        findText
+      );
+      return result.content?.content?.[0].content;
+    }
+
+    const strong = { type: "strong" };
+    const comment = {
+      type: "comment",
+      attrs: {
+        id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+        userId: "u",
+        draft: false,
+        resolved: false,
+      },
+    };
+    const image = {
+      type: "image",
+      attrs: { src: "https://example.com/a.png", alt: "" },
+    };
+
     it.each([
       [
         "Call **Tom** Smith or Tom Smith",
@@ -657,6 +689,12 @@ describe("DocumentHelper", () => {
         "important",
         "This is **very important** text",
       ],
+      [
+        "See [old](https://example.com)",
+        "old",
+        "[new](https://example.org)",
+        "See [new](https://example.org)",
+      ],
       ["Plain *teh* word", "teh", "the", "Plain *the* word"],
       ["Run `npm` now", "npm", "yarn", "Run `yarn` now"],
       ["Plain **teh** word", "teh", "_the_", "Plain ***the*** word"],
@@ -674,120 +712,67 @@ describe("DocumentHelper", () => {
       }
     );
 
-    it("should keep a comment mark on other text when patching inside a mark", async () => {
-      const comment = {
-        type: "comment",
-        attrs: {
-          id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-          userId: "u",
-          draft: false,
-          resolved: false,
-        },
-      };
-      const document = await buildDocument({
-        content: {
-          type: "doc",
-          content: [
-            {
-              type: "paragraph",
-              content: [
-                { type: "text", text: "Hello", marks: [comment] },
-                { type: "text", text: " " },
-                { type: "text", text: "wrold", marks: [{ type: "strong" }] },
-              ],
-            },
-          ],
-        },
-      });
-
-      const result = DocumentHelper.applyMarkdownToDocument(
-        document,
-        "world",
-        TextEditMode.Patch,
-        "wrold"
+    it("should preserve a comment outside a bold match", async () => {
+      const paragraph = await patchParagraph(
+        [
+          { type: "text", text: "Hello", marks: [comment] },
+          { type: "text", text: " " },
+          { type: "text", text: "wrold", marks: [strong] },
+        ],
+        "wrold",
+        "world"
       );
-      expect(result.content?.content?.[0].content).toEqual([
+      expect(paragraph).toEqual([
         { type: "text", text: "Hello", marks: [comment] },
         { type: "text", text: " " },
-        { type: "text", text: "world", marks: [{ type: "strong" }] },
+        { type: "text", text: "world", marks: [strong] },
       ]);
     });
 
-    it.each([
-      ["after", false],
-      ["before", true],
-    ])(
-      "should keep a comment mark when patching next to an image %s the match",
-      async (_name, imageFirst) => {
-        const comment = {
-          type: "comment",
-          attrs: {
-            id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-            userId: "u",
-            draft: false,
-            resolved: false,
-          },
+    it.each(["before", "after"])(
+      "should preserve a comment and an image %s the match",
+      async (position) => {
+        const keep = { type: "text", text: "Keep", marks: [comment, strong] };
+        const withImage = (text: string) => {
+          const nodes = [keep, { type: "text", text }];
+          return position === "before" ? [image, ...nodes] : [...nodes, image];
         };
-        const image = {
-          type: "image",
-          attrs: { src: "https://example.com/a.png", alt: "" },
-        };
-        const text = [
-          { type: "text", text: "Keep", marks: [comment, { type: "strong" }] },
-          { type: "text", text: " wrold " },
-        ];
-        const document = await buildDocument({
-          content: {
-            type: "doc",
-            content: [
-              {
-                type: "paragraph",
-                content: imageFirst ? [image, ...text] : [...text, image],
-              },
-            ],
-          },
-        });
-
-        const result = DocumentHelper.applyMarkdownToDocument(
-          document,
-          "world",
-          TextEditMode.Patch,
-          "wrold"
+        const paragraph = await patchParagraph(
+          withImage(" wrold "),
+          "wrold",
+          "world"
         );
-        const paragraph = result.content?.content?.[0].content ?? [];
-        expect(paragraph).toContainEqual(text[0]);
-        expect(paragraph).toContainEqual({ type: "text", text: " world " });
+        expect(paragraph).toMatchObject(withImage(" world "));
       }
     );
 
-    it("should patch the matched text after an image", async () => {
-      const document = await buildDocument({
-        content: {
-          type: "doc",
-          content: [
-            {
-              type: "paragraph",
-              content: [
-                {
-                  type: "image",
-                  attrs: { src: "https://example.com/a.png", alt: "" },
-                },
-                { type: "text", text: "Some plain text then wrold end" },
-              ],
-            },
-          ],
-        },
-      });
-      const result = DocumentHelper.applyMarkdownToDocument(
-        document,
+    it.each(["", "Some plain text then "])(
+      "should preserve the image when the text before the match is %j",
+      async (prefix) => {
+        const paragraph = await patchParagraph(
+          [image, { type: "text", text: `${prefix}wrold end` }],
+          "wrold",
+          "world"
+        );
+        expect(paragraph).toMatchObject([
+          image,
+          { type: "text", text: `${prefix}world end` },
+        ]);
+      }
+    );
+
+    it("should only inherit marks shared by the whole match", async () => {
+      const paragraph = await patchParagraph(
+        [
+          { type: "text", text: "wo", marks: [comment, strong] },
+          { type: "text", text: "rld", marks: [strong] },
+        ],
         "world",
-        TextEditMode.Patch,
-        "wrold"
+        "everyone"
       );
-      expect(result.content?.content?.[0].content?.[1]).toEqual({
-        type: "text",
-        text: "Some plain text then world end",
-      });
+      expect(paragraph).toEqual([
+        { type: "text", text: "everyone", marks: [strong] },
+      ]);
     });
 
     it("should join replacement runs that end up with the same marks", async () => {
