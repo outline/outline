@@ -6,6 +6,7 @@ import { Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { changedDescendants } from "../lib/changedDescendants";
 import { isRemoteTransaction } from "../lib/multiplayer";
+import { EditorStyleHelper } from "../styles/EditorStyleHelper";
 
 export class AnchorPlugin extends Plugin {
   constructor() {
@@ -70,13 +71,29 @@ export class AnchorPlugin extends Plugin {
     return found;
   }
 
+  /**
+   * Create the button that copies a link to a heading. It must stay outside of
+   * the heading element, as browsers stop IME composition in an empty heading
+   * when the caret is next to an absolutely positioned, uneditable element.
+   */
+  private createCopyLinkButton() {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = EditorStyleHelper.headingCopyLink;
+    button.setAttribute("aria-label", "Copy link to heading");
+    return button;
+  }
+
   private createAnchorDecoration(anchor: NodeAnchor) {
     return Decoration.widget(
       anchor.pos,
       () => {
-        const anchorElement = document.createElement("a");
+        const anchorElement = document.createElement("span");
         anchorElement.id = anchor.id;
         anchorElement.className = anchor.className;
+        if (anchor.className === EditorStyleHelper.headingPositionAnchor) {
+          anchorElement.appendChild(this.createCopyLinkButton());
+        }
         return anchorElement;
       },
       { side: -1, key: anchor.id }
