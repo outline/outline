@@ -53,6 +53,7 @@ const unreportableErrorIds = [
   "authentication_required",
   "invalid_authentication",
   "user_suspended",
+  "access_restricted",
 ];
 
 export const WebsocketContext = createContext<SocketWithAuthentication | null>(

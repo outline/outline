@@ -70,6 +70,15 @@ export function DomainNotAllowedError(
   });
 }
 
+export function AccessRestrictedError(
+  message = "Your workspace's access policy does not allow access from this location"
+) {
+  return httpErrors(403, message, {
+    id: "access_restricted",
+    isReportable: false,
+  });
+}
+
 export function AdminRequiredError(
   message = "An admin role is required to access this resource"
 ) {

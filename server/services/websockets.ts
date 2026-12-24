@@ -17,18 +17,56 @@ import { rejectUpgrade } from "@server/onupgrade";
 import { isDatabaseUnavailableError } from "@server/storage/database";
 import Redis from "@server/storage/redis";
 import { ShutdownHelper, ShutdownOrder } from "@server/utils/ShutdownHelper";
+import { assertAccessAllowed } from "@server/policies/accessGuard";
+import { getRequestIp } from "@server/utils/ip";
 import { getUserForJWT } from "@server/utils/jwt";
+import { AccessSource } from "@server/utils/PluginManager";
 import { websocketQueue } from "../queues";
 import WebsocketsProcessor from "../queues/processors/WebsocketsProcessor";
 
 /** The longest setTimeout delay, a longer session reconnects early and is checked again. */
 const MaxTimeout = 2 ** 31 - 1;
 
-type SocketWithAuth = IO.Socket & {
+export type SocketWithAuth = IO.Socket & {
   client: IO.Socket["client"] & {
     auth?: { userId: string; teamId: string };
   };
 };
+
+/**
+ * Authenticate the socket with the given token, returning the user model and
+ * session expiry, and attaching lightweight auth identifiers for the lifetime
+ * of the connection.
+ *
+ * @param app the Koa app that holds the proxy settings.
+ * @param socket the connecting socket.
+ * @returns the authenticated user and the session expiry.
+ * @throws AuthenticationError if the token is missing or invalid.
+ * @throws AccessRestrictedError if an access guard denies access.
+ */
+export async function authenticate(
+  app: Koa,
+  socket: SocketWithAuth
+): Promise<{ user: User; expiresAt?: Date }> {
+  const cookies = socket.request.headers.cookie
+    ? cookie.parse(socket.request.headers.cookie)
+    : {};
+  const { accessToken } = cookies;
+
+  if (!accessToken) {
+    throw AuthenticationError("No access token");
+  }
+
+  const { user, expiresAt } = await getUserForJWT(accessToken);
+  await assertAccessAllowed({
+    team: user.team,
+    user,
+    ip: getRequestIp(app, socket.request) || undefined,
+    source: AccessSource.Websockets,
+  });
+  socket.client.auth = { userId: user.id, teamId: user.teamId };
+  return { user, expiresAt };
+}
 
 export default function init(
   app: Koa,
@@ -128,7 +166,7 @@ export default function init(
     });
 
     try {
-      const { user, expiresAt } = await authenticate(socket);
+      const { user, expiresAt } = await authenticate(app, socket);
       Logger.debug("websockets", `Authenticated socket ${socket.id}`);
 
       // Close the transport when the session expires so the client reconnects
@@ -228,25 +266,4 @@ async function authenticated(
 
   // join all of the rooms at once
   await socket.join(rooms);
-}
-
-/**
- * Authenticate the socket with the given token, returning the user model and
- * session expiry, and attaching lightweight auth identifiers for the lifetime of the connection.
- */
-async function authenticate(
-  socket: SocketWithAuth
-): Promise<{ user: User; expiresAt?: Date }> {
-  const cookies = socket.request.headers.cookie
-    ? cookie.parse(socket.request.headers.cookie)
-    : {};
-  const { accessToken } = cookies;
-
-  if (!accessToken) {
-    throw AuthenticationError("No access token");
-  }
-
-  const { user, expiresAt } = await getUserForJWT(accessToken);
-  socket.client.auth = { userId: user.id, teamId: user.teamId };
-  return { user, expiresAt };
 }

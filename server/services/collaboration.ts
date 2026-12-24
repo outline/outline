@@ -67,7 +67,7 @@ export default function init(
       }),
       new ConnectionLimitExtension(),
       new EditorVersionExtension(),
-      new AuthenticationExtension(),
+      new AuthenticationExtension(app),
       new AwarenessIdentityExtension(),
       new PersistenceExtension(),
       new SessionExtension(),

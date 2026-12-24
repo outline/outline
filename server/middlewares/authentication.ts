@@ -8,10 +8,12 @@ import tracer, {
   getRootSpanFromRequestContext,
 } from "@server/logging/tracer";
 import { User, Team, ApiKey, OAuthAuthentication } from "@server/models";
+import { assertAccessAllowed } from "@server/policies/accessGuard";
 import { optionalWrite } from "@server/storage/database";
 import type { AppContext } from "@server/types";
 import { AuthenticationType } from "@server/types";
 import { getUserForJWT } from "@server/utils/jwt";
+import { AccessSource } from "@server/utils/PluginManager";
 import {
   AuthenticationError,
   AuthorizationError,
@@ -25,6 +27,8 @@ type BaseAuthenticationOptions = {
   type?: AuthenticationType | AuthenticationType[];
   /** Transports the token may be received from, defaults to all. */
   transports?: AuthTransport[];
+  /** The source passed to access guards, defaults to AccessSource.API. */
+  accessSource?: AccessSource;
 };
 
 type AuthenticationOptions =
@@ -295,6 +299,13 @@ async function validateAuthentication(
       adminEmail: suspendingAdmin?.email || undefined,
     });
   }
+
+  await assertAccessAllowed({
+    team: user.team,
+    user,
+    ip: ctx.request.ip,
+    source: options.accessSource ?? AccessSource.API,
+  });
 
   if (options.role && UserRoleHelper.isRoleLower(user.role, options.role)) {
     throw AuthorizationError(`${capitalize(options.role)} role required`);

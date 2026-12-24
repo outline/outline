@@ -114,6 +114,13 @@ function Message({
           contact a workspace admin.
         </Trans>
       );
+    case "access-restricted":
+      return (
+        <Trans>
+          Your workspace's access policy does not allow access from this
+          location - try changing network.
+        </Trans>
+      );
     case "team-suspended":
       return (
         <Trans>

@@ -17,6 +17,11 @@ import webService from "@server/services/web";
 import { sequelize } from "@server/storage/database";
 import type { Context, AppContext } from "@server/types";
 import { AuthenticationType } from "@server/types";
+import {
+  type AccessGuardContext,
+  Hook,
+  PluginManager,
+} from "@server/utils/PluginManager";
 import ZipHelper from "@server/utils/ZipHelper";
 import TestServer from "./TestServer";
 
@@ -120,6 +125,33 @@ export function mockTaskSchedule() {
   });
 
   return schedule;
+}
+
+const accessGuard = vi.fn<(context: AccessGuardContext) => void>();
+let accessGuardRegistered = false;
+
+/**
+ * Register a mock access guard for the current test file. The mock allows all
+ * access unless an implementation is given, and is reset after each test.
+ *
+ * @returns the guard mock for assertions.
+ */
+export function mockAccessGuard() {
+  // Plugins cannot be removed and the module registry is shared between
+  // files, so one guard is registered that defers to the mock.
+  if (!accessGuardRegistered) {
+    PluginManager.add({
+      type: Hook.AccessGuard,
+      value: (context: AccessGuardContext) => accessGuard(context),
+    });
+    accessGuardRegistered = true;
+  }
+
+  afterEach(() => {
+    accessGuard.mockReset();
+  });
+
+  return accessGuard;
 }
 
 export function withContext<T>(

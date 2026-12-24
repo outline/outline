@@ -1,3 +1,4 @@
+import type { IncomingMessage } from "node:http";
 import type {
   Connection,
   Extension,
@@ -7,6 +8,7 @@ import type {
   onDestroyPayload,
 } from "@hocuspocus/server";
 import { uniq } from "es-toolkit";
+import type Koa from "koa";
 import semver from "semver";
 import {
   AuthorizationChanged,
@@ -25,8 +27,11 @@ import Document from "@server/models/Document";
 import GroupUser from "@server/models/GroupUser";
 import type User from "@server/models/User";
 import { can } from "@server/policies";
+import { assertAccessAllowed } from "@server/policies/accessGuard";
 import RedisAdapter from "@server/storage/redis";
+import { getRequestIp } from "@server/utils/ip";
 import { getUserForJWT } from "@server/utils/jwt";
+import { AccessSource } from "@server/utils/PluginManager";
 import { AuthenticationError, InternalError } from "../errors";
 
 /**
@@ -88,12 +93,25 @@ export default class AuthenticationExtension implements Extension {
     Logger.debug("multiplayer", "Published access change", scope);
   }
 
+  /**
+   * Creates the extension.
+   *
+   * @param app the Koa app that holds the proxy settings.
+   */
+  constructor(app: Koa) {
+    this.app = app;
+  }
+
   async onAuthenticate({
     connection,
     token,
     documentName,
     requestParameters,
-  }: onAuthenticatePayload) {
+    request,
+  }: onAuthenticatePayload & {
+    // Passed at runtime by Hocuspocus, but missing from its payload type.
+    request?: IncomingMessage;
+  }) {
     // allows for different entity types to use this multiplayer provider later
     const [, documentId] = documentName.split(".");
 
@@ -105,6 +123,12 @@ export default class AuthenticationExtension implements Extension {
       "session",
       "collaboration",
     ]);
+    await assertAccessAllowed({
+      team: user.team,
+      user,
+      ip: request ? getRequestIp(this.app, request) || undefined : undefined,
+      source: AccessSource.Collaboration,
+    });
     const document = await Document.findByPk(documentId, {
       userId: user.id,
     });
@@ -305,6 +329,8 @@ export default class AuthenticationExtension implements Extension {
       connection.close(AuthorizationChanged);
     }
   }
+
+  private app: Koa;
 
   private instance?: Hocuspocus;
 
