@@ -12,6 +12,7 @@ import { InvalidRequestError, NotFoundError } from "@server/errors";
 import Logger from "@server/logging/Logger";
 import { Comment, Document, SearchQuery } from "@server/models";
 import type { IntegrationAuthentication, Team, User } from "@server/models";
+import { can } from "@server/policies";
 import type { Context } from "@server/types";
 import { opts } from "@server/utils/i18n";
 import { Hook, PluginManager } from "@server/utils/PluginManager";
@@ -196,7 +197,11 @@ export class ChatService {
         }
 
         const comment = await Comment.findByPk(commentId);
-        if (!comment || comment.documentId !== document.id) {
+        if (
+          !comment ||
+          comment.documentId !== document.id ||
+          !can(user, "read", comment)
+        ) {
           continue;
         }
 
