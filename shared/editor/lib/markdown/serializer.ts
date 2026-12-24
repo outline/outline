@@ -597,11 +597,14 @@ export class MarkdownSerializerState {
     this.inTable = prevTable;
   }
 
-  // :: (string, ?bool) → string
+  // :: (string, ?bool, ?string) → string
   // Escape the given string so that it can safely appear in Markdown
   // content. If `startOfLine` is true, also escape characters that
   // has special meaning only at the start of the line.
-  esc(str = "", startOfLine) {
+  esc(str = "", startOfLine, context: "text" | "imageAlt" = "text") {
+    if (context === "imageAlt") {
+      str = str.replace(/\n/g, "");
+    }
     if (escapeCharsTest.test(str)) {
       str = str.replace(/[`*\\~]/g, "\\$&");
     }
@@ -619,10 +622,13 @@ export class MarkdownSerializerState {
         })
         .join("\n");
     }
-    if (str.indexOf("&") !== -1) {
+
+    // Image parsers read raw alt text, so escapes for entities and emoji would
+    // become literal backslashes.
+    if (context !== "imageAlt" && str.indexOf("&") !== -1) {
       str = str.replace(/&(?=#\d+;|#x[\da-f]+;|[a-z][a-z\d]*;)/gi, "\\&");
     }
-    if (str.indexOf(":") !== -1) {
+    if (context !== "imageAlt" && str.indexOf(":") !== -1) {
       str = str.replace(/:([\w+-]+)(?=:)/g, (match, name) =>
         Object.hasOwn(nameToEmoji, name) || isUUID(name) ? "\\" + match : match
       );

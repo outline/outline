@@ -550,7 +550,7 @@ export default class Image extends SimpleImage {
 
     markdown +=
       "![" +
-      state.esc((node.attrs.alt || "").replace(/\n/g, "") || "", false) +
+      state.esc(node.attrs.alt || "", false, "imageAlt") +
       "](" +
       state.esc(node.attrs.src || "", false);
 
