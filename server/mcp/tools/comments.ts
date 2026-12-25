@@ -4,6 +4,7 @@ import { Transaction } from "sequelize";
 import { sequelize } from "@server/storage/database";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { CommentStatusFilter } from "@shared/types";
+import commentResolver from "@server/commands/commentResolver";
 import { commentParser } from "@server/editor";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
@@ -335,27 +336,25 @@ export function commentTools(server: McpServer, scopes: string[]) {
             comment.data = data;
           }
 
-          if (status === "resolved") {
-            authorize(user, "resolve", comment);
-            authorize(user, "update", document);
-            comment.resolve(user);
-          } else if (status === "unresolved") {
-            authorize(user, "unresolve", comment);
-            authorize(user, "update", document);
-            comment.unresolve();
-          }
+          if (status) {
+            // Any text change is saved with the resolved state.
+            await sequelize.transaction(async (transaction) => {
+              ctx.transaction = transaction;
+              await commentResolver(ctx, comment, status === "resolved");
+            });
+          } else {
+            // A write that changes nothing must fail loud rather than return a
+            // success the caller would read as a completed write — the request
+            // either carried no recognized fields or text identical to the
+            // current comment.
+            if (!comment.changed()) {
+              return error(
+                "The update resulted in no changes to the comment. Ensure at least one field is provided and differs from the current comment."
+              );
+            }
 
-          // A write that changes nothing must fail loud rather than return a
-          // success the caller would read as a completed write — the request
-          // either carried no recognized fields or text identical to the
-          // current comment.
-          if (!comment.changed()) {
-            return error(
-              "The update resulted in no changes to the comment. Ensure at least one field is provided and differs from the current comment."
-            );
+            await comment.saveWithCtx(ctx);
           }
-
-          await comment.saveWithCtx(ctx, status ? { silent: true } : undefined);
 
           return success({
             success: true,
