@@ -2,6 +2,13 @@ import { filter } from "es-toolkit/compat";
 import type { ResolvedPos } from "prosemirror-model";
 import { findBlockNodes } from "./findChildren";
 
+/**
+ * Find where the section started by a heading ends, which is before the next
+ * heading of the same or a higher level, or at the end of the parent node.
+ *
+ * @param $pos The resolved position inside the heading.
+ * @returns the resolved position at the end of the section.
+ */
 export function findCutAfterHeading($pos: ResolvedPos): ResolvedPos {
   const blocksAfterPos = filter(
     findBlockNodes($pos.doc, true),
@@ -21,8 +28,14 @@ export function findCutAfterHeading($pos: ResolvedPos): ResolvedPos {
       continue;
     }
 
-    if (block.node.type.name === "heading") {
-      const li = block.node.attrs.level;
+    // The heading of a collapsible section is the title of its toggle block.
+    const node =
+      block.node.type.name === "container_toggle"
+        ? block.node.firstChild
+        : block.node;
+
+    if (node?.type.name === "heading") {
+      const li = node.attrs.level;
       if (di === d && li <= l) {
         cut = pi - 1;
       }
