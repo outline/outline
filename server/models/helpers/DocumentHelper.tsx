@@ -81,6 +81,8 @@ export type HTMLOptions = {
   changes?: readonly ExtendedChange[];
   /** CSP nonce to apply to injected inline scripts */
   cspNonce?: string;
+  /** Marks to remove from the document */
+  removeMarks?: string[];
 };
 
 /** The most image data, in bytes, embedded in a Word export. */
@@ -456,7 +458,13 @@ export class DocumentHelper {
     model: Document | Revision | Collection,
     options?: HTMLOptions
   ) {
-    const node = DocumentHelper.toProsemirror(model);
+    let node = DocumentHelper.toProsemirror(model);
+    if (options?.removeMarks) {
+      node = Node.fromJSON(
+        schema,
+        ProsemirrorHelper.removeMarks(node, options.removeMarks)
+      );
+    }
     // Heading numbering is a preference of the document, which a revision
     // inherits from the document it belongs to.
     const document =
