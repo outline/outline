@@ -701,6 +701,7 @@ class Model<
     );
   }
 
+  // oxlint-disable-next-line no-unused-private-class-members -- read through a model instance in insertEvent
   private previousChangeset: NonAttribute<{
     attributes: Partial<TModelAttributes>;
     previous: Partial<TModelAttributes>;
