@@ -30,6 +30,7 @@ import { isInList } from "@shared/editor/queries/isInList";
 import { isListActive } from "@shared/editor/queries/isListActive";
 import { isMarkActive } from "@shared/editor/queries/isMarkActive";
 import { isNodeActive } from "@shared/editor/queries/isNodeActive";
+import { isWrapActive } from "@shared/editor/queries/isWrapActive";
 import {
   MenuItemGroup,
   type MenuItem,
@@ -142,7 +143,7 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
       tooltip: t("Quote"),
       shortcut: `${metaDisplay}+]`,
       icon: <BlockQuoteIcon />,
-      active: isNodeActive(schema.nodes.blockquote),
+      active: isWrapActive(schema.nodes.blockquote),
       attrs: { level: 2 },
       visible: !isInCodeBlock && !isTableCell,
     },

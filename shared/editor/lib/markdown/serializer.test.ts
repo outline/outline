@@ -1,6 +1,6 @@
 import type { Mark } from "prosemirror-model";
 import { Node } from "prosemirror-model";
-import { parser, schema, serializer } from "../../../test/editor";
+import { p, parser, schema, serializer } from "../../../test/editor";
 import { MarkdownSerializerState } from "./serializer";
 
 /**
@@ -438,7 +438,24 @@ describe("expelEnclosingWhitespace", () => {
 });
 
 describe("nested notices and rules", () => {
+  const toggle = schema.nodes.container_toggle.create(null, [
+    p("Title"),
+    p("Content"),
+  ]);
+
   it.each([
+    ["between paragraphs", [p("Alpha"), toggle, p("Omega")]],
+    ["as the only child", [toggle]],
+  ])("round trips a toggle block in a notice %s", (_name, content) => {
+    const input = schema.nodes.doc.create(null, [
+      schema.nodes.container_notice.create(null, content),
+    ]);
+    input.check();
+    expect(roundTrip(input).reparsed.toJSON()).toEqual(input.toJSON());
+  });
+
+  it.each([
+    ["a notice in a toggle block", "+++\nTitle\n\n:::info\nA note.\n:::\n+++"],
     [
       "a notice after text in an ordered list item",
       "1. Alpha one.\n2. Bravo two:\n\n   :::info\n   A note inside item two.\n   :::\n3. Charlie three.",
