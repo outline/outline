@@ -3,6 +3,8 @@ import { escapeRegExp } from "es-toolkit/compat";
 import { FileImportError } from "@server/errors";
 import { BaseConverter } from "./BaseConverter";
 
+const MAX_PADDED_CELLS = 1_000_000;
+
 /**
  * Converts delimiter separated values (CSV, TSV) to a markdown table.
  */
@@ -101,23 +103,62 @@ export class CsvConverter extends BaseConverter {
             return;
           }
 
-          const headers = trimmedLines[headerIndex];
-          const dataRows = trimmedLines
-            .slice(headerIndex + 1)
-            .filter((row) => row.length === expectedColumns);
+          // Rows before the header, such as a report title, become paragraphs.
+          const intro = trimmedLines
+            .slice(0, headerIndex)
+            .map((row) =>
+              escapeCell(row.filter((cell) => cell.trim()).join(" "), "\\\n")
+            )
+            .join("\n\n");
 
-          const table = dataRows
-            .map((cells) => `| ${cells.join(" | ")} |`)
-            .join("\n");
+          // Pad every row to the widest row so no cell is dropped.
+          const rows = trimmedLines.slice(headerIndex);
+          const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
 
-          const headerLine = `| ${headers.join(" | ")} |`;
-          const separatorLine = `| ${headers.map(() => "---").join(" | ")} |`;
+          // One very wide row would otherwise pad every other row to its width.
+          const cells = rows.reduce((sum, row) => sum + row.length, 0);
+          if (width * rows.length - cells > MAX_PADDED_CELLS) {
+            reject(
+              FileImportError(
+                "The CSV file has too many rows of different lengths to import as a table."
+              )
+            );
+            return;
+          }
+          const toLine = (row: string[]) =>
+            `| ${Array.from({ length: width }, (_, i) =>
+              escapeCell(row[i] ?? "", "<br>")
+            ).join(" | ")} |`;
 
-          resolve(`${headerLine}\n${separatorLine}\n${table}\n`);
+          const [headerLine, ...table] = rows.map(toLine);
+          const separatorLine = `| ${Array(width).fill("---").join(" | ")} |`;
+
+          resolve(
+            `${intro ? `${intro}\n\n` : ""}${headerLine}\n${separatorLine}\n${table.join("\n")}\n`
+          );
         });
 
       stream.write(text);
       stream.end();
     });
   }
+}
+
+/**
+ * Escapes text so markdown shows it as plain text on a single line.
+ *
+ * @param text the raw text.
+ * @param lineBreak the markdown to use for each newline in the text.
+ * @returns the escaped text.
+ */
+function escapeCell(text: string, lineBreak: string): string {
+  return text
+    .split(/\r\n|\r|\n/)
+    .map((line) =>
+      line
+        .replace(/[\\|`*_~[\]<>$=:&!]/g, "\\$&")
+        .replace(/^(\s*)([#+-])/, "$1\\$2")
+        .replace(/^(\s*(?:\d+|[a-z]))([.)])/i, "$1\\$2")
+    )
+    .join(lineBreak);
 }
