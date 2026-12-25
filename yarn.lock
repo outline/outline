@@ -15035,7 +15035,7 @@ __metadata:
     prosemirror-schema-list: "npm:^1.6.1"
     prosemirror-state: "npm:^1.4.4"
     prosemirror-tables: "npm:^1.8.5"
-    prosemirror-transform: "npm:^1.12.8"
+    prosemirror-transform: "npm:^1.13.0"
     prosemirror-view: "npm:^1.44.2"
     proxy-from-env: "npm:^1.1.0"
     query-string: "npm:^9.5.1"
@@ -16270,12 +16270,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prosemirror-transform@npm:^1.0.0, prosemirror-transform@npm:^1.1.0, prosemirror-transform@npm:^1.10.2, prosemirror-transform@npm:^1.10.5, prosemirror-transform@npm:^1.12.8, prosemirror-transform@npm:^1.7.3":
+"prosemirror-transform@npm:^1.0.0, prosemirror-transform@npm:^1.1.0, prosemirror-transform@npm:^1.10.2, prosemirror-transform@npm:^1.10.5, prosemirror-transform@npm:^1.7.3":
   version: 1.12.8
   resolution: "prosemirror-transform@npm:1.12.8"
   dependencies:
     prosemirror-model: "npm:^1.21.0"
   checksum: 10c0/33be5d9e91bb5894e10eca9978c68cf17c0dbc469e8438b9ac63bdf50536c7fb382650c5b21d39e9c3ef445fd76c0fabe7a8036a5fef24a984a484271a00db6c
+  languageName: node
+  linkType: hard
+
+"prosemirror-transform@npm:^1.13.0":
+  version: 1.13.0
+  resolution: "prosemirror-transform@npm:1.13.0"
+  dependencies:
+    prosemirror-model: "npm:^1.21.0"
+  checksum: 10c0/cd03385e6c1e54d0d79b27db8abd6c351a182ab0ebed50fb11268fd1e2e9d105c71130505a9660462ee5d76a21f3d2f742dd1e8671bfec0bc60a9801e538cee9
   languageName: node
   linkType: hard
 
