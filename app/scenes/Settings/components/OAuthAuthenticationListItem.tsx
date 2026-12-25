@@ -17,6 +17,8 @@ type Props = {
 const OAuthAuthenticationListItem = ({ oauthAuthentication }: Props) => {
   const { t } = useTranslation();
 
+  const { resourceAccess } = oauthAuthentication;
+
   const subtitle = (
     <>
       <Text type="tertiary">
@@ -33,9 +35,20 @@ const OAuthAuthenticationListItem = ({ oauthAuthentication }: Props) => {
         <Text type="tertiary" ellipsis>
           {" "}
           &middot;{" "}
-          {OAuthScopeHelper.normalizeScopes(oauthAuthentication.scope, t).join(
-            ", "
-          )}
+          {OAuthScopeHelper.normalizeScopes(oauthAuthentication.scope, t, {
+            isLimited: !!resourceAccess,
+          }).join(", ")}
+        </Text>
+      )}
+      {resourceAccess && (
+        <Text type="tertiary" ellipsis>
+          {" "}
+          &middot;{" "}
+          {t("Limited to {{ count }} item", {
+            count:
+              resourceAccess.collectionIds.length +
+              resourceAccess.documentIds.length,
+          })}
         </Text>
       )}
     </>

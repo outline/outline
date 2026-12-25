@@ -182,16 +182,17 @@ router.post(
       "$collection.teamId$": user.teamId,
     };
 
-    const documentIncludeWhere: WhereOptions<Document> = user.isAdmin
-      ? // Admins also see the shares of other users' drafts.
-        {
-          [Op.or]: [
-            accessibleWhere,
-            { collectionId: { [Op.is]: null } },
-            { collectionId: collectionIds, publishedAt: { [Op.is]: null } },
-          ],
-        }
-      : accessibleWhere;
+    const documentIncludeWhere: WhereOptions<Document> =
+      user.isAdmin && !user.resourceAccess
+        ? // Admins also see the shares of other users' drafts.
+          {
+            [Op.or]: [
+              accessibleWhere,
+              { collectionId: { [Op.is]: null } },
+              { collectionId: collectionIds, publishedAt: { [Op.is]: null } },
+            ],
+          }
+        : accessibleWhere;
 
     const documentWhere: WhereAttributeHash<Share> = {
       "$document.teamId$": user.teamId,

@@ -3,7 +3,20 @@ import { capitalize, uniq } from "es-toolkit/compat";
 import { Scope } from "@shared/types";
 
 export class OAuthScopeHelper {
-  public static normalizeScopes(scopes: string[], t: TFunction): string[] {
+  /**
+   * Describes OAuth scopes as readable actions.
+   *
+   * @param scopes The scopes to describe.
+   * @param t The translation function.
+   * @param options.isLimited Whether access is limited to specific documents
+   * and collections, in which case "all data" would be misleading.
+   * @returns the unique descriptions.
+   */
+  public static normalizeScopes(
+    scopes: string[],
+    t: TFunction,
+    { isLimited = false }: { isLimited?: boolean } = {}
+  ): string[] {
     const methodToReadable = {
       list: t("read"),
       info: t("read"),
@@ -38,13 +51,13 @@ export class OAuthScopeHelper {
         return t("Full access");
       }
       if (scope === Scope.Read) {
-        return t("Read all data");
+        return isLimited ? t("Read data") : t("Read all data");
       }
       if (scope === Scope.Write) {
-        return t("Write all data");
+        return isLimited ? t("Write data") : t("Write all data");
       }
       if (scope === Scope.Create) {
-        return t("Create all data");
+        return isLimited ? t("Create data") : t("Create all data");
       }
 
       const [namespace, method] = scope.replace("/api/", "").split(/[:.]/g);

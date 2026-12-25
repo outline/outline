@@ -6,7 +6,11 @@ import type { DeepPartial } from "utility-types";
 import { randomUUID } from "node:crypto";
 import { randomString } from "@shared/random";
 import { Hour } from "@shared/utils/time";
-import type { ProsemirrorData, ReactionSummary } from "@shared/types";
+import type {
+  ProsemirrorData,
+  ReactionSummary,
+  ResourceAccessGrant,
+} from "@shared/types";
 import {
   CollectionPermission,
   FileOperationState,
@@ -951,11 +955,13 @@ export async function buildOAuthAuthentication({
   user,
   scope,
   grantId,
+  resourceAccess,
 }: {
   oauthClientId?: string;
   user: User;
   scope: string[];
   grantId?: string;
+  resourceAccess?: ResourceAccessGrant;
 }) {
   const oauthClient = oauthClientId
     ? await OAuthClient.findByPk(oauthClientId, { rejectOnEmpty: true })
@@ -992,6 +998,7 @@ export async function buildOAuthAuthentication({
     refreshTokenExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30),
     scope,
     grantId,
+    resourceAccess,
   });
 }
 

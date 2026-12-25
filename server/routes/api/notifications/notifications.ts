@@ -110,6 +110,9 @@ router.post(
       teamId: user.teamId,
       userId: user.id,
     };
+    if (user.resourceAccess) {
+      where = { ...where, [Op.and]: [user.resourceAccess.notificationWhere()] };
+    }
     if (eventType) {
       where = { ...where, event: eventType };
     }
@@ -243,6 +246,9 @@ router.post(
       teamId: user.teamId,
       userId: user.id,
     };
+    if (user.resourceAccess) {
+      where = { ...where, [Op.and]: [user.resourceAccess.notificationWhere()] };
+    }
     if (!isUndefined(viewedAt)) {
       values.viewedAt = viewedAt;
       where = {

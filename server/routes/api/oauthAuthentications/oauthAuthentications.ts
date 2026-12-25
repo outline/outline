@@ -1,5 +1,5 @@
 import Router from "@koa/router";
-import { QueryTypes } from "sequelize";
+import { Op, QueryTypes } from "sequelize";
 import auth from "@server/middlewares/authentication";
 import { rateLimiter } from "@server/middlewares/rateLimiter";
 import { transaction } from "@server/middlewares/transaction";
@@ -27,7 +27,7 @@ router.post(
 
     const oauthAuthentications = await sequelize.query<OAuthAuthentication>(
       `
-      SELECT DISTINCT ON (oa."oauthClientId", oa."scope")
+      SELECT DISTINCT ON (oa."oauthClientId", oa."scope", oa."resourceAccess")
         oa.*,
         oc.id AS "oauthClient.id",
         oc.name AS "oauthClient.name",
@@ -37,7 +37,7 @@ router.post(
       INNER JOIN oauth_clients oc ON oc.id = oa."oauthClientId"
       WHERE oa."userId" = :userId
       AND oa."deletedAt" IS NULL
-      ORDER BY oa."oauthClientId", oa."scope", oa."lastActiveAt", oa."createdAt" DESC
+      ORDER BY oa."oauthClientId", oa."scope", oa."resourceAccess", oa."lastActiveAt", oa."createdAt" DESC
       LIMIT :limit OFFSET :offset
     `,
       {
@@ -67,11 +67,18 @@ router.post(
   transaction(),
   async (ctx: Context<T.OAuthAuthenticationsDeleteReq>) => {
     const { user } = ctx.auth;
-    const { oauthClientId, scope } = ctx.input.body;
+    const { oauthClientId, scope, resourceAccess } = ctx.input.body;
     const where = {
       userId: user.id,
       oauthClientId,
       ...(scope ? { scope } : {}),
+      ...(resourceAccess === undefined
+        ? {}
+        : {
+            resourceAccess: resourceAccess
+              ? { [Op.eq]: resourceAccess }
+              : { [Op.is]: null },
+          }),
     };
 
     const oauthAuthentications = await OAuthAuthentication.findAll({

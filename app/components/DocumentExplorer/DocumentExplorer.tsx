@@ -33,11 +33,7 @@ import useCurrentUser from "~/hooks/useCurrentUser";
 import useMobile from "~/hooks/useMobile";
 import useStores from "~/hooks/useStores";
 
-type Props = {
-  /** Action taken upon submission of selected item, could be publish, move etc. */
-  onSubmit: (item: NavigationNode | null) => void;
-  /** A side-effect of item selection */
-  onSelect: (item: NavigationNode | null) => void;
+interface BaseProps {
   /** Items to be shown in explorer */
   items: NavigationNode[];
   /** Automatically expand to and select item with the given id */
@@ -46,7 +42,33 @@ type Props = {
   showDocuments?: boolean;
   /** Overrides the icon of a node, return undefined to keep the default. */
   renderIcon?: (node: NavigationNode) => React.ReactNode;
-};
+  /** Whether to focus the search input on mount (default: true). */
+  autoFocus?: boolean;
+  /** The height of the list, defaults to a share of the viewport. */
+  listHeight?: string;
+}
+
+interface SingleProps extends BaseProps {
+  multiple?: false;
+  /** Action taken upon submission of selected item, could be publish, move etc. */
+  onSubmit: (item: NavigationNode | null) => void;
+  /** A side-effect of item selection */
+  onSelect: (item: NavigationNode | null) => void;
+}
+
+interface MultipleProps extends BaseProps {
+  /**
+   * Whether several items can be selected. Selecting an item includes its
+   * descendants, so they are never part of the selection themselves.
+   */
+  multiple: true;
+  /** Action taken upon submission of the selected items. */
+  onSubmit?: (items: NavigationNode[]) => void;
+  /** A side-effect of the selection changing. */
+  onSelect: (items: NavigationNode[]) => void;
+}
+
+type Props = SingleProps | MultipleProps;
 
 const VERTICAL_PADDING = 6;
 const HORIZONTAL_PADDING = 24;
@@ -62,14 +84,21 @@ interface RowProps {
 
 const rowKey = (index: number, { data }: RowProps) => data[index].id;
 
-function DocumentExplorer({
-  onSubmit,
-  onSelect,
-  items,
-  defaultValue,
-  showDocuments,
-  renderIcon,
-}: Props) {
+const hasAncestor = (node: NavigationNode, ids: Set<string>) =>
+  ancestors(node).some((ancestor) => ids.has(ancestor.id));
+
+function DocumentExplorer(props: Props) {
+  const {
+    items,
+    defaultValue,
+    showDocuments,
+    renderIcon,
+    autoFocus = true,
+    listHeight,
+  } = props;
+  const multiple = !!props.multiple;
+  const onSelectOne = props.multiple ? undefined : props.onSelect;
+  const onSelectMany = props.multiple ? props.onSelect : undefined;
   const isMobile = useMobile();
   const { collections, documents } = useStores();
   const { t } = useTranslation();
@@ -79,17 +108,21 @@ function DocumentExplorer({
   const [searchTerm, setSearchTerm] = React.useState<string>();
   // Defer filtering so typing in the search input stays responsive.
   const deferredSearchTerm = React.useDeferredValue(searchTerm);
-  const [selectedNode, selectNode] = React.useState<NavigationNode | null>(
+  const [selectedNodes, setSelectedNodes] = React.useState<NavigationNode[]>(
     () => {
       if (!defaultValue) {
-        return null;
+        return [];
       }
 
       // Search through all nodes in the tree, not just top-level items
       const allNodes = flatten(items.map(flattenTree));
       const node = allNodes.find((item) => item.id === defaultValue);
-      return node || null;
+      return node ? [node] : [];
     }
+  );
+  const selectedIds = React.useMemo(
+    () => new Set(selectedNodes.map((node) => node.id)),
+    [selectedNodes]
   );
   const [activeNode, setActiveNode] = React.useState<number>(0);
   const [expandedNodes, setExpandedNodes] = React.useState<string[]>(() => {
@@ -127,12 +160,15 @@ function DocumentExplorer({
 
   React.useEffect(() => {
     if (searchTerm) {
-      selectNode(null);
+      // Several items can be found and selected with one search after another.
+      if (!multiple) {
+        setSelectedNodes([]);
+      }
       setExpandedNodes([]);
       setDeepExpandedNodes([]);
     }
     setActiveNode(0);
-  }, [searchTerm]);
+  }, [searchTerm, multiple]);
 
   React.useEffect(() => {
     setItemRefs((existingItemRefs) =>
@@ -158,12 +194,13 @@ function DocumentExplorer({
   const nodes = getNodes();
 
   React.useEffect(() => {
-    onSelect(selectedNode);
-  }, [selectedNode, onSelect]);
+    onSelectOne?.(selectedNodes[0] ?? null);
+    onSelectMany?.(selectedNodes);
+  }, [selectedNodes, onSelectOne, onSelectMany]);
 
   React.useEffect(() => {
-    if (defaultValue && selectedNode && listRef) {
-      const index = nodes.findIndex((node) => node.id === selectedNode.id);
+    if (defaultValue && selectedNodes.length && listRef) {
+      const index = nodes.findIndex((node) => selectedIds.has(node.id));
       if (index > 0) {
         setTimeout(
           () => listRef.current?.scrollToRow({ index, align: "center" }),
@@ -244,15 +281,11 @@ function DocumentExplorer({
       });
   }, [collections, expandedNodes, searchTerm]);
 
-  const isSelected = (node: number) => {
-    if (!selectedNode) {
-      return false;
-    }
-    const selectedNodeId = selectedNode.id;
-    const nodeId = nodes[node].id;
+  const isSelected = (node: number) => selectedIds.has(nodes[node].id);
 
-    return selectedNodeId === nodeId;
-  };
+  // Whether the node is included in the selection through one of its ancestors.
+  const isIncluded = (node: number) =>
+    multiple && hasAncestor(nodes[node], selectedIds);
 
   const hasChildren = (node: number) =>
     nodes[node].children.length > 0 ||
@@ -270,18 +303,53 @@ function DocumentExplorer({
   };
 
   const toggleSelect = (node: number) => {
+    const target = nodes[node];
+
+    if (!target || isIncluded(node)) {
+      return;
+    }
     if (isSelected(node)) {
-      selectNode(null);
+      setSelectedNodes(selectedNodes.filter((item) => item.id !== target.id));
+      return;
+    }
+
+    // Selected descendants are redundant once their ancestor is selected.
+    setSelectedNodes(
+      multiple
+        ? [
+            ...selectedNodes.filter(
+              (item) => !hasAncestor(item, new Set([target.id]))
+            ),
+            target,
+          ]
+        : [target]
+    );
+  };
+
+  const handleClick = (node: number) => {
+    if (multiple) {
+      toggleSelect(node);
     } else {
-      selectNode(nodes[node]);
+      setSelectedNodes([nodes[node]]);
     }
   };
 
-  const submitNode = (node: number) => {
-    const selectedNode = nodes[node];
+  const handleDoubleClick = (node: number) => {
+    // Each click has already toggled the node.
+    if (props.multiple) {
+      return;
+    }
 
-    selectNode(selectedNode);
-    onSubmit(selectedNode);
+    setSelectedNodes([nodes[node]]);
+    props.onSubmit(nodes[node]);
+  };
+
+  const submitSelection = () => {
+    if (props.multiple) {
+      props.onSubmit?.(selectedNodes);
+    } else {
+      props.onSubmit(selectedNodes[0] ?? null);
+    }
   };
 
   const ListItem = observer(
@@ -327,6 +395,8 @@ function DocumentExplorer({
 
       return deferredSearchTerm ? (
         <DocumentExplorerSearchResult
+          multiple={multiple}
+          included={isIncluded(index)}
           selected={isSelected(index)}
           active={activeNode === index}
           style={{
@@ -336,8 +406,8 @@ function DocumentExplorer({
             width: `calc(100% - ${HORIZONTAL_PADDING * 2}px)`,
           }}
           onPointerMove={() => setActiveNode(index)}
-          onClick={() => selectNode(nodes[index])}
-          onDoubleClick={() => submitNode(index)}
+          onClick={() => handleClick(index)}
+          onDoubleClick={() => handleDoubleClick(index)}
           icon={renderedIcon}
           title={title}
           path={path}
@@ -351,12 +421,14 @@ function DocumentExplorer({
             width: `calc(100% - ${HORIZONTAL_PADDING * 2}px)`,
           }}
           onPointerMove={() => setActiveNode(index)}
-          onClick={() => selectNode(nodes[index])}
-          onDoubleClick={() => submitNode(index)}
+          onClick={() => handleClick(index)}
+          onDoubleClick={() => handleDoubleClick(index)}
           onDisclosureClick={(ev) => {
             ev.stopPropagation();
             toggleCollapse(index, ev.altKey);
           }}
+          multiple={multiple}
+          included={isIncluded(index)}
           selected={isSelected(index)}
           active={activeNode === index}
           expanded={isExpanded(index)}
@@ -414,7 +486,7 @@ function DocumentExplorer({
       }
       case "Enter": {
         if (isModKey(ev)) {
-          onSubmit(selectedNode);
+          submitSelection();
         } else {
           toggleSelect(activeNode);
         }
@@ -433,12 +505,13 @@ function DocumentExplorer({
             ? `${t("Search collections & documents")}…`
             : `${t("Search collections")}…`
         }
-        autoFocus
+        autoFocus={autoFocus}
       />
-      <ListContainer>
+      <ListContainer $height={listHeight}>
         {nodes.length ? (
           <StyledList
             role="listbox"
+            aria-multiselectable={multiple}
             listRef={listRef}
             rowCount={nodes.length}
             rowHeight={isMobile ? 48 : 32}
@@ -477,11 +550,11 @@ const StyledList = styled(List<RowProps>)`
   padding-bottom: ${VERTICAL_PADDING * 2}px;
 `;
 
-const ListContainer = styled.div`
-  height: 65vh;
+const ListContainer = styled.div<{ $height?: string }>`
+  height: ${(props) => props.$height ?? "65vh"};
 
-  ${breakpoint("tablet")`
-    height: 40vh;
+  ${breakpoint("tablet")<{ $height?: string }>`
+    height: ${(props) => props.$height ?? "40vh"};
   `}
 `;
 

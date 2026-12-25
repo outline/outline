@@ -1,4 +1,5 @@
 import { action, observable } from "mobx";
+import type { ResourceAccessGrant } from "@shared/types";
 import { client } from "~/utils/ApiClient";
 import User from "../User";
 import Field from "../decorators/Field";
@@ -19,6 +20,10 @@ class OAuthAuthentication extends Model {
   @observable
   scope: string[];
 
+  /** The documents and collections that access is limited to, if any. */
+  @observable
+  resourceAccess: ResourceAccessGrant | null;
+
   @Relation(() => User)
   user: User;
 
@@ -35,6 +40,7 @@ class OAuthAuthentication extends Model {
     await client.post(`/${this.store.apiEndpoint}.delete`, {
       oauthClientId: this.oauthClientId,
       scope: this.scope,
+      resourceAccess: this.resourceAccess ? { ...this.resourceAccess } : null,
     });
 
     return this.store.remove(this.id);

@@ -75,6 +75,13 @@ router.post(
       where.userId = user.id;
     }
 
+    // Listing would reveal the ids of attachments outside of the grant.
+    if (user.resourceAccess && !documentId) {
+      throw AuthorizationError(
+        "Access token does not have access to all attachments"
+      );
+    }
+
     // If a specific document is passed then add to filters
     if (documentId) {
       await authorizeParent(ctx, "read", documentId);

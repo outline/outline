@@ -3,6 +3,19 @@ import { OAuthClientValidation } from "@shared/validations";
 import { OAuthHelper } from "@server/utils/oauth/OAuthHelper";
 import { BaseSchema } from "../api/schema";
 
+/** The resources chosen on the consent screen, sent as JSON in a form field. */
+export const ResourceAccessSchema = z
+  .object({
+    collectionIds: z
+      .array(z.uuid())
+      .max(OAuthClientValidation.maxGrantedResources),
+    documentIds: z
+      .array(z.uuid())
+      .max(OAuthClientValidation.maxGrantedResources),
+  })
+  .strict()
+  .refine((value) => value.collectionIds.length + value.documentIds.length > 0);
+
 export const TokenSchema = BaseSchema.extend({
   body: z.object({
     grant_type: z.string(),

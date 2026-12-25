@@ -10,6 +10,7 @@ export default function presentOAuthAuthentication(
     oauthClientId: oauthAuthentication.oauthClientId,
     oauthClient: presentPublishedOAuthClient(oauthAuthentication.oauthClient),
     scope: oauthAuthentication.scope,
+    resourceAccess: oauthAuthentication.resourceAccess ?? null,
     lastActiveAt: oauthAuthentication.lastActiveAt,
     createdAt: oauthAuthentication.createdAt,
   };

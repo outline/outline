@@ -228,6 +228,8 @@ async function validateAuthentication(
       throw AuthenticationError("Invalid access token");
     }
 
+    user.resourceAccess = await authentication.loadResourceAccess(user.teamId);
+
     scope = authentication.scope;
     await optionalWrite(authentication.updateActiveAt);
   } else if (ApiKey.match(token)) {

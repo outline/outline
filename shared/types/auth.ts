@@ -7,6 +7,14 @@ export enum UserRole {
 }
 
 /** Scopes for OAuth and API keys. */
+/** The documents and collections that a credential is limited to. */
+export interface ResourceAccessGrant {
+  /** Collections, including every document in them. */
+  collectionIds: string[];
+  /** Documents, including every document nested under them. */
+  documentIds: string[];
+}
+
 export enum Scope {
   Read = "read",
   Write = "write",

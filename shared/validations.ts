@@ -142,6 +142,9 @@ export const OAuthClientValidation = {
   /** The prefix of client IDs that are the URL of a client ID metadata document */
   metadataDocumentClientIdPrefix: "https://",
 
+  /** The maximum number of collections, and of documents, that access can be limited to */
+  maxGrantedResources: 250,
+
   /** The maximum number of redirect URIs for an OAuth client */
   maxRedirectUris: 20,
 

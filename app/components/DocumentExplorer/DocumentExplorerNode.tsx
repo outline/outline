@@ -10,6 +10,10 @@ import Disclosure from "~/components/Sidebar/components/Disclosure";
 import Text from "~/components/Text";
 
 type Props = {
+  /** Whether several nodes can be selected, which shows a checkbox. */
+  multiple?: boolean;
+  /** Whether this node is included in the selection through an ancestor. */
+  included?: boolean;
   /** Whether this node is the chosen destination (committed pick via click or Enter). */
   selected: boolean;
   /** Whether this node is currently highlighted by pointer hover or keyboard navigation. */
@@ -39,6 +43,8 @@ type Props = {
 };
 
 function DocumentExplorerNode({
+  multiple,
+  included,
   selected,
   active,
   style,
@@ -60,14 +66,15 @@ function DocumentExplorerNode({
   return (
     <Node
       ref={ref}
-      selected={selected}
+      selected={selected && !multiple}
       active={active}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       style={style}
       onPointerMove={onPointerMove}
       role="option"
-      aria-selected={selected}
+      aria-selected={selected || !!included}
+      aria-disabled={included || undefined}
     >
       <Spacer width={width}>
         {hasChildren && (
@@ -78,12 +85,55 @@ function DocumentExplorerNode({
           />
         )}
       </Spacer>
+      {multiple && (
+        <NodeCheckbox checked={selected || !!included} included={included} />
+      )}
       {icon}
       <Title>{title || t("Untitled")}</Title>
-      {selected && <SelectedIcon aria-hidden />}
+      {selected && !multiple && <SelectedIcon aria-hidden />}
     </Node>
   );
 }
+
+/**
+ * The checkbox shown on each node when several can be selected. It is only
+ * visual, the node itself has the selected state.
+ *
+ * @param props.checked Whether the node is selected.
+ * @param props.included Whether the node is selected through an ancestor.
+ * @returns the checkbox element.
+ */
+export function NodeCheckbox({
+  checked,
+  included,
+}: {
+  checked: boolean;
+  included?: boolean;
+}) {
+  return (
+    <Checkbox $checked={checked} $included={included} aria-hidden>
+      {checked && <CheckmarkIcon size={16} />}
+    </Checkbox>
+  );
+}
+
+const Checkbox = styled.span<{ $checked: boolean; $included?: boolean }>`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0 6px 0 2px;
+  border-radius: 4px;
+  border: 2px solid
+    ${(props) =>
+      props.$checked ? props.theme.accent : props.theme.inputBorder};
+  background: ${(props) => (props.$checked ? props.theme.accent : "none")};
+  color: ${s("accentText")};
+  opacity: ${(props) => (props.$included ? 0.5 : 1)};
+`;
 
 export const SelectedIcon = styled(CheckmarkIcon)`
   margin-left: auto;

@@ -3,6 +3,7 @@ import { intersection } from "es-toolkit/compat";
 import type { WhereOptions } from "sequelize";
 import { Op } from "sequelize";
 import { EventHelper } from "@shared/utils/EventHelper";
+import { AuthorizationError } from "@server/errors";
 import auth from "@server/middlewares/authentication";
 import validate from "@server/middlewares/validate";
 import { Event, User, Collection, Document } from "@server/models";
@@ -62,6 +63,12 @@ router.post(
     // Non-admins must specify documentId
     if (!user.isAdmin && !documentId) {
       authorize(user, "listAllEvents", user.team);
+    }
+
+    if (user.resourceAccess && !documentId && !collectionId) {
+      throw AuthorizationError(
+        "Access token does not have access to all events"
+      );
     }
 
     if (documentId) {

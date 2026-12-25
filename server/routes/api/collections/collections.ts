@@ -817,7 +817,10 @@ router.post(
 
     // Admins can restore any archived collection, including private ones they
     // are not a member of, so they must be able to see them listed.
-    const isAdminListing = user.isAdmin && (includeListOnly || includeArchived);
+    const isAdminListing =
+      user.isAdmin &&
+      !user.resourceAccess &&
+      (includeListOnly || includeArchived);
     if (isAdminListing) {
       where[Op.and].push({
         teamId: user.teamId,

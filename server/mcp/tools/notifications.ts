@@ -80,6 +80,9 @@ export function notificationTools(server: McpServer, scopes: string[]) {
               userId: user.id,
               [Op.and]: [],
             };
+            if (user.resourceAccess) {
+              where[Op.and].push(user.resourceAccess.notificationWhere());
+            }
             if (!filter || !hasFieldInFilter(filter, "archivedAt")) {
               where[Op.and].push({ archivedAt: { [Op.is]: null } });
             }

@@ -5,6 +5,7 @@ import Flex from "@shared/components/Flex";
 import { s } from "@shared/styles";
 import { getHostname, isLoopbackUri } from "@shared/utils/urls";
 import { isAppRootDomain } from "~/utils/urls";
+import type { ResourceAccessGrant } from "@shared/types";
 import { OAuthClientValidation } from "@shared/validations";
 import type OAuthClient from "~/models/oauth/OAuthClient";
 import ButtonLarge from "~/components/ButtonLarge";
@@ -32,6 +33,10 @@ import { OAuthScopeHelper } from "./OAuthScopeHelper";
 import { Background } from "./components/Background";
 import { Centered } from "./components/Centered";
 import { ConnectHeader } from "./components/ConnectHeader";
+import {
+  isValidResourceAccess,
+  ResourceAccessPicker,
+} from "./components/ResourceAccessPicker";
 import { TeamSwitcher } from "./components/TeamSwitcher";
 import { Form } from "~/components/primitives/Form";
 
@@ -106,6 +111,8 @@ function Authorize() {
   const { t } = useTranslation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isReady, setIsReady] = useState(false);
+  const [resourceAccess, setResourceAccess] =
+    useState<ResourceAccessGrant | null>(null);
   const timeoutRef = useRef<number | undefined>(undefined);
   const {
     client_id: clientId,
@@ -224,7 +231,7 @@ function Authorize() {
     <Background>
       <ChangeLanguage locale={detectLanguage()} />
       <PageTitle title={t("Authorize")} />
-      <Centered gap={12}>
+      <ConsentContent gap={12}>
         <ConnectHeader team={team} oauthClient={response.data} />
         <StyledHeading>
           {t(`{{ appName }} wants to access {{ teamName }}`, {
@@ -275,14 +282,18 @@ function Authorize() {
           :
         </Text>
         <ul style={{ width: "100%", paddingLeft: "1em", marginTop: 0 }}>
-          {OAuthScopeHelper.normalizeScopes(scopes.length ? scopes : [], t).map(
-            (item) => (
-              <li key={item}>
-                <Text type="secondary">{item}</Text>
-              </li>
-            )
-          )}
+          {OAuthScopeHelper.normalizeScopes(scopes, t, {
+            isLimited: !!resourceAccess,
+          }).map((item) => (
+            <li key={item}>
+              <Text type="secondary">{item}</Text>
+            </li>
+          ))}
         </ul>
+        <ResourceAccessPicker
+          value={resourceAccess}
+          onChange={setResourceAccess}
+        />
         <Text type="tertiary" as="p">
           {isLoopback && clientHost ? (
             <Trans
@@ -321,6 +332,13 @@ function Authorize() {
           />
           <input type="hidden" name="state" value={state ?? ""} />
           <input type="hidden" name="scope" value={scopes.join(" ")} />
+          {resourceAccess && (
+            <input
+              type="hidden"
+              name="resource_access"
+              value={JSON.stringify(resourceAccess)}
+            />
+          )}
           {codeChallenge && (
             <input type="hidden" name="code_challenge" value={codeChallenge} />
           )}
@@ -335,15 +353,30 @@ function Authorize() {
             <Button type="button" onClick={handleCancel} neutral>
               {t("Cancel")}
             </Button>
-            <Button type="submit" disabled={!isReady || isSubmitting}>
+            <Button
+              type="submit"
+              disabled={
+                !isReady ||
+                isSubmitting ||
+                !isValidResourceAccess(resourceAccess)
+              }
+            >
               {t("Authorize")}
             </Button>
           </Flex>
         </Form>
-      </Centered>
+      </ConsentContent>
     </Background>
   );
 }
+
+// The height follows the content, as the document list can exceed the viewport.
+const ConsentContent = styled(Centered)`
+  max-width: 420px;
+  height: auto;
+  min-height: 100%;
+  padding: 48px 0;
+`;
 
 const Button = styled(ButtonLarge)`
   width: calc(50% - 4px);

@@ -7,6 +7,7 @@ import {
   Table,
   Length,
 } from "sequelize-typescript";
+import type { ResourceAccessGrant } from "@shared/types";
 import { OAuthClientValidation } from "@shared/validations";
 import env from "@server/env";
 import User from "@server/models/User";
@@ -58,6 +59,13 @@ class OAuthAuthorizationCode extends IdModel<
   @IsScope
   @Column(DataType.ARRAY(DataType.STRING))
   scope: string[];
+
+  /**
+   * The documents and collections that tokens issued from this code are limited
+   * to, or null when they can access everything that the user can.
+   */
+  @Column(DataType.JSONB)
+  resourceAccess: ResourceAccessGrant | null;
 
   @Length({ max: OAuthClientValidation.maxRedirectUriLength })
   @Column(DataType.STRING)

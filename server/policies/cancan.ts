@@ -35,8 +35,20 @@ interface ModelClass extends Function {
   scoped?: boolean;
 }
 
+/** A check that runs before the abilities, and can only deny. */
+interface Guard {
+  /** Whether the guard restricts the performer. */
+  applies: (performer: Model) => boolean;
+  /** Whether the performer may be granted the action on the target. */
+  allows: (performer: Model, action: string, target: Model | null) => boolean;
+  /** Whether nested checks are already covered by the check on the target. */
+  covers: (target: Model | null) => boolean;
+}
+
 /** A single evaluation, within which memoized answers may be shared. */
 interface Scope {
+  /** Whether an enclosing check has already satisfied the guard. */
+  covered: boolean;
   cache: Map<Model, Map<Model | null, Map<string, boolean | string[]>>> | null;
 }
 
@@ -94,6 +106,15 @@ export class CanCan {
   };
 
   /**
+   * Set the guard that runs before the abilities are evaluated.
+   *
+   * @param guard The guard to use.
+   */
+  public setGuard = (guard: Guard) => {
+    this.guard = guard;
+  };
+
+  /**
    * Check if a performer can perform an action on a target.
    *
    * @param performer The performer that is trying to perform the action.
@@ -117,7 +138,7 @@ export class CanCan {
     // An outermost check has nothing to reuse yet, so it computes directly and
     // opens a scope only for the nested checks its conditions go on to make.
     if (!scope) {
-      return this.scope.run({ cache: null }, () =>
+      return this.scope.run({ cache: null, covered: false }, () =>
         this.computeCan(performer, action, target, options)
       );
     }
@@ -140,7 +161,7 @@ export class CanCan {
   public serialize = (performer: Model, target: Model | null): Policy => {
     // Opening the scope here lets every action below reuse the others' answers.
     if (!this.scope.getStore()) {
-      return this.scope.run({ cache: null }, () =>
+      return this.scope.run({ cache: null, covered: false }, () =>
         this.serialize(performer, target)
       );
     }
@@ -228,6 +249,8 @@ export class CanCan {
   // a concurrent one, even if a condition were ever to await.
   private scope = new AsyncLocalStorage<Scope>();
 
+  private guard: Guard | null = null;
+
   private actionsByClass: Map<
     Function | null,
     Map<Function | null, Set<string>>
@@ -248,7 +271,8 @@ export class CanCan {
 
   /**
    * Resolves the per-(performer, target) action cache, or null when the call
-   * carries options and so cannot be shared.
+   * carries options and so cannot be shared. Answers for a guarded performer
+   * depend on the enclosing check, so they are not shared either.
    */
   private cacheFor = (
     scope: Scope,
@@ -256,7 +280,7 @@ export class CanCan {
     target: Model | null | undefined,
     options: object
   ) => {
-    if (options !== noOptions) {
+    if (options !== noOptions || this.guard?.applies(performer)) {
       return null;
     }
     scope.cache ??= new Map();
@@ -275,6 +299,33 @@ export class CanCan {
   };
 
   private computeCan = (
+    performer: Model,
+    action: string,
+    target: Model | null | undefined,
+    options: object
+  ): boolean | string[] => {
+    const scope = this.scope.getStore();
+    if (
+      !this.guard ||
+      !scope ||
+      scope.covered ||
+      !this.guard.applies(performer)
+    ) {
+      return this.computeAbilities(performer, action, target, options);
+    }
+    if (!this.guard.allows(performer, action, target ?? null)) {
+      return false;
+    }
+
+    scope.covered = this.guard.covers(target ?? null);
+    try {
+      return this.computeAbilities(performer, action, target, options);
+    } finally {
+      scope.covered = false;
+    }
+  };
+
+  private computeAbilities = (
     performer: Model,
     action: string,
     target: Model | null | undefined,
@@ -407,7 +458,7 @@ export class CanCan {
 
 const cancan = new CanCan();
 
-export const { allow, can, cannot, serialize } = cancan;
+export const { allow, can, cannot, serialize, setGuard } = cancan;
 
 // This is exported separately as a workaround for the following issue:
 // https://github.com/microsoft/TypeScript/issues/36931

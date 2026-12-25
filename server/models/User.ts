@@ -7,8 +7,10 @@ import type {
   FindOptions,
   InferAttributes,
   InferCreationAttributes,
+  NonAttribute,
 } from "sequelize";
 import { QueryTypes, Op, Sequelize } from "sequelize";
+import type { ResourceAccess } from "@server/models/helpers/ResourceAccess";
 import { type InstanceUpdateOptions } from "sequelize";
 import {
   Table,
@@ -275,6 +277,12 @@ class User extends ParanoidModel<
   get isSuspended(): boolean {
     return !!this.suspendedAt || !!this.team?.isSuspended;
   }
+
+  /**
+   * The documents and collections that the current request is limited to, set
+   * when it is authenticated with a restricted credential. Not persisted.
+   */
+  resourceAccess?: NonAttribute<ResourceAccess>;
 
   /**
    * Whether the user has been invited but not yet signed in.

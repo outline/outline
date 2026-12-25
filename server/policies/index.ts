@@ -15,6 +15,7 @@ import "./oauthClient";
 import "./oauthAuthentication";
 import "./pins";
 import "./reaction";
+import "./resourceAccess";
 import "./revision";
 import "./searchQuery";
 import "./share";

@@ -5,6 +5,7 @@ import type {
   InferCreationAttributes,
   NonNullFindOptions,
 } from "sequelize";
+import { QueryTypes } from "sequelize";
 import {
   Column,
   DataType,
@@ -20,6 +21,8 @@ import ParanoidModel from "@server/models/base/ParanoidModel";
 import { SkipChangeset } from "@server/models/decorators/Changeset";
 import IsScope from "@server/models/validators/IsScope";
 import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
+import type { ResourceAccessGrant } from "@shared/types";
+import { ResourceAccess } from "@server/models/helpers/ResourceAccess";
 import { hash } from "@server/utils/crypto";
 import OAuthClient from "./OAuthClient";
 
@@ -85,6 +88,13 @@ class OAuthAuthentication extends ParanoidModel<
   @Column(DataType.ARRAY(DataType.STRING))
   scope: string[];
 
+  /**
+   * The documents and collections that this authentication is limited to, or
+   * null when it can access everything that the user can.
+   */
+  @Column(DataType.JSONB)
+  resourceAccess: ResourceAccessGrant | null;
+
   @IsDate
   @Column(DataType.DATE)
   @SkipChangeset
@@ -135,6 +145,49 @@ class OAuthAuthentication extends ParanoidModel<
 
   // instance methods
 
+  /**
+   * Resolves the resources that this authentication is limited to. Descendants
+   * of the granted documents are loaded each time, so that documents nested
+   * later are included.
+   *
+   * @param teamId The team of the user that the authentication belongs to
+   * @returns The resolved access, or undefined if access is not limited
+   */
+  loadResourceAccess = async (teamId: string) => {
+    if (!this.resourceAccess) {
+      return undefined;
+    }
+
+    const { collectionIds, documentIds } = this.resourceAccess;
+    if (!documentIds.length) {
+      return new ResourceAccess(collectionIds, []);
+    }
+
+    // UNION removes duplicates, so nested grants are only walked once.
+    const rows = await this.sequelize!.query<{ id: string }>(
+      `
+      WITH RECURSIVE granted AS (
+        SELECT id FROM documents
+        WHERE id IN (:documentIds) AND "teamId" = :teamId
+        UNION
+        SELECT documents.id FROM documents
+        INNER JOIN granted ON documents."parentDocumentId" = granted.id
+        WHERE documents."teamId" = :teamId
+      )
+      SELECT id FROM granted
+      `,
+      {
+        replacements: { documentIds, teamId },
+        type: QueryTypes.SELECT,
+      }
+    );
+
+    return new ResourceAccess(
+      collectionIds,
+      rows.map((row) => row.id)
+    );
+  };
+
   /** Checks if the authentication has access to the given path */
   canAccess = (path: string) => {
     // Special case for the revoke endpoint, which is always allowed
@@ -148,6 +201,10 @@ class OAuthAuthentication extends ParanoidModel<
       return this.scope.some((scope) =>
         AuthenticationHelper.isValidScope(scope)
       );
+    }
+
+    if (this.resourceAccess && !ResourceAccess.canAccessPath(path)) {
+      return false;
     }
 
     return AuthenticationHelper.canAccess(path, this.scope);

@@ -2,6 +2,7 @@ import OAuth2Server, { InvalidClientError } from "@node-oauth/oauth2-server";
 import Koa from "koa";
 import bodyParser from "koa-body";
 import Router from "@koa/router";
+import { uniq } from "es-toolkit/compat";
 import env from "@server/env";
 import {
   InvalidRedirectUriError,
@@ -13,7 +14,12 @@ import { rateLimiter } from "@server/middlewares/rateLimiter";
 import requestTracer from "@server/middlewares/requestTracer";
 import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
-import { OAuthAuthorizationCode, OAuthClient } from "@server/models";
+import {
+  Collection,
+  Document,
+  OAuthAuthorizationCode,
+  OAuthClient,
+} from "@server/models";
 import OAuthAuthentication from "@server/models/oauth/OAuthAuthentication";
 import UploadOAuthClientLogoTask from "@server/queues/tasks/UploadOAuthClientLogoTask";
 import { authorize } from "@server/policies";
@@ -22,7 +28,7 @@ import { afterCommit } from "@server/storage/transaction";
 import type { Context } from "@server/types";
 import { AuthenticationType } from "@server/types";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
-import { TeamPreference } from "@shared/types";
+import { TeamPreference, type ResourceAccessGrant } from "@shared/types";
 import { ClientMetadataHelper } from "@server/utils/oauth/ClientMetadataHelper";
 import { OAuthHelper } from "@server/utils/oauth/OAuthHelper";
 import { OAuthInterface } from "@server/utils/oauth/OAuthInterface";
@@ -80,6 +86,11 @@ router.post(
       throw ValidationError("PKCE with code_challenge_method S256 is required");
     }
 
+    const grantedAccess = await resolveResourceAccess(
+      ctx,
+      body.resource_access
+    );
+
     // Note: These objects are mutated by the OAuth2Server library
     const request = new OAuth2Server.Request({
       headers: ctx.request.headers as Record<string, string>,
@@ -97,7 +108,7 @@ router.post(
       authenticateHandler: {
         // Fetch the current user from the request, so the library knows
         // which user is authorizing the client.
-        handle: async () => user,
+        handle: async () => Object.assign(user, { grantedAccess }),
       },
     });
 
@@ -356,6 +367,59 @@ router.delete(
     ctx.body = "";
   }
 );
+
+/**
+ * Parses the resources chosen on the consent screen, and ensures that the user
+ * can read each of them.
+ *
+ * @param ctx - the request context with the authorizing user.
+ * @param value - the value of the form field, absent when access is not limited.
+ * @returns the granted resources, or null when access is not limited.
+ * @throws ValidationError if the value is not valid, so that a malformed choice
+ * never results in full access.
+ */
+async function resolveResourceAccess(
+  ctx: Context,
+  value: unknown
+): Promise<ResourceAccessGrant | null> {
+  if (value === undefined) {
+    return null;
+  }
+
+  if (typeof value !== "string") {
+    throw ValidationError("Invalid resource_access");
+  }
+
+  let input: unknown;
+  try {
+    input = JSON.parse(value);
+  } catch {
+    throw ValidationError("Invalid resource_access");
+  }
+
+  const result = T.ResourceAccessSchema.safeParse(input);
+  if (!result.success) {
+    throw ValidationError("Invalid resource_access");
+  }
+
+  // Sorted, so that grants of the same resources are equal in the database.
+  const collectionIds = uniq(result.data.collectionIds).sort();
+  const documentIds = uniq(result.data.documentIds).sort();
+  const [collections, documents] = await Promise.all([
+    Collection.countWithCtx(ctx, { where: { id: collectionIds } }),
+    Document.countWithCtx(ctx, { where: { id: documentIds } }),
+  ]);
+  if (
+    collections !== collectionIds.length ||
+    documents !== documentIds.length
+  ) {
+    throw ValidationError(
+      "One or more of the selected documents or collections could not be found"
+    );
+  }
+
+  return { collectionIds, documentIds };
+}
 
 /**
  * Ensures that every redirect URI in a client registration request is valid.

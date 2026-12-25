@@ -798,14 +798,28 @@ class Collection extends ParanoidModel<
    * result is cached briefly, and the membership hooks clear the cache.
    *
    * @param user the user.
-   * @param options find options, set `skipCache` to bypass the cache.
+   * @param options find options, set `skipCache` to bypass the cache, or
+   * `skipResourceAccess` to include collections that the credential of the
+   * request was not granted, which the caller must then restrict itself.
    * @returns a promise that resolves to the collection ids.
    */
   static async accessibleIds(
     user: User,
-    options: FindOptions<Collection> & { skipCache?: boolean } = {}
+    options: FindOptions<Collection> & {
+      skipCache?: boolean;
+      skipResourceAccess?: boolean;
+    } = {}
   ): Promise<string[]> {
-    const { skipCache, ...findOptions } = options;
+    const { skipCache, skipResourceAccess, ...findOptions } = options;
+    const { resourceAccess } = user;
+
+    // The cache is shared by every credential of the user, so the result is
+    // narrowed after it is read.
+    const applyResourceAccess = (ids: string[]) =>
+      resourceAccess && !skipResourceAccess
+        ? ids.filter((id) => resourceAccess.includesCollection(id))
+        : ids;
+
     const hasOptions =
       findOptions.transaction ||
       findOptions.paranoid === false ||
@@ -878,10 +892,10 @@ class Collection extends ParanoidModel<
     };
 
     if (hasOptions || skipCache) {
-      return fetchCollectionIds();
+      return applyResourceAccess(await fetchCollectionIds());
     }
 
-    return (
+    return applyResourceAccess(
       (await CacheHelper.getDataOrSet<string[]>(
         RedisPrefixHelper.getUserCollectionIdsKey(user.id),
         fetchCollectionIds,

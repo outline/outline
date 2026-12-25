@@ -7,6 +7,7 @@ import type {
 } from "@node-oauth/oauth2-server";
 import type { Required } from "utility-types";
 import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
+import type { ResourceAccessGrant } from "@shared/types";
 import {
   OAuthClient,
   OAuthAuthentication,
@@ -33,10 +34,27 @@ interface Config {
 
 /**
  * An extension of the OAuth2Server User type that includes a grantId for
- * session tracking.
+ * session tracking, and the resources that the grant is limited to.
  */
 interface GrantUser extends OAuthUser {
   grantId?: string;
+  grantedAccess?: ResourceAccessGrant | null;
+}
+
+/**
+ * Returns the resources that a grant is limited to. The library only passes the
+ * user between steps, so a missing value for an existing grant is a bug that
+ * must not widen access.
+ *
+ * @param user the user passed by the library.
+ * @returns the granted resources, or null if access is not limited.
+ * @throws Error if an existing grant has no access information.
+ */
+function getGrantedAccess(user: GrantUser): ResourceAccessGrant | null {
+  if (user.grantId && user.grantedAccess === undefined) {
+    throw new Error("Resource access is missing from the OAuth grant");
+  }
+  return user.grantedAccess ?? null;
 }
 
 /**
@@ -167,7 +185,10 @@ export const OAuthInterface: RefreshTokenModel &
     }
 
     const user = authentication.user;
-    Object.assign(user, { grantId: authentication.grantId });
+    Object.assign(user, {
+      grantId: authentication.grantId,
+      grantedAccess: authentication.resourceAccess ?? null,
+    });
 
     return {
       refreshToken,
@@ -199,7 +220,10 @@ export const OAuthInterface: RefreshTokenModel &
     }
 
     const user = code.user;
-    Object.assign(user, { grantId: code.grantId });
+    Object.assign(user, {
+      grantId: code.grantId,
+      grantedAccess: code.resourceAccess ?? null,
+    });
 
     return {
       authorizationCode,
@@ -266,6 +290,7 @@ export const OAuthInterface: RefreshTokenModel &
       accessTokenExpiresAt,
       refreshTokenExpiresAt,
       scope: token.scope,
+      resourceAccess: getGrantedAccess(user as GrantUser),
       oauthClientId: client.databaseId,
       userId: user.id,
       grantId: (user as GrantUser).grantId || crypto.randomUUID(),
@@ -310,6 +335,7 @@ export const OAuthInterface: RefreshTokenModel &
       redirectUri,
       codeChallenge,
       codeChallengeMethod: codeChallengeMethod?.trim() || undefined,
+      resourceAccess: getGrantedAccess(user as GrantUser),
       oauthClientId: client.databaseId,
       userId: user.id,
       grantId: (user as GrantUser).grantId || crypto.randomUUID(),

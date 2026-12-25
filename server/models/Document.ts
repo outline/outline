@@ -890,6 +890,9 @@ class Document extends ArchivableModel<
     const collectionIds = await Collection.accessibleIds(user, {
       transaction,
       paranoid,
+
+      // A granted document does not require access to its whole collection.
+      skipResourceAccess: true,
     });
 
     return {
@@ -907,6 +910,9 @@ class Document extends ArchivableModel<
         Document.membershipWhere(user.id),
         { collectionId: { [Op.is]: null }, createdById: user.id },
       ],
+      ...(user.resourceAccess
+        ? { [Op.and]: [user.resourceAccess.documentWhere()] }
+        : {}),
     };
   }
 
