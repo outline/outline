@@ -127,6 +127,46 @@ export const MenuLabel = styled.div`
   gap: 4px;
 `;
 
+/**
+ * The label of a menu item, with optional secondary text below it.
+ *
+ * @param props.label the label.
+ * @param props.description the secondary text.
+ * @returns the label element.
+ */
+export function MenuItemLabel({
+  label,
+  description,
+}: {
+  label: React.ReactNode;
+  description?: string;
+}) {
+  if (!description) {
+    return <MenuLabel>{label}</MenuLabel>;
+  }
+
+  return (
+    <MenuLabelGroup>
+      <MenuLabel>{label}</MenuLabel>
+      <MenuDescription>{description}</MenuDescription>
+    </MenuLabelGroup>
+  );
+}
+
+const MenuLabelGroup = styled.div`
+  flex-grow: 1;
+  min-width: 0;
+  padding: 4px 0;
+  text-align: start;
+`;
+
+const MenuDescription = styled.div`
+  margin-top: 2px;
+  font-size: 0.875em;
+  opacity: 0.75;
+  white-space: normal;
+`;
+
 export const MenuHeader = styled.h3`
   font-size: 13px;
   font-weight: 500;

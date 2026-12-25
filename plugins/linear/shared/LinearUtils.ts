@@ -67,12 +67,20 @@ export class LinearUtils {
       : `${baseUrl}/api/linear.callback`;
   }
 
-  static authUrl({ state }: { state: OAuthState }) {
+  /**
+   * Builds the URL to start the OAuth flow.
+   *
+   * @param options.state the OAuth state.
+   * @param options.write whether to request write access, which is needed to
+   * add links to Linear issues and projects.
+   * @returns the authorization URL.
+   */
+  static authUrl({ state, write }: { state: OAuthState; write?: boolean }) {
     const params = {
       client_id: env.LINEAR_CLIENT_ID,
       redirect_uri: this.callbackUrl(),
       state: JSON.stringify(state),
-      scope: this.oauthScopes,
+      scope: write ? `${this.oauthScopes},write` : this.oauthScopes,
       response_type: "code",
       prompt: "consent",
       actor: "app",
