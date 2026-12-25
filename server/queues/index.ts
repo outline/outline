@@ -52,3 +52,17 @@ export const taskQueue = () => {
   }
   return cachedTaskQueue;
 };
+
+let cachedFlattenDocumentStateQueue: ReturnType<typeof createQueue> | undefined;
+export const flattenDocumentStateQueue = () => {
+  if (!cachedFlattenDocumentStateQueue) {
+    cachedFlattenDocumentStateQueue = createQueue("flattenDocumentState", {
+      attempts: 5,
+      backoff: {
+        type: "exponential",
+        delay: 10 * Second.ms,
+      },
+    });
+  }
+  return cachedFlattenDocumentStateQueue;
+};
