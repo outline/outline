@@ -287,6 +287,86 @@ describe("escaping", () => {
       parser.parse(output)?.firstChild?.firstChild?.marks[0].attrs.href
     ).toBe(href);
   });
+
+  it.each(["session:id:abc", "status:ok:200", "ratio a:b:c", ":ok:", "a:+1:b"])(
+    "round trips emoji shortcode text %s as text",
+    (text) => {
+      const { doc, reparsed } = roundTrip(paragraph(text));
+
+      expect(reparsed.toJSON()).toEqual(doc.toJSON());
+    }
+  );
+
+  it("round trips custom emoji shortcode text as text", () => {
+    const { doc, reparsed } = roundTrip(
+      paragraph("id:3f1c2b9e-8a4d-4e6f-9b2a-1c3d5e7f9a0b:end")
+    );
+
+    expect(reparsed.toJSON()).toEqual(doc.toJSON());
+  });
+
+  it("does not escape colons that do not start a shortcode", () => {
+    expect(
+      serializer.serialize(paragraph("time 10:30:45 a:notanemoji:b"))
+    ).toBe("time 10:30:45 a:notanemoji:b");
+  });
+
+  it.each(["&amp;", "&copy; &#123;", "use &lt;div&gt;", "&#x1F;", "a & b;"])(
+    "round trips HTML entity text %s as text",
+    (text) => {
+      const { doc, reparsed } = roundTrip(paragraph(text));
+
+      expect(reparsed.toJSON()).toEqual(doc.toJSON());
+    }
+  );
+
+  it("does not escape an ampersand that does not start an entity", () => {
+    expect(serializer.serialize(paragraph("Tom & Jerry &&"))).toBe(
+      "Tom & Jerry &&"
+    );
+  });
+
+  it("round trips an emoji node", () => {
+    const { doc, reparsed } = roundTrip("a :ok: b");
+
+    expect(reparsed.toJSON()).toEqual(doc.toJSON());
+    expect(doc.firstChild?.child(1).type.name).toBe("emoji");
+  });
+
+  it.each([" - a", "  1. a", "   # a", " > a", "> a", " + a"])(
+    "keeps paragraph %j a paragraph",
+    (text) => {
+      const { reparsed } = roundTrip(paragraph(text));
+
+      expect(reparsed.childCount).toBe(1);
+      expect(reparsed.firstChild?.type.name).toBe("paragraph");
+      expect(reparsed.firstChild?.textContent).toBe(text.trimStart());
+    }
+  );
+
+  it("keeps table cell text with leading spaces before a list marker as text", () => {
+    const cell = (type: string, text: string) => ({
+      type,
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+    });
+    const doc = Node.fromJSON(schema, {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            { type: "tr", content: [cell("th", "Header")] },
+            { type: "tr", content: [cell("td", " - a")] },
+          ],
+        },
+      ],
+    });
+    const { reparsed } = roundTrip(doc);
+    const td = reparsed.firstChild?.child(1).firstChild;
+
+    expect(td?.firstChild?.type.name).toBe("paragraph");
+    expect(td?.textContent).toBe("- a");
+  });
 });
 
 describe("esc", () => {

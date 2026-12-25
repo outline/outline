@@ -2,6 +2,9 @@
 // https://raw.githubusercontent.com/ProseMirror/prosemirror-markdown/master/src/to_markdown.js
 // forked for table support
 
+import { isUUID } from "validator";
+import { nameToEmoji } from "../emoji";
+
 /** Options that control how a ProseMirror document is serialized to Markdown. */
 type Options = {
   /** Whether list items are rendered without blank lines between them. */
@@ -85,8 +88,9 @@ export class MarkdownSerializer {
 // Matches strings that contain a character escaped anywhere in a line.
 const escapeCharsTest = /[`*\\~]/;
 
-// Matches strings that begin with syntax only special at the start of a line.
-const startOfLineTest = /^(?:[:#\-*+]|\d+\.(?=\s|$)|[a-z]\.(?=\s))/i;
+// Matches strings that begin with syntax only special at the start of a line,
+// after up to three spaces of indentation.
+const startOfLineTest = /^ {0,3}(?:[:#>\-*+]|\d+\.(?=\s|$)|[a-z]\.(?=\s))/i;
 
 // Tracks whether we have already warned about direct assignment to `out`,
 // so a hot loop cannot flood the console.
@@ -593,11 +597,14 @@ export class MarkdownSerializerState {
     this.inTable = prevTable;
   }
 
-  // :: (string, ?bool) → string
+  // :: (string, ?bool, ?string) → string
   // Escape the given string so that it can safely appear in Markdown
   // content. If `startOfLine` is true, also escape characters that
   // has special meaning only at the start of the line.
-  esc(str = "", startOfLine) {
+  esc(str = "", startOfLine, context: "text" | "imageAlt" = "text") {
+    if (context === "imageAlt") {
+      str = str.replace(/\n/g, "");
+    }
     if (escapeCharsTest.test(str)) {
       str = str.replace(/[`*\\~]/g, "\\$&");
     }
@@ -615,11 +622,22 @@ export class MarkdownSerializerState {
         })
         .join("\n");
     }
+
+    // Image parsers read raw alt text, so escapes for entities and emoji would
+    // become literal backslashes.
+    if (context !== "imageAlt" && str.indexOf("&") !== -1) {
+      str = str.replace(/&(?=#\d+;|#x[\da-f]+;|[a-z][a-z\d]*;)/gi, "\\&");
+    }
+    if (context !== "imageAlt" && str.indexOf(":") !== -1) {
+      str = str.replace(/:([\w+-]+)(?=:)/g, (match, name) =>
+        Object.hasOwn(nameToEmoji, name) || isUUID(name) ? "\\" + match : match
+      );
+    }
     if (startOfLine && startOfLineTest.test(str)) {
       str = str
-        .replace(/^[:#\-*+]/, "\\$&")
-        .replace(/^(\d+)\.(?=\s|$)/, "$1\\.")
-        .replace(/^([a-z])\.(?=\s)/i, "$1\\.");
+        .replace(/^( {0,3})([:#>\-*+])/, "$1\\$2")
+        .replace(/^( {0,3}\d+)\.(?=\s|$)/, "$1\\.")
+        .replace(/^( {0,3}[a-z])\.(?=\s)/i, "$1\\.");
     }
 
     if (this.inTable && str.indexOf("|") !== -1) {

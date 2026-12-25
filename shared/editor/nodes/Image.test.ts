@@ -1,5 +1,7 @@
 import { findNodes, parser, serializer } from "../../test/editor";
+import ExtensionManager from "../lib/ExtensionManager";
 import { ImageSource } from "../lib/FileHelper";
+import { inlineExtensions } from "./index";
 
 const findImageNode = (doc: ReturnType<typeof parser.parse>) => {
   const imageNode = findNodes(doc?.toJSON(), "image")[0];
@@ -72,6 +74,19 @@ describe("Image node source attribute round-trip", () => {
 });
 
 describe("Image node markdown escaping", () => {
+  const inlineSerializer = new ExtensionManager(inlineExtensions).serializer();
+
+  it.each(["AT&amp;T", "status:ok:200"])(
+    "preserves alt text %s in both image serializers",
+    (alt) => {
+      const doc = parser.parse(`![${alt}](https://x.com/a.png)`);
+      for (const writer of [serializer, inlineSerializer]) {
+        const reparsed = parser.parse(writer.serialize(doc));
+        expect(findImageNode(reparsed).attrs.alt).toBe(alt);
+      }
+    }
+  );
+
   it("round-trips an alt with several newlines", () => {
     const doc = parser.parse("![a](https://x.com/a.png)");
     const image = doc.firstChild?.firstChild;

@@ -556,7 +556,7 @@ export default class Image extends SimpleImage {
 
     let markdown =
       "![" +
-      state.esc((node.attrs.alt || "").replace(/\n/g, "") || "", false) +
+      state.esc(node.attrs.alt || "", false, "imageAlt") +
       "](" +
       state.esc(node.attrs.src || "", false);
 
