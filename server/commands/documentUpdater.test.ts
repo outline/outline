@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Node } from "prosemirror-model";
 import * as Y from "yjs";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
 import {
@@ -21,6 +22,57 @@ import { withContext } from "@server/test/support";
 import documentUpdater from "./documentUpdater";
 
 describe("documentUpdater", () => {
+  it("should convert links to workspace documents into document mentions", async () => {
+    const user = await buildUser();
+    const target = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      title: "Roadmap",
+    });
+    const initial = parser.parse("Start")!;
+    let document = await buildDocument({
+      teamId: user.teamId,
+      content: initial.toJSON(),
+      text: "Start",
+      state: Buffer.from(
+        Y.encodeStateAsUpdate(ProsemirrorHelper.toYDoc(initial.toJSON()))
+      ),
+    });
+
+    document = await withContext(user, (ctx) =>
+      documentUpdater(ctx, {
+        document,
+        text: `@[Roadmap](${user.team.url}${target.path})`,
+      })
+    );
+    const loaded = await Document.findByPk(document.id, {
+      includeState: true,
+      rejectOnEmpty: true,
+    });
+
+    expect(DocumentHelper.parseMentions(loaded)).toEqual([
+      expect.objectContaining({
+        type: MentionType.Document,
+        modelId: target.id,
+      }),
+    ]);
+    expect(loaded.text).toContain(`/doc/${target.id}`);
+
+    const ydoc = new Y.Doc();
+    Y.applyUpdate(ydoc, loaded.state!);
+    const stateDoc = Node.fromJSON(
+      schema,
+      yDocToProsemirrorJSON(ydoc, "default")
+    );
+    const stateMentions: string[] = [];
+    stateDoc.descendants((node) => {
+      if (node.type.name === "mention") {
+        stateMentions.push(node.attrs.type);
+      }
+    });
+    expect(stateMentions).toEqual([MentionType.Document]);
+  });
+
   it.each(Object.values(TextEditMode))(
     "should attribute new mentions and preserve existing actors in %s mode",
     async (editMode) => {
@@ -527,7 +579,7 @@ describe("documentUpdater", () => {
         text: "Hello world\n\nThis is a test",
       });
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "Hello earth",
         TextEditMode.Patch,
@@ -567,7 +619,7 @@ describe("documentUpdater", () => {
       });
       expect(findText).toBe("the cat’s “meow” [loud]");
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "quiet",
         TextEditMode.Patch,
@@ -606,7 +658,7 @@ describe("documentUpdater", () => {
         text: "The price is TBD",
       });
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "$100 & $200",
         TextEditMode.Patch,
@@ -628,7 +680,7 @@ describe("documentUpdater", () => {
         text: "Hello beautiful world",
       });
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "",
         TextEditMode.Patch,
@@ -661,7 +713,7 @@ describe("documentUpdater", () => {
       await document.save();
 
       // Replace with content that parses to multiple blocks
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "First paragraph\n\nSecond paragraph",
         TextEditMode.Patch,
@@ -688,7 +740,7 @@ describe("documentUpdater", () => {
         text: "# Heading\n\nOld content\n\nKeep this",
       });
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "# New Heading\n\nNew content",
         TextEditMode.Patch,
@@ -1278,7 +1330,7 @@ describe("documentUpdater", () => {
       const thirdParaBefore = beforeDoc.content[2];
 
       // Call DocumentHelper directly to inspect the ProseMirror result
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "Updated first",
         TextEditMode.Patch,
@@ -1342,7 +1394,7 @@ describe("documentUpdater", () => {
       const firstParaBefore = beforeDoc.content[0];
       const secondParaBefore = beforeDoc.content[1];
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "Updated last",
         TextEditMode.Patch,
@@ -1426,7 +1478,7 @@ describe("documentUpdater", () => {
 
       const beforeDoc = DocumentHelper.toProsemirror(document).toJSON();
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "Edited final paragraph",
         TextEditMode.Patch,
@@ -1483,7 +1535,7 @@ describe("documentUpdater", () => {
       const commentNode = beforeDoc.content[0].content[1];
       const endNode = beforeDoc.content[0].content[2];
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "Goodbye world ",
         TextEditMode.Patch,
@@ -1567,7 +1619,7 @@ describe("documentUpdater", () => {
       const beforeDoc = DocumentHelper.toProsemirror(document).toJSON();
       const secondItem = beforeDoc.content[0].content[1];
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "Updated task",
         TextEditMode.Patch,
@@ -1640,7 +1692,7 @@ describe("documentUpdater", () => {
       const beforeDoc = DocumentHelper.toProsemirror(document).toJSON();
       const secondItem = beforeDoc.content[0].content[1];
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "- [x] Buy groceries",
         TextEditMode.Patch,
@@ -1714,7 +1766,7 @@ describe("documentUpdater", () => {
       const beforeDoc = DocumentHelper.toProsemirror(document).toJSON();
       const secondItem = beforeDoc.content[0].content[1];
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "- [ ] Buy groceries",
         TextEditMode.Patch,
@@ -1769,7 +1821,7 @@ describe("documentUpdater", () => {
       const beforeDoc = DocumentHelper.toProsemirror(document).toJSON();
       const mentionNode = beforeDoc.content[0].content[1];
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "please approve this",
         TextEditMode.Patch,
@@ -1876,7 +1928,7 @@ describe("documentUpdater", () => {
       // Second cell in second row should retain colwidth
       const unchangedCell = beforeDoc.content[0].content[1].content[1];
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "Updated cell",
         TextEditMode.Patch,
@@ -1936,7 +1988,7 @@ describe("documentUpdater", () => {
       const beforeDoc = DocumentHelper.toProsemirror(document).toJSON();
       const secondItem = beforeDoc.content[0].content[1];
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "Edited",
         TextEditMode.Patch,
@@ -1990,7 +2042,7 @@ describe("documentUpdater", () => {
       const beforeDoc = DocumentHelper.toProsemirror(document).toJSON();
       const secondPara = beforeDoc.content[0].content[1];
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "Edited line",
         TextEditMode.Patch,
@@ -2119,7 +2171,7 @@ describe("documentUpdater", () => {
       expected.content[1].content[244].content[1].marks[0].attrs.href =
         "https://example.com/reference#h-target";
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "> See [Reference](https://example.com/reference#h-target).",
         TextEditMode.Patch,
@@ -2136,7 +2188,7 @@ describe("documentUpdater", () => {
         text: "TODO item\n\nSome details\n\nTODO item",
       });
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "DONE item",
         TextEditMode.Patch,
@@ -2169,7 +2221,7 @@ describe("documentUpdater", () => {
         text: "This is **bold** text",
       });
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "This is **strong** text",
         TextEditMode.Patch,
@@ -2199,7 +2251,7 @@ describe("documentUpdater", () => {
         text: "```bash\nfirst line\necho start\n  echo indented\nlast line\n```",
       });
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "echo `date`\n  echo indented",
         TextEditMode.Patch,
@@ -2229,7 +2281,7 @@ describe("documentUpdater", () => {
         text: "```python\nclass A:\n    def init(self):\n        pass\n```",
       });
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "def __init__(self):",
         TextEditMode.Patch,
@@ -2289,7 +2341,7 @@ describe("documentUpdater", () => {
       };
       await document.save();
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "Updated item",
         TextEditMode.Patch,
@@ -2321,7 +2373,7 @@ describe("documentUpdater", () => {
         .toJSON();
       await document.save();
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "[see](https://example.com/docs)",
         TextEditMode.Patch,
@@ -2358,7 +2410,7 @@ describe("documentUpdater", () => {
       const beforeDoc = DocumentHelper.toProsemirror(document).toJSON();
       const untouchedRow = beforeDoc.content[0].content[2];
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "see [docs](https://example.com/d)",
         TextEditMode.Patch,
@@ -2378,7 +2430,7 @@ describe("documentUpdater", () => {
       document.content = parser.parse("- clickme\n- other\n").toJSON();
       await document.save();
 
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "[clickme](https://example.com)",
         TextEditMode.Patch,

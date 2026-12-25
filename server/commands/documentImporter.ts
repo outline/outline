@@ -83,10 +83,11 @@ async function documentImporter({
   // Use extracted title or fall back to filename
   let title = extractedTitle || fileTitle;
 
-  // Replace external images with attachments
-  const processedDoc = await ProsemirrorHelper.replaceImagesWithAttachments(
+  // Replace external images with attachments, then narrow links to workspace
+  // documents into document mentions.
+  const processedDoc = await ProsemirrorHelper.convertDocumentMentionLinks(
     ctx,
-    doc,
+    await ProsemirrorHelper.replaceImagesWithAttachments(ctx, doc, user),
     user
   );
 
