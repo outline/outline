@@ -165,7 +165,8 @@ export function leadingSnippet(doc: Node) {
 /**
  * Generates a compact HTML diff between documents or revisions, showing only
  * the parts of the document that changed and the immediate context. Breaks in
- * the diff are denoted with "div.diff-context-break" nodes.
+ * the diff are denoted with "div.diff-context-break" nodes. Comment marks are
+ * not included.
  *
  * @param before The before document.
  * @param after The after document.
@@ -194,8 +195,10 @@ async function renderDiffSnippet(
     options,
   });
 
-  const beforeJSON = await DocumentHelper.toJSON(before);
-  const afterJSON = await DocumentHelper.toJSON(after);
+  // Match the content filtering of the document presenter.
+  const removeMarks = ["comment"];
+  const beforeJSON = await DocumentHelper.toJSON(before, { removeMarks });
+  const afterJSON = await DocumentHelper.toJSON(after, { removeMarks });
   const changeset = ChangesetHelper.getChangeset(afterJSON, beforeJSON);
 
   // Without a changeset no diff elements can render, so skip the expensive
@@ -206,6 +209,7 @@ async function renderDiffSnippet(
 
   const html = await DocumentHelper.toHTML(after, {
     ...options,
+    removeMarks,
     changes: changeset.changes,
   });
   // Loaded lazily to keep jsdom off the startup path — only HTML export needs it.
