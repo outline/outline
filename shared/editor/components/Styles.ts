@@ -50,6 +50,12 @@ const HEADING_SCROLL_OFFSET = 72;
 const anchorOf = (heading: string) =>
   `.${EditorStyleHelper.headingPositionAnchor}:has(+ ${heading}, + .${EditorStyleHelper.multiplayerCursor} + ${heading})`;
 
+/**
+ * Matches the position anchor of a heading that is the title of a toggle block.
+ * Excludes toggle blocks inside of other containers, such as tables and notices.
+ */
+const toggleHeadingAnchor = `.${EditorStyleHelper.toggleBlockContent} > .${EditorStyleHelper.headingPositionAnchor}:first-child:not(.ProseMirror :not(.${EditorStyleHelper.toggleBlock}, .${EditorStyleHelper.toggleBlockContent}) *)`;
+
 /** The frame of a file in the editor, which holds the progress bar of an upload. */
 const uploadFrame = `.${EditorStyleHelper.imageWrapper}, .${EditorStyleHelper.videoWrapper}, .widget, .${EditorStyleHelper.pdfWrapper}`;
 
@@ -1563,7 +1569,8 @@ h6:not(.placeholder):not([data-heading-prefix])::before {
 ${[1, 2, 3, 4, 5, 6]
   .map(
     (level) =>
-      `.ProseMirror > ${anchorOf(`h${level}`)} { font-size: var(--font-size-h${level}); }`
+      `.ProseMirror > ${anchorOf(`h${level}`)},
+       ${toggleHeadingAnchor}:has(~ .${EditorStyleHelper.toggleBlockHead} > h${level}) { font-size: var(--font-size-h${level}); }`
   )
   .join("\n")}
 
@@ -1576,6 +1583,23 @@ ${anchorOf(".heading-content:dir(rtl)")} > .${EditorStyleHelper.headingCopyLink}
   right: 0;
   margin-left: 0;
   margin-right: ${props.readOnly ? -26 : -38}px;
+}
+
+/* Sit beside the fold control, which follows the direction of the toggle block
+   rather than the heading. The padding keeps the button hovered up to it, and the
+   fade keeps it visible while the pointer crosses the drag handle. */
+${toggleHeadingAnchor} > .${EditorStyleHelper.headingCopyLink} {
+  display: inline-flex;
+  inset-inline: 0 auto;
+  margin-inline: ${props.readOnly ? -46 : -58}px 0;
+  width: ${props.readOnly ? 26 : 38}px;
+  padding-inline-end: ${props.readOnly ? 0 : 20}px;
+  transition: color 150ms ease-in-out, opacity 150ms ease-in-out;
+}
+
+.${EditorStyleHelper.headingPositionAnchor}:has(~ .${EditorStyleHelper.toggleBlockHead}:hover) > .${EditorStyleHelper.headingCopyLink},
+.${EditorStyleHelper.toggleBlockButton}:hover + .${EditorStyleHelper.toggleBlockContent} > .${EditorStyleHelper.headingPositionAnchor} > .${EditorStyleHelper.headingCopyLink} {
+  opacity: 1;
 }
 
 .ProseMirror > {
@@ -3275,11 +3299,9 @@ li > .${EditorStyleHelper.toggleBlock} {
     }
     /* Folded content is always included when printing */
     @media not print {
-      > .${EditorStyleHelper.toggleBlockContent} > :is(:not(.${EditorStyleHelper.toggleBlockHead})) {
+      /* The anchor of the title stays rendered so that links can scroll to it */
+      > .${EditorStyleHelper.toggleBlockContent} > :not(.${EditorStyleHelper.toggleBlockHead}, .${EditorStyleHelper.headingPositionAnchor}:first-child) {
         display: none;
-      }
-      > .${EditorStyleHelper.toggleBlockContent} > :is(a.heading-name) {
-        display: unset;
       }
       > .${EditorStyleHelper.toggleBlockButton} svg {
         transform: rotate(var(--rotate-by));
