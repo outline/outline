@@ -86,7 +86,7 @@ import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import TextBundleHelper from "@server/models/helpers/TextBundleHelper";
 import SearchProviderManager from "@server/utils/SearchProviderManager";
 import { TextHelper } from "@server/models/helpers/TextHelper";
-import { authorize, can, cannot } from "@server/policies";
+import { authorize, authorizeScope, can, cannot } from "@server/policies";
 import {
   presentDocument,
   presentDocumentInsight,
@@ -1789,6 +1789,8 @@ router.post(
     let template: Template | null | undefined;
 
     if (templateId) {
+      // The template content is copied into the doc
+      authorizeScope(ctx, "/api/templates.info");
       template = await Template.findByPkWithCtx(ctx, templateId);
       authorize(user, "read", template);
     }

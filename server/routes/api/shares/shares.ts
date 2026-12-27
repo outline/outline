@@ -4,10 +4,8 @@ import { Op } from "sequelize";
 import { randomString } from "@shared/random";
 import { errToId } from "@shared/utils/error";
 import { QueryNotices, TeamPreference } from "@shared/types";
-import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import {
   AuthenticationError,
-  AuthorizationError,
   InvalidRequestError,
   NotFoundError,
 } from "@server/errors";
@@ -25,7 +23,7 @@ import {
   ShareSubscription,
 } from "@server/models";
 import ShareSubscriptionHelper from "@server/models/helpers/ShareSubscriptionHelper";
-import { authorize, cannot } from "@server/policies";
+import { authorize, authorizeScope, cannot } from "@server/policies";
 import {
   presentShare,
   presentPolicies,
@@ -662,15 +660,9 @@ router.get(
  * @throws AuthorizationError if the credential cannot read the shared content.
  */
 const authorizeShareScope = (ctx: Context, isCollection: boolean) => {
-  const readPaths = isCollection
-    ? ["/api/collections.info", "/api/documents.info"]
-    : ["/api/documents.info"];
-  if (
-    !readPaths.every((path) =>
-      AuthenticationHelper.canAccess(path, ctx.auth.scope ?? ["*"])
-    )
-  ) {
-    throw AuthorizationError("API key does not have access to this resource");
+  authorizeScope(ctx, "/api/documents.info");
+  if (isCollection) {
+    authorizeScope(ctx, "/api/collections.info");
   }
 };
 

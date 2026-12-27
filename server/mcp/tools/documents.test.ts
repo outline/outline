@@ -761,6 +761,42 @@ describe("create_document", () => {
     expect(res?.result?.isError).toBe(true);
   });
 
+  it("requires template read scope to create from a template", async () => {
+    const user = await buildUser();
+    const template = await buildTemplate({
+      teamId: user.teamId,
+      userId: user.id,
+    });
+    const createOnly = await buildOAuthAuthentication({
+      user,
+      scope: ["documents:create"],
+    });
+    const withTemplates = await buildOAuthAuthentication({
+      user,
+      scope: ["documents:create", "templates:read"],
+    });
+    const input = { templateId: template.id, publish: false };
+
+    const denied = await callMcpTool(
+      server,
+      createOnly.accessToken!,
+      "create_document",
+      input
+    );
+    expect(denied?.result?.isError).toBe(true);
+    expect(
+      await Document.unscoped().count({ where: { templateId: template.id } })
+    ).toEqual(0);
+
+    const allowed = await callMcpTool(
+      server,
+      withTemplates.accessToken!,
+      "create_document",
+      input
+    );
+    expect(allowed?.result?.isError).not.toBe(true);
+  });
+
   it("does not allow a viewer to create a draft", async () => {
     const user = await buildViewer();
     const auth = await buildOAuthAuthentication({

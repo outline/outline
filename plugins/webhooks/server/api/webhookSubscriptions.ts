@@ -1,13 +1,12 @@
 import Router from "@koa/router";
 import { compact, isEmpty } from "es-toolkit/compat";
 import { Op, Sequelize, type WhereOptions } from "sequelize";
-import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import { UserRole } from "@shared/types";
 import auth from "@server/middlewares/authentication";
 import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
 import { WebhookSubscription } from "@server/models";
-import { authorize } from "@server/policies";
+import { authorize, hasScope } from "@server/policies";
 import pagination, {
   paginateQuery,
 } from "@server/routes/api/middlewares/pagination";
@@ -74,10 +73,7 @@ router.post(
       pagination,
       data: results.map((webhook) =>
         presentWebhookSubscription(webhook, {
-          includeSecret: AuthenticationHelper.canAccess(
-            "/api/webhookSubscriptions.update",
-            ctx.auth.scope ?? ["*"]
-          ),
+          includeSecret: hasScope(ctx, "/api/webhookSubscriptions.update"),
         })
       ),
     };
