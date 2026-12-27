@@ -474,6 +474,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
 
           let template: Template | null | undefined;
           if (templateId) {
+            authorizeScope("templates.info", scopes);
             template = await Template.findByPk(templateId, {
               userId: user.id,
             });

@@ -45,6 +45,7 @@ import EmptyTrashTask from "@server/queues/tasks/EmptyTrashTask";
 import { sequelize } from "@server/storage/database";
 import FileStorage from "@server/storage/files";
 import {
+  buildApiKey,
   buildShare,
   buildCollection,
   buildUser,
@@ -7131,6 +7132,46 @@ describe("#documents.create", () => {
     expect(body.data.text).toEqual(
       TextHelper.replaceTemplateVariables(text, user)
     );
+  });
+
+  it.each(["create", "documents:create", "/api/documents.create"])(
+    "should not allow an api key with only %s scope to create from a template",
+    async (scope) => {
+      const user = await buildUser();
+      const template = await buildTemplate({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const apiKey = await buildApiKey({ userId: user.id, scope: [scope] });
+      const res = await server.post("/api/documents.create", {
+        headers: { authorization: `Bearer ${apiKey.value}` },
+        body: { templateId: template.id },
+      });
+      expect(res.status).toEqual(403);
+      expect(
+        await Document.unscoped().count({ where: { templateId: template.id } })
+      ).toEqual(0);
+    }
+  );
+
+  it("should allow a template read scoped api key to create from a template", async () => {
+    const user = await buildUser();
+    const template = await buildTemplate({
+      userId: user.id,
+      teamId: user.teamId,
+      text: "template text",
+    });
+    const apiKey = await buildApiKey({
+      userId: user.id,
+      scope: ["documents:create", "templates:read"],
+    });
+    const res = await server.post("/api/documents.create", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: { templateId: template.id },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+    expect(body.data.text).toEqual("template text");
   });
 
   it("should create a document with empty title if no title is explicitly passed", async () => {
