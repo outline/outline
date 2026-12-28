@@ -15,13 +15,10 @@ import FileHelper from "../lib/FileHelper";
 import { extractImagesFromRtf } from "../lib/rtf";
 import uploadPlaceholder, { findPlaceholder } from "../lib/uploadPlaceholder";
 
+/** Handles file uploads for pasted and dropped content. */
 export class UploadPlugin extends Plugin {
   constructor(options: Options) {
-    // Clipboard files stashed for the current paste, used to resolve
-    // file:// image references (e.g. pasted from Microsoft Word) that the
-    // server cannot fetch. Set by the paste handler, consumed by
-    // transformPasted. Positions align with the images in the pasted HTML;
-    // an entry is undefined when its picture could not be extracted.
+    // Match local image references in the pasted HTML to clipboard files in order.
     let pendingFiles: (File | undefined)[] = [];
 
     super({
@@ -36,49 +33,28 @@ export class UploadPlugin extends Plugin {
               return false;
             }
 
-            // Reset any files stashed from a previous paste.
             pendingFiles = [];
-
-            // When copying from Microsoft Office product the clipboard contains
-            // an image version of the content, check if there is also text and
-            // use that instead in this scenario.
             const html = event.clipboardData.getData("text/html");
+            const fileUrlCount = countFileUrlImages(html);
+            const files = getDataTransferFiles(event);
 
-            // Microsoft Word references pasted images as local
-            // temp files (file:// URLs) in the HTML. The server cannot fetch
-            // those, so resolve the images from the clipboard files, or from
-            // the RTF data when the clipboard carries no files, stash them
-            // for transformPasted to upload instead, and let the default
-            // HTML paste proceed so the text is pasted too.
-            if (html.length && hasFileUrlImage(html)) {
-              const fileUrlCount = countFileUrlImages(html);
-              // Prefer the RTF pictures: they are the original images.
-              // A clipboard file can be a rendered preview of the whole
-              // selection, which count alone cannot distinguish from an
-              // original, so files only stand in when the RTF does not
-              // cover every image reference.
+            if (fileUrlCount > 0) {
+              // Word may provide a preview of the entire selection as a clipboard file.
               const rtfFiles = extractImagesFromRtf(
                 event.clipboardData.getData("text/rtf")
               );
-              const files = getDataTransferFiles(event);
               pendingFiles =
-                rtfFiles.length >= fileUrlCount
-                  ? rtfFiles
-                  : files.length > 0 && files.length >= fileUrlCount
-                    ? files
-                    : rtfFiles;
+                rtfFiles.length < fileUrlCount && files.length >= fileUrlCount
+                  ? files
+                  : rtfFiles;
               return false;
             }
 
-            // check if we actually pasted any files
-            const files = getDataTransferFiles(event);
             if (files.length === 0) {
               return false;
             }
 
-            // Fallback to default paste behavior if the clipboard contains HTML
-            // Even if there is an image, it's likely to be a screenshot from eg
-            // Microsoft Suite / Apple Numbers – and not the original content.
+            // Let the editor paste HTML when the image is a preview.
             if (html.length && !getDataTransferImage(event)) {
               return false;
             }
@@ -175,63 +151,58 @@ export class UploadPlugin extends Plugin {
         },
         transformPasted: (slice, view) => {
           const uploads: {
-            originalSrc: string;
+            source: File | string;
             searchSrc: string;
             id: string;
           }[] = [];
 
-          const mapNode = (node: Node): Node => {
-            if (
-              node.type.name === "image" &&
-              node.attrs.src &&
-              !isInternalUrl(node.attrs.src)
-            ) {
+          let fileIndex = 0;
+          const mapFragment = (fragment: Fragment): Fragment => {
+            const nodes: Node[] = [];
+            fragment.forEach((node) => {
+              const src: string | undefined = node.attrs.src;
+              if (node.type.name !== "image" || !src || isInternalUrl(src)) {
+                nodes.push(
+                  node.content.size
+                    ? node.copy(mapFragment(node.content))
+                    : node
+                );
+                return;
+              }
+
+              // Preserve alt text when the clipboard has no usable local image.
+              const isFileUrl = /^file:/i.test(src);
+              const source = isFileUrl ? pendingFiles[fileIndex++] : src;
+              if (!source) {
+                if (node.attrs.alt) {
+                  nodes.push(node.type.schema.text(node.attrs.alt));
+                }
+                return;
+              }
+
               const id = uuidv4();
-              // file:// URLs (e.g. pasted from Microsoft Word) reference
-              // local temp files. Rewriting the src to the redirect URL
-              // would make the browser request an attachment that does
-              // not exist yet, returning 404. Keep the file:// src so
-              // the node stays findable without a network request.
-              const isFileUrl = /^file:/i.test(node.attrs.src);
-              const redirectUrl = `/api/attachments.redirect?id=${id}`;
-              uploads.push({
-                originalSrc: node.attrs.src,
-                searchSrc: isFileUrl ? node.attrs.src : redirectUrl,
-                id,
-              });
-              return isFileUrl
-                ? node
-                : node.type.create({
-                    ...node.attrs,
-                    src: redirectUrl,
-                  });
-            }
-
-            if (node.content.size > 0) {
-              const nodes: Node[] = [];
-              node.content.forEach((child) => {
-                nodes.push(mapNode(child));
-              });
-              return node.copy(Fragment.from(nodes));
-            }
-
-            return node;
+              const searchSrc = isFileUrl
+                ? src
+                : `/api/attachments.redirect?id=${id}`;
+              uploads.push({ source, searchSrc, id });
+              nodes.push(
+                isFileUrl
+                  ? node
+                  : node.type.create({ ...node.attrs, src: searchSrc })
+              );
+            });
+            return Fragment.from(nodes);
           };
 
-          const nodes: Node[] = [];
-          slice.content.forEach((node) => {
-            nodes.push(mapNode(node));
-          });
-          const newContent = Fragment.from(nodes);
-
-          // Capture this paste's clipboard files now. The uploads run
-          // deferred, and another paste would reset the shared queue
-          // before they read it.
-          const files = pendingFiles;
+          const newContent = mapFragment(slice.content);
           pendingFiles = [];
 
-          // We need to wait for the pasted content to be inserted before we can
-          // find the nodes and replace them with placeholders.
+          const pasted = new Slice(newContent, slice.openStart, slice.openEnd);
+          if (!uploads.length) {
+            return pasted;
+          }
+
+          // Wait for the editor to insert the images before replacing them with placeholders.
           setTimeout(() => {
             void Promise.all(
               uploads.map(async (upload) => {
@@ -244,21 +215,8 @@ export class UploadPlugin extends Plugin {
                 let nodeSize = 0;
                 let attrs = {};
                 let dimensions: { width?: number; height?: number } | undefined;
-                let file: File | undefined;
-
-                // file:// URLs (e.g. pasted from Microsoft Word) reference
-                // local temp files that the server cannot fetch.
-                const isFileUrl = /^file:/i.test(upload.originalSrc);
-                const isBase64 = upload.originalSrc.startsWith("data:");
-
-                // Consume the matching clipboard file for every file://
-                // image, even when its node is not found, so later images
-                // keep their positions.
-                file = isBase64
-                  ? dataUrlToFile(upload.originalSrc, "pasted-image")
-                  : isFileUrl
-                    ? files.shift()
-                    : undefined;
+                const { source } = upload;
+                let file = typeof source === "string" ? undefined : source;
 
                 state.doc.nodesBetween(
                   0,
@@ -284,15 +242,18 @@ export class UploadPlugin extends Plugin {
                 );
 
                 if (pos !== -1) {
-                  // The file's natural size is the display size. Word's
-                  // HTML dimensions are its layout size at 96dpi, which
-                  // is smaller than the image for high-resolution
-                  // pictures, so they are only a fallback when the file
-                  // cannot be measured.
-                  dimensions =
-                    (file
-                      ? await FileHelper.getImageDimensions(file)
-                      : undefined) ?? dimensions;
+                  if (
+                    typeof source === "string" &&
+                    source.startsWith("data:")
+                  ) {
+                    file = dataUrlToFile(source, "pasted-image");
+                  }
+
+                  // Word can scale the image down in the HTML.
+                  if (file) {
+                    dimensions =
+                      (await FileHelper.getImageDimensions(file)) ?? dimensions;
+                  }
 
                   if (view.isDestroyed) {
                     return;
@@ -322,7 +283,7 @@ export class UploadPlugin extends Plugin {
                           add: {
                             id: upload.id,
                             file,
-                            src: file ? undefined : upload.originalSrc,
+                            src: file ? undefined : source,
                             pos: currentPos,
                             type: "image",
                             attrs: { ...attrs, ...dimensions },
@@ -333,9 +294,6 @@ export class UploadPlugin extends Plugin {
                   }
                 }
 
-                // file:// URLs can't be fetched by the server, upload the
-                // matching clipboard file directly instead.
-                const source = isFileUrl && file ? file : upload.originalSrc;
                 const url = await options.uploadFile?.(source, {
                   id: upload.id,
                 });
@@ -350,6 +308,7 @@ export class UploadPlugin extends Plugin {
                   dimensions ??= await FileHelper.getImageDimensions(
                     await FileHelper.getFileForUrl(url)
                   );
+
                   // Without a local file the image displays from storage, so
                   // it is loaded before it replaces the placeholder.
                   if (!file) {
@@ -377,31 +336,13 @@ export class UploadPlugin extends Plugin {
             );
           }, 0);
 
-          return new Slice(newContent, slice.openStart, slice.openEnd);
+          return pasted;
         },
       },
     });
   }
 }
 
-/**
- * Checks if the HTML string contains an image with a file:// URL.
- * Microsoft Word references pasted images as local temp files, which the
- * server cannot fetch.
- *
- * @param html The HTML string to check.
- * @returns True if the HTML string contains a file:// image.
- */
-function hasFileUrlImage(html: string): boolean {
-  return /<img[^>]+src\s*=\s*["']?file:/i.test(html);
-}
-/**
- * Counts the images in pasted HTML that reference local temp files with a
- * file:// URL.
- *
- * @param html The HTML string to count images in.
- * @returns The number of images with a file:// URL.
- */
 function countFileUrlImages(html: string): number {
-  return html.match(/<img[^>]+src\s*=\s*["']?file:/gi)?.length ?? 0;
+  return html.match(/<img\b[^>]*\ssrc\s*=\s*["']?file:/gi)?.length ?? 0;
 }
