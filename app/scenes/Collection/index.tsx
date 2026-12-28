@@ -11,7 +11,6 @@ import {
   Redirect,
 } from "react-router-dom";
 import styled from "styled-components";
-import { toError } from "@shared/utils/error";
 import { s } from "@shared/styles";
 import { StatusFilter } from "@shared/types";
 import type Collection from "~/models/Collection";
@@ -62,7 +61,7 @@ const CollectionScene = observer(function CollectionScene_() {
   const { t } = useTranslation();
   const user = useCurrentUser();
   const { documents, collections, shares, ui } = useStores();
-  const [error, setError] = useState<Error | undefined>();
+  const [isFetched, setIsFetched] = useState(false);
   const currentPath = location.pathname;
   useTrackLastVisitedPath(currentPath);
   const sidebarContext = useLocationSidebarContext();
@@ -71,8 +70,10 @@ const CollectionScene = observer(function CollectionScene_() {
   const id = params.collectionSlug || "";
   const urlId = id.split("-").pop() ?? "";
 
-  const collection = collections.get(id);
-  const can = usePolicy(collection);
+  // Lookup by ID can return a private collection that an admin cannot read.
+  const stored = collections.get(id);
+  const can = usePolicy(stored);
+  const collection = can.readDocument === false ? undefined : stored;
   const hasDescription = collection?.data
     ? !ProsemirrorDataHelper.isEmpty(collection.data)
     : false;
@@ -108,10 +109,11 @@ const CollectionScene = observer(function CollectionScene_() {
   useEffect(() => {
     async function fetchData() {
       try {
-        setError(undefined);
         await collections.fetch(id);
-      } catch (err) {
-        setError(toError(err));
+      } catch {
+        // Shown as not found when the collection is missing from the store.
+      } finally {
+        setIsFetched(true);
       }
     }
 
@@ -133,11 +135,8 @@ const CollectionScene = observer(function CollectionScene_() {
 
   useCommandBarActions([editCollection], [ui.activeCollectionId ?? "none"]);
 
-  if (!collection && error) {
-    return <Error404 />;
-  }
   if (!collection) {
-    return <Loading />;
+    return isFetched ? <Error404 /> : <Loading />;
   }
 
   // A personal collection is only shown in the sidebar, it has no page.
@@ -363,11 +362,12 @@ const Loading = () => (
 );
 
 const KeyedCollection = () => {
-  const params = useParams<{ id?: string }>();
+  const params = useParams<{ collectionSlug?: string }>();
 
   // Forced mount prevents animation of pinned documents when navigating
-  // _between_ collections, speeds up perceived performance.
-  return <CollectionScene key={params.id} />;
+  // _between_ collections, speeds up perceived performance. Keyed without the
+  // name, so that a rename does not remount.
+  return <CollectionScene key={params.collectionSlug?.split("-").pop()} />;
 };
 
 const Content = styled.div`

@@ -595,6 +595,14 @@ function useCollectionHandlers() {
         // The event only references related models by ID, load any that are not
         // already in memory so that the membership can be displayed.
         await membership.loadRelations({ withoutPolicies: true });
+
+        // An admin may already have the collection in memory without read access.
+        if (
+          event.collectionId &&
+          !policies.abilities(event.collectionId).readDocument
+        ) {
+          await collections.fetch(event.collectionId, { force: true });
+        }
       } catch (err) {
         Logger.error(
           "Failed to fetch collection after add_group",
