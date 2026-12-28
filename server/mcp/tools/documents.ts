@@ -25,7 +25,9 @@ import { DeprecationValidation, DocumentValidation } from "@shared/validations";
 import {
   authorizeScope,
   error,
+  paginationHint,
   success,
+  successPage,
   buildAPIContext,
   buildSiblingIndexMap,
   getActorFromContext,
@@ -99,8 +101,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
       "list_documents",
       {
         title: "Search documents",
-        description:
-          "Searches documents the user has access to. Performs full-text search across document content when a query is provided, or lists recent documents when no query is given. Archived documents are excluded unless includeArchived is set. Optionally filter by collection. To retrieve the full contents or hierarchy of a specific collection, use list_collection_documents instead.",
+        description: `Searches documents the user has access to. Performs full-text search across document content when a query is provided, or lists recent documents when no query is given. Archived documents are excluded unless includeArchived is set. Optionally filter by collection. To retrieve the full contents or hierarchy of a specific collection, use list_collection_documents instead. ${paginationHint}`,
         annotations: {
           destructiveHint: false,
           idempotentHint: true,
@@ -294,7 +295,11 @@ export function documentTools(server: McpServer, scopes: string[]) {
                 });
               }
 
-              return success(presented);
+              return successPage(presented, {
+                offset: effectiveOffset,
+                limit: effectiveLimit,
+                hasMore: effectiveOffset + effectiveLimit < total,
+              });
             }
 
             // List recent documents via the search provider (with no query) so
@@ -320,11 +325,14 @@ export function documentTools(server: McpServer, scopes: string[]) {
                 value: input.ownerId,
               });
             }
-            const { results } = await searchProvider.searchForUser(user, {
-              filter: { operator: "AND", filters },
-              offset: effectiveOffset,
-              limit: effectiveLimit,
-            });
+            const { results, total } = await searchProvider.searchForUser(
+              user,
+              {
+                filter: { operator: "AND", filters },
+                offset: effectiveOffset,
+                limit: effectiveLimit,
+              }
+            );
 
             const documents = results.map((result) => result.document);
 
@@ -353,7 +361,11 @@ export function documentTools(server: McpServer, scopes: string[]) {
                 };
               })
             );
-            return success(presented);
+            return successPage(presented, {
+              offset: effectiveOffset,
+              limit: effectiveLimit,
+              hasMore: effectiveOffset + effectiveLimit < total,
+            });
           } catch (message) {
             return error(message);
           }

@@ -14,7 +14,9 @@ import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import {
   authorizeScope,
   error,
+  paginationHint,
   success,
+  successPage,
   buildAPIContext,
   getActorFromContext,
   optionalString,
@@ -53,8 +55,7 @@ export function commentTools(server: McpServer, scopes: string[]) {
       "list_comments",
       {
         title: "List comments",
-        description:
-          "Lists comments the user has access to. Requires at least one of documentId or collectionId. Optionally filter by parent comment or resolution status.",
+        description: `Lists comments the user has access to. Requires at least one of documentId or collectionId. Optionally filter by parent comment or resolution status. ${paginationHint}`,
         annotations: {
           destructiveHint: false,
           idempotentHint: true,
@@ -111,6 +112,9 @@ export function commentTools(server: McpServer, scopes: string[]) {
             const user = getActorFromContext(extra);
             authorize(user, "listComments", user.team);
 
+            const effectiveOffset = offset ?? 0;
+            const effectiveLimit = limit ?? 25;
+
             let document: Document | null = null;
 
             // The input may be a urlId, so the id of the loaded model is used.
@@ -129,7 +133,7 @@ export function commentTools(server: McpServer, scopes: string[]) {
               resolvedCollectionId = collection.id;
             }
 
-            const { comments } = await Comment.findAllWithCtx(
+            const { comments, total } = await Comment.findAllWithCtx(
               buildAPIContext(extra),
               {
                 document,
@@ -137,13 +141,18 @@ export function commentTools(server: McpServer, scopes: string[]) {
                 parentCommentId,
                 statusFilter,
                 includeDocuments: true,
-                offset: offset ?? 0,
-                limit: limit ?? 25,
+                offset: effectiveOffset,
+                limit: effectiveLimit,
               }
             );
 
-            return success(
-              comments.map((comment) => presentCommentWithText(comment))
+            return successPage(
+              comments.map((comment) => presentCommentWithText(comment)),
+              {
+                offset: effectiveOffset,
+                limit: effectiveLimit,
+                hasMore: effectiveOffset + effectiveLimit < total,
+              }
             );
           } catch (err) {
             return error(err);

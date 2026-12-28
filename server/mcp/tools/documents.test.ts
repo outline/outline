@@ -66,6 +66,34 @@ describe("list_documents", () => {
     ).toBeUndefined();
   });
 
+  it.each([undefined, "pagination"])(
+    "returns nextOffset until the last page with query %s",
+    async (query) => {
+      const { user, accessToken } = await buildOAuthUser();
+      for (let i = 0; i < 2; i++) {
+        await buildDocument({
+          teamId: user.teamId,
+          userId: user.id,
+          title: "pagination",
+        });
+      }
+
+      const listPage = async (offset: number) => {
+        const res = await callMcpTool(server, accessToken, "list_documents", {
+          query,
+          offset,
+          limit: 1,
+        });
+        return parseMcpListContent<{ nextOffset?: number }>(
+          res?.result?.content
+        ).map((result) => result.nextOffset);
+      };
+
+      expect(await listPage(0)).toEqual([1]);
+      expect(await listPage(1)).toEqual([undefined]);
+    }
+  );
+
   it("does not return templates in recent documents", async () => {
     const { user, accessToken } = await buildOAuthUser();
     const collection = await buildCollection({

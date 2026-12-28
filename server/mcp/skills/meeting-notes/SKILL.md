@@ -14,7 +14,7 @@ All tools named in this skill are tools of the Outline MCP server.
 ## Quick start
 
 1. Collect the meeting name, date, attendees, and purpose. Ask for anything missing that the template needs.
-2. Find a template with `list_templates`. Prefer a template whose title contains “meeting”, “notes”, “agenda”, or “1:1”. Results are newest first, 25 for each page; use `offset` to see more.
+2. Find a template with `list_templates`. Prefer a template whose title contains “meeting”, “notes”, “agenda”, or “1:1”. Results are newest first, 25 for each page. If the last result has `nextOffset`, call `list_templates` again with that `offset` to see more.
 3. Choose how to use the template:
    - Unchanged: pass its `id` as `templateId` to `create_document`.
    - Adapted: read the body with `fetch` (`resource: "template"`), fill in the known fields, and pass the result as `text`.

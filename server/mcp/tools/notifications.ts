@@ -16,7 +16,9 @@ import { authorize } from "@server/policies";
 import { sequelize } from "@server/storage/database";
 import {
   error,
+  paginationHint,
   success,
+  successPage,
   buildAPIContext,
   getActorFromContext,
   pathToUrl,
@@ -37,8 +39,7 @@ export function notificationTools(server: McpServer, scopes: string[]) {
       "list_notifications",
       {
         title: "List notifications",
-        description:
-          "Lists the current user's notifications, newest first, such as mentions, comment replies, document updates and access requests. Use this as an inbox of work that needs attention, then mark handled notifications with update_notifications.",
+        description: `Lists the current user's notifications, newest first, such as mentions, comment replies, document updates and access requests. Use this as an inbox of work that needs attention, then mark handled notifications with update_notifications. ${paginationHint}`,
         annotations: {
           destructiveHint: false,
           idempotentHint: true,
@@ -71,6 +72,8 @@ export function notificationTools(server: McpServer, scopes: string[]) {
         async ({ filters, offset, limit }, extra) => {
           try {
             const user = getActorFromContext(extra);
+            const effectiveOffset = offset ?? 0;
+            const effectiveLimit = limit ?? 25;
             const filter = combineFilters(filters);
 
             const where: WhereOptions<Notification> & {
@@ -90,14 +93,21 @@ export function notificationTools(server: McpServer, scopes: string[]) {
             const notifications = await Notification.findAll({
               where,
               order: [["createdAt", "DESC"]],
-              offset: offset ?? 0,
-              limit: limit ?? 25,
+              offset: effectiveOffset,
+              limit: effectiveLimit + 1,
             });
 
-            return success(
-              notifications.map((notification) =>
-                presentNotificationForAgent(user.team, notification)
-              )
+            return successPage(
+              notifications
+                .slice(0, effectiveLimit)
+                .map((notification) =>
+                  presentNotificationForAgent(user.team, notification)
+                ),
+              {
+                offset: effectiveOffset,
+                limit: effectiveLimit,
+                hasMore: notifications.length > effectiveLimit,
+              }
             );
           } catch (err) {
             return error(err);
