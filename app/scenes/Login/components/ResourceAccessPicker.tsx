@@ -176,6 +176,7 @@ const Explorer = observer(function Explorer_({
         onSelect={onSelect}
         autoFocus={false}
         listHeight="260px"
+        horizontalPadding={8}
         multiple
         showDocuments
       />
@@ -238,6 +239,6 @@ const Panel = styled.div`
 `;
 
 const ExplorerPanel = styled(Panel)`
-  padding: 12px 0 0;
+  padding: 8px 0;
   overflow: hidden;
 `;

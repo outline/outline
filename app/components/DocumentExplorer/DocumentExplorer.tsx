@@ -46,6 +46,8 @@ interface BaseProps {
   autoFocus?: boolean;
   /** The height of the list, defaults to a share of the viewport. */
   listHeight?: string;
+  /** The space in pixels on each side of the search input and the list. */
+  horizontalPadding?: number;
 }
 
 interface SingleProps extends BaseProps {
@@ -95,6 +97,7 @@ function DocumentExplorer(props: Props) {
     renderIcon,
     autoFocus = true,
     listHeight,
+    horizontalPadding = HORIZONTAL_PADDING,
   } = props;
   const multiple = !!props.multiple;
   const onSelectOne = props.multiple ? undefined : props.onSelect;
@@ -402,8 +405,8 @@ function DocumentExplorer(props: Props) {
           style={{
             ...style,
             top: VERTICAL_PADDING,
-            left: HORIZONTAL_PADDING,
-            width: `calc(100% - ${HORIZONTAL_PADDING * 2}px)`,
+            left: horizontalPadding,
+            width: `calc(100% - ${horizontalPadding * 2}px)`,
           }}
           onPointerMove={() => setActiveNode(index)}
           onClick={() => handleClick(index)}
@@ -417,8 +420,8 @@ function DocumentExplorer(props: Props) {
           style={{
             ...style,
             top: VERTICAL_PADDING,
-            left: HORIZONTAL_PADDING,
-            width: `calc(100% - ${HORIZONTAL_PADDING * 2}px)`,
+            left: horizontalPadding,
+            width: `calc(100% - ${horizontalPadding * 2}px)`,
           }}
           onPointerMove={() => setActiveNode(index)}
           onClick={() => handleClick(index)}
@@ -498,6 +501,7 @@ function DocumentExplorer(props: Props) {
   return (
     <Container tabIndex={-1} onKeyDown={handleKeyDown}>
       <ListSearch
+        $padding={horizontalPadding}
         ref={inputSearchRef}
         onChange={handleSearch}
         placeholder={
@@ -539,10 +543,12 @@ const FlexContainer = styled(Flex)`
   justify-content: center;
 `;
 
-const ListSearch = styled(InputSearch).attrs({ round: true })`
+const ListSearch = styled(InputSearch).attrs({ round: true })<{
+  $padding: number;
+}>`
   margin-bottom: 4px;
-  padding-left: 24px;
-  padding-right: 24px;
+  padding-left: ${(props) => props.$padding}px;
+  padding-right: ${(props) => props.$padding}px;
 `;
 
 // Rows are offset by the top padding, so the bottom needs room for both.
