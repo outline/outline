@@ -170,6 +170,7 @@ router.get(
 
     if (range === ByteRangeHelper.unsatisfiable) {
       ctx.status = 416;
+      ctx.remove("Cache-Control");
       ctx.set("Content-Range", `bytes */${stats.size}`);
       return;
     }
