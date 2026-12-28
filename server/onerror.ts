@@ -85,6 +85,7 @@ export default function onerror(app: Koa) {
       return;
     }
 
+    this.set("Cache-Control", "no-store");
     this.set(err.headers);
     this.status = err.status;
     this.type = this.accepts("json", "html") || "json";

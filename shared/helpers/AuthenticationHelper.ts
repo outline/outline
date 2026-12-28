@@ -3,11 +3,17 @@ import { Scope } from "../types";
 export default class AuthenticationHelper {
   /**
    * The mapping of method names to their scopes, anything not listed here
-   * defaults to `Scope.Write`.
+   * defaults to `Scope.Write`. An entry applies to the method in every namespace,
+   * and methods with `Scope.Read` skip CSRF protection, so they must not have
+   * side effects.
    *
    * - `documents.create` -> `Scope.Create`
    * - `documents.list` -> `Scope.Read`
    * - `documents.info` -> `Scope.Read`
+   * - `documents.archived` -> `Scope.Read`
+   * - `documents.deleted` -> `Scope.Read`
+   * - `documents.search_titles` -> `Scope.Read`
+   * - `documents.users` -> `Scope.Read`
    * - `collections.memberships` -> `Scope.Read`
    * - `collections.group_memberships` -> `Scope.Read`
    * - `attachments.redirect` -> `Scope.Read`
@@ -22,6 +28,10 @@ export default class AuthenticationHelper {
     documents: Scope.Read,
     drafts: Scope.Read,
     viewed: Scope.Read,
+    archived: Scope.Read,
+    deleted: Scope.Read,
+    search_titles: Scope.Read,
+    users: Scope.Read,
     export: Scope.Read,
     redirect: Scope.Read,
     get: Scope.Read,
