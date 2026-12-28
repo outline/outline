@@ -127,19 +127,21 @@ export function MediaDimension({ tooltip }: Props) {
 
   const getBounds = useCallback(
     (type: "width" | "height") => {
+      const max = Math.floor(maxWidth);
       if (type === "width") {
-        return { min: 50, max: Math.floor(maxWidth) };
+        return { min: 50, max };
       }
 
       // Unlocked height does not change the width, so limit it to a full-width page.
-      const size = getSize();
-      const aspectRatio =
-        isLocked && size
-          ? size.height / size.width
-          : pdfNaturalHeight / pdfNaturalWidth;
-      const max = Math.round(maxWidth * aspectRatio);
+      const size = (isLocked && getSize()) || {
+        width: pdfNaturalWidth,
+        height: pdfNaturalHeight,
+      };
 
-      return { min: Math.min(50, max), max };
+      // Round down, so that the width for the largest height is also in range.
+      const maxHeight = Math.floor((max * size.height) / size.width);
+
+      return { min: Math.min(50, maxHeight), max: maxHeight };
     },
     [getSize, maxWidth, isLocked]
   );
