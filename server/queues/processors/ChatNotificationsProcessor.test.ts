@@ -107,7 +107,7 @@ describe("ChatNotificationsProcessor", () => {
     }
     const postMessage = vi
       .spyOn(provider as BaseChatProvider, "postMessage")
-      .mockResolvedValue(undefined);
+      .mockResolvedValue(true);
     const user = await buildUser();
     const collection = await buildCollection({
       teamId: user.teamId,

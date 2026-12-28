@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import { action, computed, observable } from "mobx";
 import type { NotificationData } from "@shared/types";
 import { FileOperationState, NotificationEventType } from "@shared/types";
+import { integrationSettingsPath } from "@shared/utils/routeHelpers";
 import {
   collectionPath,
   commentPath,
@@ -70,6 +71,7 @@ class Notification extends Model {
         NotificationEventType.ExportCompleted,
         NotificationEventType.AddUserToGroup,
         NotificationEventType.RemoveUserFromGroup,
+        NotificationEventType.DisconnectIntegration,
       ],
     };
 
@@ -255,6 +257,10 @@ class Notification extends Model {
           default:
             return t("export is no longer available");
         }
+      case NotificationEventType.DisconnectIntegration:
+        return t("was disconnected from {{ serviceName }}", {
+          serviceName: this.data.serviceName,
+        });
       case NotificationEventType.RequestDocumentAccess:
         if (this.accessRequestStatus === "approved") {
           return t("was granted access to");
@@ -350,6 +356,11 @@ class Notification extends Model {
       }
       case NotificationEventType.ExportCompleted: {
         return settingsPath("export");
+      }
+      case NotificationEventType.DisconnectIntegration: {
+        return this.data.service
+          ? integrationSettingsPath(this.data.service)
+          : "";
       }
       case NotificationEventType.AddUserToGroup:
       case NotificationEventType.RemoveUserFromGroup: {
