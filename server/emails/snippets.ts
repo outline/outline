@@ -196,9 +196,12 @@ async function renderDiffSnippet(
   });
 
   // Match the content filtering of the document presenter.
-  const removeMarks = ["comment"];
-  const beforeJSON = await DocumentHelper.toJSON(before, { removeMarks });
-  const afterJSON = await DocumentHelper.toJSON(after, { removeMarks });
+  const filters = {
+    removeMarks: ["comment"],
+    isPublic: options?.isPublic,
+  };
+  const beforeJSON = await DocumentHelper.toJSON(before, filters);
+  const afterJSON = await DocumentHelper.toJSON(after, filters);
   const changeset = ChangesetHelper.getChangeset(afterJSON, beforeJSON);
 
   // Without a changeset no diff elements can render, so skip the expensive
@@ -209,7 +212,7 @@ async function renderDiffSnippet(
 
   const html = await DocumentHelper.toHTML(after, {
     ...options,
-    removeMarks,
+    ...filters,
     changes: changeset.changes,
   });
   // Loaded lazily to keep jsdom off the startup path — only HTML export needs it.

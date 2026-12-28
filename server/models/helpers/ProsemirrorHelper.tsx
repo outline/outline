@@ -475,6 +475,43 @@ export class ProsemirrorHelper extends SharedProsemirrorHelper {
   }
 
   /**
+   * Removes data that must not be included when the document is shown outside
+   * of the team, such as on a public share.
+   *
+   * @param doc The prosemirror document or JSON data.
+   * @returns The document data that is safe to show publicly.
+   */
+  static toPublic(doc: Node | ProsemirrorData): ProsemirrorData {
+    return this.removeMentionUserIds(this.removeMarks(doc, ["comment"]));
+  }
+
+  /**
+   * Removes the ids of users from mentions, the label of each is retained.
+   *
+   * @param doc The prosemirror document or JSON data.
+   * @returns The document data with user ids removed from mentions.
+   */
+  static removeMentionUserIds(doc: Node | ProsemirrorData): ProsemirrorData {
+    const json = "toJSON" in doc ? (doc.toJSON() as ProsemirrorData) : doc;
+
+    function removeMentionUserIdsInner(node: ProsemirrorData) {
+      // Node.toJSON shares attrs with the node, so replace them rather than mutate.
+      if (node.type === "mention" && node.attrs) {
+        const { actorId, ...attrs } = node.attrs;
+        node.attrs =
+          (attrs.type ?? MentionType.User) === MentionType.User
+            ? // The schema requires a value, so it cannot be omitted.
+              { ...attrs, modelId: null }
+            : attrs;
+      }
+      node.content?.forEach(removeMentionUserIdsInner);
+      return node;
+    }
+
+    return removeMentionUserIdsInner(json);
+  }
+
+  /**
    * Returns the document as a plain JSON object with attachment URLs signed.
    *
    * @param node The node to convert to JSON

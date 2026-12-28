@@ -24,29 +24,36 @@ export default async function presentCollection(
 ) {
   const asData = !ctx || Number(ctx?.headers["x-api-version"] ?? 0) >= 3;
 
+  const includeData =
+    options.includeData !== false && (asData || options.includeData);
+  const includeText = !asData || options.includeText;
+
+  const data =
+    includeData || (includeText && options.isPublic)
+      ? await DocumentHelper.toJSON(
+          collection,
+          options.isPublic
+            ? {
+                signedUrls: Hour.seconds,
+                teamId: collection.teamId,
+                isPublic: true,
+                internalUrlBase: `/s/${options.shareId}`,
+              }
+            : undefined
+        )
+      : undefined;
+
   const res: Record<string, unknown> = {
     id: collection.id,
     url: collection.path,
     urlId: collection.urlId,
     name: collection.name,
-    data:
-      options.includeData === false
-        ? undefined
-        : asData || options.includeData
-          ? await DocumentHelper.toJSON(
-              collection,
-              options.isPublic
-                ? {
-                    signedUrls: Hour.seconds,
-                    teamId: collection.teamId,
-                    removeMarks: ["comment"],
-                    internalUrlBase: `/s/${options.shareId}`,
-                  }
-                : undefined
-            )
-          : undefined,
-    description:
-      !asData || options.includeText ? collection.description : undefined,
+    data: includeData ? data : undefined,
+    description: !includeText
+      ? undefined
+      : data && options.isPublic && collection.description
+        ? await DocumentHelper.toMarkdown(data, { includeTitle: false })
+        : collection.description,
     sort: collection.sort,
     icon: collection.icon,
     color: collection.color,

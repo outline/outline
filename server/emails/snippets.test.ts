@@ -818,6 +818,50 @@ This is a [test paragraph](https://example.net)`,
     });
   });
 
+  describe("with user mentions", () => {
+    const revision = (label: string, modelId: string, actorId: string) =>
+      new Revision({
+        title: "Title",
+        content: buildProseMirrorDoc([
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "mention",
+                attrs: {
+                  id: `mention-${modelId}`,
+                  type: MentionType.User,
+                  label,
+                  modelId,
+                  actorId,
+                },
+              },
+            ],
+          },
+        ]).toJSON(),
+      });
+    const before = revision("Alan Kay", "model-1", "actor-1");
+    const after = revision("Bret Victor", "model-2", "actor-2");
+
+    it("should include only names when public", async () => {
+      const html = await diffSnippet(before, after, {
+        isPublic: true,
+      });
+
+      expect(html).toContain("@Alan Kay");
+      expect(html).toContain("@Bret Victor");
+      expect(html).not.toMatch(/data-(id|actorid|url)=/);
+      expect(html).not.toMatch(/actor-[12]/);
+    });
+
+    it("should keep user ids by default", async () => {
+      const html = await diffSnippet(before, after);
+
+      expect(html).toContain('data-id="model-2"');
+      expect(html).toContain('data-actorid="actor-2"');
+    });
+  });
+
   it("should trim table rows to show minimal diff including header", async () => {
     const before = new Revision({
       title: "Title",
