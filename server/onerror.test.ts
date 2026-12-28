@@ -172,6 +172,45 @@ describe("onerror", () => {
     expect(ctx.body).toContain("client_closed_request");
   });
 
+  it.each([
+    [400, "invalid_request"],
+    [401, "authentication_required"],
+    [403, "authorization_error"],
+    [404, "not_found"],
+    [413, "payload_too_large"],
+    [415, "unsupported_media_type"],
+    [429, "rate_limit_exceeded"],
+    [500, "internal_error"],
+    [503, "service_unavailable"],
+  ])(
+    "should derive the code of a %s error without an id from the status",
+    (status, code) => {
+      const error = new Error("Library error") as ReportableError;
+      error.status = status;
+      error.isReportable = false;
+
+      app.context.onerror.call(ctx, error);
+
+      expect(JSON.parse(String(ctx.body))).toEqual({
+        ok: false,
+        error: code,
+        status,
+        message: "Library error",
+      });
+    }
+  );
+
+  it("should keep the code of an error with an id", () => {
+    app.context.onerror.call(ctx, ValidationError("Test validation error"));
+
+    expect(JSON.parse(String(ctx.body))).toEqual({
+      ok: false,
+      error: "validation_error",
+      status: 400,
+      message: "Test validation error",
+    });
+  });
+
   it("should set the response status code when the response is not writable", () => {
     ctx.writable = false;
 
