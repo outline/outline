@@ -193,7 +193,8 @@ const presentLastViewedInfoFor = async (user: User, document: Document) => {
 
 const presentLastActivityInfoFor = (document: Document, viewer: User) => {
   const locale = dateLocale(viewer.language);
-  const wasUpdated = document.createdAt !== document.updatedAt;
+  const wasUpdated =
+    document.createdAt.getTime() !== document.updatedAt.getTime();
 
   let info: string;
   if (wasUpdated) {
