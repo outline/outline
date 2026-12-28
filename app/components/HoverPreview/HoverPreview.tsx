@@ -170,6 +170,7 @@ const HoverPreviewDesktop = observer(
                   id={data.id}
                   title={data.title}
                   summary={data.summary}
+                  thumbnailUrl={data.thumbnailUrl}
                   lastActivityByViewer={data.lastActivityByViewer}
                 />
               ) : data.type === UnfurlResourceType.Issue ? (

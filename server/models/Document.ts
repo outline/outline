@@ -1705,13 +1705,21 @@ class Document extends ArchivableModel<
 
   getTimestamp = () => Math.round(new Date(this.updatedAt).getTime() / 1000);
 
+  /**
+   * Returns a short plain text summary of the document. Images are left out, as
+   * their text placeholder does not describe the document.
+   *
+   * @returns the stored summary, or else the first line of text.
+   */
   getSummary = () => {
     if (this.summary) {
       return this.summary;
     }
 
-    const plainText = DocumentHelper.toPlainText(this);
-    const lines = compact(plainText.split("\n"));
+    const plainText = DocumentHelper.toPlainText(this, {
+      ignoredNodes: ["image"],
+    });
+    const lines = compact(plainText.split("\n").map((line) => line.trim()));
     const notEmpty = lines.length >= 1;
 
     if (this.version) {
