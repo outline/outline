@@ -1859,6 +1859,11 @@ exports[`NotionConverter > converts a page 1`] = `
                           ],
                           "type": "list_item",
                         },
+                      ],
+                      "type": "ordered_list",
+                    },
+                    {
+                      "content": [
                         {
                           "content": [
                             {
@@ -1875,7 +1880,7 @@ exports[`NotionConverter > converts a page 1`] = `
                           "type": "list_item",
                         },
                       ],
-                      "type": "ordered_list",
+                      "type": "bullet_list",
                     },
                   ],
                   "type": "checkbox_item",
