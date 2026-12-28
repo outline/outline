@@ -33,7 +33,7 @@ import { useLocationSidebarContext } from "~/hooks/useLocationSidebarContext";
 import { usePinnedDocuments } from "~/hooks/usePinnedDocuments";
 import usePolicy from "~/hooks/usePolicy";
 import useStores from "~/hooks/useStores";
-import { NotFoundError } from "~/utils/errors";
+import { AuthorizationError, NotFoundError } from "~/utils/errors";
 import {
   collectionEditPath,
   collectionPath,
@@ -124,7 +124,9 @@ const CollectionScene = observer(function CollectionScene_() {
   useEffect(() => {
     if (collection) {
       shares.fetchOne({ collectionId: collection.id }).catch((err) => {
-        if (!(err instanceof NotFoundError)) {
+        if (!(
+          err instanceof AuthorizationError || err instanceof NotFoundError
+        )) {
           throw err;
         }
       });
