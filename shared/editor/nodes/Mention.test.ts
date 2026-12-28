@@ -28,6 +28,31 @@ const serializeMention = (
   return serializer.serialize(doc, options).trim();
 };
 
+describe("user mention without a model id", () => {
+  const attrs = { type: MentionType.User, label: "John Doe", modelId: null };
+
+  it.each([false, true])(
+    "serializes to the name with commonMark %s",
+    (commonMark) => {
+      expect(serializeMention(attrs, { commonMark })).toBe("@John Doe");
+    }
+  );
+
+  it("renders the name without a preview or reference", () => {
+    const node = schema.nodes.mention.create({ id, ...attrs });
+
+    expect(node.type.spec.toDOM?.(node)).toEqual([
+      "span",
+      expect.objectContaining({
+        class: "mention",
+        "data-id": null,
+        "data-url": undefined,
+      }),
+      "@John Doe",
+    ]);
+  });
+});
+
 describe("Mention serialization", () => {
   describe("markdown leaving Outline", () => {
     it("serializes an issue mention as an @ prefixed link to the external url", () => {

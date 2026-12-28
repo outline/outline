@@ -83,6 +83,8 @@ export type HTMLOptions = {
   cspNonce?: string;
   /** Marks to remove from the document */
   removeMarks?: string[];
+  /** Whether to remove the ids of users from mentions (defaults to false) */
+  removeMentionUserIds?: boolean;
 };
 
 /** The most image data, in bytes, embedded in a Word export. */
@@ -219,6 +221,8 @@ export class DocumentHelper {
       signedUrls?: number;
       /** Marks to remove from the document */
       removeMarks?: string[];
+      /** Whether to remove the ids of users from mentions */
+      removeMentionUserIds?: boolean;
       /** The base path to use for internal links (will replace /doc/) */
       internalUrlBase?: string;
     }
@@ -230,6 +234,7 @@ export class DocumentHelper {
       // Optimized path for documents with content available and no transformation required.
       if (
         !options?.removeMarks &&
+        !options?.removeMentionUserIds &&
         !options?.signedUrls &&
         !options?.internalUrlBase
       ) {
@@ -264,6 +269,9 @@ export class DocumentHelper {
     }
     if (options?.removeMarks) {
       data = ProsemirrorHelper.removeMarks(data, options.removeMarks);
+    }
+    if (options?.removeMentionUserIds) {
+      data = ProsemirrorHelper.removeMentionUserIds(data);
     }
 
     return data;
@@ -413,9 +421,18 @@ export class DocumentHelper {
        * (default: false)
        */
       commonMark?: boolean;
+      /** Whether to remove the ids of users from mentions (default: false) */
+      removeMentionUserIds?: boolean;
     }
   ) {
     let node = DocumentHelper.toProsemirror(document);
+
+    if (options?.removeMentionUserIds) {
+      node = Node.fromJSON(
+        schema,
+        ProsemirrorHelper.removeMentionUserIds(node)
+      );
+    }
 
     if (options?.signedUrls && options?.teamId) {
       const data = await ProsemirrorHelper.signAttachmentUrls(
@@ -463,6 +480,12 @@ export class DocumentHelper {
       node = Node.fromJSON(
         schema,
         ProsemirrorHelper.removeMarks(node, options.removeMarks)
+      );
+    }
+    if (options?.removeMentionUserIds) {
+      node = Node.fromJSON(
+        schema,
+        ProsemirrorHelper.removeMentionUserIds(node)
       );
     }
     // Heading numbering is a preference of the document, which a revision
@@ -582,7 +605,8 @@ export class DocumentHelper {
   /**
    * Returns the document or collection as static HTML with its title. The
    * output is rendered from the schema without node components or styles, and
-   * comment marks are removed because it is shown on public shares.
+   * comment marks and the ids of mentioned users are removed because it is
+   * shown on public shares.
    *
    * @param model The document or collection to convert.
    * @returns The title and content as a HTML string.
@@ -590,9 +614,11 @@ export class DocumentHelper {
   static async toStaticHTML(model: Document | Collection) {
     const node = Node.fromJSON(
       schema,
-      ProsemirrorHelper.removeMarks(DocumentHelper.toProsemirror(model), [
-        "comment",
-      ])
+      ProsemirrorHelper.removeMentionUserIds(
+        ProsemirrorHelper.removeMarks(DocumentHelper.toProsemirror(model), [
+          "comment",
+        ])
+      )
     );
     return ProsemirrorHelper.toStaticHTML(node, {
       title: model instanceof Collection ? model.name : model.title,

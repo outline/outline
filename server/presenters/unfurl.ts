@@ -7,6 +7,7 @@ import { Hour } from "@shared/utils/time";
 import type { Document, User, Group } from "@server/models";
 import { View } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
+import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import { TextHelper } from "@server/models/helpers/TextHelper";
 import { opts } from "@server/utils/i18n";
 
@@ -109,7 +110,14 @@ const presentDocument = async (
   // When the URL targets a specific heading, preview the content of that
   // section rather than the top of the document.
   const sectionSummary = anchor
-    ? DocumentHelper.getAnchorContent(document, anchor)
+    ? DocumentHelper.getAnchorContent(
+        data.isPublic
+          ? ProsemirrorHelper.removeMentionUserIds(
+              DocumentHelper.toProsemirror(document)
+            )
+          : document,
+        anchor
+      )
     : undefined;
 
   return {
@@ -118,7 +126,7 @@ const presentDocument = async (
     id: document.id,
     title: document.displayTitle,
     summary: sectionSummary || document.getSummary(),
-    thumbnailUrl: await presentThumbnailUrl(document, !!data.signedUrls),
+    thumbnailUrl: await presentThumbnailUrl(document, !!data.isPublic),
     lastActivityByViewer: viewer
       ? presentLastActivityInfoFor(document, viewer)
       : undefined,
