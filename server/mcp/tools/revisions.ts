@@ -277,12 +277,12 @@ function parseTimestamp(value: string) {
 }
 
 /**
- * Presents a user with only the fields needed to attribute a change.
+ * Presents a user with only the fields needed to identify them.
  *
  * @param user - the user to present.
  * @returns the user ID and name.
  */
-function presentUser(user: User | null | undefined) {
+export function presentUser(user: User | null | undefined) {
   return user ? { id: user.id, name: user.name } : null;
 }
 

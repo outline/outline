@@ -37,20 +37,21 @@ import {
   pathToUrl,
   withTracing,
 } from "../util";
+import { presentUser } from "./revisions";
 import { ValidationError } from "@server/errors";
 import { TextEditMode } from "@shared/types";
 import type { Filter } from "@shared/helpers/FilterHelper";
 import SearchProviderManager from "@server/utils/SearchProviderManager";
 
 /**
- * Presents a document for a tool response. Adds MCP-specific fields
- * on top of the standard document presenter.
+ * Presents a document for a tool response. Users are reduced to their ID and
+ * name, as a model reads every field of the response.
  *
  * @param document - the document to present.
  * @param options - optional presenter options
  * @returns the presented document object.
  */
-export function presentDocument(
+export async function presentDocument(
   document: Document,
   options: {
     includeData?: boolean;
@@ -58,8 +59,31 @@ export function presentDocument(
     includeUpdatedAt?: boolean;
     includeCommentCount?: boolean;
   } = {}
-) {
-  return presentDocumentBase(undefined, document, options);
+): Promise<Record<string, unknown>> {
+  return {
+    ...(await presentDocumentBase(undefined, document, options)),
+    createdBy: presentUser(document.createdBy),
+    updatedBy: presentUser(document.updatedBy),
+  };
+}
+
+/**
+ * Presents a document as an item in a list, without its content or the details
+ * that are only useful when reading a single document.
+ *
+ * @param document - the document to present.
+ * @returns the presented document object.
+ */
+async function presentDocumentListItem(document: Document) {
+  const {
+    collaboratorIds: _collaboratorIds,
+    sourceMetadata: _sourceMetadata,
+    ...item
+  } = await presentDocument(document, {
+    includeData: false,
+    includeText: false,
+  });
+  return item;
 }
 
 /**
@@ -236,10 +260,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
                 filteredResults.map(async (result) => {
                   const doc = pathToUrl(
                     user.team,
-                    await presentDocument(result.document, {
-                      includeData: false,
-                      includeText: false,
-                    })
+                    await presentDocumentListItem(result.document)
                   );
                   const breadcrumb = breadcrumbs.get(result.document.id);
                   const shareUrl = shareUrls.get(result.document.id);
@@ -259,10 +280,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
               if (exactMatch) {
                 const doc = pathToUrl(
                   user.team,
-                  await presentDocument(exactMatch, {
-                    includeData: false,
-                    includeText: false,
-                  })
+                  await presentDocumentListItem(exactMatch)
                 );
                 const breadcrumb = breadcrumbs.get(exactMatch.id);
                 const shareUrl = shareUrls.get(exactMatch.id);
@@ -322,10 +340,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
               documents.map(async (document) => {
                 const doc = pathToUrl(
                   user.team,
-                  await presentDocument(document, {
-                    includeData: false,
-                    includeText: false,
-                  })
+                  await presentDocumentListItem(document)
                 );
                 const breadcrumb = breadcrumbs.get(document.id);
                 const shareUrl = shareUrls.get(document.id);
