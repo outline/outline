@@ -59,11 +59,12 @@ const presentMention = async (
 ): Promise<UnfurlResponse[UnfurlResourceType.Mention]> => {
   const user: User = data.user;
   const document: Document = data.document;
+  const viewer: User = data.viewer;
 
-  const lastOnlineInfo = presentLastOnlineInfoFor(user);
+  const lastOnlineInfo = presentLastOnlineInfoFor(user, viewer);
   const lastViewedInfo =
     options && options.includeLastViewed
-      ? await presentLastViewedInfoFor(user, document)
+      ? await presentLastViewedInfoFor(user, document, viewer)
       : undefined;
 
   return {
@@ -141,28 +142,32 @@ const presentProject = (
 ): UnfurlResponse[UnfurlResourceType.Project] =>
   data as UnfurlResponse[UnfurlResourceType.Project]; // this would have been transformed by the unfurl plugin.
 
-const presentLastOnlineInfoFor = (user: User) => {
-  const locale = dateLocale(user.language);
+const presentLastOnlineInfoFor = (user: User, viewer: User) => {
+  const locale = dateLocale(viewer.language);
 
   let info: string;
   if (!user.lastActiveAt) {
-    info = t("Never logged in", { ...opts(user) });
+    info = t("Never logged in", { ...opts(viewer) });
   } else if (differenceInMinutes(new Date(), user.lastActiveAt) < 5) {
-    info = t("Online now", { ...opts(user) });
+    info = t("Online now", { ...opts(viewer) });
   } else {
     info = t("Online {{ timeAgo }}", {
       timeAgo: formatDistanceToNowStrict(user.lastActiveAt, {
         addSuffix: true,
         locale,
       }),
-      ...opts(user),
+      ...opts(viewer),
     });
   }
 
   return info;
 };
 
-const presentLastViewedInfoFor = async (user: User, document: Document) => {
+const presentLastViewedInfoFor = async (
+  user: User,
+  document: Document,
+  viewer: User
+) => {
   const lastView = await View.findOne({
     where: {
       userId: user.id,
@@ -171,20 +176,20 @@ const presentLastViewedInfoFor = async (user: User, document: Document) => {
     order: [["updatedAt", "DESC"]],
   });
   const lastViewedAt = lastView ? lastView.updatedAt : undefined;
-  const locale = dateLocale(user.language);
+  const locale = dateLocale(viewer.language);
 
   let info: string;
   if (!lastViewedAt) {
-    info = t("Never viewed", { ...opts(user) });
+    info = t("Never viewed", { ...opts(viewer) });
   } else if (differenceInMinutes(new Date(), lastViewedAt) < 5) {
-    info = t("Viewed just now", { ...opts(user) });
+    info = t("Viewed just now", { ...opts(viewer) });
   } else {
     info = t("Viewed {{ timeAgo }}", {
       timeAgo: formatDistanceToNowStrict(lastViewedAt, {
         addSuffix: true,
         locale,
       }),
-      ...opts(user),
+      ...opts(viewer),
     });
   }
 
@@ -193,7 +198,8 @@ const presentLastViewedInfoFor = async (user: User, document: Document) => {
 
 const presentLastActivityInfoFor = (document: Document, viewer: User) => {
   const locale = dateLocale(viewer.language);
-  const wasUpdated = document.createdAt !== document.updatedAt;
+  const wasUpdated =
+    document.createdAt.getTime() !== document.updatedAt.getTime();
 
   let info: string;
   if (wasUpdated) {
