@@ -323,6 +323,14 @@ describe("#files.get", () => {
     expect(res.status).toEqual(404);
   });
 
+  it("should not allow the error response to be cached when the file is missing", async () => {
+    const attachment = await buildAttachment({ acl: "public-read" });
+    const res = await server.get(`/api/files.get?key=${attachment.key}`);
+
+    expect(res.status).toEqual(404);
+    expect(res.headers.get("Cache-Control")).toEqual("no-store");
+  });
+
   it("should fail with status 400 bad request if key is invalid", async () => {
     const res = await server.get(`/api/files.get?key=public/foo/bar/baz.png`);
     expect(res.status).toEqual(400);
@@ -699,5 +707,6 @@ describe("#files.get byte ranges", () => {
     expect(res.headers.get("Content-Range")).toEqual(
       `bytes */${content.length}`
     );
+    expect(res.headers.get("Cache-Control")).toBeNull();
   });
 });
