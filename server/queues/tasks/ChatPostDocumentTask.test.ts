@@ -1,7 +1,16 @@
-import { IntegrationService, IntegrationType } from "@shared/types";
+import {
+  IntegrationService,
+  IntegrationType,
+  NotificationEventType,
+} from "@shared/types";
 import type { BaseChatProvider } from "@server/chat/BaseChatProvider";
 import { ChatService } from "@server/chat/ChatService";
-import { Integration } from "@server/models";
+import {
+  Event,
+  Integration,
+  Notification,
+  UserMembership,
+} from "@server/models";
 import { buildDocument, buildUser } from "@server/test/factories";
 import ChatPostDocumentTask from "./ChatPostDocumentTask";
 
@@ -36,7 +45,14 @@ const setup = async () => {
     documentId: document.id,
     eventName: "documents.publish" as const,
   };
-  return { postMessage, document, integration, props };
+  const findNotifications = () =>
+    Notification.unscoped().findAll({
+      where: {
+        userId: user.id,
+        event: NotificationEventType.DisconnectIntegration,
+      },
+    });
+  return { postMessage, findNotifications, user, document, integration, props };
 };
 
 afterEach(() => {
@@ -46,7 +62,7 @@ afterEach(() => {
 describe("ChatPostDocumentTask", () => {
   it("should post the document to the channel", async () => {
     const { postMessage, document, integration, props } = await setup();
-    postMessage.mockResolvedValue(undefined);
+    postMessage.mockResolvedValue(true);
 
     await new ChatPostDocumentTask().perform(props);
 
@@ -55,14 +71,69 @@ describe("ChatPostDocumentTask", () => {
     expect(postedIntegration.id).toEqual(integration.id);
     expect(message.text).toContain("published");
     expect(message.cards[0].title).toEqual(document.displayTitle);
+    expect(await Integration.findByPk(integration.id)).not.toBeNull();
   });
 
   it("should reject when the post fails, so that the queue retries", async () => {
-    const { postMessage, props } = await setup();
+    const { postMessage, integration, props } = await setup();
     postMessage.mockRejectedValue(new Error("Channel unavailable"));
 
     await expect(new ChatPostDocumentTask().perform(props)).rejects.toThrow(
       "Channel unavailable"
     );
+    expect(await Integration.findByPk(integration.id)).not.toBeNull();
+  });
+
+  it("should disconnect and notify once when the channel is gone", async () => {
+    const { postMessage, findNotifications, document, integration, props } =
+      await setup();
+    postMessage.mockResolvedValue(false);
+
+    await Promise.all([
+      new ChatPostDocumentTask().perform(props),
+      new ChatPostDocumentTask().perform(props),
+    ]);
+
+    expect(await Integration.findByPk(integration.id)).toBeNull();
+    expect(
+      await Event.count({
+        where: { name: "integrations.delete", modelId: integration.id },
+      })
+    ).toEqual(1);
+    const notifications = await findNotifications();
+    expect(notifications).toHaveLength(1);
+    expect(notifications[0].collectionId).toEqual(document.collectionId);
+    expect(notifications[0].data).toEqual({
+      service: IntegrationService.Slack,
+      serviceName: "Slack",
+    });
+  });
+
+  it("should not notify a suspended user when the channel is gone", async () => {
+    const { postMessage, findNotifications, user, integration, props } =
+      await setup();
+    postMessage.mockResolvedValue(false);
+    await user.update({ suspendedAt: new Date() });
+
+    await new ChatPostDocumentTask().perform(props);
+
+    expect(await Integration.findByPk(integration.id)).toBeNull();
+    expect(await findNotifications()).toHaveLength(0);
+  });
+
+  it("should not notify a user that lost access to the collection", async () => {
+    const { postMessage, findNotifications, document, integration, props } =
+      await setup();
+    postMessage.mockResolvedValue(false);
+    const collection = await document.$get("collection");
+    await collection?.update({ permission: null });
+    await UserMembership.destroy({
+      where: { collectionId: document.collectionId },
+    });
+
+    await new ChatPostDocumentTask().perform(props);
+
+    expect(await Integration.findByPk(integration.id)).toBeNull();
+    expect(await findNotifications()).toHaveLength(0);
   });
 });

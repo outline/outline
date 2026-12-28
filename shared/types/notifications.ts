@@ -1,3 +1,5 @@
+import type { ChatIntegrationService } from "./integrations";
+
 /** Events that a user can subscribe to. */
 export enum SubscriptionType {
   Document = "documents.update",
@@ -27,6 +29,7 @@ export enum NotificationEventType {
   Features = "emails.features",
   ExportCompleted = "emails.export_completed",
   RequestDocumentAccess = "access_requests.create",
+  DisconnectIntegration = "integrations.disconnect",
 }
 
 /** Channels that a notification can be delivered through. */
@@ -38,7 +41,12 @@ export enum NotificationChannelType {
 
 /** Extra data stored on a notification. */
 export type NotificationData = {
+  /** The emoji of a reaction. */
   emoji?: string;
+  /** The service of a disconnected integration. */
+  service?: ChatIntegrationService;
+  /** The display name of the service of a disconnected integration. */
+  serviceName?: string;
 };
 
 /** A user's notification settings, by event and optionally by channel. */
@@ -75,6 +83,7 @@ export const NotificationEventDefaults: Record<NotificationEventType, boolean> =
     [NotificationEventType.AddUserToGroup]: true,
     [NotificationEventType.RemoveUserFromGroup]: true,
     [NotificationEventType.RequestDocumentAccess]: true,
+    [NotificationEventType.DisconnectIntegration]: true,
   };
 
 /** Notices shown to the user from the `notice` query parameter. */

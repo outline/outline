@@ -13,6 +13,7 @@ import DocumentPublishedOrUpdatedEmail from "@server/emails/templates/DocumentPu
 import DocumentSharedEmail from "@server/emails/templates/DocumentSharedEmail";
 import ExportFailureEmail from "@server/emails/templates/ExportFailureEmail";
 import ExportSuccessEmail from "@server/emails/templates/ExportSuccessEmail";
+import IntegrationDisconnectedEmail from "@server/emails/templates/IntegrationDisconnectedEmail";
 import { FileOperation, Notification } from "@server/models";
 import type { Event, NotificationEvent } from "@server/types";
 import BaseProcessor from "./BaseProcessor";
@@ -287,6 +288,27 @@ export default class EmailsProcessor extends BaseProcessor {
             delay: Minute.ms,
           });
         }
+        return;
+      }
+
+      case NotificationEventType.DisconnectIntegration: {
+        const { service, serviceName } = notification.data ?? {};
+        if (!service || !serviceName) {
+          return;
+        }
+        await new IntegrationDisconnectedEmail(
+          {
+            to: notification.user.email,
+            language: notification.user.language,
+            collectionId: notification.collectionId,
+            teamUrl: notification.team.url,
+            service,
+            serviceName,
+          },
+          { notificationId }
+        ).schedule({
+          delay: Minute.ms,
+        });
         return;
       }
 
