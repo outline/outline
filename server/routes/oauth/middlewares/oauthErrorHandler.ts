@@ -70,8 +70,6 @@ export default function oauthErrorHandler() {
           err.id === "invalid_redirect_uri"
         ) {
           errorType = "invalid_redirect_uri";
-        } else if (status === 400) {
-          errorType = "invalid_request";
         } else if (
           status === 401 ||
           (err instanceof Error &&
@@ -79,6 +77,13 @@ export default function oauthErrorHandler() {
             err.id === "invalid_client_metadata")
         ) {
           errorType = "invalid_client";
+        } else if (status === 403) {
+          errorType = "access_denied";
+        } else if (status === 429) {
+          // OAuth defines no rate limit code. This one means "try again later".
+          errorType = "temporarily_unavailable";
+        } else if (status >= 400 && status < 500) {
+          errorType = "invalid_request";
         }
 
         body = {
