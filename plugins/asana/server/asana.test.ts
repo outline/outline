@@ -22,6 +22,13 @@ const task = {
   resource_subtype: "default_task",
   created_at: "2026-01-01T00:00:00.000Z",
   created_by: { gid: "1", name: "Ada" },
+  assignee: {
+    gid: "2",
+    name: "Grace",
+    photo: { image_60x60: "https://example.com/grace.png" },
+  },
+  due_on: "2026-02-01",
+  due_at: null,
   custom_fields: [
     { gid: "5", representation_type: "text", display_value: "other" },
     { gid: "6", representation_type: "custom_id", display_value: "ENG-12" },
@@ -116,6 +123,8 @@ describe("Asana.unfurl", () => {
       author: { name: "Ada" },
       labels: [{ name: "Urgent", color: "#fd767b" }],
       state: { type: "task", name: "incomplete" },
+      assignee: { name: "Grace", avatarUrl: "https://example.com/grace.png" },
+      dueDate: "2026-02-01",
     });
   });
 

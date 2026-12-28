@@ -37,20 +37,21 @@ import {
   pathToUrl,
   withTracing,
 } from "../util";
+import { presentUser } from "./revisions";
 import { ValidationError } from "@server/errors";
 import { TextEditMode } from "@shared/types";
 import type { Filter } from "@shared/helpers/FilterHelper";
 import SearchProviderManager from "@server/utils/SearchProviderManager";
 
 /**
- * Presents a document for a tool response. Adds MCP-specific fields
- * on top of the standard document presenter.
+ * Presents a document for a tool response. Users are reduced to their ID and
+ * name, as a model reads every field of the response.
  *
  * @param document - the document to present.
  * @param options - optional presenter options
  * @returns the presented document object.
  */
-export function presentDocument(
+export async function presentDocument(
   document: Document,
   options: {
     includeData?: boolean;
@@ -58,8 +59,31 @@ export function presentDocument(
     includeUpdatedAt?: boolean;
     includeCommentCount?: boolean;
   } = {}
-) {
-  return presentDocumentBase(undefined, document, options);
+): Promise<Record<string, unknown>> {
+  return {
+    ...(await presentDocumentBase(undefined, document, options)),
+    createdBy: presentUser(document.createdBy),
+    updatedBy: presentUser(document.updatedBy),
+  };
+}
+
+/**
+ * Presents a document as an item in a list, without its content or the details
+ * that are only useful when reading a single document.
+ *
+ * @param document - the document to present.
+ * @returns the presented document object.
+ */
+async function presentDocumentListItem(document: Document) {
+  const {
+    collaboratorIds: _collaboratorIds,
+    sourceMetadata: _sourceMetadata,
+    ...item
+  } = await presentDocument(document, {
+    includeData: false,
+    includeText: false,
+  });
+  return item;
 }
 
 /**
@@ -83,7 +107,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: true,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           query: optionalString().describe(
             "A search query to find documents by content or title. When omitted, returns recent documents."
           ),
@@ -120,6 +144,10 @@ export function documentTools(server: McpServer, scopes: string[]) {
         "list_documents",
         async ({ query, includeArchived, offset, limit, ...input }, extra) => {
           try {
+            if (query) {
+              authorizeScope("documents.search", scopes);
+            }
+
             const user = getActorFromContext(extra);
             const effectiveOffset = offset ?? 0;
             const effectiveLimit = limit ?? 25;
@@ -232,10 +260,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
                 filteredResults.map(async (result) => {
                   const doc = pathToUrl(
                     user.team,
-                    await presentDocument(result.document, {
-                      includeData: false,
-                      includeText: false,
-                    })
+                    await presentDocumentListItem(result.document)
                   );
                   const breadcrumb = breadcrumbs.get(result.document.id);
                   const shareUrl = shareUrls.get(result.document.id);
@@ -255,10 +280,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
               if (exactMatch) {
                 const doc = pathToUrl(
                   user.team,
-                  await presentDocument(exactMatch, {
-                    includeData: false,
-                    includeText: false,
-                  })
+                  await presentDocumentListItem(exactMatch)
                 );
                 const breadcrumb = breadcrumbs.get(exactMatch.id);
                 const shareUrl = shareUrls.get(exactMatch.id);
@@ -318,10 +340,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
               documents.map(async (document) => {
                 const doc = pathToUrl(
                   user.team,
-                  await presentDocument(document, {
-                    includeData: false,
-                    includeText: false,
-                  })
+                  await presentDocumentListItem(document)
                 );
                 const breadcrumb = breadcrumbs.get(document.id);
                 const shareUrl = shareUrls.get(document.id);
@@ -356,7 +375,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: true,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           collectionId: z
             .string()
             .describe(
@@ -402,7 +421,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: true,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           title: optionalString().describe(
             "The title of the document. Defaults to the template's title when a templateId is provided."
           ),
@@ -470,6 +489,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
 
           let template: Template | null | undefined;
           if (templateId) {
+            authorizeScope("templates.info", scopes);
             template = await Template.findByPk(templateId, {
               userId: user.id,
             });
@@ -554,7 +574,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the document to move."),
@@ -673,7 +693,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the document to update."),
@@ -836,7 +856,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
             // Every save increments revisionCount, so an unchanged count means
             // nothing was persisted. Fail loud rather than return a success
             // the caller would read as a completed write — the request either
-            // carried no recognized fields or values identical to the current
+            // carried no fields or values identical to the current
             // document.
             return result.revisionCount === revisionCount ? null : result;
           });
@@ -906,7 +926,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the document to delete."),
@@ -982,7 +1002,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the document to restore."),

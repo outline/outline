@@ -1,10 +1,14 @@
-import { subDays, subMinutes } from "date-fns";
+import { addDays, addHours, subHours, subMinutes } from "date-fns";
 import JWT from "jsonwebtoken";
 import { vi } from "vitest";
 import { Plan, TeamPreference } from "@shared/types";
-import { Team } from "@server/models";
+import { Team, User } from "@server/models";
 import { buildAdmin, buildTeam, buildUser } from "@server/test/factories";
-import { getUserForEmailSigninToken, getUserForJWT } from "./jwt";
+import {
+  getJWTPayload,
+  getUserForEmailSigninToken,
+  getUserForJWT,
+} from "./jwt";
 import type { AppContext } from "@server/types";
 
 /**
@@ -178,7 +182,9 @@ describe("getUserForJWT", () => {
       team.setPreference(TeamPreference.SessionLengthDays, 7);
       await team.save();
       const user = await buildUser({ teamId: team.id });
-      const iat = Math.floor(subDays(new Date(), daysAgo).getTime() / 1000);
+      const iat = Math.floor(
+        subHours(new Date(), daysAgo * 24).getTime() / 1000
+      );
       return JWT.sign({ id: user.id, type: "session", iat }, user.jwtSecret);
     };
 
@@ -207,6 +213,45 @@ describe("getUserForJWT", () => {
 
       const result = await getUserForJWT(token);
       expect(result.user).toBeTruthy();
+    });
+
+    it("should reject a collaboration token whose session has expired", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Business);
+      const session = await buildSession(8);
+      const { id, iat = 0 } = getJWTPayload(session);
+      const user = await User.findByPk(id, { rejectOnEmpty: true });
+      const token = user.getCollaborationToken(iat);
+
+      await expect(getUserForJWT(token, ["collaboration"])).rejects.toThrow(
+        "Expired token"
+      );
+    });
+
+    it("should limit the expiry of a collaboration token to its session", async () => {
+      vi.spyOn(Team.prototype, "plan", "get").mockReturnValue(Plan.Business);
+      const session = await buildSession(6.5);
+      const { id, iat = 0 } = getJWTPayload(session);
+      const user = await User.findByPk(id, { rejectOnEmpty: true });
+      const token = user.getCollaborationToken(iat);
+
+      const { expiresAt } = await getUserForJWT(token, ["collaboration"]);
+      expect(expiresAt).toEqual(addDays(new Date(iat * 1000), 7));
+    });
+
+    it("should reject a collaboration token without a session", async () => {
+      const user = await buildUser();
+      const token = JWT.sign(
+        {
+          id: user.id,
+          expiresAt: addHours(new Date(), 24).toISOString(),
+          type: "collaboration",
+        },
+        user.jwtSecret
+      );
+
+      await expect(getUserForJWT(token, ["collaboration"])).rejects.toThrow(
+        "Expired token"
+      );
     });
 
     it("should reject a session older than three months without the entitlement", async () => {

@@ -1,4 +1,5 @@
 import Router from "@koa/router";
+import semver from "semver";
 import type { WhereOptions } from "sequelize";
 import { Op, Sequelize } from "sequelize";
 import { ProsemirrorDataHelper } from "@shared/utils/ProsemirrorDataHelper";
@@ -27,7 +28,9 @@ router.post(
   async (ctx: Context<T.TemplatesCreateReq>) => {
     const { id, title, data, icon, color, collectionId, publish } =
       ctx.input.body;
-    const editorVersion = ctx.headers["x-editor-version"] as string | undefined;
+    const editorVersion =
+      semver.valid(ctx.headers["x-editor-version"] as string | undefined) ??
+      undefined;
 
     const { user } = ctx.auth;
 

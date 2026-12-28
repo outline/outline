@@ -5,6 +5,7 @@ import {
   buildUser,
 } from "@server/test/factories";
 import CommentCreatedNotificationsTask from "../tasks/CommentCreatedNotificationsTask";
+import DocumentAddUserNotificationsTask from "../tasks/DocumentAddUserNotificationsTask";
 import GroupUserNotificationsTask from "../tasks/GroupUserNotificationsTask";
 import NotificationsProcessor from "./NotificationsProcessor";
 
@@ -52,6 +53,48 @@ describe("NotificationsProcessor", () => {
         ip,
       });
 
+      expect(schedule).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("document add user", () => {
+    let schedule: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      schedule = vi.spyOn(
+        DocumentAddUserNotificationsTask.prototype,
+        "schedule"
+      );
+    });
+
+    afterEach(() => {
+      schedule.mockRestore();
+    });
+
+    const perform = async (notify?: boolean) => {
+      const actor = await buildUser();
+      const user = await buildUser({ teamId: actor.teamId });
+      const document = await buildDocument({ teamId: actor.teamId });
+
+      await new NotificationsProcessor().perform({
+        name: "documents.add_user",
+        userId: user.id,
+        modelId: user.id,
+        documentId: document.id,
+        teamId: actor.teamId,
+        actorId: actor.id,
+        data: { isNew: true, notify },
+        ip,
+      });
+    };
+
+    it("should schedule a notification by default", async () => {
+      await perform();
+      expect(schedule).toHaveBeenCalledTimes(1);
+    });
+
+    it("should not schedule a notification when notify is false", async () => {
+      await perform(false);
       expect(schedule).not.toHaveBeenCalled();
     });
   });

@@ -15,6 +15,7 @@ import {
   buildViewer,
   buildCollection,
   buildTeam,
+  buildApiKey,
 } from "@server/test/factories";
 
 import { getTestServer, withContext } from "@server/test/support";
@@ -306,6 +307,75 @@ describe("#shares.list", () => {
 });
 
 describe("#shares.create", () => {
+  it("should not allow a create scoped api key to share a document", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const apiKey = await buildApiKey({ userId: user.id, scope: ["create"] });
+    const res = await server.post("/api/shares.create", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: { documentId: document.id, published: true },
+    });
+    expect(res.status).toEqual(403);
+    expect(await Share.count({ where: { documentId: document.id } })).toBe(0);
+  });
+
+  it("should not allow a collection read scoped api key to share a collection", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const apiKey = await buildApiKey({
+      userId: user.id,
+      scope: ["create", "collections:read"],
+    });
+    const res = await server.post("/api/shares.create", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: { collectionId: collection.id, published: true },
+    });
+    expect(res.status).toEqual(403);
+    expect(await Share.count({ where: { collectionId: collection.id } })).toBe(
+      0
+    );
+  });
+
+  it("should allow a collection and document read scoped api key to share a collection", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const apiKey = await buildApiKey({
+      userId: user.id,
+      scope: ["create", "collections:read", "documents:read"],
+    });
+    const res = await server.post("/api/shares.create", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: { collectionId: collection.id },
+    });
+    expect(res.status).toEqual(200);
+  });
+
+  it("should allow a read and create scoped api key to share a document", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const apiKey = await buildApiKey({
+      userId: user.id,
+      scope: ["read", "create"],
+    });
+    const res = await server.post("/api/shares.create", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: { documentId: document.id },
+    });
+    expect(res.status).toEqual(200);
+  });
+
   it("should fail with status 400 bad request when both documentId and collectionId are missing", async () => {
     const user = await buildUser();
     const res = await server.post("/api/shares.create", user);
@@ -1227,6 +1297,106 @@ describe("#shares.info", () => {
 });
 
 describe("#shares.update", () => {
+  it("should not allow a share scoped api key to publish a share", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const share = await buildShare({
+      documentId: document.id,
+      teamId: user.teamId,
+      userId: user.id,
+      published: false,
+    });
+    const apiKey = await buildApiKey({
+      userId: user.id,
+      scope: ["shares:write"],
+    });
+    const res = await server.post("/api/shares.update", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: { id: share.id, published: true },
+    });
+    expect(res.status).toEqual(403);
+    await share.reload();
+    expect(share.published).toBe(false);
+  });
+
+  it("should not allow a document read scoped api key to publish a collection share", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const share = await buildShare({
+      collectionId: collection.id,
+      teamId: user.teamId,
+      userId: user.id,
+      published: false,
+    });
+    const apiKey = await buildApiKey({
+      userId: user.id,
+      scope: ["shares:write", "documents:read"],
+    });
+    const res = await server.post("/api/shares.update", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: { id: share.id, published: true },
+    });
+    expect(res.status).toEqual(403);
+    await share.reload();
+    expect(share.published).toBe(false);
+  });
+
+  it("should allow a collection and document read scoped api key to publish a collection share", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const share = await buildShare({
+      collectionId: collection.id,
+      teamId: user.teamId,
+      userId: user.id,
+      published: false,
+    });
+    const apiKey = await buildApiKey({
+      userId: user.id,
+      scope: ["shares:write", "collections:read", "documents:read"],
+    });
+    const res = await server.post("/api/shares.update", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: { id: share.id, published: true },
+    });
+    expect(res.status).toEqual(200);
+    await share.reload();
+    expect(share.published).toBe(true);
+  });
+
+  it("should allow a share and document read scoped api key to publish a share", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const share = await buildShare({
+      documentId: document.id,
+      teamId: user.teamId,
+      userId: user.id,
+      published: false,
+    });
+    const apiKey = await buildApiKey({
+      userId: user.id,
+      scope: ["shares:write", "documents:read"],
+    });
+    const res = await server.post("/api/shares.update", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: { id: share.id, published: true },
+    });
+    expect(res.status).toEqual(200);
+    await share.reload();
+    expect(share.published).toBe(true);
+  });
+
   it("should set and clear expiresAt", async () => {
     const user = await buildAdmin();
     const document = await buildDocument({

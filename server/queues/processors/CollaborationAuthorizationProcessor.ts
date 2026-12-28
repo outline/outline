@@ -1,4 +1,6 @@
 import AuthenticationExtension from "@server/collaboration/AuthenticationExtension";
+import { TeamPreferenceDefaults } from "@shared/constants";
+import { TeamPreference } from "@shared/types";
 import { Document } from "@server/models";
 import type {
   CollectionUserEvent,
@@ -38,10 +40,26 @@ export default class CollaborationAuthorizationProcessor extends BaseProcessor {
     "users.suspend",
     "users.delete",
     "users.signout",
+    "teams.update",
   ];
 
   async perform(event: TEvent) {
     switch (event.name) {
+      // Connections keep the session expiry they had when they connected.
+      case "teams.update": {
+        const key = TeamPreference.SessionLengthDays;
+        const before =
+          event.changes?.previous.preferences?.[key] ??
+          TeamPreferenceDefaults[key];
+        const after =
+          event.changes?.attributes.preferences?.[key] ??
+          TeamPreferenceDefaults[key];
+        if (!before || !after || after >= before) {
+          return;
+        }
+        return AuthenticationExtension.invalidate({ teamId: event.teamId });
+      }
+
       // A membership was created, removed, or had its permission changed.
       case "collections.add_user":
       case "collections.remove_user":

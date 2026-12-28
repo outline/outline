@@ -51,6 +51,9 @@ export class EditorStyleHelper {
 
   static readonly headingPositionAnchor = "heading-position-anchor";
 
+  /** Button that copies a link to a heading */
+  static readonly headingCopyLink = "heading-anchor";
+
   /** Section number prepended to headings in serialized clipboard HTML */
   static readonly headingPrefix = "heading-prefix";
 

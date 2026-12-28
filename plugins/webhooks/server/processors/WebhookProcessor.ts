@@ -43,7 +43,7 @@ export default class WebhookProcessor extends BaseProcessor {
     );
     if (
       !applicableSubscriptions.length ||
-      (await WebhookEventHelper.isInPersonalCollection(event))
+      (await WebhookEventHelper.isHiddenFromAdmins(event))
     ) {
       return;
     }

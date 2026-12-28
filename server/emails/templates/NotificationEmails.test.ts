@@ -2,21 +2,24 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   CollectionPermission,
   DocumentPermission,
+  IntegrationService,
   NotificationEventType,
 } from "@shared/types";
 import mailer from "@server/emails/mailer";
-import { UserMembership } from "@server/models";
+import { GroupMembership, UserMembership } from "@server/models";
 import {
   buildCollection,
   buildDocument,
   buildGroup,
   buildUser,
 } from "@server/test/factories";
+import { initI18n } from "@server/utils/i18n";
 import CollectionSharedEmail from "./CollectionSharedEmail";
 import DocumentAccessRequestEmail from "./DocumentAccessRequestEmail";
 import DocumentMentionedEmail from "./DocumentMentionedEmail";
 import DocumentSharedEmail from "./DocumentSharedEmail";
 import GroupDocumentMentionedEmail from "./GroupDocumentMentionedEmail";
+import IntegrationDisconnectedEmail from "./IntegrationDisconnectedEmail";
 import InviteAcceptedEmail from "./InviteAcceptedEmail";
 
 const teamUrl = "https://example.outline.dev";
@@ -36,6 +39,27 @@ describe("notification emails", () => {
     expect(options.unsubscribeUrl).toContain(`userId=${userId}`);
     expect(options.unsubscribeUrl).toContain(`eventType=${eventType}`);
   };
+
+  it("should link to the settings in IntegrationDisconnectedEmail", async () => {
+    await initI18n();
+    const user = await buildUser();
+    const collection = await buildCollection({ teamId: user.teamId });
+
+    await new IntegrationDisconnectedEmail({
+      to: user.email,
+      collectionId: collection.id,
+      teamUrl,
+      service: IntegrationService.Slack,
+      serviceName: "Slack",
+    }).send();
+
+    const options = vi.mocked(mailer.sendMail).mock.calls[0][0];
+    expect(options.subject).toEqual("Slack channel disconnected");
+    expect(options.text).toContain(collection.name);
+    expect(renderToStaticMarkup(options.component)).toContain(
+      `${teamUrl}/settings/integrations/slack`
+    );
+  });
 
   it("should include an unsubscribe link in DocumentMentionedEmail", async () => {
     const user = await buildUser();
@@ -112,6 +136,29 @@ describe("notification emails", () => {
     }).send();
 
     expectUnsubscribe("collections.add_user", user.id);
+  });
+
+  it("should send CollectionSharedEmail for a group membership", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({ teamId: user.teamId });
+    const group = await buildGroup({ teamId: user.teamId });
+    const membership = await GroupMembership.create({
+      groupId: group.id,
+      collectionId: collection.id,
+      createdById: collection.createdById,
+      permission: CollectionPermission.Read,
+    });
+
+    await new CollectionSharedEmail({
+      to: user.email,
+      userId: user.id,
+      collectionId: collection.id,
+      membershipId: membership.id,
+      actorName: "Actor",
+      teamUrl,
+    }).send();
+
+    expect(mailer.sendMail).toHaveBeenCalledTimes(1);
   });
 
   it("should include an unsubscribe link in DocumentAccessRequestEmail", async () => {

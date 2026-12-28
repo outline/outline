@@ -23,7 +23,7 @@ import {
   ShareSubscription,
 } from "@server/models";
 import ShareSubscriptionHelper from "@server/models/helpers/ShareSubscriptionHelper";
-import { authorize, cannot } from "@server/policies";
+import { authorize, authorizeScope, cannot } from "@server/policies";
 import {
   presentShare,
   presentPolicies,
@@ -313,6 +313,8 @@ router.post(
       throw NotFoundError();
     }
 
+    authorizeShareScope(ctx, !!collection);
+
     if (document) {
       authorize(user, "read", document);
     }
@@ -408,6 +410,7 @@ router.post(
     }).findByPk(id);
 
     authorize(user, "update", share);
+    authorizeShareScope(ctx, !!share.collectionId);
 
     // Publishing a share includes child documents unless specified otherwise.
     if (published) {
@@ -649,6 +652,20 @@ router.get(
  * @param ctx The request context.
  * @returns The updated subscription, or undefined if the token is not valid.
  */
+/**
+ * Checks that the request credential is scoped to read the content a share exposes.
+ *
+ * @param ctx the request context.
+ * @param isCollection whether the share is for a collection.
+ * @throws AuthorizationError if the credential cannot read the shared content.
+ */
+const authorizeShareScope = (ctx: Context, isCollection: boolean) => {
+  authorizeScope(ctx, "/api/documents.info");
+  if (isCollection) {
+    authorizeScope(ctx, "/api/collections.info");
+  }
+};
+
 const unsubscribeShare = async (ctx: Context<T.SharesUnsubscribeReq>) => {
   const { id, token } = ctx.input.query;
   const { transaction } = ctx;

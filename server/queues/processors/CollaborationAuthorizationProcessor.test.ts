@@ -1,7 +1,7 @@
-import { CollectionPermission } from "@shared/types";
+import { CollectionPermission, TeamPreference } from "@shared/types";
 import AuthenticationExtension from "@server/collaboration/AuthenticationExtension";
 import { buildDocument } from "@server/test/factories";
-import type { CollectionUserEvent } from "@server/types";
+import type { CollectionUserEvent, TeamEvent } from "@server/types";
 import CollaborationAuthorizationProcessor from "./CollaborationAuthorizationProcessor";
 
 describe("CollaborationAuthorizationProcessor", () => {
@@ -186,4 +186,56 @@ describe("CollaborationAuthorizationProcessor", () => {
       expect(spy).toHaveBeenCalledWith({ userIds: ["user-id"] });
     }
   );
+
+  describe("teams.update", () => {
+    const buildTeamUpdateEvent = (
+      previous: number | undefined,
+      next: number | undefined
+    ): TeamEvent => ({
+      name: "teams.update",
+      teamId: "team-id",
+      actorId: "actor-id",
+      ip: null,
+      changes: {
+        previous: {
+          preferences: { [TeamPreference.SessionLengthDays]: previous },
+        },
+        attributes: {
+          preferences: { [TeamPreference.SessionLengthDays]: next },
+        },
+      },
+    });
+
+    it("should invalidate the team when the session length is lowered", async () => {
+      const spy = invalidate();
+
+      await processor.perform(buildTeamUpdateEvent(30, 7));
+
+      expect(spy).toHaveBeenCalledWith({ teamId: "team-id" });
+    });
+
+    it("should invalidate the team when the default session length is lowered", async () => {
+      const spy = invalidate();
+
+      await processor.perform(buildTeamUpdateEvent(undefined, 30));
+
+      expect(spy).toHaveBeenCalledWith({ teamId: "team-id" });
+    });
+
+    it("should not invalidate when the session length is raised", async () => {
+      const spy = invalidate();
+
+      await processor.perform(buildTeamUpdateEvent(7, 30));
+
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it("should not invalidate when the preferences did not change", async () => {
+      const spy = invalidate();
+
+      await processor.perform({ ...buildTeamUpdateEvent(7, 7), changes: null });
+
+      expect(spy).not.toHaveBeenCalled();
+    });
+  });
 });

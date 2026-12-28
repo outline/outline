@@ -436,6 +436,42 @@ Install instructions here.`
     expect(body.lastActivityByViewer).toBeUndefined();
   });
 
+  it("should only include the name of mentioned users in the section of a share url", async () => {
+    const mention = `mention://2767ba0e-ac5c-4533-b9cf-4f5fc456600e/user/${user.id}`;
+    const document = await buildDocument({
+      teamId: user.teamId,
+      text: `Intro paragraph.
+
+## Contact
+
+@[Alan Kay](${mention})`,
+    });
+    const share = await buildShare({
+      teamId: user.teamId,
+      userId: user.id,
+      documentId: document.id,
+      published: true,
+    });
+
+    const shared = await server.post("/api/urls.unfurl", {
+      body: {
+        url: `${env.URL}/s/${share.id}/doc/${document.urlId}#h-contact`,
+      },
+    });
+    const sharedBody = await shared.json();
+    expect(shared.status).toEqual(200);
+    expect(sharedBody.summary).toEqual("## Contact\n\n@Alan Kay");
+
+    const internal = await server.post("/api/urls.unfurl", user, {
+      body: { url: `${env.URL}${document.url}#h-contact` },
+    });
+    const internalBody = await internal.json();
+    expect(internal.status).toEqual(200);
+    expect(internalBody.summary).toEqual(
+      `## Contact\n\n@[Alan Kay](${mention})`
+    );
+  });
+
   describe("preview image", () => {
     const buildDocumentWithImage = async (src: string) =>
       buildDocument({

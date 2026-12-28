@@ -17,20 +17,19 @@ export class EditorVersionExtension implements Extension {
    */
   onConnect({ requestParameters }: withContext<onConnectPayload>) {
     const clientVersion = requestParameters.get("editorVersion");
+    const parsedClientVersion = semver.parse(clientVersion);
 
-    if (!clientVersion) {
+    if (!parsedClientVersion) {
       Logger.debug(
         "multiplayer",
-        "Dropping connection due to missing editor version"
+        "Dropping connection due to missing or invalid editor version"
       );
       return Promise.reject(EditorUpdateError);
     }
 
-    const parsedClientVersion = semver.parse(clientVersion);
     const parsedServerVersion = semver.parse(EDITOR_VERSION);
 
     if (
-      parsedClientVersion &&
       parsedServerVersion &&
       parsedClientVersion.major < parsedServerVersion.major
     ) {

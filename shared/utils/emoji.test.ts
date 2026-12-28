@@ -1,5 +1,5 @@
 import type { Emoji as RawEmoji } from "@emoji-mart/data";
-import { getEmojiId, getEmojiSearchString, search } from "./emoji";
+import { getEmojiId, getEmojiSearchTerms, search } from "./emoji";
 
 const emoji = (overrides: Partial<RawEmoji>): RawEmoji => ({
   id: "id",
@@ -10,45 +10,41 @@ const emoji = (overrides: Partial<RawEmoji>): RawEmoji => ({
   ...overrides,
 });
 
-describe("getEmojiSearchString", () => {
-  it("includes the id, name words, keywords, emoticons and natives in order", () => {
-    expect(
-      getEmojiSearchString(
+describe("getEmojiSearchTerms", () => {
+  it("includes the id, name words, keywords, emoticons and natives", () => {
+    expect([
+      ...getEmojiSearchTerms(
         emoji({
           id: "grinning",
           name: "Grinning Face",
           keywords: ["smile", "happy", ":D"],
           emoticons: [":D"],
-        })
-      )
-    ).toBe(",grinning,grinning,face,smile,happy,:d,:d,😀");
-  });
-
-  it("includes the native of every skin", () => {
-    expect(
-      getEmojiSearchString(
-        emoji({
-          id: "wave",
-          name: "Waving Hand",
           skins: [
-            { unified: "1f44b", native: "👋" },
-            { unified: "1f44b-1f3fb", native: "👋🏻" },
+            { unified: "1f600", native: "😀" },
+            { unified: "1f600-1f3fb", native: "😀🏻" },
           ],
         })
-      )
-    ).toBe(",wave,waving,hand,👋,👋🏻");
+      ),
+    ]).toEqual(["grinning", "face", "smile", "happy", ":d", "😀", "😀🏻"]);
   });
 
-  it("splits the name on hyphens, underscores, pipes and whitespace", () => {
-    expect(getEmojiSearchString(emoji({ name: "A-b_c|d  E" }))).toBe(
-      ",id,a,b,c,d,e,😀"
-    );
-  });
-
-  it("removes empty terms", () => {
-    expect(
-      getEmojiSearchString(emoji({ name: "-Name-", keywords: ["", " "] }))
-    ).toBe(",id,name,😀");
+  it("splits the name and keywords on hyphens, underscores, pipes and whitespace", () => {
+    expect([
+      ...getEmojiSearchTerms(
+        emoji({ name: "A-b_c|d  E", keywords: ["office-worker", "", " "] })
+      ),
+    ]).toEqual([
+      "id",
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "office-worker",
+      "office",
+      "worker",
+      "😀",
+    ]);
   });
 });
 
@@ -62,6 +58,22 @@ describe("search", () => {
     const ids = search({ query: ":D" }).map(({ id }) => id);
     expect(ids).toContain("grinning");
   });
+
+  it("does not match characters that are not at the start of a word", () => {
+    const ids = search({ query: "ace" }).map(({ id }) => id);
+    expect(ids).not.toContain("grinning");
+  });
+
+  it("requires every query word to match", () => {
+    const ids = search({ query: "cat face" }).map(({ id }) => id);
+    expect(ids).toContain("cat");
+    expect(ids).not.toContain("grinning");
+  });
+
+  it("ranks exact word matches above prefix matches", () => {
+    const ids = search({ query: "pet" }).map(({ id }) => id);
+    expect(ids.indexOf("cat")).toBeLessThan(ids.indexOf("petri_dish"));
+  });
 });
 
 describe("getEmojiId", () => {
@@ -71,5 +83,9 @@ describe("getEmojiId", () => {
 
   it("finds the id from a skin variant", () => {
     expect(getEmojiId("👋🏻")).toBe("wave");
+  });
+
+  it("finds the id without a variation selector", () => {
+    expect(getEmojiId("\u2764")).toBe("heart");
   });
 });

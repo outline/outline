@@ -1,3 +1,4 @@
+// oxlint-disable no-unused-private-class-members -- converters are looked up by block type
 import { randomUUID } from "node:crypto";
 import type {
   BookmarkBlockObjectResponse,

@@ -321,7 +321,7 @@ const filterIncompatibleWithLegacyMessage =
 export const DocumentsSearchSchema = BaseSchema.extend({
   body: BaseSearchSchema.extend({
     /** Query for search */
-    query: z.string().optional(),
+    query: z.string().max(DocumentValidation.maxSearchQueryLength).optional(),
 
     /** Specifies the attributes by which search results will be sorted */
     sort: z.enum(Object.values(SortFilter) as [string, ...string[]]).optional(),
@@ -343,7 +343,10 @@ export type DocumentsSearchReq = z.infer<typeof DocumentsSearchSchema>;
 export const DocumentsSearchTitlesSchema = BaseSchema.extend({
   body: BaseSearchSchema.extend({
     /** Query for search */
-    query: z.string().refine((val) => val.trim() !== ""),
+    query: z
+      .string()
+      .max(DocumentValidation.maxSearchQueryLength)
+      .refine((val) => val.trim() !== ""),
 
     /** Specifies the attributes by which search results will be sorted */
     sort: z.enum(Object.values(SortFilter) as [string, ...string[]]).optional(),
@@ -688,6 +691,8 @@ export const DocumentsAddUserSchema = BaseSchema.extend({
     permission: z.enum(DocumentPermission).optional(),
     /** Whether the user is an owner of the document, owners can manage it */
     owner: z.boolean().optional(),
+    /** Whether to notify the added user or group members, defaults to true */
+    notify: z.boolean().default(true),
   }),
 }).refine(
   (req) =>
@@ -712,6 +717,8 @@ export const DocumentsAddGroupSchema = BaseSchema.extend({
   body: BaseIdSchema.extend({
     groupId: z.uuid(),
     permission: z.enum(DocumentPermission).optional(),
+    /** Whether to notify the added user or group members, defaults to true */
+    notify: z.boolean().default(true),
   }),
 });
 

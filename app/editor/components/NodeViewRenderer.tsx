@@ -23,6 +23,7 @@ export class NodeViewRenderer<T extends object> implements PortalRenderer {
 
   public constructor(
     public element: HTMLElement,
+    // oxlint-disable-next-line no-unused-private-class-members -- used as a JSX tag
     private Component: FunctionComponent<T>,
     props: T
   ) {

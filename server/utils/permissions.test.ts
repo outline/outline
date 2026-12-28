@@ -7,7 +7,11 @@ import {
   buildGroupUser,
   buildUser,
 } from "@server/test/factories";
-import { getDocumentPermission, isElevatedPermission } from "./permissions";
+import {
+  getCollectionPermission,
+  getDocumentPermission,
+  isElevatedPermission,
+} from "./permissions";
 
 describe("permissions", () => {
   describe("isElevatedPermission", () => {
@@ -300,6 +304,44 @@ describe("permissions", () => {
       });
 
       expect(permission).toBeUndefined();
+    });
+  });
+
+  describe("getCollectionPermission", () => {
+    it("should return the highest permission through multiple groups", async () => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        teamId: user.teamId,
+        permission: null,
+      });
+
+      const [, , admin] = await Promise.all(
+        [
+          CollectionPermission.Read,
+          CollectionPermission.ReadWrite,
+          CollectionPermission.Admin,
+        ].map(async (permission) => {
+          const group = await buildGroup({ teamId: user.teamId });
+          await buildGroupUser({ groupId: group.id, userId: user.id });
+          return GroupMembership.create({
+            createdById: user.id,
+            collectionId: collection.id,
+            groupId: group.id,
+            permission,
+          });
+        })
+      );
+
+      expect(
+        await getCollectionPermission({ user, collectionId: collection.id })
+      ).toEqual(CollectionPermission.Admin);
+      expect(
+        await getCollectionPermission({
+          user,
+          collectionId: collection.id,
+          skipMembershipId: admin.id,
+        })
+      ).toEqual(CollectionPermission.ReadWrite);
     });
   });
 });

@@ -11,7 +11,10 @@ import type { Context } from "@server/types";
 import { AuthenticationType } from "@server/types";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import { QueryHelper } from "@server/storage/QueryHelper";
-import pagination, { stableOrder } from "../middlewares/pagination";
+import pagination, {
+  paginateQuery,
+  stableOrder,
+} from "../middlewares/pagination";
 import * as T from "./schema";
 
 const router = new Router();
@@ -52,7 +55,6 @@ router.post(
   validate(T.APIKeysListSchema),
   async (ctx: Context<T.APIKeysListReq>) => {
     const { userId, query, sort, direction } = ctx.input.body;
-    const { pagination } = ctx.state;
     const actor = ctx.auth.user;
 
     let userWhere: WhereOptions<User> = {
@@ -89,11 +91,9 @@ router.post(
       };
     }
 
-    const replacements = { query: QueryHelper.likeContains(query ?? "") };
-
-    const apiKeys = await ApiKey.findAll({
+    const options = {
       where,
-      replacements,
+      replacements: { query: QueryHelper.likeContains(query ?? "") },
       include: [
         {
           model: User,
@@ -101,10 +101,18 @@ router.post(
           where: userWhere,
         },
       ],
-      order: stableOrder(sort, direction),
-      offset: pagination.offset,
-      limit: pagination.limit,
-    });
+    };
+
+    const { results: apiKeys, pagination } = await paginateQuery(
+      ctx,
+      (opts) =>
+        ApiKey.findAll({
+          ...options,
+          order: stableOrder(sort, direction),
+          ...opts,
+        }),
+      () => ApiKey.count(options)
+    );
 
     ctx.body = {
       pagination,

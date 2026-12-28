@@ -1,4 +1,5 @@
 import path from "node:path";
+import semver from "semver";
 import fractionalIndex from "fractional-index";
 import fs from "fs-extra";
 import invariant from "invariant";
@@ -85,7 +86,7 @@ import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import TextBundleHelper from "@server/models/helpers/TextBundleHelper";
 import SearchProviderManager from "@server/utils/SearchProviderManager";
 import { TextHelper } from "@server/models/helpers/TextHelper";
-import { authorize, can, cannot } from "@server/policies";
+import { authorize, authorizeScope, can, cannot } from "@server/policies";
 import {
   presentDocument,
   presentDocumentInsight,
@@ -104,6 +105,7 @@ import { sequelize } from "@server/storage/database";
 import FileStorage from "@server/storage/files";
 import type { Context } from "@server/types";
 import { toHookContext } from "@server/context";
+import type { HookContext } from "@server/models/base/Model";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import { convertBareUrlsToEmbedMarkdown } from "@server/utils/embeds";
 import { getClientAbortSignal, streamZipResponse } from "@server/utils/koa";
@@ -746,10 +748,12 @@ router.post(
       },
     };
 
+    // Drafts are not shared through the collection, only with the creator.
+    const { isDraft } = document;
     const [collection, memberIds, collectionMemberIds] = await Promise.all([
-      document.$get("collection"),
+      isDraft ? null : document.$get("collection"),
       Document.membershipUserIds(document.id),
-      document.collectionId
+      document.collectionId && !isDraft
         ? Collection.membershipUserIds(document.collectionId)
         : [],
     ]);
@@ -759,7 +763,11 @@ router.post(
       [Op.or]: [
         {
           id: {
-            [Op.in]: uniq([...memberIds, ...collectionMemberIds]),
+            [Op.in]: uniq([
+              ...memberIds,
+              ...collectionMemberIds,
+              ...(isDraft ? [document.createdById] : []),
+            ]),
           },
         },
         collection?.permission
@@ -1381,7 +1389,9 @@ router.post(
       Object.keys(ctx.input.body).every(
         (key) => key === "id" || key === "deprecatedReason"
       );
-    const editorVersion = ctx.headers["x-editor-version"] as string | undefined;
+    const editorVersion =
+      semver.valid(ctx.headers["x-editor-version"] as string | undefined) ??
+      undefined;
 
     const { user } = ctx.auth;
     let collection: Collection | null | undefined;
@@ -1765,7 +1775,9 @@ router.post(
       createdAt,
       ownerIds,
     } = ctx.input.body;
-    const editorVersion = ctx.headers["x-editor-version"] as string | undefined;
+    const editorVersion =
+      semver.valid(ctx.headers["x-editor-version"] as string | undefined) ??
+      undefined;
 
     const { user } = ctx.auth;
 
@@ -1777,6 +1789,8 @@ router.post(
     let template: Template | null | undefined;
 
     if (templateId) {
+      // The template content is copied into the doc
+      authorizeScope(ctx, "/api/templates.info");
       template = await Template.findByPkWithCtx(ctx, templateId);
       authorize(user, "read", template);
     }
@@ -1831,7 +1845,7 @@ router.post(
   async (ctx: Context<T.DocumentsAddUserReq>) => {
     const { transaction } = ctx;
     const { user: actor } = ctx.auth;
-    const { id, userId, permission, owner } = ctx.input.body;
+    const { id, userId, permission, owner, notify } = ctx.input.body;
 
     // Users can only change their own ownership, not their own access.
     const isSelf = userId === actor.id;
@@ -1935,7 +1949,11 @@ router.post(
           permission: permission || user.defaultDocumentPermission,
           createdById: actor.id,
         },
-        toHookContext(ctx)
+        {
+          ...toHookContext(ctx),
+          // Read by the membership event hooks, which publish the event.
+          event: { data: { notify }, publish: false },
+        } satisfies HookContext
       );
     }
 
@@ -2016,7 +2034,7 @@ router.post(
   validate(T.DocumentsAddGroupSchema),
   transaction(),
   async (ctx: Context<T.DocumentsAddGroupsReq>) => {
-    const { id, groupId, permission } = ctx.input.body;
+    const { id, groupId, permission, notify } = ctx.input.body;
     const { transaction } = ctx;
     const { user } = ctx.auth;
 
@@ -2052,7 +2070,11 @@ router.post(
           permission: permission ?? DocumentPermission.ReadWrite,
           createdById: user.id,
         },
-        toHookContext(ctx)
+        {
+          ...toHookContext(ctx),
+          // Read by the membership event hooks, which publish the event.
+          event: { data: { notify }, publish: false },
+        } satisfies HookContext
       );
     }
 

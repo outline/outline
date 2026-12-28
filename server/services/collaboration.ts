@@ -14,11 +14,13 @@ import { ViewsExtension } from "@server/collaboration/ViewsExtension";
 import env from "@server/env";
 import Logger from "@server/logging/Logger";
 import { rejectUpgrade } from "@server/onupgrade";
+import { getRequestIp } from "@server/utils/ip";
 import RedisAdapter from "@server/storage/redis";
 import { ShutdownHelper, ShutdownOrder } from "@server/utils/ShutdownHelper";
 import AuthenticationExtension from "../collaboration/AuthenticationExtension";
 import AwarenessIdentityExtension from "../collaboration/AwarenessIdentityExtension";
 import { EditorVersionExtension } from "../collaboration/EditorVersionExtension";
+import { MessageQueueLimitExtension } from "../collaboration/MessageQueueLimitExtension";
 import LoggerExtension from "../collaboration/LoggerExtension";
 import MetricsExtension from "../collaboration/MetricsExtension";
 import PersistenceExtension from "../collaboration/PersistenceExtension";
@@ -43,6 +45,7 @@ export default function init(
     Logger.error("WebSocket server error", error);
   });
 
+  const messageQueueLimit = new MessageQueueLimitExtension();
   const hocuspocus = Server.configure({
     debounce: 3000,
     timeout: 30000,
@@ -55,6 +58,7 @@ export default function init(
             }),
           ]
         : []),
+      messageQueueLimit,
       new Throttle({
         throttle: env.RATE_LIMITER_COLLABORATION_REQUESTS,
         consideredSeconds: env.RATE_LIMITER_DURATION_WINDOW,
@@ -105,6 +109,11 @@ export default function init(
               );
             });
 
+            // The Throttle extension reads this header first, so set it to the
+            // IP that Koa resolves with the proxy settings.
+            req.headers["x-real-ip"] = getRequestIp(app, req);
+
+            messageQueueLimit.track(client, req);
             hocuspocus.handleConnection(client, req, documentId);
           });
           return;

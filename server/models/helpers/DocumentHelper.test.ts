@@ -632,6 +632,200 @@ describe("DocumentHelper", () => {
       ]);
     });
 
+    async function patchParagraph(
+      content: ProsemirrorData[],
+      findText: string,
+      replacement: string
+    ) {
+      const document = await buildDocument({
+        content: { type: "doc", content: [{ type: "paragraph", content }] },
+      });
+      const result = DocumentHelper.applyMarkdownToDocument(
+        document,
+        replacement,
+        TextEditMode.Patch,
+        findText
+      );
+      return result.content?.content?.[0].content;
+    }
+
+    const strong = { type: "strong" };
+    const comment = {
+      type: "comment",
+      attrs: {
+        id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+        userId: "u",
+        draft: false,
+        resolved: false,
+      },
+    };
+    const image = {
+      type: "image",
+      attrs: { src: "https://example.com/a.png", alt: "" },
+    };
+
+    it.each([
+      [
+        "Call **Tom** Smith or Tom Smith",
+        "Tom Smith",
+        "Jane Doe",
+        "Call **Tom** Smith or Jane Doe",
+      ],
+      [
+        "# **Tom** Smith or Tom Smith",
+        "Tom Smith",
+        "Jane Doe",
+        "# **Tom** Smith or Jane Doe",
+      ],
+      [
+        "See the [setup guide](https://example.com) now",
+        "setup guide",
+        "install guide",
+        "See the [install guide](https://example.com) now",
+      ],
+      [
+        "This is **very importnat** text",
+        "importnat",
+        "important",
+        "This is **very important** text",
+      ],
+      [
+        "See [old](https://example.com)",
+        "old",
+        "[new](https://example.org)",
+        "See [new](https://example.org)",
+      ],
+      ["Plain *teh* word", "teh", "the", "Plain *the* word"],
+      ["Run `npm` now", "npm", "yarn", "Run `yarn` now"],
+      ["Run `old` now", "old", "==new==", "Run ==new== now"],
+      ["Plain **teh** word", "teh", "_the_", "Plain ***the*** word"],
+    ])(
+      "should patch %j at the matched text and keep its marks",
+      async (text, findText, replacement, expected) => {
+        const document = await buildDocument({ text });
+        const result = DocumentHelper.applyMarkdownToDocument(
+          document,
+          replacement,
+          TextEditMode.Patch,
+          findText
+        );
+        expect(result.text.trim()).toBe(expected);
+      }
+    );
+
+    it("should preserve mentions and comments around a patch", async () => {
+      const document = {
+        type: "mention",
+        attrs: {
+          type: "document",
+          id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+          modelId: "6f4e9a32-5b1c-4d2e-9f3a-8b7c6d5e4f30",
+          label: "Roadmap",
+        },
+      };
+      const collection = {
+        type: "mention",
+        attrs: {
+          type: "collection",
+          id: "550e8400-e29b-41d4-a716-446655440000",
+          modelId: "123e4567-e89b-42d3-a456-426614174000",
+          label: "Projects",
+        },
+      };
+      const keep = { type: "text", text: " is ", marks: [comment] };
+      const paragraph = await patchParagraph(
+        [document, keep, { type: "text", text: "inside " }, collection],
+        "inside",
+        "in"
+      );
+      expect(paragraph).toMatchObject([
+        document,
+        keep,
+        { type: "text", text: "in " },
+        collection,
+      ]);
+    });
+
+    it("should preserve a comment outside a bold match", async () => {
+      const paragraph = await patchParagraph(
+        [
+          { type: "text", text: "Hello", marks: [comment] },
+          { type: "text", text: " " },
+          { type: "text", text: "wrold", marks: [strong] },
+        ],
+        "wrold",
+        "world"
+      );
+      expect(paragraph).toEqual([
+        { type: "text", text: "Hello", marks: [comment] },
+        { type: "text", text: " " },
+        { type: "text", text: "world", marks: [strong] },
+      ]);
+    });
+
+    it.each(["before", "after"])(
+      "should preserve a comment and an image %s the match",
+      async (position) => {
+        const keep = { type: "text", text: "Keep", marks: [comment, strong] };
+        const withImage = (text: string) => {
+          const nodes = [keep, { type: "text", text }];
+          return position === "before" ? [image, ...nodes] : [...nodes, image];
+        };
+        const paragraph = await patchParagraph(
+          withImage(" wrold "),
+          "wrold",
+          "world"
+        );
+        expect(paragraph).toMatchObject(withImage(" world "));
+      }
+    );
+
+    it.each(["", "Some plain text then "])(
+      "should preserve the image when the text before the match is %j",
+      async (prefix) => {
+        const paragraph = await patchParagraph(
+          [image, { type: "text", text: `${prefix}wrold end` }],
+          "wrold",
+          "world"
+        );
+        expect(paragraph).toMatchObject([
+          image,
+          { type: "text", text: `${prefix}world end` },
+        ]);
+      }
+    );
+
+    it("should only inherit marks shared by the whole match", async () => {
+      const paragraph = await patchParagraph(
+        [
+          { type: "text", text: "wo", marks: [comment, strong] },
+          { type: "text", text: "rld", marks: [strong] },
+        ],
+        "world",
+        "everyone"
+      );
+      expect(paragraph).toEqual([
+        { type: "text", text: "everyone", marks: [strong] },
+      ]);
+    });
+
+    it("should join replacement runs that end up with the same marks", async () => {
+      const document = await buildDocument({
+        text: "This is **very importnat** text",
+      });
+      const result = DocumentHelper.applyMarkdownToDocument(
+        document,
+        "**imp**ortant",
+        TextEditMode.Patch,
+        "importnat"
+      );
+      expect(result.content?.content?.[0].content).toEqual([
+        { type: "text", text: "This is " },
+        { type: "text", text: "very important", marks: [{ type: "strong" }] },
+        { type: "text", text: " text" },
+      ]);
+    });
+
     it("should merge prepended text into the first paragraph", async () => {
       const document = await buildDocument({ text: "Existing" });
       const result = DocumentHelper.applyMarkdownToDocument(

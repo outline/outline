@@ -745,6 +745,123 @@ This is a [test paragraph](https://example.net)`,
     expect(html).toBeUndefined();
   });
 
+  describe("with comments", () => {
+    const comment = {
+      type: "comment",
+      attrs: { id: "comment-id", userId: "user-id" },
+    };
+    const text = (value: string, marks?: ProsemirrorData["marks"]) => ({
+      type: "text",
+      text: value,
+      marks,
+    });
+    const image = (marks?: ProsemirrorData["marks"]) => ({
+      type: "image",
+      attrs: { src: "https://example.com/image.png", marks },
+    });
+    const revision = (...paragraphs: DeepPartial<ProsemirrorData>[][]) =>
+      new Revision({
+        title: "Title",
+        content: buildProseMirrorDoc(
+          paragraphs.map((content) => ({ type: "paragraph", content }))
+        ).toJSON(),
+      });
+
+    it("should not include comment marks around a change", async () => {
+      const before = revision([text("alpha "), text("bravo", [comment])]);
+      const after = revision(
+        [text("alpha "), text("bravo", [comment])],
+        [text("charlie")]
+      );
+
+      const html = await diffSnippet(before, after);
+
+      expect(html).not.toContain("comment-id");
+      expect(html).not.toContain("user-id");
+      expect(html).toContain("alpha bravo");
+      expect(html).toContain("charlie");
+    });
+
+    it("should not include comment marks in inserted or deleted text", async () => {
+      const before = revision([text("alpha "), text("bravo", [comment])]);
+      const after = revision([text("alpha "), text("delta", [comment])]);
+
+      const html = await diffSnippet(before, after);
+
+      expect(html).toContain("bravo");
+      expect(html).toContain("delta");
+      expect(html).not.toContain("comment-id");
+      expect(html).not.toContain("user-id");
+    });
+
+    it("should return undefined when only comments on text changed", async () => {
+      const plain = revision([text("alpha bravo")]);
+      const commented = revision([text("alpha "), text("bravo", [comment])]);
+      const resolved = revision([
+        text("alpha "),
+        text("bravo", [
+          { ...comment, attrs: { ...comment.attrs, resolved: true } },
+        ]),
+      ]);
+
+      expect(await diffSnippet(plain, commented)).toBeUndefined();
+      expect(await diffSnippet(commented, resolved)).toBeUndefined();
+      expect(await diffSnippet(commented, plain)).toBeUndefined();
+    });
+
+    it("should return undefined when only comments on an image changed", async () => {
+      const plain = revision([image()]);
+      const commented = revision([image([comment])]);
+
+      expect(await diffSnippet(plain, commented)).toBeUndefined();
+      expect(await diffSnippet(commented, plain)).toBeUndefined();
+    });
+  });
+
+  describe("with user mentions", () => {
+    const revision = (label: string, modelId: string, actorId: string) =>
+      new Revision({
+        title: "Title",
+        content: buildProseMirrorDoc([
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "mention",
+                attrs: {
+                  id: `mention-${modelId}`,
+                  type: MentionType.User,
+                  label,
+                  modelId,
+                  actorId,
+                },
+              },
+            ],
+          },
+        ]).toJSON(),
+      });
+    const before = revision("Alan Kay", "model-1", "actor-1");
+    const after = revision("Bret Victor", "model-2", "actor-2");
+
+    it("should include only names when public", async () => {
+      const html = await diffSnippet(before, after, {
+        isPublic: true,
+      });
+
+      expect(html).toContain("@Alan Kay");
+      expect(html).toContain("@Bret Victor");
+      expect(html).not.toMatch(/data-(id|actorid|url)=/);
+      expect(html).not.toMatch(/actor-[12]/);
+    });
+
+    it("should keep user ids by default", async () => {
+      const html = await diffSnippet(before, after);
+
+      expect(html).toContain('data-id="model-2"');
+      expect(html).toContain('data-actorid="actor-2"');
+    });
+  });
+
   it("should trim table rows to show minimal diff including header", async () => {
     const before = new Revision({
       title: "Title",

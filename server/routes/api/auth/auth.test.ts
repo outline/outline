@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { subHours } from "date-fns";
+import { addHours, subHours } from "date-fns";
 import { randomUUID } from "node:crypto";
 import { Scope } from "@shared/types";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@server/test/factories";
 import { getTestServer, setSelfHosted } from "@server/test/support";
 import ValidateSSOAccessTask from "@server/queues/tasks/ValidateSSOAccessTask";
+import { getJWTPayload } from "@server/utils/jwt";
 
 const server = getTestServer();
 
@@ -70,6 +71,21 @@ describe("#auth.info", () => {
     const body = await res.json();
     expect(res.status).toEqual(200);
     expect(body.data.collaborationToken).toBeTruthy();
+  });
+
+  it("should not issue a collaboration token that outlives its session", async () => {
+    const user = await buildUser();
+    const expiresAt = addHours(new Date(), 1);
+    const res = await server.post("/api/auth.info", {
+      headers: {
+        Authorization: `Bearer ${user.getSessionToken(expiresAt)}`,
+      },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+    expect(getJWTPayload(body.data.collaborationToken).expiresAt).toEqual(
+      expiresAt.toISOString()
+    );
   });
 
   it.each([

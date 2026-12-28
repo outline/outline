@@ -1111,9 +1111,13 @@ describe("personal collection", () => {
 });
 
 describe("document owners", () => {
-  const setup = async (permission: DocumentPermission, isOwner: boolean) => {
+  const setup = async (
+    permission: DocumentPermission,
+    isOwner: boolean,
+    role = UserRole.Member
+  ) => {
     const team = await buildTeam();
-    const member = await buildUser({ teamId: team.id });
+    const member = await buildUser({ teamId: team.id, role });
     const collection = await buildCollection({
       teamId: team.id,
       permission: null,
@@ -1150,6 +1154,17 @@ describe("document owners", () => {
     expect(abilities.manageUsers).toEqual(false);
     expect(abilities.manageOwners).toEqual(false);
     expect(abilities.archive).toEqual(false);
+  });
+
+  it("should not allow a viewer that is an owner to manage the document", async () => {
+    const abilities = await setup(
+      DocumentPermission.ReadWrite,
+      true,
+      UserRole.Viewer
+    );
+    expect(abilities.update).toBeTruthy();
+    expect(abilities.manageUsers).toEqual(false);
+    expect(abilities.manageOwners).toEqual(false);
   });
 
   it("should not grant an owner with read access any further abilities", async () => {

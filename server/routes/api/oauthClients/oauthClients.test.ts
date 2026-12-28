@@ -346,6 +346,24 @@ describe("oauthClients.info", () => {
 });
 
 describe("oauthClients.create", () => {
+  it("should not allow a create scoped api key", async () => {
+    const admin = await buildAdmin();
+    const apiKey = await buildApiKey({ userId: admin.id, scope: ["create"] });
+
+    const res = await server.post("/api/oauthClients.create", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: {
+        name: "Test Client",
+        redirectUris: ["https://example.com/callback"],
+      },
+    });
+
+    expect(res.status).toEqual(403);
+    expect(await OAuthClient.count({ where: { teamId: admin.teamId } })).toBe(
+      0
+    );
+  });
+
   it("should require authentication", async () => {
     const res = await server.post("/api/oauthClients.create");
     const body = await res.json();

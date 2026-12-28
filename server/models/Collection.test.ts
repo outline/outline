@@ -797,3 +797,17 @@ describe("#owners", () => {
     ]);
   });
 });
+
+describe("#accessibleIds", () => {
+  it("should include a new collection for its creator straight away", async () => {
+    const user = await buildUser();
+    await Collection.accessibleIds(user);
+
+    const collection = await buildCollection({
+      teamId: user.teamId,
+      userId: user.id,
+    });
+
+    expect(await Collection.accessibleIds(user)).toContain(collection.id);
+  });
+});

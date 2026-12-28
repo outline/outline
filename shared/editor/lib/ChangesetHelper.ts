@@ -4,7 +4,10 @@ import type { Change, TokenEncoder } from "prosemirror-changeset";
 import { ChangeSet, simplifyChanges } from "prosemirror-changeset";
 import { ReplaceStep, type Step } from "prosemirror-transform";
 import ExtensionManager from "./ExtensionManager";
-import { recreateTransform } from "./prosemirror-recreate-transform";
+import {
+  MAX_RECREATE_COMPLEXITY,
+  recreateTransform,
+} from "./prosemirror-recreate-transform";
 import { richExtensions, withComments } from "../nodes";
 import type { ProsemirrorData } from "../../types";
 
@@ -156,15 +159,6 @@ function mergeInterleavedChanges<T extends { step: Step; slice: Slice | null }>(
 
   return result;
 }
-
-/**
- * The maximum estimated cost of computing a changeset, as the number of patch
- * operations multiplied by the document node size. Step recreation copies and
- * validates the full document once per operation, so its runtime grows with
- * this product; above the bound the changeset is skipped instead of blocking
- * the process for seconds or minutes.
- */
-const MAX_CHANGESET_COMPLEXITY = 50_000_000;
 
 /**
  * Marks that carry no document content and should not be surfaced as changes.
@@ -322,7 +316,7 @@ export class ChangesetHelper {
         complexSteps: false,
         wordDiffs: true,
         simplifyDiff: true,
-        maxComplexity: MAX_CHANGESET_COMPLEXITY,
+        maxComplexity: MAX_RECREATE_COMPLEXITY,
       });
 
       // Map steps to capture the actual content being replaced from the document

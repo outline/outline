@@ -227,10 +227,12 @@ describe("#comments.list", () => {
     const commentOne = await buildComment({
       userId: user.id,
       documentId: document.id,
+      createdAt: new Date(Date.now() - 1000),
     });
     const commentTwo = await buildResolvedComment(user, {
       userId: user.id,
       documentId: document.id,
+      createdAt: new Date(),
     });
     const content = {
       type: "doc",

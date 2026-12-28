@@ -7,6 +7,7 @@ import {
   TeamPreference,
 } from "@shared/types";
 import {
+  buildApiKey,
   buildUser,
   buildViewer,
   buildCollection,
@@ -446,6 +447,63 @@ describe("list_documents", () => {
     expect(searchQuery?.query).toEqual("Metaphysics");
   });
 
+  it("requires the search scope to search documents", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      title: "Metaphysics",
+    });
+    const auth = await buildOAuthAuthentication({
+      user,
+      scope: ["/api/documents.list"],
+    });
+    const apiKey = await buildApiKey({
+      userId: user.id,
+      scope: ["/api/documents.list"],
+    });
+
+    for (const token of [auth.accessToken!, apiKey.value!]) {
+      const search = await callMcpTool(server, token, "list_documents", {
+        query: "Metaphysics",
+      });
+      expect(search?.result?.isError).toBe(true);
+      expect(search?.result?.content?.[0]?.text).toContain(
+        "Access token does not have access to this resource"
+      );
+
+      const list = await callMcpTool(server, token, "list_documents");
+      expect(list?.result?.isError).toBeFalsy();
+      expect(JSON.stringify(list?.result?.content)).toContain(document.id);
+    }
+
+    expect(await SearchQuery.count({ where: { teamId: user.teamId } })).toEqual(
+      0
+    );
+  });
+
+  it.each([
+    [["/api/documents.list", "/api/documents.search"]],
+    [["documents:read"]],
+    [["read"]],
+    [["write"]],
+  ])("searches documents with scope %j", async (scope) => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      title: "Metaphysics",
+    });
+    const auth = await buildOAuthAuthentication({ user, scope });
+
+    const res = await callMcpTool(server, auth.accessToken!, "list_documents", {
+      query: "Metaphysics",
+    });
+
+    expect(res?.result?.isError).toBeFalsy();
+    expect(JSON.stringify(res?.result?.content)).toContain(document.id);
+  });
+
   it("does not record a search query when listing recent documents", async () => {
     const { user, accessToken } = await buildOAuthUser();
     const collection = await buildCollection({
@@ -703,6 +761,42 @@ describe("create_document", () => {
     expect(res?.result?.isError).toBe(true);
   });
 
+  it("requires template read scope to create from a template", async () => {
+    const user = await buildUser();
+    const template = await buildTemplate({
+      teamId: user.teamId,
+      userId: user.id,
+    });
+    const createOnly = await buildOAuthAuthentication({
+      user,
+      scope: ["documents:create"],
+    });
+    const withTemplates = await buildOAuthAuthentication({
+      user,
+      scope: ["documents:create", "templates:read"],
+    });
+    const input = { templateId: template.id, publish: false };
+
+    const denied = await callMcpTool(
+      server,
+      createOnly.accessToken!,
+      "create_document",
+      input
+    );
+    expect(denied?.result?.isError).toBe(true);
+    expect(
+      await Document.unscoped().count({ where: { templateId: template.id } })
+    ).toEqual(0);
+
+    const allowed = await callMcpTool(
+      server,
+      withTemplates.accessToken!,
+      "create_document",
+      input
+    );
+    expect(allowed?.result?.isError).not.toBe(true);
+  });
+
   it("does not allow a viewer to create a draft", async () => {
     const user = await buildViewer();
     const auth = await buildOAuthAuthentication({
@@ -858,6 +952,30 @@ describe("update_document", () => {
     expect(document.title).toEqual(title);
     expect(document.text).toEqual(text);
     expect(document.revisionCount).toEqual(revisionCount);
+  });
+
+  it("rejects unknown parameters without changing the document", async () => {
+    const { user, accessToken } = await buildOAuthUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      text: "original content",
+    });
+
+    const res = await callMcpTool(server, accessToken, "update_document", {
+      id: document.id,
+      mode: "append",
+      find: "original",
+      text: "replacement",
+    });
+
+    expect(res?.result?.isError).toBe(true);
+    expect(res?.result?.content?.[0]?.text).toContain(
+      'Unrecognized keys: "mode", "find"'
+    );
+
+    await document.reload();
+    expect(document.text).toEqual("original content");
   });
 
   it.each([undefined, "replace"])(

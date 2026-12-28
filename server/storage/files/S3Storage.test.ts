@@ -1,7 +1,11 @@
+import type * as AwsS3 from "@aws-sdk/client-s3";
 import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
+import type * as Presigner from "@aws-sdk/s3-request-presigner";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { vi } from "vitest";
 import { Week, Day } from "@shared/utils/time";
 import { createContext } from "@server/context";
+import env from "@server/env";
 import Logger from "@server/logging/Logger";
 import BaseStorage from "./BaseStorage";
 import S3Storage from "./S3Storage";
@@ -23,6 +27,50 @@ describe("S3Storage", () => {
       expect(options?.Conditions).not.toContainEqual(
         expect.arrayContaining(["$Content-Type"])
       );
+    });
+  });
+
+  describe("getPresignedPut", () => {
+    const { AWS_S3_UPLOAD_BUCKET_NAME, AWS_S3_ACCELERATE_URL } = env;
+
+    beforeEach(() => {
+      env.AWS_S3_UPLOAD_BUCKET_NAME = "bucket";
+      env.AWS_S3_ACCELERATE_URL = "";
+    });
+
+    afterEach(() => {
+      env.AWS_S3_UPLOAD_BUCKET_NAME = AWS_S3_UPLOAD_BUCKET_NAME;
+      env.AWS_S3_ACCELERATE_URL = AWS_S3_ACCELERATE_URL;
+    });
+
+    it("signs the Content-Type and Content-Length headers", async () => {
+      const sdk = await vi.importActual<typeof AwsS3>("@aws-sdk/client-s3");
+      const presigner = await vi.importActual<typeof Presigner>(
+        "@aws-sdk/s3-request-presigner"
+      );
+      vi.mocked(getSignedUrl).mockImplementationOnce(presigner.getSignedUrl);
+
+      const storage = new S3Storage();
+      const client = new sdk.S3Client({
+        region: "us-east-1",
+        credentials: { accessKeyId: "test", secretAccessKey: "test" },
+      });
+      Reflect.set(storage, "s3Promise", Promise.resolve({ sdk, client }));
+
+      const result = await storage.getPresignedPut(
+        "uploads/user/id/photo.png",
+        "private",
+        1000,
+        "image/png"
+      );
+
+      const signedHeaders = new URL(result.url).searchParams
+        .get("X-Amz-SignedHeaders")
+        ?.split(";");
+      expect(signedHeaders).toEqual(
+        expect.arrayContaining(["content-type", "content-length"])
+      );
+      expect(result.headers["Content-Type"]).toBe("image/png");
     });
   });
 

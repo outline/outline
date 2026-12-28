@@ -52,12 +52,12 @@ export default class PasteHandler extends Extension {
       new Plugin({
         key: this.key,
         props: {
-          transformPastedHTML(html: string) {
+          transformPastedHTML: (html: string) => {
             if (isDropboxPaper(html)) {
               // Fixes double paragraphs when pasting from Dropbox Paper
               html = html.replace(/<div><br><\/div>/gi, "<p></p>");
             }
-            return html;
+            return this.nestStrayLists(html);
           },
           transformPasted: (slice) => this.replaceSignedUrls(slice),
           handleDOMEvents: {
@@ -107,7 +107,8 @@ export default class PasteHandler extends Extension {
               // If the HTML on the clipboard is from Prosemirror then the best
               // compatibility is to just use the HTML parser, regardless of
               // whether it "looks" like Markdown, see: outline/outline#2416
-              if (html?.includes("data-pm-slice")) {
+              // A bare url is handled below, the same as one from elsewhere.
+              if (html?.includes("data-pm-slice") && !isBareUrl(slice)) {
                 return pasteIntoListItem(slice)(state, dispatch);
               }
 
@@ -404,6 +405,38 @@ export default class PasteHandler extends Extension {
     this.state.open = false;
   });
 
+  /**
+   * Moves a list that is a direct child of another list into the preceding
+   * list item, so that it is parsed as a nested list and not as a new empty
+   * item.
+   *
+   * @param html the HTML to transform.
+   * @returns the HTML with stray nested lists moved into list items.
+   */
+  private nestStrayLists(html: string): string {
+    if (!/<[ou]l[\s>]/i.test(html)) {
+      return html;
+    }
+
+    // A template keeps fragments such as a bare <tr> that a full document drops.
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const strayLists = template.content.querySelectorAll(
+      ":is(ul, ol) > ul, :is(ul, ol) > ol"
+    );
+    if (!strayLists.length) {
+      return html;
+    }
+
+    strayLists.forEach((list) => {
+      const previous = list.previousElementSibling;
+      if (previous?.tagName === "LI") {
+        previous.appendChild(list);
+      }
+    });
+    return template.innerHTML;
+  }
+
   private insertLink(href: string, title?: string) {
     const { view } = this.editor;
     const { state } = view;
@@ -697,6 +730,45 @@ function isContainingImage(html: string): boolean {
  */
 function isContainingTable(html: string): boolean {
   return html?.includes("<table");
+}
+
+/**
+ * Checks if the only content of a slice is a url, either as plain text or as a
+ * link to that same url. Formatted text and code are not a bare url.
+ *
+ * @param slice The slice to check.
+ * @returns True if the slice only contains a bare url.
+ */
+function isBareUrl(slice: Slice): boolean {
+  let block =
+    slice.content.childCount === 1 ? slice.content.firstChild : undefined;
+
+  // Blocks around copied text are open in the slice. A closed block was copied
+  // as a whole, so it must be kept unless it is a paragraph.
+  for (let depth = 1; depth < slice.openStart; depth++) {
+    block = block?.childCount === 1 ? block.firstChild : undefined;
+  }
+  if (
+    !block?.isTextblock ||
+    block.type.spec.code ||
+    (slice.openStart === 0 && block.type.name !== "paragraph")
+  ) {
+    return false;
+  }
+
+  const url = block.textContent.trim();
+  return (
+    !/\s/.test(url) &&
+    isUrl(url) &&
+    block.children.every(
+      (node) =>
+        node.isText &&
+        (!node.text?.trim() ||
+          node.marks.every(
+            (mark) => mark.type.name === "link" && mark.attrs.href === url
+          ))
+    )
+  );
 }
 
 function sliceSingleNode(slice: Slice) {

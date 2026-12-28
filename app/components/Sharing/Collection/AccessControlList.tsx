@@ -25,6 +25,8 @@ import { PublicAccess } from "./PublicAccess";
 import Flex from "@shared/components/Flex";
 import ButtonLink from "~/components/ButtonLink";
 import { showErrorToast } from "../components/toasts";
+import Logger from "~/utils/Logger";
+import { toError } from "@shared/utils/error";
 
 type Props = {
   /** Collection to which team members are supposed to be invited */
@@ -57,6 +59,22 @@ export const AccessControlList = observer(
       groupMembershipsInCollection.length > 0 ||
       membershipsInCollection.length > 0;
     const showLoading = !hasMemberships && loading;
+    const missingUserCount = membershipsInCollection.filter(
+      (membership) => !membership.user
+    ).length;
+
+    // Websocket events do not include users, so load them in bulk once the events stop.
+    React.useEffect(() => {
+      if (!visible || !missingUserCount) {
+        return;
+      }
+      const timeout = setTimeout(() => {
+        memberships.fetchAll({ id: collectionId }).catch((err) => {
+          Logger.error("Failed to load collection members", toError(err));
+        });
+      }, 500);
+      return () => clearTimeout(timeout);
+    }, [visible, missingUserCount, memberships, collectionId]);
 
     const containerRef = React.useRef<HTMLDivElement | null>(null);
     const publicAccessRef = React.useRef<HTMLDivElement | null>(null);

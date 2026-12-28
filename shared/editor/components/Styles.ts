@@ -40,6 +40,22 @@ const stickyTableHeader = keyframes`
 /** The space above a table for its column controls, it overlaps the block above. */
 const TABLE_CONTROLS_HEIGHT = 36;
 
+/** The space kept above a heading when the page scrolls to it. */
+const HEADING_SCROLL_OFFSET = 72;
+
+/**
+ * Matches the position anchor of a heading, which is the element before it. The
+ * cursor of a collaborator may be between them.
+ */
+const anchorOf = (heading: string) =>
+  `.${EditorStyleHelper.headingPositionAnchor}:has(+ ${heading}, + .${EditorStyleHelper.multiplayerCursor} + ${heading})`;
+
+/**
+ * Matches the position anchor of a heading that is the title of a toggle block.
+ * Excludes toggle blocks inside of other containers, such as tables and notices.
+ */
+const toggleHeadingAnchor = `.${EditorStyleHelper.toggleBlockContent} > .${EditorStyleHelper.headingPositionAnchor}:first-child:not(.ProseMirror :not(.${EditorStyleHelper.toggleBlock}, .${EditorStyleHelper.toggleBlockContent}) *)`;
+
 /** The frame of a file in the editor, which holds the progress bar of an upload. */
 const uploadFrame = `.${EditorStyleHelper.imageWrapper}, .${EditorStyleHelper.videoWrapper}, .widget, .${EditorStyleHelper.pdfWrapper}`;
 
@@ -644,7 +660,8 @@ const noticeStyle = () => css`
       background: none;
     }
 
-    .${EditorStyleHelper.codeBlock}.with-line-numbers::after {
+    .${EditorStyleHelper.codeBlock}.with-line-numbers
+    .${EditorStyleHelper.codeBlockLineNumber} {
       background: var(--notice-code-background);
     }
 
@@ -985,13 +1002,6 @@ img.ProseMirror-separator:has(+ .component-mention [data-display="card"]) {
         margin-right: -24px;
       }
     }
-
-    &:hover,
-    &.${EditorStyleHelper.dragHandleTarget} {
-      .heading-anchor {
-        opacity: 1;
-      }
-    }
   }
 
   // all of heading sizes are stepped down one from global styles, except h1
@@ -1208,6 +1218,16 @@ th .image .${EditorStyleHelper.imageWrapper} img {
   clear: initial;
 }
 
+// Text beside a floated image on a narrow screen wraps too much, so stack it
+@media (max-width: ${breakpoints.tablet - 1}px) {
+  .image-left-50,
+  .image-right-50 {
+    float: none;
+    margin: 0 0 1em;
+    clear: both;
+  }
+}
+
 .image-full-width {
   width: initial;
   max-width: 100vw;
@@ -1256,13 +1276,15 @@ th .image .${EditorStyleHelper.imageWrapper} img {
   cursor: col-resize;
 }
 
-.ProseMirror-hideselection *::selection {
+/* Nested editable content, such as math source and image captions, keeps its
+   own caret and selection while focused. */
+.ProseMirror-hideselection:not(:has([contenteditable="true"]:focus)) *::selection {
   background: transparent;
 }
-.ProseMirror-hideselection *::-moz-selection {
+.ProseMirror-hideselection:not(:has([contenteditable="true"]:focus)) *::-moz-selection {
   background: transparent;
 }
-.ProseMirror-hideselection {
+.ProseMirror-hideselection:not(:has([contenteditable="true"]:focus)) {
   caret-color: transparent;
 }
 
@@ -1373,10 +1395,10 @@ p:empty:has(+ .image-left-50, + .image-right-50),
   position: relative;
   top: -60px;
   visibility: hidden;
+}
 
-  &:hover {
-    text-decoration: none;
-  }
+.${EditorStyleHelper.headingPositionAnchor} {
+  top: -${HEADING_SCROLL_OFFSET}px;
 }
 
 .${EditorStyleHelper.headingPositionAnchor}:first-child,
@@ -1387,7 +1409,9 @@ p:empty:has(+ .image-left-50, + .image-right-50),
   & + h1,
   & + h2,
   & + h3,
-  & + h4 {
+  & + h4,
+  & + h5,
+  & + h6 {
     margin-top: 0;
   }
 }
@@ -1490,12 +1514,14 @@ h6:not(.placeholder):not([data-heading-prefix])::before {
   top: -0.1em;
 }
 
-.heading-anchor {
+.${EditorStyleHelper.headingCopyLink} {
   display: none;
+  visibility: visible;
+  pointer-events: auto;
   position: absolute;
   left: 0;
-  top: 0;
-  bottom: 0;
+  top: ${HEADING_SCROLL_OFFSET}px;
+  height: 1lh;
 
   /* Sit left of the block drag handle, or in its place when read-only. */
   margin-left: ${props.readOnly ? -26 : -38}px;
@@ -1513,19 +1539,67 @@ h6:not(.placeholder):not([data-heading-prefix])::before {
   padding: 0;
   font-weight: 500;
   font-family: ${props.theme.fontFamilyMono};
-  font-size: 16px;
-  line-height: 1;
+  font-size: inherit;
+  line-height: inherit;
   box-sizing: border-box;
+
+  &::before {
+    content: "#";
+    font-size: 16px;
+    line-height: 1;
+  }
 
   &:hover {
     opacity: 1;
     color: ${props.theme.text};
   }
+}
 
-  &:dir(rtl) {
-    margin-left: 0;
-    margin-right: ${props.readOnly ? -26 : -38}px;
+/* Match the font size and top margin of the heading. The anchor has no height,
+   so their margins collapse and the copy button aligns with the first line. */
+.ProseMirror > .${EditorStyleHelper.headingPositionAnchor} {
+  margin-top: 1em;
+  clear: both;
+
+  > .${EditorStyleHelper.headingCopyLink} {
+    display: inline-flex;
   }
+}
+
+${[1, 2, 3, 4, 5, 6]
+  .map(
+    (level) =>
+      `.ProseMirror > ${anchorOf(`h${level}`)},
+       ${toggleHeadingAnchor}:has(~ .${EditorStyleHelper.toggleBlockHead} > h${level}) { font-size: var(--font-size-h${level}); }`
+  )
+  .join("\n")}
+
+${anchorOf(`.heading-content:is(:hover, .${EditorStyleHelper.dragHandleTarget})`)} > .${EditorStyleHelper.headingCopyLink} {
+  opacity: 1;
+}
+
+${anchorOf(".heading-content:dir(rtl)")} > .${EditorStyleHelper.headingCopyLink} {
+  left: auto;
+  right: 0;
+  margin-left: 0;
+  margin-right: ${props.readOnly ? -26 : -38}px;
+}
+
+/* Sit beside the fold control, which follows the direction of the toggle block
+   rather than the heading. The padding keeps the button hovered up to it, and the
+   fade keeps it visible while the pointer crosses the drag handle. */
+${toggleHeadingAnchor} > .${EditorStyleHelper.headingCopyLink} {
+  display: inline-flex;
+  inset-inline: 0 auto;
+  margin-inline: ${props.readOnly ? -46 : -58}px 0;
+  width: ${props.readOnly ? 26 : 38}px;
+  padding-inline-end: ${props.readOnly ? 0 : 20}px;
+  transition: color 150ms ease-in-out, opacity 150ms ease-in-out;
+}
+
+.${EditorStyleHelper.headingPositionAnchor}:has(~ .${EditorStyleHelper.toggleBlockHead}:hover) > .${EditorStyleHelper.headingCopyLink},
+.${EditorStyleHelper.toggleBlockButton}:hover + .${EditorStyleHelper.toggleBlockContent} > .${EditorStyleHelper.headingPositionAnchor} > .${EditorStyleHelper.headingCopyLink} {
+  opacity: 1;
 }
 
 .ProseMirror > {
@@ -1535,9 +1609,6 @@ h6:not(.placeholder):not([data-heading-prefix])::before {
   h4,
   h5,
   h6 {
-    .heading-anchor {
-      display: inline-flex;
-    }
     &:not(.placeholder):not([data-heading-prefix])::before {
       display: ${props.readOnly ? "none" : "inline-block"};
     }
@@ -2989,6 +3060,11 @@ th:has(> .${EditorStyleHelper.tableFilterButton}.active) {
   /* the padding overlaps the block above, which must stay clickable */
   pointer-events: none;
 
+  /* keeps the scrollbar visible and draggable after the pointer comes from the table */
+  &:hover {
+    pointer-events: auto;
+  }
+
   /* fades the block above behind the controls, it does not scroll with the table */
   &:has(.${EditorStyleHelper.tableGripColumn}) {
     background: linear-gradient(${transparentize(1, props.theme.background)}, ${transparentize(0.15, props.theme.background)} 50%) 0 0 / 100% ${TABLE_CONTROLS_HEIGHT}px no-repeat;
@@ -3137,7 +3213,7 @@ del {
   // element carries the heading prefix, which is content and must be printed.
   .placeholder::before,
   .block-menu-trigger,
-  .heading-anchor,
+  .${EditorStyleHelper.headingCopyLink},
   button.show-source-button,
   h1:not(.placeholder):not([data-heading-prefix])::before,
   h2:not(.placeholder):not([data-heading-prefix])::before,
@@ -3164,6 +3240,31 @@ del {
   pre {
     overflow-x: hidden;
     white-space: pre-wrap;
+  }
+
+  // A page cannot scroll, so wide tables drop their column widths and wrap
+  // their content to fit the page instead of being cut off at the edge.
+  .${EditorStyleHelper.tableScrollable} {
+    overflow: visible;
+  }
+
+  table {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  col {
+    width: auto !important;
+  }
+
+  td,
+  th {
+    min-width: 0 !important;
+    overflow-wrap: anywhere;
+
+    .${EditorStyleHelper.codeWord} {
+      white-space: normal;
+    }
   }
 
   em,
@@ -3198,11 +3299,9 @@ li > .${EditorStyleHelper.toggleBlock} {
     }
     /* Folded content is always included when printing */
     @media not print {
-      > .${EditorStyleHelper.toggleBlockContent} > :is(:not(.${EditorStyleHelper.toggleBlockHead})) {
+      /* The anchor of the title stays rendered so that links can scroll to it */
+      > .${EditorStyleHelper.toggleBlockContent} > :not(.${EditorStyleHelper.toggleBlockHead}, .${EditorStyleHelper.headingPositionAnchor}:first-child) {
         display: none;
-      }
-      > .${EditorStyleHelper.toggleBlockContent} > :is(a.heading-name) {
-        display: unset;
       }
       > .${EditorStyleHelper.toggleBlockButton} svg {
         transform: rotate(var(--rotate-by));
