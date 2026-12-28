@@ -1,9 +1,8 @@
-import { format as formatDate } from "date-fns";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import Text from "@shared/components/Text";
-import { dateLocale } from "@shared/utils/date";
+import { dateToAbsolute } from "@shared/utils/date";
 import { RevisionHelper } from "@shared/utils/RevisionHelper";
 import type Document from "~/models/Document";
 import type Event from "~/models/Event";
@@ -45,7 +44,6 @@ export function HighlightChangesControl({
       (item): item is Revision => item instanceof Revision
     );
 
-    const locale = dateLocale(userLocale);
     const resolvedSelectedId =
       selectedRevisionId === "latest" && document
         ? RevisionHelper.latestId(document.id)
@@ -82,9 +80,7 @@ export function HighlightChangesControl({
         lastHeadingYear = revYear;
       }
 
-      const dateLabel = formatDate(revDate, "MMM do, h:mm a", {
-        locale,
-      });
+      const dateLabel = dateToAbsolute(revDate, "shortDateTime", userLocale);
       const collaboratorText = revisionCollaboratorText(rev, t);
 
       options.push({

@@ -135,7 +135,7 @@ function GitHub() {
                             <Time
                               dateTime={integration.createdAt}
                               relative={false}
-                              format={{ en_US: "MMMM d, y" }}
+                              format="date"
                             />
                           </>
                         ) : (

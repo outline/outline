@@ -1,7 +1,11 @@
-import { format as formatDate } from "date-fns";
 import { useState, useRef, useEffect } from "react";
-import type { locales } from "@shared/utils/date";
-import { dateLocale, dateToRelative, parseISODate } from "@shared/utils/date";
+import type { AbsoluteDateStyle } from "@shared/utils/date";
+import {
+  dateLocale,
+  dateToAbsolute,
+  dateToRelative,
+  parseISODate,
+} from "@shared/utils/date";
 import useUserLocale from "~/hooks/useUserLocale";
 
 let callbacks: (() => void)[] = [];
@@ -25,27 +29,17 @@ export type Props = {
   addSuffix?: boolean;
   shorten?: boolean;
   relative?: boolean;
-  format?: Partial<Record<keyof typeof locales, string>>;
+  format?: AbsoluteDateStyle;
 };
 
 export const useLocaleTime = ({
   addSuffix,
   dateTime,
   shorten,
-  format,
+  format = "dateTime",
   relative,
 }: Props) => {
   const userLocale = useUserLocale();
-  const dateFormatLong: Record<string, string> = {
-    en_US: "MMMM do, yyyy h:mm a",
-    fr_FR: "'Le 'd MMMM yyyy 'à' H:mm",
-    de_DE: "d. MMMM yyyy 'um' H:mm",
-  };
-  const formatLocaleLong =
-    (userLocale ? dateFormatLong[userLocale] : undefined) ??
-    "MMMM do, yyyy h:mm a";
-  // @ts-expect-error fallback to formatLocaleLong
-  const formatLocale = format?.[userLocale] ?? formatLocaleLong;
   const [, setMinutesMounted] = useState(0);
   const callback = useRef<(() => void) | undefined>(undefined);
 
@@ -69,15 +63,11 @@ export const useLocaleTime = ({
     shorten,
   });
 
-  const tooltipContent = formatDate(date, formatLocaleLong, {
-    locale,
-  });
+  const tooltipContent = dateToAbsolute(date, "dateTime", userLocale);
   const content =
     relative !== false
       ? relativeContent
-      : formatDate(date, formatLocale, {
-          locale,
-        });
+      : dateToAbsolute(date, format, userLocale);
 
   return {
     content,

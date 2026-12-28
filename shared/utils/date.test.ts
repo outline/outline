@@ -1,5 +1,6 @@
 import {
   dateRangeToReadable,
+  dateToAbsolute,
   dateToReadable,
   dateToRelativeReadable,
   dateToTimestamp,
@@ -110,6 +111,36 @@ describe("dateToReadable", () => {
     expect(
       normalize(dateToRelativeReadable(toISODateTime(today), t, "uk_UA"))
     ).toBe("Today о 13:00");
+  });
+});
+
+describe("dateToAbsolute", () => {
+  const date = new Date(2026, 11, 5, 18, 22);
+
+  it("keeps the US English patterns, also without a language", () => {
+    expect(dateToAbsolute(date, "dateTime", "en_US")).toBe(
+      "December 5th, 2026 6:22 PM"
+    );
+    expect(dateToAbsolute(date, "shortDateTime", "en_US")).toBe(
+      "Dec 5th, 6:22 PM"
+    );
+    expect(dateToAbsolute(date, "date", "en_US")).toBe("December 5, 2026");
+    expect(dateToAbsolute(date, "shortDate")).toBe("Dec 05, 2026");
+  });
+
+  it("uses the word order and clock of other languages", () => {
+    expect(normalize(dateToAbsolute(date, "dateTime", "en_GB"))).toBe(
+      "5 December 2026 at 18:22"
+    );
+    expect(normalize(dateToAbsolute(date, "shortDateTime", "en_GB"))).toBe(
+      "5 Dec, 18:22"
+    );
+    expect(normalize(dateToAbsolute(date, "date", "it_IT"))).toBe(
+      "5 dicembre 2026"
+    );
+    expect(normalize(dateToAbsolute(date, "shortDate", "it_IT"))).toBe(
+      "5 dic 2026"
+    );
   });
 });
 
