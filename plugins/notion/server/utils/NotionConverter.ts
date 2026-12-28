@@ -38,6 +38,7 @@ import { NoticeTypes } from "@shared/editor/nodes/Notice";
 import type { ProsemirrorData, ProsemirrorDoc } from "@shared/types";
 import { MentionType } from "@shared/types";
 import type { ColorValue } from "@shared/utils/color";
+import { schema } from "@server/editor";
 import Logger from "@server/logging/Logger";
 import type { Block } from "../../shared/types";
 
@@ -52,6 +53,13 @@ const notionColors: Record<string, ColorValue> = {
   purple: "purple",
   pink: "pink",
   red: "red",
+};
+
+/** Notion list item blocks and the list node that wraps them. */
+const listTypes: Record<string, string> = {
+  bulleted_list_item: "bullet_list",
+  numbered_list_item: "ordered_list",
+  to_do: "checkbox_list",
 };
 
 export type NotionPage = PageObjectResponse & {
@@ -116,7 +124,7 @@ export class NotionConverter {
       return undefined;
     };
 
-    let wrappingList;
+    let wrappingList: ProsemirrorData | undefined;
     const children = [] as ProsemirrorData[];
 
     if (!item.children) {
@@ -131,43 +139,15 @@ export class NotionConverter {
 
       // Ensure lists are wrapped correctly – we require a wrapping element
       // whereas Notion does not
-      // TODO: Handle mixed list
-      if (child.type === "numbered_list_item") {
-        if (!wrappingList) {
-          wrappingList = {
-            type: "ordered_list",
-            content: [] as ProsemirrorData[],
-          };
-        }
-
-        wrappingList.content.push(...(isArray(mapped) ? mapped : [mapped]));
-        continue;
-      }
-      if (child.type === "bulleted_list_item") {
-        if (!wrappingList) {
-          wrappingList = {
-            type: "bullet_list",
-            content: [] as ProsemirrorData[],
-          };
-        }
-
-        wrappingList.content.push(...(isArray(mapped) ? mapped : [mapped]));
-        continue;
-      }
-      if (child.type === "to_do") {
-        if (!wrappingList) {
-          wrappingList = {
-            type: "checkbox_list",
-            content: [] as ProsemirrorData[],
-          };
-        }
-
-        wrappingList.content.push(...(isArray(mapped) ? mapped : [mapped]));
-        continue;
-      }
-      if (wrappingList) {
+      const listType = listTypes[child.type];
+      if (wrappingList && wrappingList.type !== listType) {
         children.push(wrappingList);
         wrappingList = undefined;
+      }
+      if (listType) {
+        wrappingList ??= { type: listType, content: [] };
+        wrappingList.content?.push(...(isArray(mapped) ? mapped : [mapped]));
+        continue;
       }
       children.push(...(isArray(mapped) ? mapped : [mapped]));
     }
@@ -191,20 +171,42 @@ export class NotionConverter {
       red_background: NoticeTypes.Warning,
     };
 
-    return {
-      type: "container_notice",
-      attrs: {
-        style:
-          colorToNoticeType[item.callout.color as string] ?? NoticeTypes.Info,
+    const style =
+      colorToNoticeType[item.callout.color as string] ?? NoticeTypes.Info;
+    const noticeType = schema.nodes.container_notice;
+    const inside: ProsemirrorData[] = [];
+    const after: ProsemirrorData[] = [];
+    let open: ProsemirrorData[] | undefined = inside;
+
+    // Children that a notice cannot contain follow it, and a new notice
+    // continues after them so the order is kept.
+    for (const child of this.mapChildren(item)) {
+      if (!noticeType.contentMatch.matchType(schema.nodes[child.type])) {
+        after.push(child);
+        open = undefined;
+        continue;
+      }
+      if (!open) {
+        open = [];
+        after.push({ type: noticeType.name, attrs: { style }, content: open });
+      }
+      open.push(child);
+    }
+
+    return [
+      {
+        type: noticeType.name,
+        attrs: { style },
+        content: [
+          {
+            type: "paragraph",
+            content: item.callout.rich_text.map(this.rich_text).filter(Boolean),
+          },
+          ...inside,
+        ],
       },
-      content: [
-        {
-          type: "paragraph",
-          content: item.callout.rich_text.map(this.rich_text).filter(Boolean),
-        },
-        ...this.mapChildren(item),
-      ],
-    };
+      ...after,
+    ];
   }
 
   private static column_list(item: Block<ColumnListBlockObjectResponse>) {
@@ -392,7 +394,10 @@ export class NotionConverter {
         text: item.text.content,
         marks: [
           ...mapAttrs(),
-          NotionConverter.colorMark(item.annotations.color),
+          // Inline code cannot have a color.
+          item.annotations.code
+            ? undefined
+            : NotionConverter.colorMark(item.annotations.color),
           ...(item.text.link
             ? [{ type: "link", attrs: { href: item.text.link.url } }]
             : []),

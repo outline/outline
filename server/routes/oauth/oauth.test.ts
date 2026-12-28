@@ -310,6 +310,7 @@ describe("#oauth.register", () => {
     });
 
     expect(res.status).toEqual(404);
+    expect((await res.json()).error).toEqual("invalid_request");
   });
 });
 
@@ -746,6 +747,7 @@ describe("POST /oauth/authorize", () => {
 
     expect(res.status).toEqual(403);
     expect(res.headers.get("location")).toBeNull();
+    expect((await res.json()).error).toEqual("access_denied");
   });
 
   it("should issue an authorization code for a session", async () => {
