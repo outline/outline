@@ -119,6 +119,7 @@ router.post(
             type: UnfurlResourceType.Mention,
             user,
             document,
+            viewer: actor,
           },
           {
             includeEmail: !!can(actor, "readEmail", user),
