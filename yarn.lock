@@ -14465,7 +14465,7 @@ __metadata:
     prosemirror-schema-list: "npm:^1.6.1"
     prosemirror-state: "npm:^1.4.4"
     prosemirror-tables: "npm:^1.8.5"
-    prosemirror-transform: "npm:^1.12.8"
+    prosemirror-transform: "npm:^1.13.1"
     prosemirror-view: "npm:^1.44.4"
     proxy-from-env: "npm:^1.1.0"
     query-string: "npm:^9.5.1"
@@ -15645,12 +15645,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prosemirror-model@npm:^1.0.0, prosemirror-model@npm:^1.21.0, prosemirror-model@npm:^1.25.0, prosemirror-model@npm:^1.25.12, prosemirror-model@npm:^1.25.13, prosemirror-model@npm:^1.25.4":
-  version: 1.25.13
-  resolution: "prosemirror-model@npm:1.25.13"
+"prosemirror-model@npm:^1.0.0, prosemirror-model@npm:^1.25.0, prosemirror-model@npm:^1.25.12, prosemirror-model@npm:^1.25.13, prosemirror-model@npm:^1.25.4, prosemirror-model@npm:^1.26.0":
+  version: 1.26.0
+  resolution: "prosemirror-model@npm:1.26.0"
   dependencies:
     orderedmap: "npm:^2.0.0"
-  checksum: 10c0/139f68e846ac31f6ce29721d17fb4d493ccfdb52c0459c876a926421c72a1c27f041c78ba1a5bf55850b351b066235b177d03492904254a3c8a9e9c0a4c08dc9
+  checksum: 10c0/ee0e47820b577dd1ac5ba296cfda65f50edfc3a766409310e3bb2dd3296b9df773dfa74ff3b3cdec362cc3e51e28357c5c6b4f4147d6e2a7af9ea1016e9a6bae
   languageName: node
   linkType: hard
 
@@ -15689,12 +15689,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prosemirror-transform@npm:^1.0.0, prosemirror-transform@npm:^1.1.0, prosemirror-transform@npm:^1.10.2, prosemirror-transform@npm:^1.10.5, prosemirror-transform@npm:^1.12.8, prosemirror-transform@npm:^1.13.0, prosemirror-transform@npm:^1.7.3":
-  version: 1.13.0
-  resolution: "prosemirror-transform@npm:1.13.0"
+"prosemirror-transform@npm:^1.0.0, prosemirror-transform@npm:^1.1.0, prosemirror-transform@npm:^1.10.2, prosemirror-transform@npm:^1.10.5, prosemirror-transform@npm:^1.13.0, prosemirror-transform@npm:^1.13.1, prosemirror-transform@npm:^1.7.3":
+  version: 1.13.1
+  resolution: "prosemirror-transform@npm:1.13.1"
   dependencies:
-    prosemirror-model: "npm:^1.21.0"
-  checksum: 10c0/cd03385e6c1e54d0d79b27db8abd6c351a182ab0ebed50fb11268fd1e2e9d105c71130505a9660462ee5d76a21f3d2f742dd1e8671bfec0bc60a9801e538cee9
+    prosemirror-model: "npm:^1.26.0"
+  checksum: 10c0/ad13041b13cc8505a1d45f59c5de9a32af7810846a2413846d6795f51e4102cbfbfc58be9d58eee0b46d90fade2e5abe42506aa88f7f6ffe7f690299e0901c85
   languageName: node
   linkType: hard
 
