@@ -1720,13 +1720,9 @@ class Document extends ArchivableModel<
       ignoredNodes: ["image"],
     });
     const lines = compact(plainText.split("\n").map((line) => line.trim()));
-    const notEmpty = lines.length >= 1;
 
-    if (this.version) {
-      return notEmpty ? lines[0] : "";
-    }
-
-    return notEmpty ? lines[1] : "";
+    // The first line of a document without a version is its title.
+    return (this.version ? lines[0] : lines[1]) ?? "";
   };
 
   /**

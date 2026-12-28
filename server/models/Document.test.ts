@@ -162,6 +162,16 @@ paragraph 2`,
     });
     expect(inline.getSummary()).toBe("paragraph");
   });
+
+  it("should return an empty string when only the title remains", async () => {
+    const document = await buildDocument({
+      version: 0,
+      text: `# Heading
+
+![Copyright](https://example.com/slide.png)`,
+    });
+    expect(document.getSummary()).toBe("");
+  });
 });
 
 describe("#destroyWithCtx", () => {
