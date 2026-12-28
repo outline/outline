@@ -1,3 +1,4 @@
+import type { User } from "@server/models";
 import {
   buildAdmin,
   buildApiKey,
@@ -239,6 +240,58 @@ describe("#apiKeys.list", () => {
 
     expect(res.status).toEqual(200);
     expect(body.data.length).toEqual(0);
+  });
+
+  it("should return total matching the visible api keys", async () => {
+    const admin = await buildAdmin();
+    const user = await buildUser({ teamId: admin.teamId });
+    await buildApiKey({ userId: user.id, name: "Example One" });
+    await buildApiKey({ userId: user.id, name: "Example Two" });
+    await buildApiKey({ userId: user.id, name: "Other" });
+    await buildApiKey({ userId: admin.id, name: "Example Admin" });
+    await buildApiKey({ name: "Example Elsewhere" });
+
+    const list = async (actor: User, body: Record<string, unknown>) => {
+      const res = await server.post("/api/apiKeys.list", actor, { body });
+      expect(res.status).toEqual(200);
+      return res.json();
+    };
+
+    const teamKeys = await list(admin, { limit: 1 });
+    expect(teamKeys.data).toHaveLength(1);
+    expect(teamKeys.pagination.total).toEqual(4);
+
+    const ownKeys = await list(user, { limit: 1 });
+    expect(ownKeys.pagination.total).toEqual(3);
+
+    const userKeys = await list(admin, { limit: 1, userId: user.id });
+    expect(userKeys.pagination.total).toEqual(3);
+
+    const matchingKeys = await list(user, { limit: 1, query: "example" });
+    expect(matchingKeys.pagination.total).toEqual(2);
+  });
+
+  it("should page through all api keys for client requests", async () => {
+    const user = await buildUser();
+    for (let i = 0; i < 3; i++) {
+      await buildApiKey({ userId: user.id });
+    }
+
+    const list = async (offset: number) => {
+      const res = await server.post("/api/apiKeys.list", user, {
+        body: { limit: 2, offset },
+        headers: { "x-client-version": "1" },
+      });
+      return res.json();
+    };
+
+    const first = await list(0);
+    expect(first.data).toHaveLength(2);
+    expect(first.pagination.total).toEqual(3);
+
+    const last = await list(2);
+    expect(last.data).toHaveLength(1);
+    expect(last.pagination.total).toEqual(3);
   });
 
   it("should allow viewers to list their own api keys", async () => {
