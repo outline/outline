@@ -40,7 +40,7 @@ export function attachmentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           contentType: z
             .string()
             .describe("The MIME type of the file, e.g. image/png, image/jpeg."),

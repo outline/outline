@@ -146,7 +146,7 @@ export function fetchTool(server: McpServer, scopes: string[]) {
         openWorldHint: false,
         readOnlyHint: true,
       },
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         resource: z.enum(allowedTypes).describe("The resource to fetch."),
         id: z
           .string()

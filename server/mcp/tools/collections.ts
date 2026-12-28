@@ -65,7 +65,7 @@ export function collectionTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: true,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           query: optionalString().describe(
             "An optional search query to filter collections by name."
           ),
@@ -183,7 +183,7 @@ export function collectionTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           name: z.string().describe("The name of the collection."),
           description: z
             .string()
@@ -272,7 +272,7 @@ export function collectionTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the collection to update."),
@@ -342,7 +342,7 @@ export function collectionTools(server: McpServer, scopes: string[]) {
 
             // A write that changes nothing must fail loud rather than return a
             // success the caller would read as a completed write — the request
-            // either carried no recognized fields or values identical to the
+            // either carried no fields or values identical to the
             // current collection.
             if (!collection.changed()) {
               return error(
@@ -386,7 +386,7 @@ export function collectionTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the collection to delete."),

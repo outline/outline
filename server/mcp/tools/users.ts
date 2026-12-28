@@ -36,7 +36,7 @@ export function userTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: true,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           query: optionalString().describe(
             "An optional search query to filter users by name or email."
           ),
