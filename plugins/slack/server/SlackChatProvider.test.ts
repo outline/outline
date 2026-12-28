@@ -28,6 +28,7 @@ import {
 import { server as mswServer } from "@server/test/msw";
 import { getTestServer } from "@server/test/support";
 import env from "./env";
+import { SlackChatProvider } from "./SlackChatProvider";
 import * as Slack from "./slack";
 
 const server = getTestServer();
@@ -827,4 +828,40 @@ describe("#hooks.interactive block actions", () => {
     });
     expect(bodies[1]).toEqual({ delete_original: true });
   });
+});
+
+describe("#postMessage", () => {
+  const post = (status: number) => {
+    const url = "https://hooks.slack.com/services/T0/B0/postMessage";
+    const integration = Integration.build<Integration<IntegrationType.Post>>({
+      service: IntegrationService.Slack,
+      type: IntegrationType.Post,
+      settings: { url, channel: "general", channelId: "C0" },
+    });
+    mswServer.use(http.post(url, () => new HttpResponse(null, { status })));
+
+    return new SlackChatProvider().postMessage(integration, {
+      text: "Hello",
+      visibility: "conversation",
+      cards: [],
+    });
+  };
+
+  it("should return true when the message is posted", async () => {
+    await expect(post(200)).resolves.toEqual(true);
+  });
+
+  it.each([404, 410])(
+    "should return false when the webhook responds with %i",
+    async (status) => {
+      await expect(post(status)).resolves.toEqual(false);
+    }
+  );
+
+  it.each([429, 500])(
+    "should reject when the webhook responds with %i, so that the queue retries",
+    async (status) => {
+      await expect(post(status)).rejects.toThrow(`status ${status}`);
+    }
+  );
 });

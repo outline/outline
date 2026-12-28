@@ -94,9 +94,11 @@ export abstract class BaseChatProvider<TTarget = unknown> {
    *
    * @param integration the post integration.
    * @param message the message to post.
+   * @returns false if the channel can no longer receive messages.
+   * @throws if the post failed and can be retried.
    */
   public abstract postMessage(
     integration: Integration<IntegrationType.Post>,
     message: ChatMessage
-  ): Promise<void>;
+  ): Promise<boolean>;
 }

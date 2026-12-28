@@ -28,6 +28,9 @@ import * as T from "./schema";
 import { SlackMessageHelper } from "./SlackMessageHelper";
 import * as Slack from "./slack";
 
+/** Statuses for a removed webhook or archived channel, where a retry cannot succeed. */
+const deadWebhookStatuses = [404, 410];
+
 /** The data needed to reply to a Slack event. */
 export interface SlackReplyTarget {
   /** The response URL sent with commands and interactions. */
@@ -160,11 +163,13 @@ export class SlackChatProvider extends BaseChatProvider<SlackReplyTarget> {
   public async postMessage(
     integration: Integration<IntegrationType.Post>,
     message: ChatMessage
-  ): Promise<void> {
-    await this.send(
+  ): Promise<boolean> {
+    const response = await this.send(
       integration.settings.url,
-      SlackMessageHelper.toPayload(message)
+      SlackMessageHelper.toPayload(message),
+      deadWebhookStatuses
     );
+    return response.ok;
   }
 
   private async respondToBlockAction(
@@ -282,7 +287,11 @@ export class SlackChatProvider extends BaseChatProvider<SlackReplyTarget> {
     return visibility === "conversation" ? "in_channel" : "ephemeral";
   }
 
-  private async send(url: string, payload: Record<string, unknown>) {
+  private async send(
+    url: string,
+    payload: Record<string, unknown>,
+    allowedStatuses: number[] = []
+  ) {
     const response = await fetch(url, {
       method: "POST",
       headers: {
@@ -292,10 +301,12 @@ export class SlackChatProvider extends BaseChatProvider<SlackReplyTarget> {
       timeout: 10 * Second.ms,
     });
 
-    if (!response.ok) {
+    if (!response.ok && !allowedStatuses.includes(response.status)) {
       throw InvalidRequestError(
         `Slack responded with status ${response.status}`
       );
     }
+
+    return response;
   }
 }

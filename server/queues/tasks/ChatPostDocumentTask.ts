@@ -1,7 +1,20 @@
-import { IntegrationType } from "@shared/types";
+import { Op } from "sequelize";
+import { IntegrationType, NotificationEventType } from "@shared/types";
+import type { BaseChatProvider } from "@server/chat/BaseChatProvider";
 import { ChatMessageHelper } from "@server/chat/ChatMessageHelper";
 import { ChatService } from "@server/chat/ChatService";
-import { Document, Integration, Team } from "@server/models";
+import { createContext } from "@server/context";
+import Logger from "@server/logging/Logger";
+import {
+  Collection,
+  Document,
+  Integration,
+  Notification,
+  Team,
+  User,
+} from "@server/models";
+import { can } from "@server/policies";
+import { sequelize } from "@server/storage/database";
 import { BaseTask } from "./base/BaseTask";
 
 interface Props {
@@ -40,7 +53,7 @@ export default class ChatPostDocumentTask extends BaseTask<Props> {
         ? `${document.createdBy.name} published "${document.displayTitle}"`
         : `${document.updatedBy.name} updated "${document.displayTitle}"`;
 
-    await provider.postMessage(
+    const posted = await provider.postMessage(
       integration as Integration<IntegrationType.Post>,
       {
         text: ChatMessageHelper.escape(text),
@@ -50,5 +63,63 @@ export default class ChatPostDocumentTask extends BaseTask<Props> {
         ],
       }
     );
+
+    if (!posted) {
+      await this.disconnect(integration, provider);
+    }
+  }
+
+  /**
+   * Deletes an integration whose channel can no longer receive messages, and
+   * notifies the user that connected it.
+   */
+  private async disconnect({ id }: Integration, provider: BaseChatProvider) {
+    await sequelize.transaction(async (transaction) => {
+      // The lock ensures that only one of several concurrent tasks notifies.
+      const integration = await Integration.findByPk(id, {
+        transaction,
+        lock: transaction.LOCK.NO_KEY_UPDATE,
+      });
+      if (!integration) {
+        return;
+      }
+
+      await integration.destroyWithCtx(
+        createContext({ authType: null, transaction })
+      );
+      Logger.info("task", "Disconnected integration with a dead channel", {
+        integrationId: id,
+        service: provider.service,
+      });
+
+      const { userId, collectionId } = integration;
+      const user = await User.findOne({
+        where: { id: userId, suspendedAt: { [Op.is]: null } },
+        transaction,
+      });
+      if (!user || !collectionId) {
+        return;
+      }
+
+      const collection = await Collection.findByPk(collectionId, {
+        userId,
+        transaction,
+      });
+      if (!can(user, "read", collection)) {
+        return;
+      }
+
+      await Notification.create(
+        {
+          event: NotificationEventType.DisconnectIntegration,
+          userId,
+          actorId: userId,
+          teamId: user.teamId,
+          collectionId,
+          data: { service: provider.service, serviceName: provider.name },
+        },
+        { transaction }
+      );
+    });
   }
 }

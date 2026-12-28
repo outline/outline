@@ -45,5 +45,7 @@ export class TestChatProvider extends BaseChatProvider<TestChatTarget> {
     return this.install;
   }
 
-  public async postMessage() {}
+  public async postMessage() {
+    return true;
+  }
 }

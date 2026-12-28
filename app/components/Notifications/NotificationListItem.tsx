@@ -36,6 +36,7 @@ type Props = {
 
 function NotificationListItem({ notification, onNavigate }: Props) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const { collections } = useStores();
   const collectionId = notification.document?.collectionId;
   const collection = collectionId ? collections.get(collectionId) : undefined;
@@ -45,6 +46,8 @@ function NotificationListItem({ notification, onNavigate }: Props) {
     notification.accessRequestStatus === "pending";
 
   const isExport = notification.event === NotificationEventType.ExportCompleted;
+  const isDisconnect =
+    notification.event === NotificationEventType.DisconnectIntegration;
   const { fileOperation, downloadUrl } = notification;
 
   const handleClick: React.MouseEventHandler<HTMLAnchorElement> = (event) => {
@@ -85,11 +88,15 @@ function NotificationListItem({ notification, onNavigate }: Props) {
         <Container gap={8} $unread={!notification.viewedAt}>
           {isExport ? (
             <ExportIcon state={fileOperation?.state} />
+          ) : isDisconnect ? (
+            <IconWrapper>
+              <WarningIcon color={theme.danger} />
+            </IconWrapper>
           ) : (
             <StyledAvatar model={notification.actor} />
           )}
           <Flex column>
-            {isExport ? (
+            {isExport || isDisconnect ? (
               <Text as="div" size="small">
                 <Text weight="bold">{notification.subject(t)}</Text>{" "}
                 {notification.eventText(t)}
