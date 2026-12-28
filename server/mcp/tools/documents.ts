@@ -107,7 +107,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: true,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           query: optionalString().describe(
             "A search query to find documents by content or title. When omitted, returns recent documents."
           ),
@@ -375,7 +375,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: true,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           collectionId: z
             .string()
             .describe(
@@ -421,7 +421,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: true,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           title: optionalString().describe(
             "The title of the document. Defaults to the template's title when a templateId is provided."
           ),
@@ -574,7 +574,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the document to move."),
@@ -693,7 +693,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the document to update."),
@@ -856,7 +856,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
             // Every save increments revisionCount, so an unchanged count means
             // nothing was persisted. Fail loud rather than return a success
             // the caller would read as a completed write — the request either
-            // carried no recognized fields or values identical to the current
+            // carried no fields or values identical to the current
             // document.
             return result.revisionCount === revisionCount ? null : result;
           });
@@ -926,7 +926,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the document to delete."),
@@ -1002,7 +1002,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the document to restore."),

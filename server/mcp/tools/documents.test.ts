@@ -954,6 +954,30 @@ describe("update_document", () => {
     expect(document.revisionCount).toEqual(revisionCount);
   });
 
+  it("rejects unknown parameters without changing the document", async () => {
+    const { user, accessToken } = await buildOAuthUser();
+    const document = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      text: "original content",
+    });
+
+    const res = await callMcpTool(server, accessToken, "update_document", {
+      id: document.id,
+      mode: "append",
+      find: "original",
+      text: "replacement",
+    });
+
+    expect(res?.result?.isError).toBe(true);
+    expect(res?.result?.content?.[0]?.text).toContain(
+      'Unrecognized keys: "mode", "find"'
+    );
+
+    await document.reload();
+    expect(document.text).toEqual("original content");
+  });
+
   it.each([undefined, "replace"])(
     "allows an empty findText with editMode %s",
     async (editMode) => {

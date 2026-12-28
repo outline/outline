@@ -52,7 +52,7 @@ export function templateTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: true,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           collectionId: optionalString().describe(
             "A collection ID to filter templates by. Omit to include workspace-wide templates and templates from all accessible collections."
           ),

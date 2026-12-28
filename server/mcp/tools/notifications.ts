@@ -45,7 +45,7 @@ export function notificationTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: true,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           filters: NotificationsFilterListSchema.optional().describe(
             'Filter expressions, combined with AND, in the same shape as the REST API. A condition is {"field", "operator", "value"}, and a group is {"operator": "AND" | "OR", "filters": [...]}. Fields: event, actorId, documentId, collectionId, createdAt, viewedAt, archivedAt. Unread notifications have viewedAt isNull, for example [{"field": "viewedAt", "operator": "isNull"}]. Date fields also accept an ISO 8601 duration such as "-P1D" with gt, gte, lt or lte. Archived notifications are excluded unless a filter references archivedAt.'
           ),
@@ -120,7 +120,7 @@ export function notificationTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           ids: z
             .array(z.uuid())
             .min(1)
