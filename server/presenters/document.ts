@@ -49,8 +49,7 @@ async function presentDocument(
       ? {
           signedUrls: Hour.seconds,
           teamId: document.teamId,
-          removeMarks: ["comment"],
-          removeMentionUserIds: true,
+          isPublic: true,
           internalUrlBase: `/s/${options.shareId}`,
         }
       : undefined

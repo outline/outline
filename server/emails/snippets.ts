@@ -198,7 +198,7 @@ async function renderDiffSnippet(
   // Match the content filtering of the document presenter.
   const filters = {
     removeMarks: ["comment"],
-    removeMentionUserIds: options?.removeMentionUserIds,
+    isPublic: options?.isPublic,
   };
   const beforeJSON = await DocumentHelper.toJSON(before, filters);
   const afterJSON = await DocumentHelper.toJSON(after, filters);

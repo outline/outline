@@ -112,9 +112,7 @@ const presentDocument = async (
   const sectionSummary = anchor
     ? DocumentHelper.getAnchorContent(
         data.isPublic
-          ? ProsemirrorHelper.removeMentionUserIds(
-              DocumentHelper.toProsemirror(document)
-            )
+          ? ProsemirrorHelper.toPublic(DocumentHelper.toProsemirror(document))
           : document,
         anchor
       )

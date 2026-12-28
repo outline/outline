@@ -843,9 +843,9 @@ This is a [test paragraph](https://example.net)`,
     const before = revision("Alan Kay", "model-1", "actor-1");
     const after = revision("Bret Victor", "model-2", "actor-2");
 
-    it("should include only names when user ids are removed", async () => {
+    it("should include only names when public", async () => {
       const html = await diffSnippet(before, after, {
-        removeMentionUserIds: true,
+        isPublic: true,
       });
 
       expect(html).toContain("@Alan Kay");

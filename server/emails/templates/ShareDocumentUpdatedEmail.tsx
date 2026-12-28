@@ -82,7 +82,7 @@ export default class ShareDocumentUpdatedEmail extends BaseEmail<
               centered: false,
               signedUrls: 4 * Day.seconds,
               baseUrl: props.shareUrl,
-              removeMentionUserIds: true,
+              isPublic: true,
             });
 
             // inline all css so that it works in as many email providers as possible.

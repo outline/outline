@@ -36,8 +36,7 @@ export default async function presentCollection(
             ? {
                 signedUrls: Hour.seconds,
                 teamId: collection.teamId,
-                removeMarks: ["comment"],
-                removeMentionUserIds: true,
+                isPublic: true,
                 internalUrlBase: `/s/${options.shareId}`,
               }
             : undefined

@@ -475,6 +475,17 @@ export class ProsemirrorHelper extends SharedProsemirrorHelper {
   }
 
   /**
+   * Removes data that must not be included when the document is shown outside
+   * of the team, such as on a public share.
+   *
+   * @param doc The prosemirror document or JSON data.
+   * @returns The document data that is safe to show publicly.
+   */
+  static toPublic(doc: Node | ProsemirrorData): ProsemirrorData {
+    return this.removeMentionUserIds(this.removeMarks(doc, ["comment"]));
+  }
+
+  /**
    * Removes the ids of users from mentions, the label of each is retained.
    *
    * @param doc The prosemirror document or JSON data.
