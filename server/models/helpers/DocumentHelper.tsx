@@ -163,6 +163,22 @@ export class DocumentHelper {
   }
 
   /**
+   * Returns the document as a Prosemirror Node that only includes data that can
+   * be shown outside of the team, such as on a public share.
+   *
+   * @param document The document or revision to convert
+   * @returns The public document content as a Prosemirror Node
+   */
+  static toPublicProsemirror(
+    document: Document | Revision | Collection | ProsemirrorData
+  ) {
+    return Node.fromJSON(
+      schema,
+      ProsemirrorHelper.toPublic(DocumentHelper.toProsemirror(document))
+    );
+  }
+
+  /**
    * Returns the collaborative state for a document. Documents that have never been opened in a
    * collaborative session have no state, in which case one is derived from the content, falling
    * back to Markdown.
@@ -294,12 +310,12 @@ export class DocumentHelper {
    * matches the given anchor. A section spans from the matched heading up to
    * (but not including) the next heading of the same or higher level.
    *
-   * @param document The document or revision or prosemirror data to extract from
+   * @param document The document, revision, prosemirror data or node to extract from
    * @param anchor The heading anchor to locate, with or without a leading "#"
    * @returns the section content as Markdown, or undefined if no heading matches.
    */
   static getAnchorContent(
-    document: Document | Revision | ProsemirrorData,
+    document: Document | Revision | ProsemirrorData | Node,
     anchor: string
   ): string | undefined {
     let id = anchor.replace(/^#/, "");
@@ -312,7 +328,10 @@ export class DocumentHelper {
       return undefined;
     }
 
-    const node = DocumentHelper.toProsemirror(document);
+    const node =
+      document instanceof Node
+        ? document
+        : DocumentHelper.toProsemirror(document);
 
     const children: Node[] = [];
     node.content.forEach((child) => children.push(child));
@@ -425,11 +444,9 @@ export class DocumentHelper {
       isPublic?: boolean;
     }
   ) {
-    let node = DocumentHelper.toProsemirror(document);
-
-    if (options?.isPublic) {
-      node = Node.fromJSON(schema, ProsemirrorHelper.toPublic(node));
-    }
+    let node = options?.isPublic
+      ? DocumentHelper.toPublicProsemirror(document)
+      : DocumentHelper.toProsemirror(document);
 
     if (options?.signedUrls && options?.teamId) {
       const data = await ProsemirrorHelper.signAttachmentUrls(
@@ -472,15 +489,14 @@ export class DocumentHelper {
     model: Document | Revision | Collection,
     options?: HTMLOptions
   ) {
-    let node = DocumentHelper.toProsemirror(model);
+    let node = options?.isPublic
+      ? DocumentHelper.toPublicProsemirror(model)
+      : DocumentHelper.toProsemirror(model);
     if (options?.removeMarks) {
       node = Node.fromJSON(
         schema,
         ProsemirrorHelper.removeMarks(node, options.removeMarks)
       );
-    }
-    if (options?.isPublic) {
-      node = Node.fromJSON(schema, ProsemirrorHelper.toPublic(node));
     }
     // Heading numbering is a preference of the document, which a revision
     // inherits from the document it belongs to.
@@ -605,10 +621,7 @@ export class DocumentHelper {
    * @returns The title and content as a HTML string.
    */
   static async toStaticHTML(model: Document | Collection) {
-    const node = Node.fromJSON(
-      schema,
-      ProsemirrorHelper.toPublic(DocumentHelper.toProsemirror(model))
-    );
+    const node = DocumentHelper.toPublicProsemirror(model);
     return ProsemirrorHelper.toStaticHTML(node, {
       title: model instanceof Collection ? model.name : model.title,
       headingPrefix:

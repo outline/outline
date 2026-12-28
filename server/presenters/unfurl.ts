@@ -7,7 +7,6 @@ import { Hour } from "@shared/utils/time";
 import type { Document, User, Group } from "@server/models";
 import { View } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
-import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import { TextHelper } from "@server/models/helpers/TextHelper";
 import { opts } from "@server/utils/i18n";
 
@@ -111,9 +110,7 @@ const presentDocument = async (
   // section rather than the top of the document.
   const sectionSummary = anchor
     ? DocumentHelper.getAnchorContent(
-        data.isPublic
-          ? ProsemirrorHelper.toPublic(DocumentHelper.toProsemirror(document))
-          : document,
+        data.isPublic ? DocumentHelper.toPublicProsemirror(document) : document,
         anchor
       )
     : undefined;
