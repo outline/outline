@@ -679,12 +679,13 @@ router.post(
       return;
     }
 
-    // we're making this collection have no default access, ensure that the
+    // we're making this collection have less default access, ensure that the
     // current user has an admin membership so that at least they can manage it.
     if (
       permission !== undefined &&
       permission !== CollectionPermission.ReadWrite &&
-      collection.permission === CollectionPermission.ReadWrite
+      permission !== collection.permission &&
+      !collection.isPrivate
     ) {
       const membership = await UserMembership.findOneForUpdate(
         { collectionId: collection.id, userId: user.id },
