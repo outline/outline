@@ -2782,23 +2782,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@modelcontextprotocol/core@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@modelcontextprotocol/core@npm:2.5.0"
+"@modelcontextprotocol/core@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@modelcontextprotocol/core@npm:2.6.0"
   dependencies:
     zod: "npm:^4.2.0"
-  checksum: 10c0/2e1d9c5c65918bbc5cab4dfdcd428c20554b55f058aff4bb1f427884fe862c8a37ea0bef7d480816a121413cb2c51eb1f6f5ec5cc721e5a76a035164020c24c0
+  checksum: 10c0/30fc502d8d3b4a780298709d60093ec065de942e5a31c938e7d2c88ff97a69a21079cb315514e2414043d3fe380b11ffd94356cc4abe024385a2816e6a3054b8
   languageName: node
   linkType: hard
 
-"@modelcontextprotocol/server@npm:^2.5.0":
-  version: 2.5.0
-  resolution: "@modelcontextprotocol/server@npm:2.5.0"
+"@modelcontextprotocol/server@npm:^2.6.0":
+  version: 2.6.0
+  resolution: "@modelcontextprotocol/server@npm:2.6.0"
   dependencies:
-    "@modelcontextprotocol/core": "npm:2.5.0"
+    "@modelcontextprotocol/core": "npm:2.6.0"
     "@opentelemetry/api": "npm:~1.9.0"
     zod: "npm:^4.2.0"
-  checksum: 10c0/0ed78cd52fb8b7dae03a17084901dbb9bdcebf34e705eb4df87cc7e48e06cf3d84bb984201fcadf633c24021bc8a9594acb580cf2c18035558a1db96460f8bbd
+  checksum: 10c0/c9607c8fd2d324d24eff7d02114f43305665b17a89dab8e67df44504d55f6fe118f5750ed55cfec72c5c59d367a5094dc95f7d90401900b91e772717a0805e36
   languageName: node
   linkType: hard
 
@@ -14869,7 +14869,7 @@ __metadata:
     "@koa/router": "npm:^15.7.2"
     "@koa/send": "npm:^6.0.0"
     "@linear/sdk": "npm:^97.2.0"
-    "@modelcontextprotocol/server": "npm:^2.5.0"
+    "@modelcontextprotocol/server": "npm:^2.6.0"
     "@noble/hashes": "npm:^2.5.1"
     "@node-oauth/oauth2-server": "npm:^5.3.1"
     "@notionhq/client": "npm:^2.3.0"
