@@ -73,6 +73,21 @@ describe("AuthenticationHelper", () => {
         expect(canAccess("/api/users.create", scopes)).toBe(false);
       });
 
+      it("documents read scope grants access to read-only listing methods", async () => {
+        const scopes = ["documents:read"];
+
+        expect(canAccess("/api/documents.archived", scopes)).toBe(true);
+        expect(canAccess("/api/documents.deleted", scopes)).toBe(true);
+        expect(canAccess("/api/documents.search_titles", scopes)).toBe(true);
+        expect(canAccess("/api/documents.users", scopes)).toBe(true);
+        expect(canAccess("/api/documents.archive", scopes)).toBe(false);
+        expect(canAccess("/api/documents.delete", scopes)).toBe(false);
+        expect(canAccess("/api/documents.add_user", scopes)).toBe(false);
+        expect(canAccess("/api/documents.archived", ["collections:read"])).toBe(
+          false
+        );
+      });
+
       it("collections read scope grants access to membership listing", async () => {
         const scopes = ["collections:read"];
 
@@ -144,8 +159,15 @@ describe("AuthenticationHelper", () => {
         );
         expect(canAccess("/api/attachments.redirect", scopes)).toBe(true);
         expect(canAccess("/api/files.get", scopes)).toBe(true);
+        expect(canAccess("/api/documents.archived", scopes)).toBe(true);
+        expect(canAccess("/api/documents.deleted", scopes)).toBe(true);
+        expect(canAccess("/api/documents.search_titles", scopes)).toBe(true);
+        expect(canAccess("/api/documents.users", scopes)).toBe(true);
         expect(canAccess("/api/documents.create", scopes)).toBe(false);
         expect(canAccess("/api/documents.update", scopes)).toBe(false);
+        expect(canAccess("/api/documents.archive", scopes)).toBe(false);
+        expect(canAccess("/api/documents.delete", scopes)).toBe(false);
+        expect(canAccess("/api/documents.empty_trash", scopes)).toBe(false);
         expect(canAccess("/api/users.create", scopes)).toBe(false);
       });
 
