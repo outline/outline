@@ -317,6 +317,68 @@ describe("#events.list", () => {
     expect(body.data[0].id).toEqual(event.id);
   });
 
+  it.each([
+    ["is unknown", { name: "documents.publishh" }],
+    ["is empty", { name: "" }],
+    ["is only available in the audit log", { name: "users.promote" }],
+    [
+      "is not included in events",
+      { name: "documents.publish", events: ["documents.archive"] },
+    ],
+  ])("should reject a name that %s", async (_, params) => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const res = await server.post("/api/events.list", user, {
+      body: { ...params, documentId: document.id },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(400);
+    expect(body.error).toEqual("validation_error");
+    expect(body.message).toContain("name: ");
+  });
+
+  it("should reject an unknown name in the audit log", async () => {
+    const admin = await buildAdmin();
+    const res = await server.post("/api/events.list", admin, {
+      body: { auditLog: true, name: "users.promotee" },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(400);
+    expect(body.error).toEqual("validation_error");
+  });
+
+  it("should allow a name that is included in events", async () => {
+    const user = await buildUser();
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    for (const name of ["documents.publish", "documents.archive"]) {
+      await buildEvent({
+        name,
+        documentId: document.id,
+        teamId: user.teamId,
+        actorId: user.id,
+      });
+    }
+
+    const res = await server.post("/api/events.list", user, {
+      body: {
+        name: "documents.publish",
+        events: ["documents.publish", "documents.archive"],
+        documentId: document.id,
+      },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+    expect(body.data.map((e: { name: string }) => e.name)).toEqual([
+      "documents.publish",
+    ]);
+  });
+
   it("should allow filtering by events param", async () => {
     const user = await buildUser();
     const admin = await buildAdmin({ teamId: user.teamId });
@@ -696,9 +758,7 @@ describe("#events.list", () => {
         userId: admin.id,
       });
 
-      const res = await server.post("/api/events.list", admin, {
-        body: { name: "passkeys.delete" },
-      });
+      const res = await server.post("/api/events.list", admin);
       const body = await res.json();
       expect(res.status).toEqual(200);
       expect(

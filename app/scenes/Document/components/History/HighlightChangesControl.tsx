@@ -35,7 +35,7 @@ export function HighlightChangesControl({
   compareTo,
   onCompareToChange,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const userLocale = useUserLocale();
   const skipFadeRef = React.useRef(showChanges);
 
@@ -81,7 +81,7 @@ export function HighlightChangesControl({
       }
 
       const dateLabel = dateToAbsolute(revDate, "shortDateTime", userLocale);
-      const collaboratorText = revisionCollaboratorText(rev, t);
+      const collaboratorText = revisionCollaboratorText(rev, t, i18n.language);
 
       options.push({
         type: "item",
@@ -92,7 +92,7 @@ export function HighlightChangesControl({
     }
 
     return options;
-  }, [items, selectedRevisionId, document, userLocale, t]);
+  }, [items, selectedRevisionId, document, userLocale, t, i18n.language]);
 
   return (
     <Content>
