@@ -113,6 +113,36 @@ export function success<T>(data: T | T[]): CallToolResult {
   };
 }
 
+/** Tells MCP clients how to read the next page of a list, for tool descriptions. */
+export const paginationHint =
+  "Results are returned in pages: when the last result includes nextOffset, call this tool again with offset set to that value to read the next page.";
+
+/**
+ * Helper function to format one page of a list for MCP tool responses. When
+ * more results remain, nextOffset is added to the last item so that every
+ * block is still a list item.
+ *
+ * @param items - the presented items on this page.
+ * @param page - the requested offset and limit, and whether more results remain.
+ * @returns a formatted response object for MCP tools.
+ */
+export function successPage(
+  items: object[],
+  {
+    offset,
+    limit,
+    hasMore,
+  }: { offset: number; limit: number; hasMore: boolean }
+): CallToolResult {
+  return success(
+    items.map((item, index) =>
+      hasMore && index === items.length - 1
+        ? { ...item, nextOffset: offset + limit }
+        : item
+    )
+  );
+}
+
 /**
  * Helper function to format error MCP tool responses.
  *

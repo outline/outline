@@ -10,7 +10,8 @@ import { QueryHelper } from "@server/storage/QueryHelper";
 import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import {
   error,
-  success,
+  paginationHint,
+  successPage,
   getActorFromContext,
   optionalString,
   withTracing,
@@ -29,7 +30,7 @@ export function userTools(server: McpServer, scopes: string[]) {
       "list_users",
       {
         title: "List users",
-        description: "Lists users in the workspace.",
+        description: `Lists users in the workspace. ${paginationHint}`,
         annotations: {
           destructiveHint: false,
           idempotentHint: true,
@@ -164,17 +165,21 @@ export function userTools(server: McpServer, scopes: string[]) {
               replacements,
               order: [["name", "ASC"]],
               offset: effectiveOffset,
-              limit: effectiveLimit,
+              limit: effectiveLimit + 1,
             });
 
-            const presented = users.map((user) =>
+            const presented = users.slice(0, effectiveLimit).map((user) =>
               presentUser(user, {
                 includeEmail: !!can(actor, "readEmail", user),
                 includeDetails: !!can(actor, "readDetails", user),
               })
             );
 
-            return success(presented);
+            return successPage(presented, {
+              offset: effectiveOffset,
+              limit: effectiveLimit,
+              hasMore: users.length > effectiveLimit,
+            });
           } catch (err) {
             return error(err);
           }
