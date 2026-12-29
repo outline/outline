@@ -418,7 +418,7 @@ describe("content that contains its own delimiter", () => {
     expect(output).toBe("\n:::warning\na\n\n:::");
   });
 
-  it.each([" x ", "  x  ", " `x ", "  ", " x"])(
+  it.each([" x ", "  x  ", " `x ", "  ", " x", " \t ", " \u00a0 "])(
     "round trips inline code %j",
     (text) => {
       const doc = Node.fromJSON(schema, {

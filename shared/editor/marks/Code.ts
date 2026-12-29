@@ -199,7 +199,7 @@ export default class Code extends Mark {
       const text = node.text || "";
       const pad =
         len > 0 ||
-        (text.startsWith(" ") && text.endsWith(" ") && text.trim() !== "");
+        (text.startsWith(" ") && text.endsWith(" ") && /[^ \n]/.test(text));
 
       let result = pad && side > 0 ? " `" : "`";
       for (let i = 0; i < len; i++) {
