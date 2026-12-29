@@ -175,7 +175,7 @@ function Editor({ ref, ...props }: Props & { ref?: React.Ref<SharedEditor> }) {
             className={props.className}
             editorStyle={props.editorStyle}
             commenting={!!props.onClickCommentMark}
-            lang={props.lang}
+            lang={props.lang ?? ""}
             readOnly
           >
             <div
