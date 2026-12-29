@@ -177,12 +177,27 @@ export default class Notice extends Node {
   }
 
   toMarkdown(state: MarkdownSerializerState, node: ProsemirrorNode) {
+    // A longer fence than any colon run at a line start in the content, so that
+    // raw text such as code cannot close the notice.
+    let fence = ":::";
+    node.descendants((child) => {
+      if (!child.isTextblock) {
+        return true;
+      }
+      for (const [, run] of child.textContent.matchAll(/^\s*(:{3,})/gm)) {
+        if (run.length >= fence.length) {
+          fence = ":".repeat(run.length + 1);
+        }
+      }
+      return false;
+    });
+
     // Separate writes, so that a list or quote delimiter also prefixes the opener.
     state.write("\n");
-    state.write(":::" + (node.attrs.style || "info") + "\n");
+    state.write(fence + (node.attrs.style || "info") + "\n");
     state.renderContent(node);
     state.ensureNewLine();
-    state.write(":::");
+    state.write(fence);
     state.closeBlock(node);
   }
 
