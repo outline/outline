@@ -3,6 +3,7 @@ import { intersection } from "es-toolkit/compat";
 import type { WhereOptions } from "sequelize";
 import { Op } from "sequelize";
 import { EventHelper } from "@shared/utils/EventHelper";
+import { ValidationError } from "@server/errors";
 import auth from "@server/middlewares/authentication";
 import validate from "@server/middlewares/validate";
 import { Event, User, Collection, Document } from "@server/models";
@@ -49,7 +50,10 @@ router.post(
         : EventHelper.ACTIVITY_EVENTS;
     }
 
-    if (name && (where.name as string[]).includes(name)) {
+    if (name !== undefined) {
+      if (!(where.name as string[]).includes(name)) {
+        throw ValidationError("name: Must be a known event name");
+      }
       where.name = name;
     }
 
