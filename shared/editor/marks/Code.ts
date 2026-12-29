@@ -195,11 +195,17 @@ export default class Code extends Mark {
         }
       }
 
-      let result = len > 0 && side > 0 ? " `" : "`";
+      // CommonMark strips one space from each side when both sides have one.
+      const text = node.text || "";
+      const pad =
+        len > 0 ||
+        (text.startsWith(" ") && text.endsWith(" ") && /[^ \n]/.test(text));
+
+      let result = pad && side > 0 ? " `" : "`";
       for (let i = 0; i < len; i++) {
         result += "`";
       }
-      if (len > 0 && side < 0) {
+      if (pad && side < 0) {
         result += " ";
       }
       return result;

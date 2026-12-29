@@ -468,3 +468,50 @@ describe("nested notices and rules", () => {
     expect(reparsed.toJSON()).toEqual(doc.toJSON());
   });
 });
+
+describe("content that contains its own delimiter", () => {
+  it("round trips a notice with a colon fence line in a code block", () => {
+    const doc = Node.fromJSON(schema, {
+      type: "doc",
+      content: [
+        {
+          type: "container_notice",
+          attrs: { style: "info" },
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: "a" }] },
+            {
+              type: "code_block",
+              content: [{ type: "text", text: ":::\nb\n::::" }],
+            },
+          ],
+        },
+      ],
+    });
+    const { output, reparsed } = roundTrip(doc);
+
+    expect(output).toContain(":::::info");
+    expect(reparsed.toJSON()).toEqual(doc.toJSON());
+  });
+
+  it("keeps the short fence for a notice without colon fence lines", () => {
+    const { output } = roundTrip(":::warning\na\n:::");
+    expect(output).toBe("\n:::warning\na\n\n:::");
+  });
+
+  it.each([" x ", "  x  ", " `x ", "  ", " x", " \t ", " \u00a0 "])(
+    "round trips inline code %j",
+    (text) => {
+      const doc = Node.fromJSON(schema, {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "text", text, marks: [{ type: "code_inline" }] }],
+          },
+        ],
+      });
+      const { reparsed } = roundTrip(doc);
+      expect(reparsed.toJSON()).toEqual(doc.toJSON());
+    }
+  );
+});
