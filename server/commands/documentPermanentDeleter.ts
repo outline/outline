@@ -33,6 +33,12 @@ export default async function documentPermanentDeleter(documents: Document[]) {
       DocumentHelper.toProsemirror(document)
     );
 
+    // Attachments that are only referenced in the text may belong elsewhere, so
+    // they are included only when uploaded by the document's sole contributor.
+    const { collaboratorIds } = document;
+    const soleContributorId =
+      collaboratorIds?.length === 1 ? collaboratorIds[0] : undefined;
+
     // Find attachments owned by this team that were uploaded to this document
     // or are referenced in its text, skipping those already handled in this batch.
     const attachmentIds = (
@@ -40,7 +46,12 @@ export default async function documentPermanentDeleter(documents: Document[]) {
         attributes: ["id"],
         where: {
           teamId: document.teamId,
-          [Op.or]: [{ documentId: document.id }, { id: attachmentIdsInText }],
+          [Op.or]: [
+            { documentId: document.id },
+            ...(soleContributorId
+              ? [{ id: attachmentIdsInText, userId: soleContributorId }]
+              : []),
+          ],
         },
       })
     )

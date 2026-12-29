@@ -6,6 +6,8 @@ import {
   buildAttachment,
   buildDocument,
   buildDraftDocument,
+  buildTeam,
+  buildUser,
 } from "@server/test/factories";
 import { mockTaskSchedule } from "@server/test/support";
 import documentPermanentDeleter from "./documentPermanentDeleter";
@@ -274,5 +276,49 @@ describe("documentPermanentDeleter", () => {
       attachmentId: attachment.id,
       teamId: document.teamId,
     });
+  });
+
+  it("should not destroy a referenced attachment uploaded by another user", async () => {
+    const team = await buildTeam();
+    const owner = await buildUser({ teamId: team.id });
+    const member = await buildUser({ teamId: team.id });
+    const attachment = await buildAttachment({
+      teamId: team.id,
+      userId: owner.id,
+      documentId: null,
+    });
+    const document = await buildDocument({
+      teamId: team.id,
+      userId: member.id,
+      text: `![text](${attachment.redirectUrl})`,
+      deletedAt: subDays(new Date(), 60),
+    });
+
+    expect(await documentPermanentDeleter([document])).toEqual(1);
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it("should not destroy a referenced attachment when another user edited the document", async () => {
+    const team = await buildTeam();
+    const owner = await buildUser({ teamId: team.id });
+    const member = await buildUser({ teamId: team.id });
+    const attachment = await buildAttachment({
+      teamId: team.id,
+      userId: owner.id,
+      documentId: null,
+    });
+    const document = await buildDocument({
+      teamId: team.id,
+      userId: owner.id,
+      deletedAt: subDays(new Date(), 60),
+    });
+    document.content = parser
+      .parse(`![text](${attachment.redirectUrl})`)
+      ?.toJSON();
+    document.lastModifiedById = member.id;
+    await document.save();
+
+    expect(await documentPermanentDeleter([document])).toEqual(1);
+    expect(schedule).not.toHaveBeenCalled();
   });
 });

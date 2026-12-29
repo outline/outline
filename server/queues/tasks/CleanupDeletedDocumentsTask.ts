@@ -18,7 +18,15 @@ export default class CleanupDeletedDocumentsTask extends CronTask {
     const documents = await sequelizeReadOnly.transaction((transaction) =>
       Document.unsafeFindAll({
         scope: null,
-        attributes: ["id", "teamId", "deletedAt", "content", "state", "text"],
+        attributes: [
+          "id",
+          "teamId",
+          "deletedAt",
+          "collaboratorIds",
+          "content",
+          "state",
+          "text",
+        ],
         where: {
           deletedAt: {
             [Op.lt]: subDays(new Date(), 30),
