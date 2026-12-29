@@ -319,6 +319,7 @@ describe("#events.list", () => {
 
   it.each([
     ["is unknown", { name: "documents.publishh" }],
+    ["is empty", { name: "" }],
     ["is only available in the audit log", { name: "users.promote" }],
     [
       "is not included in events",

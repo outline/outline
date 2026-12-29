@@ -50,7 +50,7 @@ router.post(
         : EventHelper.ACTIVITY_EVENTS;
     }
 
-    if (name) {
+    if (name !== undefined) {
       if (!(where.name as string[]).includes(name)) {
         throw ValidationError("name: Must be a known event name");
       }
