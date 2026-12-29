@@ -73,6 +73,8 @@ describe("Gitea.unfurl", () => {
       user: author,
       labels: [{ name: "bug", color: "e11d21" }],
       created_at: "2026-01-01T00:00:00Z",
+      assignee: author,
+      due_date: "2026-02-01T00:00:00Z",
     });
 
     const result = await Gitea.unfurl(
@@ -93,6 +95,8 @@ describe("Gitea.unfurl", () => {
       title: "Fix it",
       labels: [{ name: "bug", color: "#e11d21" }],
       state: { name: "open" },
+      assignee: { name: "octo", avatarUrl: "https://a.test/a.png" },
+      dueDate: "2026-02-01T00:00:00Z",
     });
   });
 

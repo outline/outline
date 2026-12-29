@@ -170,6 +170,7 @@ const HoverPreviewDesktop = observer(
                   id={data.id}
                   title={data.title}
                   summary={data.summary}
+                  thumbnailUrl={data.thumbnailUrl}
                   lastActivityByViewer={data.lastActivityByViewer}
                 />
               ) : data.type === UnfurlResourceType.Issue ? (
@@ -183,6 +184,8 @@ const HoverPreviewDesktop = observer(
                   labels={data.labels}
                   state={data.state}
                   createdAt={data.createdAt}
+                  assignee={data.assignee}
+                  dueDate={data.dueDate}
                 />
               ) : data.type === UnfurlResourceType.PR ? (
                 <HoverPreviewPullRequest

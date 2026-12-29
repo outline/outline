@@ -14,14 +14,6 @@ import SkipNavContent from "~/components/SkipNavContent";
 import SkipNavLink from "~/components/SkipNavLink";
 import env from "~/env";
 import useStores from "~/hooks/useStores";
-import { mobileSidebarWidth } from "~/styles";
-import { drawerTransition } from "~/styles/animations";
-
-/**
- * Ref to the main content element, so that the mobile sidebar can move it during a drag.
- * Only one layout is mounted at a time.
- */
-export const contentRef = React.createRef<HTMLDivElement>();
 
 type Props = {
   /** Main content to render in the layout. */
@@ -64,8 +56,6 @@ function Layout({
               auto
               justify="center"
               role="main"
-              ref={contentRef}
-              $pushed={showSidebar && ui.mobileSidebarVisible}
               $isResizing={ui.sidebarIsResizing}
               $sidebarCollapsed={sidebarCollapsed}
               $hasSidebar={showSidebar}
@@ -99,7 +89,6 @@ type ContentProps = {
   $isResizing?: boolean;
   $sidebarCollapsed?: boolean;
   $hasSidebar?: boolean;
-  $pushed?: boolean;
   theme: DefaultTheme;
 };
 
@@ -114,19 +103,6 @@ const Content = styled(Flex)<ContentProps>`
 
   ${breakpoint("mobile", "tablet")`
     margin-inline-start: 0 !important;
-    transition: translate ${drawerTransition}, transform ${drawerTransition};
-
-    /* The open sidebar pushes the content off the screen. No value at rest, as a
-       translate makes the content the containing block of fixed descendants. */
-    ${(props: ContentProps) =>
-      props.$pushed &&
-      `
-      translate: ${mobileSidebarWidth};
-
-      [dir="rtl"] & {
-        translate: calc(-1 * ${mobileSidebarWidth});
-      }
-    `}
   `}
 
   ${breakpoint("tablet")`

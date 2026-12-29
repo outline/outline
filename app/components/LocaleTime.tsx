@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { locales } from "@shared/utils/date";
+import type { AbsoluteDateStyle } from "@shared/utils/date";
 import Tooltip from "~/components/Tooltip";
 import { useLocaleTime } from "~/hooks/useLocaleTime";
 
@@ -9,7 +9,8 @@ export type Props = {
   addSuffix?: boolean;
   shorten?: boolean;
   relative?: boolean;
-  format?: Partial<Record<keyof typeof locales, string>>;
+  /** The style of an absolute date, when `relative` is false. */
+  format?: AbsoluteDateStyle;
   /** Additional content shown below the date in the tooltip. */
   tooltipDetail?: React.ReactNode;
 };

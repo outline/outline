@@ -11,7 +11,7 @@ import { authorize } from "@server/policies";
 import { presentIntegration, presentPolicies } from "@server/presenters";
 import type { Context } from "@server/types";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
-import pagination from "../middlewares/pagination";
+import pagination, { stableOrder } from "../middlewares/pagination";
 import * as T from "./schema";
 
 const router = new Router();
@@ -52,7 +52,7 @@ router.post(
     const [integrations, total] = await Promise.all([
       Integration.findAll({
         where,
-        order: [[sort, direction]],
+        order: stableOrder(sort, direction),
         offset: ctx.state.pagination.offset,
         limit: ctx.state.pagination.limit,
       }),

@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { MentionType } from "@shared/types";
 import { Document } from "@server/models";
-import { presentDocuments } from "@server/presenters/document";
+import presentDocument, { presentDocuments } from "@server/presenters/document";
 import {
   buildCollection,
   buildDocument,
@@ -7,6 +9,60 @@ import {
 } from "@server/test/factories";
 import { withContext } from "@server/test/support";
 import { sequelize } from "@server/storage/database";
+
+describe("presentDocument", () => {
+  const modelId = randomUUID();
+  const actorId = randomUUID();
+  const documentId = randomUUID();
+  const mention = (type: MentionType, label: string, id: string) => ({
+    type: "mention",
+    attrs: { id: randomUUID(), type, label, modelId: id, actorId },
+  });
+  const content = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          mention(MentionType.User, "Alan Kay", modelId),
+          mention(MentionType.Document, "Roadmap", documentId),
+        ],
+      },
+    ],
+  };
+
+  it("should only include the name of mentioned users when public", async () => {
+    const document = await buildDocument({ content });
+
+    const result = await presentDocument(undefined, document, {
+      isPublic: true,
+      shareId: "share-id",
+      includeText: true,
+    });
+
+    const json = JSON.stringify(result);
+    expect(json).not.toContain(modelId);
+    expect(json).not.toContain(actorId);
+    expect(JSON.stringify(result.data)).toContain("Alan Kay");
+    expect(JSON.stringify(result.data)).toContain(documentId);
+    expect(result.text).toEqual(`@Alan Kay[Roadmap](/doc/${documentId})`);
+
+    await document.reload();
+    expect(document.content).toEqual(content);
+  });
+
+  it("should not change mentions when not public", async () => {
+    const { id } = await buildDocument({ content });
+    const document = await Document.unsafeFindByPk(id, { rejectOnEmpty: true });
+
+    const result = await presentDocument(undefined, document, {
+      includeText: true,
+    });
+
+    expect(result.data).toEqual(content);
+    expect(result.text).toContain(`/user/${modelId})`);
+  });
+});
 
 describe("presentDocuments", () => {
   describe("deletedBy", () => {

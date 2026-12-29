@@ -41,7 +41,7 @@ jobs:
             .[]
             | select(
                 .maintainerChanges
-                or (.dependencyName | test("^(prosemirror-.*|yjs|y-.*|@hocuspocus/.*|sequelize.*|pg|pg-.*|react.*|mobx.*|koa.*|@koa/.*)$"))
+                or (.dependencyName | test("^(prosemirror-.*|yjs|y-.*|@hocuspocus/.*|sequelize.*|pg|pg-.*|react|react-dom|mobx|mobx-react|koa|@koa/.*)$"))
                 or (
                   .updateType != "version-update:semver-patch"
                   and (.updateType != "version-update:semver-minor" or (.prevVersion // "" | test("^v?[1-9]") | not))

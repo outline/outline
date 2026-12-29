@@ -12,7 +12,7 @@ import {
 } from "date-fns";
 import type { TFunction } from "i18next";
 import type { locales } from "@shared/utils/date";
-import { dateLocale } from "@shared/utils/date";
+import { dateLocale, dateToAbsolute } from "@shared/utils/date";
 
 /**
  * Converts a date to a human-readable heading such as "Today", "Yesterday",
@@ -99,7 +99,7 @@ export function dateToExpiry(
 
   if (isPast(date)) {
     return `${t("Expired {{ date }}", {
-      date: formatDate(date, "MMM dd, yyyy", { locale }),
+      date: dateToAbsolute(new Date(date), "shortDate", userLocale),
     })}`;
   }
 
@@ -120,7 +120,7 @@ export function dateToExpiry(
   }
 
   return t("Expires {{ date }}", {
-    date: formatDate(date, "MMM dd, yyyy", { locale }),
+    date: dateToAbsolute(new Date(date), "shortDate", userLocale),
   });
 }
 

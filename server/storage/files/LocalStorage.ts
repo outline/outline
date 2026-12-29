@@ -1,5 +1,5 @@
 import { Blob } from "node:buffer";
-import { mkdir, unlink, rmdir } from "node:fs/promises";
+import { mkdir, open, unlink, rmdir } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -85,6 +85,14 @@ export default class LocalStorage extends BaseStorage {
     await fs.createFile(filePath);
 
     await pipeline(src, fs.createWriteStream(filePath));
+
+    // Ensure flush to disk
+    const handle = await open(filePath, "r+");
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
 
     return this.getUrlForKey(key);
   };

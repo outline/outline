@@ -345,7 +345,7 @@ describe("POST /mcp/", () => {
       expect(user.getFlag(UserFlag.MCP)).toEqual(1);
     });
 
-    it("should set every annotation hint explicitly on every tool", async () => {
+    it("should set every annotation hint and a strict input schema on every tool", async () => {
       const { accessToken } = await buildOAuthUser();
       const { body } = mcpRequest("tools/list");
       const res = await server.post("/mcp/", {
@@ -361,6 +361,7 @@ describe("POST /mcp/", () => {
               name: string;
               title?: string;
               annotations?: Record<string, unknown>;
+              inputSchema: Record<string, unknown>;
             }[];
           }
         | undefined;
@@ -371,6 +372,10 @@ describe("POST /mcp/", () => {
 
       for (const tool of tools) {
         expect(tool.title, tool.name).toBeTruthy();
+        expect(tool.inputSchema, tool.name).toMatchObject({
+          type: "object",
+          additionalProperties: false,
+        });
         expect(tool.annotations, tool.name).toEqual({
           destructiveHint: expect.any(Boolean),
           idempotentHint: expect.any(Boolean),

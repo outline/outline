@@ -1,0 +1,23 @@
+import * as React from "react";
+import { useTranslation } from "react-i18next";
+import Button, { type Props } from "~/components/Button";
+import useCurrentTeam from "~/hooks/useCurrentTeam";
+import { generateOAuthStateNonce } from "~/utils/oauth";
+import { redirectTo } from "~/utils/urls";
+import { AsanaOAuthNonceCookie, AsanaUtils } from "../../shared/AsanaUtils";
+
+export function AsanaConnectButton(props: Props<"button">) {
+  const { t } = useTranslation();
+  const team = useCurrentTeam();
+
+  const handleConnect = React.useCallback(() => {
+    const nonce = generateOAuthStateNonce(AsanaOAuthNonceCookie);
+    redirectTo(AsanaUtils.authUrl({ state: { teamId: team.id, nonce } }));
+  }, [team.id]);
+
+  return (
+    <Button onClick={handleConnect} neutral {...props}>
+      {t("Connect")}
+    </Button>
+  );
+}

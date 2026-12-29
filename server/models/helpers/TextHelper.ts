@@ -77,8 +77,11 @@ export class TextHelper {
   ) {
     let output = markdown;
     const images = parseImages(markdown);
-    const timeoutPerImage = Math.floor(
-      Math.min(env.REQUEST_TIMEOUT / images.length, 10000)
+
+    // A timeout of 0 disables it in fetch, so keep at least 1ms.
+    const timeoutPerImage = Math.max(
+      1,
+      Math.floor(Math.min(env.REQUEST_TIMEOUT / images.length, 10000))
     );
     const chunks = chunk(images, 10);
 

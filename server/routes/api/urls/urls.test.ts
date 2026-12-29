@@ -1,4 +1,5 @@
 // @vitest-isolate true
+import { subDays } from "date-fns";
 import { randomString } from "@shared/random";
 import { UnfurlResourceType } from "@shared/types";
 import { createContext } from "@server/context";
@@ -196,6 +197,33 @@ describe("#urls.unfurl", () => {
     expect(res.status).toEqual(200);
     expect(body.lastActive).not.toContain("Viewed");
     expect(body.lastActive).not.toContain("Never viewed");
+  });
+
+  it("should present the mentioned user's activity in the language of the viewer", async () => {
+    const viewer = await buildUser({ language: "en_US" });
+    const mentionedUser = await buildUser({
+      teamId: viewer.teamId,
+      language: "de_DE",
+      lastActiveAt: subDays(new Date(), 3),
+    });
+    const document = await buildDocument({
+      teamId: viewer.teamId,
+      insightsEnabled: true,
+    });
+    await View.incrementOrCreate(createContext({ user: viewer }), {
+      documentId: document.id,
+      userId: viewer.id,
+    });
+
+    const res = await server.post("/api/urls.unfurl", viewer, {
+      body: {
+        url: `mention://2767ba0e-ac5c-4533-b9cf-4f5fc456600e/user/${mentionedUser.id}`,
+        documentId: document.id,
+      },
+    });
+    const body = await res.json();
+    expect(res.status).toEqual(200);
+    expect(body.lastActive).toEqual("Online 3 days ago • Never viewed");
   });
 
   it("should return 204 when internal document url points to non-existent document", async () => {
@@ -434,6 +462,42 @@ Install instructions here.`
     expect(res.status).toEqual(200);
     expect(body.id).toEqual(document.id);
     expect(body.lastActivityByViewer).toBeUndefined();
+  });
+
+  it("should only include the name of mentioned users in the section of a share url", async () => {
+    const mention = `mention://2767ba0e-ac5c-4533-b9cf-4f5fc456600e/user/${user.id}`;
+    const document = await buildDocument({
+      teamId: user.teamId,
+      text: `Intro paragraph.
+
+## Contact
+
+@[Alan Kay](${mention})`,
+    });
+    const share = await buildShare({
+      teamId: user.teamId,
+      userId: user.id,
+      documentId: document.id,
+      published: true,
+    });
+
+    const shared = await server.post("/api/urls.unfurl", {
+      body: {
+        url: `${env.URL}/s/${share.id}/doc/${document.urlId}#h-contact`,
+      },
+    });
+    const sharedBody = await shared.json();
+    expect(shared.status).toEqual(200);
+    expect(sharedBody.summary).toEqual("## Contact\n\n@Alan Kay");
+
+    const internal = await server.post("/api/urls.unfurl", user, {
+      body: { url: `${env.URL}${document.url}#h-contact` },
+    });
+    const internalBody = await internal.json();
+    expect(internal.status).toEqual(200);
+    expect(internalBody.summary).toEqual(
+      `## Contact\n\n@[Alan Kay](${mention})`
+    );
   });
 
   describe("preview image", () => {

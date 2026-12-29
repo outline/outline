@@ -6,7 +6,7 @@ import auth from "@server/middlewares/authentication";
 import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
 import { WebhookSubscription } from "@server/models";
-import { authorize } from "@server/policies";
+import { authorize, hasScope } from "@server/policies";
 import pagination, {
   paginateQuery,
 } from "@server/routes/api/middlewares/pagination";
@@ -71,7 +71,11 @@ router.post(
 
     ctx.body = {
       pagination,
-      data: results.map(presentWebhookSubscription),
+      data: results.map((webhook) =>
+        presentWebhookSubscription(webhook, {
+          includeSecret: hasScope(ctx, "/api/webhookSubscriptions.update"),
+        })
+      ),
     };
   }
 );
@@ -101,7 +105,9 @@ router.post(
     });
 
     ctx.body = {
-      data: presentWebhookSubscription(webhookSubscription),
+      data: presentWebhookSubscription(webhookSubscription, {
+        includeSecret: true,
+      }),
     };
   }
 );
@@ -171,7 +177,9 @@ router.post(
     );
 
     ctx.body = {
-      data: presentWebhookSubscription(webhookSubscription),
+      data: presentWebhookSubscription(webhookSubscription, {
+        includeSecret: true,
+      }),
     };
   }
 );

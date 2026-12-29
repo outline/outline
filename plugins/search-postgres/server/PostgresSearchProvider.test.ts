@@ -22,6 +22,18 @@ beforeEach(async () => {
 
 describe("PostgresSearchProvider", () => {
   describe("#searchForTeam", () => {
+    it("should limit a long query before processing it", async () => {
+      const team = await buildTeam();
+      const spy = vi.spyOn(PostgresSearchProvider, "webSearchQuery");
+      await provider.searchForTeam(team, {
+        query: "http://a ".repeat(100_000),
+      });
+      expect(spy.mock.calls[0][0]).toHaveLength(
+        PostgresSearchProvider.maxQueryLength
+      );
+      spy.mockRestore();
+    });
+
     it("should return search results from public collections", async () => {
       const team = await buildTeam();
       const collection = await buildCollection({

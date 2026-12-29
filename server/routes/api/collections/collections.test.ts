@@ -897,6 +897,31 @@ describe("#collections.add_user", () => {
     expect(membership.permission).toEqual(CollectionPermission.Admin);
   });
 
+  it("should record notify in the event data", async () => {
+    const admin = await buildAdmin();
+    const collection = await buildCollection({
+      teamId: admin.teamId,
+      userId: admin.id,
+      permission: null,
+    });
+    const anotherUser = await buildUser({ teamId: admin.teamId });
+
+    const res = await server.post("/api/collections.add_user", admin, {
+      body: { id: collection.id, userId: anotherUser.id, notify: false },
+    });
+
+    expect(res.status).toEqual(200);
+    const event = await Event.findOne({
+      where: {
+        name: "collections.add_user",
+        collectionId: collection.id,
+        userId: anotherUser.id,
+      },
+      rejectOnEmpty: true,
+    });
+    expect(event.data).toMatchObject({ isNew: true, notify: false });
+  });
+
   it("should add user to collection with manage permission", async () => {
     const user = await buildUser();
     const collection = await buildCollection({
@@ -1024,6 +1049,27 @@ describe("#collections.add_group", () => {
     expect(res.status).toEqual(200);
     await membership.reload();
     expect(membership.permission).toEqual(CollectionPermission.Admin);
+  });
+
+  it("should record notify in the event data", async () => {
+    const admin = await buildAdmin();
+    const collection = await buildCollection({
+      teamId: admin.teamId,
+      userId: admin.id,
+      permission: null,
+    });
+    const group = await buildGroup({ teamId: admin.teamId });
+
+    const res = await server.post("/api/collections.add_group", admin, {
+      body: { id: collection.id, groupId: group.id, notify: false },
+    });
+
+    expect(res.status).toEqual(200);
+    const event = await Event.findOne({
+      where: { name: "collections.add_group", collectionId: collection.id },
+      rejectOnEmpty: true,
+    });
+    expect(event.data).toMatchObject({ isNew: true, notify: false });
   });
 
   it("should add group to collection", async () => {
@@ -2320,6 +2366,62 @@ describe("#collections.update", () => {
     expect(body.policies[0].abilities.update).toBeTruthy();
   });
 
+  it.each([CollectionPermission.Read, CollectionPermission.ReadWrite])(
+    "should keep access for the actor when changing from %s to private",
+    async (permission) => {
+      const admin = await buildAdmin();
+      const collection = await buildCollection({
+        teamId: admin.teamId,
+        permission,
+      });
+
+      const res = await server.post("/api/collections.update", admin, {
+        body: { id: collection.id, permission: null },
+      });
+      const body = await res.json();
+      expect(res.status).toEqual(200);
+      expect(body.policies[0].abilities.readDocument).toBeTruthy();
+      expect(body.policies[0].abilities.update).toBeTruthy();
+
+      const membership = await UserMembership.findOne({
+        where: { collectionId: collection.id, userId: admin.id },
+      });
+      expect(membership?.permission).toEqual(CollectionPermission.Admin);
+
+      const documentsRes = await server.post(
+        "/api/collections.documents",
+        admin,
+        { body: { id: collection.id } }
+      );
+      expect(documentsRes.status).toEqual(200);
+    }
+  );
+
+  it.each([
+    [CollectionPermission.Read, CollectionPermission.Read],
+    [CollectionPermission.Read, CollectionPermission.ReadWrite],
+    [null, null],
+  ])(
+    "should not add a membership when changing from %s to %s",
+    async (from, to) => {
+      const admin = await buildAdmin();
+      const collection = await buildCollection({
+        teamId: admin.teamId,
+        permission: from,
+      });
+
+      const res = await server.post("/api/collections.update", admin, {
+        body: { id: collection.id, permission: to },
+      });
+      expect(res.status).toEqual(200);
+
+      const membership = await UserMembership.findOne({
+        where: { collectionId: collection.id, userId: admin.id },
+      });
+      expect(membership).toBeNull();
+    }
+  );
+
   it("allows editing from private to non-private collection", async () => {
     const team = await buildTeam();
     const admin = await buildAdmin({ teamId: team.id });
@@ -3148,6 +3250,32 @@ describe("collection owners", () => {
     });
     expect(res.status).toEqual(400);
     expect(await ownerMembership(collection.id, guest.id)).toBeNull();
+  });
+
+  it("should not add a viewer that is already an owner as an owner", async () => {
+    const admin = await buildAdmin();
+    const viewer = await buildViewer({ teamId: admin.teamId });
+    const collection = await buildCollection({
+      teamId: admin.teamId,
+      userId: admin.id,
+      ownerIds: [viewer.id],
+    });
+    await UserMembership.create({
+      collectionId: collection.id,
+      userId: viewer.id,
+      createdById: admin.id,
+      permission: CollectionPermission.Read,
+    });
+
+    const res = await server.post("/api/collections.add_user", admin, {
+      body: { id: collection.id, userId: viewer.id, owner: true },
+    });
+    expect(res.status).toEqual(400);
+    const membership = await UserMembership.findOne({
+      where: { collectionId: collection.id, userId: viewer.id },
+      rejectOnEmpty: true,
+    });
+    expect(membership.permission).toEqual(CollectionPermission.Read);
   });
 
   it("should add an owner with collections.add_user", async () => {

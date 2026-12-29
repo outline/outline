@@ -1,4 +1,5 @@
 import path from "node:path";
+import semver from "semver";
 import fractionalIndex from "fractional-index";
 import fs from "fs-extra";
 import invariant from "invariant";
@@ -85,7 +86,7 @@ import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import TextBundleHelper from "@server/models/helpers/TextBundleHelper";
 import SearchProviderManager from "@server/utils/SearchProviderManager";
 import { TextHelper } from "@server/models/helpers/TextHelper";
-import { authorize, can, cannot } from "@server/policies";
+import { authorize, authorizeScope, can, cannot } from "@server/policies";
 import {
   presentDocument,
   presentDocumentInsight,
@@ -100,15 +101,20 @@ import {
 } from "@server/presenters";
 import DocumentImportTask from "@server/queues/tasks/DocumentImportTask";
 import EmptyTrashTask from "@server/queues/tasks/EmptyTrashTask";
+import { sequelize } from "@server/storage/database";
 import FileStorage from "@server/storage/files";
 import type { Context } from "@server/types";
 import { toHookContext } from "@server/context";
+import type { HookContext } from "@server/models/base/Model";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import { convertBareUrlsToEmbedMarkdown } from "@server/utils/embeds";
 import { getClientAbortSignal, streamZipResponse } from "@server/utils/koa";
 import { QueryHelper } from "@server/storage/QueryHelper";
 import { getTeamFromContext } from "@server/utils/passport";
-import pagination, { paginateQuery } from "../middlewares/pagination";
+import pagination, {
+  paginateQuery,
+  stableOrder,
+} from "../middlewares/pagination";
 import * as T from "./schema";
 import {
   loadPublicShare,
@@ -368,7 +374,7 @@ router.post(
               ],
             ]
           : undefined
-        : [[sort, direction]];
+        : stableOrder(sort, direction);
 
     const includeDrafts =
       !!statusFilter?.includes(StatusFilter.Draft) || filterIncludesDrafts;
@@ -447,7 +453,7 @@ router.post(
         },
         ...(collectionId && { collectionId }),
       },
-      order: [[sort, direction]],
+      order: stableOrder(sort, direction),
       offset: ctx.state.pagination.offset,
       limit: ctx.state.pagination.limit,
     });
@@ -490,7 +496,7 @@ router.post(
       includeDrafts: true,
       where,
       paranoid: false,
-      order: [[sort, direction]],
+      order: stableOrder(sort, direction),
       offset: ctx.state.pagination.offset,
       limit: ctx.state.pagination.limit,
     });
@@ -586,7 +592,7 @@ router.post(
     const documents = await Document.findAllWithCtx(ctx, {
       includeDrafts: true,
       where,
-      order: [[sort, direction]],
+      order: stableOrder(sort, direction),
       offset: ctx.state.pagination.offset,
       limit: ctx.state.pagination.limit,
     });
@@ -742,10 +748,12 @@ router.post(
       },
     };
 
+    // Drafts are not shared through the collection, only with the creator.
+    const { isDraft } = document;
     const [collection, memberIds, collectionMemberIds] = await Promise.all([
-      document.$get("collection"),
+      isDraft ? null : document.$get("collection"),
       Document.membershipUserIds(document.id),
-      document.collectionId
+      document.collectionId && !isDraft
         ? Collection.membershipUserIds(document.collectionId)
         : [],
     ]);
@@ -755,7 +763,11 @@ router.post(
       [Op.or]: [
         {
           id: {
-            [Op.in]: uniq([...memberIds, ...collectionMemberIds]),
+            [Op.in]: uniq([
+              ...memberIds,
+              ...collectionMemberIds,
+              ...(isDraft ? [document.createdById] : []),
+            ]),
           },
         },
         collection?.permission
@@ -1377,7 +1389,9 @@ router.post(
       Object.keys(ctx.input.body).every(
         (key) => key === "id" || key === "deprecatedReason"
       );
-    const editorVersion = ctx.headers["x-editor-version"] as string | undefined;
+    const editorVersion =
+      semver.valid(ctx.headers["x-editor-version"] as string | undefined) ??
+      undefined;
 
     const { user } = ctx.auth;
     let collection: Collection | null | undefined;
@@ -1744,7 +1758,6 @@ router.post(
   auth(),
   rateLimiter(RateLimiterStrategy.TwentyFivePerMinute),
   validate(T.DocumentsCreateSchema),
-  transaction(),
   async (ctx: Context<T.DocumentsCreateReq>) => {
     const {
       id,
@@ -1762,7 +1775,9 @@ router.post(
       createdAt,
       ownerIds,
     } = ctx.input.body;
-    const editorVersion = ctx.headers["x-editor-version"] as string | undefined;
+    const editorVersion =
+      semver.valid(ctx.headers["x-editor-version"] as string | undefined) ??
+      undefined;
 
     const { user } = ctx.auth;
 
@@ -1774,6 +1789,8 @@ router.post(
     let template: Template | null | undefined;
 
     if (templateId) {
+      // The template content is copied into the doc
+      authorizeScope(ctx, "/api/templates.info");
       template = await Template.findByPkWithCtx(ctx, templateId);
       authorize(user, "read", template);
     }
@@ -1781,38 +1798,41 @@ router.post(
     // Pre-process text to convert bare embed URLs to markdown link format
     const processedText = text ? convertBareUrlsToEmbedMarkdown(text) : text;
 
-    const document = await documentCreator(ctx, {
-      id,
-      title,
-      text: processedText
-        ? await TextHelper.replaceImagesWithAttachments(
-            ctx,
-            processedText,
-            user
-          )
-        : processedText,
-      icon,
-      color,
-      createdAt,
-      publish,
-      index,
-      collectionId: collection?.id,
-      parentDocumentId,
-      template,
-      fullWidth,
-      preferences,
-      editorVersion,
-      ownerIds,
+    // Fetch remote images before the transaction opens, as this can be slow.
+    const replacedText = processedText
+      ? await TextHelper.replaceImagesWithAttachments(ctx, processedText, user)
+      : processedText;
+
+    await sequelize.transaction(async (transaction) => {
+      ctx.transaction = transaction;
+
+      const document = await documentCreator(ctx, {
+        id,
+        title,
+        text: replacedText,
+        icon,
+        color,
+        createdAt,
+        publish,
+        index,
+        collectionId: collection?.id,
+        parentDocumentId,
+        template,
+        fullWidth,
+        preferences,
+        editorVersion,
+        ownerIds,
+      });
+
+      if (collection) {
+        document.collection = collection;
+      }
+
+      ctx.body = {
+        data: await presentDocument(ctx, document),
+        policies: presentPolicies(user, [document]),
+      };
     });
-
-    if (collection) {
-      document.collection = collection;
-    }
-
-    ctx.body = {
-      data: await presentDocument(ctx, document),
-      policies: presentPolicies(user, [document]),
-    };
   }
 );
 
@@ -1825,7 +1845,7 @@ router.post(
   async (ctx: Context<T.DocumentsAddUserReq>) => {
     const { transaction } = ctx;
     const { user: actor } = ctx.auth;
-    const { id, userId, permission, owner } = ctx.input.body;
+    const { id, userId, permission, owner, notify } = ctx.input.body;
 
     // Users can only change their own ownership, not their own access.
     const isSelf = userId === actor.id;
@@ -1929,7 +1949,11 @@ router.post(
           permission: permission || user.defaultDocumentPermission,
           createdById: actor.id,
         },
-        toHookContext(ctx)
+        {
+          ...toHookContext(ctx),
+          // Read by the membership event hooks, which publish the event.
+          event: { data: { notify }, publish: false },
+        } satisfies HookContext
       );
     }
 
@@ -2010,7 +2034,7 @@ router.post(
   validate(T.DocumentsAddGroupSchema),
   transaction(),
   async (ctx: Context<T.DocumentsAddGroupsReq>) => {
-    const { id, groupId, permission } = ctx.input.body;
+    const { id, groupId, permission, notify } = ctx.input.body;
     const { transaction } = ctx;
     const { user } = ctx.auth;
 
@@ -2046,7 +2070,11 @@ router.post(
           permission: permission ?? DocumentPermission.ReadWrite,
           createdById: user.id,
         },
-        toHookContext(ctx)
+        {
+          ...toHookContext(ctx),
+          // Read by the membership event hooks, which publish the event.
+          event: { data: { notify }, publish: false },
+        } satisfies HookContext
       );
     }
 

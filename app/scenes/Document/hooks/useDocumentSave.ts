@@ -12,8 +12,10 @@ import type Document from "~/models/Document";
 import Template from "~/models/Template";
 import type Revision from "~/models/Revision";
 import type { Editor as TEditor } from "~/editor";
+import useEventListener from "~/hooks/useEventListener";
 import { useLocationSidebarContext } from "~/hooks/useLocationSidebarContext";
 import useStores from "~/hooks/useStores";
+import { client } from "~/utils/ApiClient";
 import { documentEditPath } from "~/utils/routeHelpers";
 
 const AUTOSAVE_DELAY = 3000;
@@ -339,6 +341,19 @@ export function useDocumentSave({
     }
     prevReadOnlyRef.current = readOnly;
   }, [readOnly, updateIsDirty]);
+
+  // The title is not synced through collaboration, so send a pending title
+  // autosave with a request that outlives the page.
+  useEventListener("pagehide", () => {
+    if (document.isNew || !document.isDirty()) {
+      return;
+    }
+    void client.post(
+      "/documents.update",
+      { id: document.id, title: document.title, autosave: true },
+      { keepalive: true, retry: false }
+    );
+  });
 
   // Auto-delete/auto-save on unmount + debounce cleanup
   const isMountedRef = useRef(false);

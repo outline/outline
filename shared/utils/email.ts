@@ -5,11 +5,15 @@
  * @returns The local and domain parts of the email address, in lowercase
  */
 export function parseEmail(email: string): { local: string; domain: string } {
-  const [local, domain] = email.toLowerCase().split("@");
+  const normalized = email.toLowerCase();
 
-  if (!domain) {
+  // Account for quoted local part containing "@".
+  const atIndex = normalized.lastIndexOf("@");
+  const domain = normalized.slice(atIndex + 1);
+
+  if (atIndex === -1 || !domain) {
     throw new Error("Invalid email address");
   }
 
-  return { local, domain };
+  return { local: normalized.slice(0, atIndex), domain };
 }

@@ -1,9 +1,8 @@
-import { format as formatDate } from "date-fns";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import Text from "@shared/components/Text";
-import { dateLocale } from "@shared/utils/date";
+import { dateToAbsolute } from "@shared/utils/date";
 import { RevisionHelper } from "@shared/utils/RevisionHelper";
 import type Document from "~/models/Document";
 import type Event from "~/models/Event";
@@ -36,7 +35,7 @@ export function HighlightChangesControl({
   compareTo,
   onCompareToChange,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const userLocale = useUserLocale();
   const skipFadeRef = React.useRef(showChanges);
 
@@ -45,7 +44,6 @@ export function HighlightChangesControl({
       (item): item is Revision => item instanceof Revision
     );
 
-    const locale = dateLocale(userLocale);
     const resolvedSelectedId =
       selectedRevisionId === "latest" && document
         ? RevisionHelper.latestId(document.id)
@@ -82,10 +80,8 @@ export function HighlightChangesControl({
         lastHeadingYear = revYear;
       }
 
-      const dateLabel = formatDate(revDate, "MMM do, h:mm a", {
-        locale,
-      });
-      const collaboratorText = revisionCollaboratorText(rev, t);
+      const dateLabel = dateToAbsolute(revDate, "shortDateTime", userLocale);
+      const collaboratorText = revisionCollaboratorText(rev, t, i18n.language);
 
       options.push({
         type: "item",
@@ -96,7 +92,7 @@ export function HighlightChangesControl({
     }
 
     return options;
-  }, [items, selectedRevisionId, document, userLocale, t]);
+  }, [items, selectedRevisionId, document, userLocale, t, i18n.language]);
 
   return (
     <Content>

@@ -517,22 +517,31 @@ class Collection extends ParanoidModel<
       transaction: options.transaction,
     });
 
-    if (!existing) {
-      return UserMembership.create(
-        {
-          collectionId: model.id,
-          userId: model.createdById,
-          permission: CollectionPermission.Admin,
-          createdById: model.createdById,
-        },
-        {
-          transaction: options.transaction,
-          hooks: false,
-        }
-      );
+    if (existing) {
+      return existing;
     }
 
-    return existing;
+    const membership = await UserMembership.create(
+      {
+        collectionId: model.id,
+        userId: model.createdById,
+        permission: CollectionPermission.Admin,
+        createdById: model.createdById,
+      },
+      {
+        transaction: options.transaction,
+        hooks: false,
+      }
+    );
+
+    // The membership is created without hooks, so clear the cache here.
+    await afterCommit(options.transaction, () =>
+      CacheHelper.removeData(
+        RedisPrefixHelper.getUserCollectionIdsKey(model.createdById)
+      )
+    );
+
+    return membership;
   }
 
   @BeforeUpdate
@@ -1046,11 +1055,6 @@ class Collection extends ParanoidModel<
       permission: null,
     });
 
-    // The owner membership is created without hooks, so clear the cache here.
-    await afterCommit(transaction, () =>
-      CacheHelper.removeData(RedisPrefixHelper.getUserCollectionIdsKey(user.id))
-    );
-
     return this.findByPk(collection.id, {
       userId: user.id,
       transaction,
@@ -1204,13 +1208,16 @@ class Collection extends ParanoidModel<
   addOwner = async (ctx: Context, userId: string): Promise<void> => {
     const ownerIds = await this.lockOwnerIds(ctx);
 
+    // Validate the user also when they are already an owner, their role may have changed.
+    const nextOwnerIds = await validateOwnerIds(
+      ctx,
+      [...ownerIds, userId],
+      ownerIds.filter((id) => id !== userId),
+      CollectionValidation.maxOwners
+    );
+
     if (!ownerIds.includes(userId)) {
-      this.ownerIds = await validateOwnerIds(
-        ctx,
-        [...ownerIds, userId],
-        ownerIds,
-        CollectionValidation.maxOwners
-      );
+      this.ownerIds = nextOwnerIds;
       await this.saveWithCtx(ctx, { silent: true });
     }
 

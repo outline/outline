@@ -161,7 +161,8 @@ const Image = (props: Props) => {
   };
 
   const handleImageClick = (ev: React.MouseEvent<HTMLDivElement>) => {
-    if (!isEditable || isSelected) {
+    // In read-only mode a linked image follows its link, the link mark handles the click.
+    if (isEditable ? isSelected : !imageLink) {
       ev.preventDefault();
       onClick();
     }

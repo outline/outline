@@ -26,7 +26,7 @@ import { OwnerSelectValue } from "~/types";
 import { documentPath, urlify } from "~/utils/routeHelpers";
 import { Wrapper, presence } from "../components";
 import { CopyLinkButton } from "../components/CopyLinkButton";
-import { PermissionAction } from "../components/PermissionAction";
+import { InviteFooter } from "../components/InviteFooter";
 import { SearchInput } from "../components/SearchInput";
 import { Suggestions } from "../components/Suggestions";
 import { AccessControlList } from "./AccessControlList";
@@ -67,6 +67,7 @@ function SharePopover({
   const [picker, showPicker, hidePicker] = useBoolean();
   const [invitedInSession, setInvitedInSession] = React.useState<string[]>([]);
   const [pendingIds, setPendingIds] = React.useState<string[]>([]);
+  const [notify, setNotify] = React.useState(true);
   const [permission, setPermission] = React.useState<
     DocumentPermission | typeof OwnerSelectValue
   >(DocumentPermission.Read);
@@ -151,6 +152,7 @@ function SharePopover({
   React.useEffect(() => {
     if (visible) {
       setPendingIds([]);
+      setNotify(true);
       hidePicker();
     }
   }, [hidePicker, visible]);
@@ -208,6 +210,7 @@ function SharePopover({
                   userId: user.id,
                   permission: membershipPermission,
                   owner: isOwnerInvite || undefined,
+                  notify,
                 });
                 return user;
               }
@@ -217,6 +220,7 @@ function SharePopover({
                   documentId: document.id,
                   groupId: group.id,
                   permission: membershipPermission,
+                  notify,
                 });
                 return group;
               }
@@ -287,6 +291,7 @@ function SharePopover({
       pendingIds,
       membershipPermission,
       isOwnerInvite,
+      notify,
       t,
       inviteRole,
       team,
@@ -403,19 +408,7 @@ function SharePopover({
     </>
   );
 
-  const rightButton = picker ? (
-    pendingIds.length ? (
-      <PermissionAction
-        key="invite"
-        permission={invitePermission}
-        permissions={permissions}
-        action={inviteAction}
-        onChange={(value: DocumentPermission | typeof OwnerSelectValue) =>
-          setPermission(value)
-        }
-      />
-    ) : null
-  ) : (
+  const rightButton = picker ? null : (
     <CopyLinkButton
       key="copy-link"
       url={urlify(documentPath(document))}
@@ -448,6 +441,21 @@ function SharePopover({
           addPendingId={handleAddPendingId}
           removePendingId={handleRemovePendingId}
           onEscape={handleEscape}
+        />
+      )}
+
+      {picker && pendingIds.length > 0 && (
+        <InviteFooter
+          pendingIds={pendingIds}
+          permission={invitePermission}
+          permissions={permissions}
+          action={inviteAction}
+          onChange={(value: DocumentPermission | typeof OwnerSelectValue) =>
+            setPermission(value)
+          }
+          notify={notify}
+          onNotifyChange={setNotify}
+          notifyDisabled={isOwnerInvite}
         />
       )}
 

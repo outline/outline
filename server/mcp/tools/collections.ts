@@ -15,7 +15,10 @@ import {
 } from "@shared/validations";
 
 import {
+  authorizeScope,
+  paginationHint,
   success,
+  successPage,
   error,
   getActorFromContext,
   buildAPIContext,
@@ -56,15 +59,14 @@ export function collectionTools(server: McpServer, scopes: string[]) {
       "list_collections",
       {
         title: "List collections",
-        description:
-          "Lists all collections the authenticated user has access to. Returns a summary of each collection.",
+        description: `Lists all collections the authenticated user has access to. Returns a summary of each collection. ${paginationHint}`,
         annotations: {
           destructiveHint: false,
           idempotentHint: true,
           openWorldHint: false,
           readOnlyHint: true,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           query: optionalString().describe(
             "An optional search query to filter collections by name."
           ),
@@ -90,6 +92,8 @@ export function collectionTools(server: McpServer, scopes: string[]) {
         async ({ query, offset, limit }, extra) => {
           try {
             const user = getActorFromContext(extra);
+            const effectiveOffset = offset ?? 0;
+            const effectiveLimit = limit ?? 25;
             const and: WhereOptions<Collection>[] = [
               { deletedAt: { [Op.eq]: null } },
               { archivedAt: { [Op.eq]: null } },
@@ -116,8 +120,8 @@ export function collectionTools(server: McpServer, scopes: string[]) {
                   Sequelize.literal('"collection"."index" collate "C"'),
                   ["updatedAt", "DESC"],
                 ],
-                offset: offset ?? 0,
-                limit: limit ?? 25,
+                offset: effectiveOffset,
+                limit: effectiveLimit + 1,
               }),
 
               // If the query looks like a collection ID or urlId, try direct
@@ -134,7 +138,9 @@ export function collectionTools(server: McpServer, scopes: string[]) {
 
             const matchedCollections = [
               ...(exactMatch ? [exactMatch] : []),
-              ...collections.filter((c) => c.id !== exactMatch?.id),
+              ...collections
+                .slice(0, effectiveLimit)
+                .filter((c) => c.id !== exactMatch?.id),
             ];
             const [shareUrls, presented] = await Promise.all([
               getPublicShareUrlsForCollections(
@@ -160,7 +166,11 @@ export function collectionTools(server: McpServer, scopes: string[]) {
               };
             });
 
-            return success(results);
+            return successPage(results, {
+              offset: effectiveOffset,
+              limit: effectiveLimit,
+              hasMore: collections.length > effectiveLimit,
+            });
           } catch (message) {
             return error(message);
           }
@@ -182,7 +192,7 @@ export function collectionTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           name: z.string().describe("The name of the collection."),
           description: z
             .string()
@@ -271,7 +281,7 @@ export function collectionTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the collection to update."),
@@ -341,7 +351,7 @@ export function collectionTools(server: McpServer, scopes: string[]) {
 
             // A write that changes nothing must fail loud rather than return a
             // success the caller would read as a completed write — the request
-            // either carried no recognized fields or values identical to the
+            // either carried no fields or values identical to the
             // current collection.
             if (!collection.changed()) {
               return error(
@@ -385,7 +395,7 @@ export function collectionTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the collection to delete."),
@@ -409,6 +419,10 @@ export function collectionTools(server: McpServer, scopes: string[]) {
         "delete_collection",
         async ({ id, archive, reason }, context) => {
           try {
+            if (archive) {
+              authorizeScope("collections.archive", scopes);
+            }
+
             const ctx = buildAPIContext(context);
             const { user } = ctx.auth;
 

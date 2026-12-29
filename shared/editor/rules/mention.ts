@@ -123,31 +123,27 @@ function parseMentions(state: StateCore) {
       const [precToken, openToken, textToken, closeToken] = chunk;
 
       // check for the valid order of tokens required to compose a mention token
-      if (
-        !(
-          precToken.type === "text" &&
-          precToken.content &&
-          precToken.content.endsWith("@") &&
-          openToken.type === "link_open" &&
-          textToken.content &&
-          closeToken.type === "link_close"
-        )
-      ) {
+      if (!(
+        precToken.type === "text" &&
+        precToken.content &&
+        precToken.content.endsWith("@") &&
+        openToken.type === "link_open" &&
+        textToken.content &&
+        closeToken.type === "link_close"
+      )) {
         return false;
       }
 
       // "link_open" token should have a mention:// href, or an external href
       // that can be represented as a mention.
       const attr = openToken.attrs?.[0];
-      if (
-        !(
-          attr &&
-          attr[0] === "href" &&
-          (isMentionHref(attr[1]) ||
-            parseExternalHref(attr[1]) ||
-            parseInternalHref(attr[1]))
-        )
-      ) {
+      if (!(
+        attr &&
+        attr[0] === "href" &&
+        (isMentionHref(attr[1]) ||
+          parseExternalHref(attr[1]) ||
+          parseInternalHref(attr[1]))
+      )) {
         return false;
       }
 
@@ -204,13 +200,13 @@ function parseMentions(state: StateCore) {
       return [precToken, mentionToken];
     };
 
-    let newChildren: Token[] = [];
+    const newChildren: Token[] = [];
     let j = 0;
     while (j < tok.children.length) {
       // attempt to grab next four tokens that could potentially construct a mention token
       const chunk = tok.children.slice(j, j + 4);
       if (canChunkComposeMentionToken(chunk)) {
-        newChildren = newChildren.concat(chunkWithMentionToken(chunk));
+        newChildren.push(...chunkWithMentionToken(chunk));
         // skip by 4 since mention token for this group of tokens has been composed
         // and the group cannot compose mention tokens any further
         j += 4;

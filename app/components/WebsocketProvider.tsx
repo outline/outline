@@ -132,10 +132,20 @@ function useConnectionHandlers() {
       }
     });
 
-    socket.on("unauthorized", (err: unknown) => {
+    // Socket.IO does not automatically reconnect after a server disconnect.
+    socket.on("disconnect", (reason) => {
+      if (reason === "io server disconnect" && socket.authenticated) {
+        socket.connect();
+      }
+    });
+
+    socket.on("unauthorized", (err: unknown, ack?: () => void) => {
       if (socket) {
         socket.authenticated = false;
       }
+
+      // Lets the server disconnect, otherwise the client reconnects in a loop.
+      ack?.();
 
       const message =
         err instanceof Error
@@ -554,16 +564,13 @@ function useCollectionHandlers() {
     );
 
     socket.on("collections.add_user", async (event: Membership) => {
-      const membership = memberships.add(event);
+      memberships.add(event);
       try {
-        // The event only references related models by ID, load any that are not
-        // already in memory so that the membership can be displayed.
-        await Promise.all([
-          collections.fetch(event.collectionId, {
-            force: event.userId === currentUserId,
-          }),
-          membership.loadRelations({ withoutPolicies: true }),
-        ]);
+        // Users are not loaded here: the event reaches every client in the
+        // collection, and the share popover loads members in bulk when opened.
+        await collections.fetch(event.collectionId, {
+          force: event.userId === currentUserId,
+        });
       } catch (err) {
         Logger.error("Failed to fetch collection after add_user", toError(err));
       }
@@ -588,6 +595,14 @@ function useCollectionHandlers() {
         // The event only references related models by ID, load any that are not
         // already in memory so that the membership can be displayed.
         await membership.loadRelations({ withoutPolicies: true });
+
+        // An admin may already have the collection in memory without read access.
+        if (
+          event.collectionId &&
+          !policies.abilities(event.collectionId).readDocument
+        ) {
+          await collections.fetch(event.collectionId, { force: true });
+        }
       } catch (err) {
         Logger.error(
           "Failed to fetch collection after add_group",

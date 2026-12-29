@@ -39,7 +39,7 @@ type Props = {
 };
 
 const RevisionListItem = ({ item, document, ...rest }: Props) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { revisions } = useStores();
   const location = useLocation();
   const sidebarContext = useLocationSidebarContext();
@@ -80,7 +80,7 @@ const RevisionListItem = ({ item, document, ...rest }: Props) => {
   } else {
     icon = <EditIcon size={16} />;
 
-    const collaboratorText = revisionCollaboratorText(item, t);
+    const collaboratorText = revisionCollaboratorText(item, t, i18n.language);
 
     meta = isLatestRevision ? (
       <>
@@ -136,10 +136,7 @@ const RevisionListItem = ({ item, document, ...rest }: Props) => {
           title={
             <Time
               dateTime={item.createdAt}
-              format={{
-                en_US: "MMM do, h:mm a",
-                fr_FR: "'Le 'd MMMM 'à' H:mm",
-              }}
+              format="shortDateTime"
               relative={false}
               addSuffix
               onClick={handleTimeClick}

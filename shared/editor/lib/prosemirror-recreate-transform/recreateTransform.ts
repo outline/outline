@@ -11,6 +11,12 @@ import { removeMarks } from "./removeMarks";
 import { simplifyTransform } from "./simplifyTransform";
 import type { JSONObject } from "./types";
 
+/**
+ * A default `maxComplexity`. Above it, copying and validating the document for
+ * each patch operation can block the process for seconds or minutes.
+ */
+export const MAX_RECREATE_COMPLEXITY = 50_000_000;
+
 export interface Options {
   complexSteps?: boolean;
   wordDiffs?: boolean;
@@ -244,6 +250,23 @@ export class RecreateTransform {
 
   /** retrieve and possibly apply text replace-steps based from doc changes */
   addReplaceTextSteps(op: ReplaceOperation, afterStepJSON: JSONObject) {
+    // get text diffs
+    const finalText = op.value as string;
+    const currentText = getFromPath(this.currentJSON, op.path) as string;
+    const diffOptions = { maxEditLength: maxTextEditLength };
+    const textDiffs = this.wordDiffs
+      ? diffWordsWithSpace(currentText, finalText, diffOptions)
+      : diffChars(currentText, finalText, diffOptions);
+
+    // Above the edit limit, replace only the range between the unchanged ends.
+    if (!textDiffs) {
+      this.addReplaceStep(
+        this.schema.nodeFromJSON(afterStepJSON),
+        afterStepJSON
+      );
+      return;
+    }
+
     // We find the position number of the first character in the string
     const op1 = { ...op, value: "xx" };
     const op2 = { ...op, value: "yy" };
@@ -251,13 +274,6 @@ export class RecreateTransform {
     const afterOP2JSON = applyOperation(this.currentJSON, op2);
     const op1Doc = this.schema.nodeFromJSON(afterOP1JSON);
     const op2Doc = this.schema.nodeFromJSON(afterOP2JSON);
-
-    // get text diffs
-    const finalText = op.value as string;
-    const currentText = getFromPath(this.currentJSON, op.path) as string;
-    const textDiffs = this.wordDiffs
-      ? diffWordsWithSpace(currentText, finalText)
-      : diffChars(currentText, finalText);
 
     let offset = op1Doc.content.findDiffStart(op2Doc.content) as number;
     const marks = op1Doc.resolve(offset + 1).marks();
@@ -305,3 +321,9 @@ export function recreateTransform(
   const recreator = new RecreateTransform(fromDoc, toDoc, options);
   return recreator.init();
 }
+
+/**
+ * Text diff cost grows with the edit distance, so text that changes more than
+ * this many tokens is replaced in one step.
+ */
+const maxTextEditLength = 1_000;

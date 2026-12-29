@@ -42,7 +42,7 @@ export function revisionTools(server: McpServer, scopes: string[]) {
         openWorldHint: false,
         readOnlyHint: true,
       },
-      inputSchema: {
+      inputSchema: z.strictObject({
         id: z.string().describe("The unique identifier of the document."),
         from: z
           .union([
@@ -57,7 +57,7 @@ export function revisionTools(server: McpServer, scopes: string[]) {
         to: optionalString().describe(
           "A revision ID where the changes end. Defaults to the current document, including edits that are not yet saved as a revision."
         ),
-      },
+      }),
     },
     withTracing("get_document_changes", async ({ id, from, to }, extra) => {
       try {
@@ -277,12 +277,12 @@ function parseTimestamp(value: string) {
 }
 
 /**
- * Presents a user with only the fields needed to attribute a change.
+ * Presents a user with only the fields needed to identify them.
  *
  * @param user - the user to present.
  * @returns the user ID and name.
  */
-function presentUser(user: User | null | undefined) {
+export function presentUser(user: User | null | undefined) {
   return user ? { id: user.id, name: user.name } : null;
 }
 

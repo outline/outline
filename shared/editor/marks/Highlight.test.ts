@@ -82,7 +82,7 @@ describe.runIf(typeof document !== "undefined")("highlight rendering", () => {
 
   it("renders a preset with its theme variable", () => {
     expect(renderStyle("yellow")).toEqual(
-      "background-color: var(--highlight-yellow, #F6DFA8);"
+      "background-color: var(--highlight-yellow, #FCDE94);"
     );
   });
 

@@ -4,6 +4,7 @@ import {
   NotificationEventType,
   MentionType,
   SubscriptionType,
+  UserRole,
 } from "@shared/types";
 import Logger from "@server/logging/Logger";
 import type { Document, Collection } from "@server/models";
@@ -30,11 +31,15 @@ export default class NotificationHelper {
     eventType: NotificationEventType
   ): Promise<User[]> => {
     // Find all the users that have notifications enabled for this event
-    // type at all and aren't the one that performed the action.
+    // type at all and aren't the one that performed the action. Guests are
+    // excluded as they cannot read collections without a membership.
     let recipients = await User.findAll({
       where: {
         id: {
           [Op.ne]: collection.createdById,
+        },
+        role: {
+          [Op.ne]: UserRole.Guest,
         },
         teamId: collection.teamId,
       },

@@ -88,6 +88,9 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
           ({ mark }) => mark.type === type
         )?.mark;
   const highlight = findMark(schema.marks.highlight);
+  const highlightColor: string =
+    highlight?.attrs.color || Highlight.defaultColor.value;
+  const highlightPreset = findPreset(Highlight.presetColors, highlightColor);
   const textColor = findMark(schema.marks.text_color);
 
   const cellSelectionHasBackground = isTableCell
@@ -366,10 +369,11 @@ export default function formattingMenuItems(ctx: SelectionContext): MenuItem[] {
       icon: highlight ? (
         <CircleIcon
           retainColor
-          color={presetSwatch(
-            Highlight.presetColors,
-            highlight.attrs.color || Highlight.defaultColor.value
-          )}
+          color={
+            highlightPreset?.splitSwatch?.[0] ??
+            presetSwatch(Highlight.presetColors, highlightColor)
+          }
+          secondaryColor={highlightPreset?.splitSwatch?.[1]}
         />
       ) : (
         <HighlightIcon />
@@ -486,7 +490,13 @@ function colorMenuItems({
       return {
         name,
         label: colorLabel(preset.value),
-        icon: <CircleIcon retainColor color={preset.swatch} />,
+        icon: (
+          <CircleIcon
+            retainColor
+            color={preset.splitSwatch?.[0] ?? preset.swatch}
+            secondaryColor={preset.splitSwatch?.[1]}
+          />
+        ),
         active: isMarkActive(type, { color }),
         attrs: { color },
       };

@@ -6,7 +6,11 @@ import {
   buildOAuthAuthentication,
 } from "@server/test/factories";
 import { getTestServer } from "@server/test/support";
-import { buildOAuthUser, callMcpTool } from "@server/test/McpHelper";
+import {
+  buildOAuthUser,
+  callMcpTool,
+  parseMcpListContent,
+} from "@server/test/McpHelper";
 
 const server = getTestServer();
 
@@ -105,6 +109,54 @@ describe("list_templates", () => {
     );
     const ids = data.map((t: { id: string }) => t.id);
     expect(ids).toEqual([template.id]);
+  });
+
+  it("returns nextOffset on the last result only when more can be read", async () => {
+    const { user, accessToken } = await buildOAuthUser();
+    for (let i = 0; i < 4; i++) {
+      await buildTemplate({
+        teamId: user.teamId,
+        userId: user.id,
+        collectionId: null,
+      });
+    }
+
+    // The oldest template is not accessible, so it must not count as another result.
+    const owner = await buildUser({ teamId: user.teamId });
+    const privateCollection = await buildCollection({
+      teamId: user.teamId,
+      userId: owner.id,
+      permission: null,
+    });
+    const privateTemplate = await buildTemplate({
+      teamId: user.teamId,
+      userId: owner.id,
+      collectionId: privateCollection.id,
+    });
+    await privateTemplate.update(
+      { updatedAt: new Date("2020-01-01") },
+      { silent: true }
+    );
+
+    const listPage = async (offset: number) => {
+      const res = await callMcpTool(server, accessToken, "list_templates", {
+        offset,
+        limit: 2,
+      });
+      return parseMcpListContent<{ id: string; nextOffset?: number }>(
+        res?.result?.content
+      );
+    };
+
+    const first = await listPage(0);
+    expect(first.map((t) => t.nextOffset)).toEqual([undefined, 2]);
+
+    const second = await listPage(2);
+    expect(second.map((t) => t.nextOffset)).toEqual([undefined, undefined]);
+
+    const ids = [...first, ...second].map((t) => t.id);
+    expect(new Set(ids).size).toBe(4);
+    expect(ids).not.toContain(privateTemplate.id);
   });
 
   it("fails for an admin who is not a member of a private collection", async () => {

@@ -262,6 +262,7 @@ function CollectionRow({
         <DropToImport collectionId={collection.id}>
           {sidebarLinkElement}
         </DropToImport>
+        <StuckFade aria-hidden />
       </StickyRow>
       {children(
         isAddingNewChild && onCreateChild ? (
@@ -294,6 +295,26 @@ const StickyRow = styled.div`
   top: 0;
   z-index: 1;
   background: ${s("sidebarBackground")};
+  container-type: scroll-state;
+`;
+
+// Softens the documents that scroll under the collection row while it is stuck.
+const StuckFade = styled.div`
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 20px;
+  pointer-events: none;
+  background: linear-gradient(${s("sidebarBackground")}, transparent);
+  backdrop-filter: blur(2px);
+  mask-image: linear-gradient(black, transparent);
+  opacity: 0;
+  transition: opacity 100ms ease-in-out;
+
+  @container scroll-state(stuck: top) {
+    opacity: 1;
+  }
 `;
 
 export default observer(CollectionRow);

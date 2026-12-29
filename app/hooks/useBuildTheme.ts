@@ -10,6 +10,7 @@ import type { CustomTheme } from "@shared/types";
 import { validateColorHex } from "@shared/utils/color";
 import { Theme } from "~/stores/UiStore";
 import useMediaQuery from "~/hooks/useMediaQuery";
+import useIsPrinting from "~/hooks/useIsPrinting";
 import useStores from "./useStores";
 import useQuery from "./useQuery";
 
@@ -28,7 +29,7 @@ export default function useBuildTheme(
   const { ui } = useStores();
   const params = useQuery();
   const isMobile = useMediaQuery(`(max-width: ${breakpoints.tablet}px)`);
-  const isPrinting = useMediaQuery("print");
+  const isPrinting = useIsPrinting();
   const queryTheme = (params.get("theme") as Theme) || undefined;
 
   // Store the theme override in UiStore so it persists during navigation

@@ -1,5 +1,7 @@
 import { compact, concat, uniq, uniqBy } from "es-toolkit/compat";
 import type { Server } from "socket.io";
+import { TeamPreferenceDefaults } from "@shared/constants";
+import { TeamPreference } from "@shared/types";
 import {
   Comment,
   Document,
@@ -997,9 +999,21 @@ export default class WebsocketsProcessor {
         if (!team) {
           return;
         }
-        return socketio
-          .to(`team-${event.teamId}`)
-          .emit(event.name, presentTeam(team));
+        socketio.to(`team-${event.teamId}`).emit(event.name, presentTeam(team));
+
+        // Sockets keep the session expiry they had when they connected, so they
+        // reconnect to apply a shorter session length.
+        const key = TeamPreference.SessionLengthDays;
+        const before =
+          event.changes?.previous.preferences?.[key] ??
+          TeamPreferenceDefaults[key];
+        const after =
+          event.changes?.attributes.preferences?.[key] ??
+          TeamPreferenceDefaults[key];
+        if (before && after && after < before) {
+          socketio.in(`team-${event.teamId}`).disconnectSockets(true);
+        }
+        return;
       }
 
       case "users.update": {

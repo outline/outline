@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { dateToRelative } from "@shared/utils/date";
+import { dateToRelative, parseISODate } from "@shared/utils/date";
 import type { Props as LocaleTimeProps } from "~/components/LocaleTime";
 import lazyWithRetry from "@shared/utils/lazyWithRetry";
 
@@ -10,7 +10,9 @@ type Props = LocaleTimeProps & {
 };
 
 function Time({ onClick, ...props }: Props) {
-  const content = dateToRelative(Date.parse(props.dateTime), {
+  // Date-only values are local calendar dates, not UTC midnight.
+  const date = parseISODate(props.dateTime) ?? Date.parse(props.dateTime);
+  const content = dateToRelative(date, {
     addSuffix: props.addSuffix,
     shorten: props.shorten,
   });

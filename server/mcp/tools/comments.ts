@@ -13,8 +13,11 @@ import { authorize } from "@server/policies";
 import { presentComment } from "@server/presenters";
 import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import {
+  authorizeScope,
   error,
+  paginationHint,
   success,
+  successPage,
   buildAPIContext,
   getActorFromContext,
   optionalString,
@@ -53,15 +56,14 @@ export function commentTools(server: McpServer, scopes: string[]) {
       "list_comments",
       {
         title: "List comments",
-        description:
-          "Lists comments the user has access to. Requires at least one of documentId or collectionId. Optionally filter by parent comment or resolution status.",
+        description: `Lists comments the user has access to. Requires at least one of documentId or collectionId. Optionally filter by parent comment or resolution status. ${paginationHint}`,
         annotations: {
           destructiveHint: false,
           idempotentHint: true,
           openWorldHint: false,
           readOnlyHint: true,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           documentId: optionalString().describe(
             "The document ID to list comments for."
           ),
@@ -111,6 +113,9 @@ export function commentTools(server: McpServer, scopes: string[]) {
             const user = getActorFromContext(extra);
             authorize(user, "listComments", user.team);
 
+            const effectiveOffset = offset ?? 0;
+            const effectiveLimit = limit ?? 25;
+
             let document: Document | null = null;
 
             // The input may be a urlId, so the id of the loaded model is used.
@@ -129,7 +134,7 @@ export function commentTools(server: McpServer, scopes: string[]) {
               resolvedCollectionId = collection.id;
             }
 
-            const { comments } = await Comment.findAllWithCtx(
+            const { comments, total } = await Comment.findAllWithCtx(
               buildAPIContext(extra),
               {
                 document,
@@ -137,13 +142,18 @@ export function commentTools(server: McpServer, scopes: string[]) {
                 parentCommentId,
                 statusFilter,
                 includeDocuments: true,
-                offset: offset ?? 0,
-                limit: limit ?? 25,
+                offset: effectiveOffset,
+                limit: effectiveLimit,
               }
             );
 
-            return success(
-              comments.map((comment) => presentCommentWithText(comment))
+            return successPage(
+              comments.map((comment) => presentCommentWithText(comment)),
+              {
+                offset: effectiveOffset,
+                limit: effectiveLimit,
+                hasMore: effectiveOffset + effectiveLimit < total,
+              }
             );
           } catch (err) {
             return error(err);
@@ -166,7 +176,7 @@ export function commentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           documentId: z.string().describe("The document ID to comment on."),
           text: z
             .string()
@@ -290,7 +300,7 @@ export function commentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the comment to update."),
@@ -308,6 +318,12 @@ export function commentTools(server: McpServer, scopes: string[]) {
       },
       withTracing("update_comment", async ({ id, text, status }, context) => {
         try {
+          if (status === "resolved") {
+            authorizeScope("comments.resolve", scopes);
+          } else if (status === "unresolved") {
+            authorizeScope("comments.unresolve", scopes);
+          }
+
           const ctx = buildAPIContext(context);
           const { user } = ctx.auth;
 
@@ -338,7 +354,7 @@ export function commentTools(server: McpServer, scopes: string[]) {
           } else {
             // A write that changes nothing must fail loud rather than return a
             // success the caller would read as a completed write — the request
-            // either carried no recognized fields or text identical to the
+            // either carried no fields or text identical to the
             // current comment.
             if (!comment.changed()) {
               return error(
@@ -374,7 +390,7 @@ export function commentTools(server: McpServer, scopes: string[]) {
           openWorldHint: false,
           readOnlyHint: false,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           id: z
             .string()
             .describe("The unique identifier of the comment to delete."),

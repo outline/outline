@@ -1,6 +1,5 @@
 import Router from "@koa/router";
 import { Op } from "sequelize";
-import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import { UserRole } from "@shared/types";
 import { NotFoundError, ValidationError } from "@server/errors";
 import auth from "@server/middlewares/authentication";
@@ -8,7 +7,7 @@ import { rateLimiter } from "@server/middlewares/rateLimiter";
 import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
 import { OAuthClient } from "@server/models";
-import { authorize, can } from "@server/policies";
+import { authorize, can, hasScope } from "@server/policies";
 import {
   presentPolicies,
   presentOAuthClient,
@@ -22,21 +21,6 @@ import pagination from "../middlewares/pagination";
 import * as T from "./schema";
 
 const router = new Router();
-
-/**
- * Whether the presented credential is scoped to manage OAuth clients. The
- * user's ability is not sufficient on its own to receive a client secret, as a
- * restricted credential must not be able to trade itself for a durable one.
- *
- * @param ctx The request context.
- * @returns true if the credential's scope covers managing clients.
- */
-function hasManageScope(ctx: Context) {
-  return AuthenticationHelper.canAccess(
-    "/api/oauthClients.update",
-    ctx.auth.scope ?? ["*"]
-  );
-}
 
 router.post(
   "oauthClients.list",
@@ -68,7 +52,7 @@ router.post(
       data: oauthClients.map((oauthClient) =>
         can(user, "update", oauthClient)
           ? presentOAuthClient(oauthClient, {
-              includeSecret: hasManageScope(ctx),
+              includeSecret: hasScope(ctx, "/api/oauthClients.update"),
             })
           : presentPublishedOAuthClient(oauthClient)
       ),
@@ -109,7 +93,7 @@ router.post(
     ctx.body = {
       data: canUpdate
         ? presentOAuthClient(oauthClient, {
-            includeSecret: hasManageScope(ctx),
+            includeSecret: hasScope(ctx, "/api/oauthClients.update"),
           })
         : presentPublishedOAuthClient(oauthClient),
       policies: isInternalApp ? presentPolicies(user, [oauthClient]) : [],

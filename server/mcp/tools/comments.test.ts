@@ -7,6 +7,7 @@ import {
   buildCommentMark,
   buildDocument,
   buildOAuthAuthentication,
+  buildResolvedComment,
   buildUser,
 } from "@server/test/factories";
 import { getTestServer } from "@server/test/support";
@@ -317,6 +318,61 @@ describe("create_comment", () => {
 });
 
 describe("update_comment", () => {
+  it.each([
+    ["resolved", "/api/comments.resolve"],
+    ["unresolved", "/api/comments.unresolve"],
+  ] as const)(
+    "requires a separate scope to set status %s",
+    async (status, scope) => {
+      const user = await buildUser();
+      const document = await buildDocument({
+        teamId: user.teamId,
+        userId: user.id,
+      });
+      const comment =
+        status === "resolved"
+          ? await buildComment({ userId: user.id, documentId: document.id })
+          : await buildResolvedComment(user, {
+              userId: user.id,
+              documentId: document.id,
+            });
+      const resolvedAt = comment.resolvedAt;
+      const denied = await buildOAuthAuthentication({
+        user,
+        scope: ["/api/comments.update"],
+      });
+
+      const res = await callMcpTool(
+        server,
+        denied.accessToken!,
+        "update_comment",
+        { id: comment.id, status }
+      );
+
+      expect(res?.result?.isError).toBe(true);
+      expect(res?.result?.content?.[0]?.text).toContain(
+        "Access token does not have access to this resource"
+      );
+      await comment.reload();
+      expect(comment.resolvedAt).toEqual(resolvedAt);
+
+      const allowed = await buildOAuthAuthentication({
+        user,
+        scope: ["/api/comments.update", scope],
+      });
+      const ok = await callMcpTool(
+        server,
+        allowed.accessToken!,
+        "update_comment",
+        { id: comment.id, status }
+      );
+
+      expect(ok?.result?.isError).toBeFalsy();
+      await comment.reload();
+      expect(!!comment.resolvedAt).toBe(status === "resolved");
+    }
+  );
+
   it("updates text", async () => {
     const { user, accessToken } = await buildOAuthUser();
     const collection = await buildCollection({

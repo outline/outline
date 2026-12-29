@@ -168,3 +168,16 @@ it("parses a checkbox list with checked and unchecked items", () => {
   expect(serializer.serialize(ast)).toBe(`- [x] First
 - [ ] Second`);
 });
+
+it.each([
+  ["*important* task", "- [ ] \\*important\\* task"],
+  ["~ approx", "- [ ] \\~ approx"],
+  ["`tick", "- [ ] \\`tick"],
+  ["\\path", "- [ ] \\\\path"],
+])("round-trips a label that starts with an escape: %s", (text, markdown) => {
+  const ast = parser.parse(markdown);
+
+  expect(ast?.textContent).toBe(text);
+  expect(serializer.serialize(ast)).toBe(markdown);
+  expect(parser.parse(serializer.serialize(ast))?.textContent).toBe(text);
+});

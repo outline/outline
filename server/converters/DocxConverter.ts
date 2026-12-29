@@ -15,6 +15,18 @@ const DOCX_MAX_ENTRIES = 5000;
  */
 const DOCX_MAX_EXPANSION = 10 * 1024 * 1024;
 
+/**
+ * Maximum number of uncompressed bytes that mammoth may parse as XML, as an
+ * XML part that is stored without compression does not count as expansion.
+ */
+const DOCX_MAX_XML_SIZE = 10 * 1024 * 1024;
+
+/** Parts that mammoth never reads, such as embedded objects and fonts. */
+const DOCX_UNUSED_PARTS = /^word\/(embeddings|fonts)\//;
+
+const TOO_LARGE_MESSAGE =
+  "The Word document is too large to import when uncompressed";
+
 /** An opened archive that mammoth reads parts from. */
 interface DocxArchive {
   exists(name: string): boolean;
@@ -56,8 +68,8 @@ export class DocxConverter extends BaseConverter {
   /**
    * Decompress each part into memory. The archive is read here rather than by
    * mammoth, as mammoth does not limit or check the uncompressed sizes. All
-   * parts are counted, as mammoth finds them through relationships rather than
-   * by name.
+   * parts that mammoth can read are counted, as mammoth finds them through
+   * relationships rather than by name.
    *
    * @param buffer The docx file content.
    * @returns The uncompressed parts, keyed by normalized path.
@@ -74,7 +86,10 @@ export class DocxConverter extends BaseConverter {
       await ZipHelper.walk(
         buffer,
         async (entry) => {
-          if (entry.isDirectory) {
+          if (
+            entry.isDirectory ||
+            DOCX_UNUSED_PARTS.test(path.posix.normalize(entry.fileName))
+          ) {
             return;
           }
 
@@ -87,9 +102,7 @@ export class DocxConverter extends BaseConverter {
               buffer.length + DOCX_MAX_EXPANSION
           ) {
             tooLarge = true;
-            throw FileImportError(
-              "The Word document is too large to import when uncompressed"
-            );
+            throw FileImportError(TOO_LARGE_MESSAGE);
           }
 
           // The read limit also covers entries whose declared size is wrong.
@@ -113,6 +126,9 @@ export class DocxConverter extends BaseConverter {
   private static async convertToHtml(
     parts: Map<string, Buffer>
   ): Promise<string> {
+    let xmlSize = 0;
+    let tooLarge = false;
+
     const file: DocxArchive = {
       exists: (name) => parts.has(name),
       read: async (name, encoding) => {
@@ -124,6 +140,12 @@ export class DocxConverter extends BaseConverter {
           return data.toString("base64");
         }
         if (encoding) {
+          // Mammoth reads only XML parts as text.
+          xmlSize += data.length;
+          if (xmlSize > DOCX_MAX_XML_SIZE) {
+            tooLarge = true;
+            throw new Error(`Part ${name} exceeds the XML limit`);
+          }
           return new TextDecoder(encoding).decode(data);
         }
         return data;
@@ -134,7 +156,9 @@ export class DocxConverter extends BaseConverter {
       const { value } = await convertArchiveToHtml({ file });
       return value;
     } catch {
-      throw FileImportError("The Word document could not be read");
+      throw FileImportError(
+        tooLarge ? TOO_LARGE_MESSAGE : "The Word document could not be read"
+      );
     }
   }
 }

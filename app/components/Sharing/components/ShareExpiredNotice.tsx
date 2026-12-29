@@ -1,9 +1,8 @@
-import { format as formatDate } from "date-fns";
 import { observer } from "mobx-react";
 import { useTranslation } from "react-i18next";
 import styled, { useTheme } from "styled-components";
 import { s } from "@shared/styles";
-import { dateLocale } from "@shared/utils/date";
+import { dateToAbsolute } from "@shared/utils/date";
 import ButtonLink from "~/components/ButtonLink";
 import Text from "~/components/Text";
 import type Share from "~/models/Share";
@@ -39,9 +38,11 @@ export const ShareExpiredNotice = observer(function ShareExpiredNotice({
       <StyledInfoIcon color={theme.textTertiary} />
       <Text type="tertiary" size="xsmall">
         {t("This link expired on {{ date }} and can no longer be accessed.", {
-          date: formatDate(new Date(share.expiresAt), "MMM dd, yyyy", {
-            locale: dateLocale(userLocale),
-          }),
+          date: dateToAbsolute(
+            new Date(share.expiresAt),
+            "shortDate",
+            userLocale
+          ),
         })}
         {can.update && (
           <>

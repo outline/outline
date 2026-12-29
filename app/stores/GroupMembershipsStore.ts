@@ -61,22 +61,26 @@ export default class GroupMembershipsStore extends Store<GroupMembership> {
     documentId,
     groupId,
     permission,
+    notify,
   }: {
     collectionId?: string;
     documentId?: string;
     groupId: string;
     permission?: CollectionPermission | DocumentPermission;
+    notify?: boolean;
   }) {
     const res = collectionId
       ? await client.post("/collections.add_group", {
           id: collectionId,
           groupId,
           permission,
+          notify,
         })
       : await client.post("/documents.add_group", {
           id: documentId,
           groupId,
           permission,
+          notify,
         });
     invariant(res?.data, "Membership data should be available");
 

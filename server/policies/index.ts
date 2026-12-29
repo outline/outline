@@ -1,4 +1,5 @@
 export * from "./cancan";
+export * from "./scope";
 
 import "./apiKey";
 import "./attachment";

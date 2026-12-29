@@ -12,7 +12,7 @@ import {
   functionalUpdate,
   createColumnHelper,
 } from "@tanstack/react-table";
-import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { useVirtualizer, useWindowVirtualizer } from "@tanstack/react-virtual";
 import { observer } from "mobx-react";
 import { CollapsedIcon, SettingsIcon } from "outline-icons";
 import * as React from "react";
@@ -38,6 +38,7 @@ import {
   MenuTrigger,
 } from "~/components/primitives/Menu";
 import { MenuProvider } from "~/components/primitives/Menu/MenuContext";
+import { useScrollContext } from "~/components/ScrollContext";
 import { SelectionCheckbox } from "~/components/SelectionCheckbox";
 import Tooltip from "~/components/Tooltip";
 import useMobile from "~/hooks/useMobile";
@@ -161,7 +162,7 @@ function TableViewInner<TData extends RowData>({
   const { t } = useTranslation();
   const selection = useModelSelection();
   const isMobile = useMobile();
-  const virtualContainerRef = React.useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useScrollContext();
   const tableRef = React.useRef<HTMLDivElement>(null);
   const headRef = React.useRef<HTMLDivElement>(null);
   const headScrollRef = React.useRef<HTMLDivElement>(null);
@@ -169,10 +170,11 @@ function TableViewInner<TData extends RowData>({
   const [virtualContainerTop, setVirtualContainerTop] =
     React.useState<number>();
 
-  useStuckAttribute(
-    headRef,
-    isMobile ? Math.min(stickyOffset, APP_HEADER_HEIGHT) : stickyOffset
-  );
+  const stickyTop = isMobile
+    ? Math.min(stickyOffset, APP_HEADER_HEIGHT)
+    : stickyOffset;
+
+  useStuckAttribute(headRef, stickyTop);
 
   const [hiddenColumns, setHiddenColumns] = usePersistedState<string[]>(
     `hiddenTableColumns-${id}`,
@@ -317,12 +319,22 @@ function TableViewInner<TData extends RowData>({
       return;
     }
 
-    updateOverflow();
+    const handleResize = () => {
+      updateOverflow();
 
-    const observer = new ResizeObserver(updateOverflow);
+      // The offset of the rows within the scrolled content.
+      setVirtualContainerTop(
+        scroller.getBoundingClientRect().top +
+          (scrollContainerRef?.current?.scrollTop ?? window.scrollY)
+      );
+    };
+
+    handleResize();
+
+    const observer = new ResizeObserver(handleResize);
     observer.observe(scroller);
     return () => observer.disconnect();
-  }, [updateOverflow, minWidth]);
+  }, [updateOverflow, minWidth, scrollContainerRef]);
 
   const handleChangeSort = React.useCallback(
     (sortState: SortingState) => {
@@ -354,12 +366,27 @@ function TableViewInner<TData extends RowData>({
 
   const { rows } = table.getRowModel();
 
-  const rowVirtualizer = useWindowVirtualizer({
+  const virtualizerOptions = {
     count: rows.length,
     estimateSize: () => rowHeight,
     scrollMargin: virtualContainerTop,
     overscan: 5,
+  };
+  const windowVirtualizer = useWindowVirtualizer({
+    ...virtualizerOptions,
+    enabled: !scrollContainerRef,
   });
+  const containerVirtualizer = useVirtualizer({
+    ...virtualizerOptions,
+    enabled: !!scrollContainerRef,
+    getScrollElement: () => scrollContainerRef?.current ?? null,
+    initialOffset: () => scrollContainerRef?.current?.scrollTop ?? 0,
+  });
+
+  // On mobile the page scrolls inside a container instead of the window.
+  const rowVirtualizer = scrollContainerRef
+    ? containerVirtualizer
+    : windowVirtualizer;
 
   const virtualItems = rowVirtualizer.getVirtualItems();
   const lastRenderedIndex = virtualItems[virtualItems.length - 1]?.index ?? -1;
@@ -377,25 +404,15 @@ function TableViewInner<TData extends RowData>({
       return;
     }
 
-    const scrollThreshold =
-      virtualContainerTop - (stickyOffset + HEADER_HEIGHT);
-    const reset = window.scrollY > scrollThreshold;
+    const scrollThreshold = virtualContainerTop - (stickyTop + HEADER_HEIGHT);
+    const reset = (rowVirtualizer.scrollOffset ?? 0) > scrollThreshold;
 
     if (reset) {
       rowVirtualizer.scrollToOffset(scrollThreshold, {
         behavior: "smooth",
       });
     }
-  }, [rowVirtualizer, sortChanged, virtualContainerTop, stickyOffset]);
-
-  React.useLayoutEffect(() => {
-    if (virtualContainerRef.current) {
-      // determine the scrollable virtual container offsetTop on mount
-      setVirtualContainerTop(
-        virtualContainerRef.current.getBoundingClientRect().top
-      );
-    }
-  }, []);
+  }, [rowVirtualizer, sortChanged, virtualContainerTop, stickyTop]);
 
   return (
     <>
@@ -498,11 +515,7 @@ function TableViewInner<TData extends RowData>({
 
         <BodyFrame>
           <BodyScroller ref={bodyScrollRef} onScroll={handleBodyScroll}>
-            <TBody
-              ref={virtualContainerRef}
-              role="rowgroup"
-              $height={rowVirtualizer.getTotalSize()}
-            >
+            <TBody role="rowgroup" $height={rowVirtualizer.getTotalSize()}>
               {virtualItems.map((virtualRow) => {
                 const row = rows[virtualRow.index] as TRow<TData>;
                 const rowProps = {

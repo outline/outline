@@ -1,6 +1,6 @@
 import * as React from "react";
 import styled from "styled-components";
-import useMediaQuery from "~/hooks/useMediaQuery";
+import useIsPrinting from "~/hooks/useIsPrinting";
 import useMobile from "~/hooks/useMobile";
 import ScrollContext from "./ScrollContext";
 
@@ -31,7 +31,7 @@ const StableWrapper = styled.div<{ $shouldApplyMobileStyles: boolean }>`
  */
 const PageScroll = ({ children }: Props) => {
   const isMobile = useMobile();
-  const isPrinting = useMediaQuery("print");
+  const isPrinting = useIsPrinting();
   const ref = React.useRef<HTMLDivElement>(null);
 
   const shouldApplyMobileStyles = isMobile && !isPrinting;

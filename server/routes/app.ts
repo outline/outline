@@ -376,6 +376,7 @@ export const renderShare = async (ctx: AppRouterContext, next: Next) => {
       signedUrls: 86400, // 24 hours
       teamId: share?.teamId,
       commonMark: true,
+      isPublic: true,
     });
 
     // Append child documents list if the share includes them

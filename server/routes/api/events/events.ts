@@ -3,6 +3,7 @@ import { intersection } from "es-toolkit/compat";
 import type { WhereOptions } from "sequelize";
 import { Op } from "sequelize";
 import { EventHelper } from "@shared/utils/EventHelper";
+import { ValidationError } from "@server/errors";
 import auth from "@server/middlewares/authentication";
 import validate from "@server/middlewares/validate";
 import { Event, User, Collection, Document } from "@server/models";
@@ -10,7 +11,7 @@ import { authorize } from "@server/policies";
 import { presentEvent } from "@server/presenters";
 import { sequelize } from "@server/storage/database";
 import type { Context } from "@server/types";
-import pagination from "../middlewares/pagination";
+import pagination, { stableOrder } from "../middlewares/pagination";
 import * as T from "./schema";
 
 const router = new Router();
@@ -49,7 +50,10 @@ router.post(
         : EventHelper.ACTIVITY_EVENTS;
     }
 
-    if (name && (where.name as string[]).includes(name)) {
+    if (name !== undefined) {
+      if (!(where.name as string[]).includes(name)) {
+        throw ValidationError("name: Must be a known event name");
+      }
       where.name = name;
     }
 
@@ -82,7 +86,7 @@ router.post(
       Event.findAll({
         transaction,
         where,
-        order: [[sort, direction]],
+        order: stableOrder(sort, direction),
         include: [
           {
             model: User,

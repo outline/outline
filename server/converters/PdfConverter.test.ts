@@ -1,20 +1,21 @@
 // @vitest-isolate true
+import { DocumentValidation } from "@shared/validations";
 import { PdfConverter } from "./PdfConverter";
 
-const processPdf = vi.hoisted(() => vi.fn());
+const processPdfAsync = vi.hoisted(() => vi.fn());
 
-vi.mock("@firecrawl/pdf-inspector", () => ({ processPdf }));
+vi.mock("@firecrawl/pdf-inspector", () => ({ processPdfAsync }));
 
 /** Stand in for a PDF, the parser itself is mocked in this file. */
 const buffer = Buffer.from("%PDF-1.4");
 
 describe("PdfConverter", () => {
   beforeEach(() => {
-    processPdf.mockReset();
+    processPdfAsync.mockReset();
   });
 
   it("should convert underline tags to underline markdown", async () => {
-    processPdf.mockReturnValue({
+    processPdfAsync.mockResolvedValue({
       markdown: "<u>BILLING, AUTHORIZATION AND CYCLE RESERVATIONS</u>\n",
     });
 
@@ -26,7 +27,9 @@ describe("PdfConverter", () => {
   });
 
   it("should move whitespace outside of the underline delimiters", async () => {
-    processPdf.mockReturnValue({ markdown: "Signed by <u> Jane Doe </u>." });
+    processPdfAsync.mockResolvedValue({
+      markdown: "Signed by <u> Jane Doe </u>.",
+    });
 
     const result = await PdfConverter.toMarkdown(buffer);
 
@@ -34,7 +37,7 @@ describe("PdfConverter", () => {
   });
 
   it("should remove unpaired and empty underline tags", async () => {
-    processPdf.mockReturnValue({
+    processPdfAsync.mockResolvedValue({
       markdown: "An <u>unclosed tag\nand an empty <u></u> one</u>",
     });
 
@@ -50,15 +53,25 @@ describe("PdfConverter", () => {
   });
 
   it("should throw when the pdf holds no text", async () => {
-    processPdf.mockReturnValue({ markdown: "  \n" });
+    processPdfAsync.mockResolvedValue({ markdown: "  \n" });
 
     await expect(PdfConverter.toMarkdown(buffer)).rejects.toThrow(/no text/);
   });
 
-  it("should throw when the parser fails", async () => {
-    processPdf.mockImplementation(() => {
-      throw new Error("Not a PDF: file appears to be plain text");
+  it("should throw when the markdown is too long", async () => {
+    processPdfAsync.mockResolvedValue({
+      markdown: "a".repeat(DocumentValidation.maxLength + 1),
     });
+
+    await expect(PdfConverter.toMarkdown(buffer)).rejects.toThrow(
+      /too large to import/
+    );
+  });
+
+  it("should throw when the parser fails", async () => {
+    processPdfAsync.mockRejectedValue(
+      new Error("Not a PDF: file appears to be plain text")
+    );
 
     await expect(PdfConverter.toMarkdown(buffer)).rejects.toThrow(
       /error parsing the PDF file: Not a PDF/

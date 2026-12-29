@@ -1,6 +1,7 @@
 import { createContext } from "@server/context";
 import { createHash } from "node:crypto";
 import { EmptyResultError, Op, QueryTypes } from "sequelize";
+import type { ProsemirrorData } from "@shared/types";
 import { CollectionPermission, DocumentPermission } from "@shared/types";
 import slugify from "@server/utils/slugify";
 import { parser } from "@server/editor";
@@ -138,6 +139,38 @@ paragraph 2`,
 *paragraph*`,
     });
     expect(document.getSummary()).toBe("paragraph");
+  });
+
+  it("should leave out images", async () => {
+    const image = {
+      type: "image",
+      attrs: { src: "https://example.com/slide.png", alt: "Copyright" },
+    };
+    const paragraph = (...content: ProsemirrorData[]) => ({
+      type: "paragraph",
+      content,
+    });
+    const text = { type: "text", text: " paragraph" };
+
+    const withText = await buildDocument({
+      content: { type: "doc", content: [paragraph(image), paragraph(text)] },
+    });
+    expect(withText.getSummary()).toBe("paragraph");
+
+    const inline = await buildDocument({
+      content: { type: "doc", content: [paragraph(image, text)] },
+    });
+    expect(inline.getSummary()).toBe("paragraph");
+  });
+
+  it("should return an empty string when only the title remains", async () => {
+    const document = await buildDocument({
+      version: 0,
+      text: `# Heading
+
+![Copyright](https://example.com/slide.png)`,
+    });
+    expect(document.getSummary()).toBe("");
   });
 });
 

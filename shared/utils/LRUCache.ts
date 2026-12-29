@@ -132,7 +132,6 @@ export class LRUCache<T> {
   // An entry is undefined while it is persisted but not yet read into memory.
   private data = new Map<string, T | undefined>();
   private store?: Storage;
-  private hydrated = false;
 
   /** The storage key holding the cached keys in least-to-most recent order. */
   private get keysKey(): string {
@@ -144,34 +143,31 @@ export class LRUCache<T> {
   }
 
   /**
-   * Loads persisted entries into memory, deferred until first use so that
-   * constructing a cache at module scope does not read from storage on import.
+   * Syncs the key order with the persisted index before each operation, as
+   * other tabs share the index. Values already read into memory are kept. The
+   * first read is deferred until first use so that constructing a cache at
+   * module scope does not read from storage on import.
    */
   private hydrate() {
-    if (this.hydrated) {
-      return;
-    }
-    this.hydrated = true;
-
     if (this.storageType === "memory" || !this.namespace) {
       return;
     }
 
-    this.store = new Storage(
+    this.store ??= new Storage(
       this.storageType === "localStorage" ? "local" : "session"
     );
 
     // A corrupt or absent index reads as undefined, leaving the cache empty.
     const keys: unknown = this.store.get(this.keysKey);
-    if (!Array.isArray(keys)) {
-      return;
-    }
-
-    for (const key of keys.slice(-this.max)) {
-      if (typeof key === "string") {
-        this.data.set(key, undefined);
+    const data = new Map<string, T | undefined>();
+    if (Array.isArray(keys)) {
+      for (const key of keys.slice(-this.max)) {
+        if (typeof key === "string") {
+          data.set(key, this.data.get(key));
+        }
       }
     }
+    this.data = data;
   }
 
   /**

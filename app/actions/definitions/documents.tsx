@@ -54,6 +54,7 @@ import { isMobile } from "@shared/utils/browser";
 import { Week } from "@shared/utils/time";
 import type UserMembership from "~/models/UserMembership";
 import Document from "~/models/Document";
+import Badge from "~/components/Badge";
 import { client } from "~/utils/ApiClient";
 import DocumentDelete from "~/scenes/DocumentDelete";
 import { ProsemirrorHelper } from "~/models/helpers/ProsemirrorHelper";
@@ -171,6 +172,9 @@ export const openDocument = createActionWithChildren({
           ) : (
             <DocumentIcon empty={document?.isEmpty} />
           ),
+          badge: document?.isArchived ? (
+            <Badge>{t("Archived")}</Badge>
+          ) : undefined,
           section: DocumentSection,
           to: path,
         });

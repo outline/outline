@@ -35,7 +35,6 @@ export class ComponentView implements NodeView {
   /** The element ProseMirror-managed child content is mounted within, if any. */
   public contentDOM?: HTMLElement;
 
-  private node: ProsemirrorNode;
   private decorations: readonly Decoration[];
   private className: string;
   private root: Root;
@@ -44,7 +43,6 @@ export class ComponentView implements NodeView {
     component: FunctionComponent<Omit<ComponentProps, "theme">>,
     { node, view, getPos, decorations, sheet }: ComponentViewOptions
   ) {
-    this.node = node;
     this.decorations = decorations;
 
     const tag = node.type.spec.inline ? "span" : "div";

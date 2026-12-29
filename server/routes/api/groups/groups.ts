@@ -149,6 +149,7 @@ router.post(
                 direction,
               ]
             : [sort, direction],
+          ["id", direction],
         ],
         offset: ctx.state.pagination.offset,
         limit: ctx.state.pagination.limit,

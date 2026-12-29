@@ -1,10 +1,9 @@
-import { format as formatDate } from "date-fns";
 import { compact } from "es-toolkit/compat";
 import { observer } from "mobx-react";
 import * as React from "react";
 import { useMemo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { dateLocale } from "@shared/utils/date";
+import { dateToAbsolute } from "@shared/utils/date";
 import type Share from "~/models/Share";
 import Badge from "~/components/Badge";
 import { HEADER_HEIGHT } from "~/components/Header";
@@ -135,9 +134,11 @@ export function SharesTable({ data, canManage, ...rest }: Props) {
             ) : (
               <Text type="tertiary">
                 <Time dateTime={share.expiresAt}>
-                  {formatDate(Date.parse(share.expiresAt), "MMM dd, yyyy", {
-                    locale: dateLocale(userLocale),
-                  })}
+                  {dateToAbsolute(
+                    new Date(share.expiresAt),
+                    "shortDate",
+                    userLocale
+                  )}
                 </Time>
               </Text>
             ),

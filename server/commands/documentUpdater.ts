@@ -74,6 +74,8 @@ export default async function documentUpdater(
 ): Promise<Document> {
   const { user } = ctx.auth;
   const { transaction } = ctx;
+  await Document.lockForStructureChange(document, transaction);
+
   const cId = collectionId || document.collectionId;
   const previousOwnerIds = document.ownerIds ?? [];
 

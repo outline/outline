@@ -357,17 +357,37 @@ export class NotionClient {
 
     let cursor: string | undefined;
     let hasMore = true;
+    let filterProperties: string[] | undefined = ["title"];
 
     try {
       while (hasMore) {
-        const response = await this.fetchWithRetry(() =>
-          this.client.databases.query({
-            database_id: databaseId,
-            filter_properties: ["title"],
-            start_cursor: cursor,
-            page_size: this.pageSize,
-          })
-        );
+        let response;
+        try {
+          response = await this.fetchWithRetry(() =>
+            this.client.databases.query({
+              database_id: databaseId,
+              filter_properties: filterProperties,
+              start_cursor: cursor,
+              page_size: this.pageSize,
+            })
+          );
+        } catch (error) {
+          // Notion rejects the title filter for some data sources, so query
+          // again with all properties instead of failing the import.
+          if (
+            filterProperties &&
+            error instanceof APIResponseError &&
+            error.code === APIErrorCode.ValidationError &&
+            error.message.includes("filter_properties")
+          ) {
+            Logger.warn(
+              `Notion rejected filter_properties for database ${databaseId}, retrying without it`
+            );
+            filterProperties = undefined;
+            continue;
+          }
+          throw error;
+        }
 
         const pagesFromRes = compact(
           response.results.map<Page | undefined>((item) => {

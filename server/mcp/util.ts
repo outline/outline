@@ -1,7 +1,9 @@
 import type { AuthInfo, CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { errToString } from "@shared/utils/error";
+import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import env from "@server/env";
+import { AuthorizationError } from "@server/errors";
 import { Collection, Share, type Team, type User } from "@server/models";
 import { addTags } from "@server/logging/tracer";
 import { traceFunction } from "@server/logging/tracing";
@@ -11,6 +13,22 @@ import type { NavigationNode } from "@shared/types";
 
 interface McpContext {
   http?: { authInfo?: AuthInfo };
+}
+
+/**
+ * Asserts that the granted OAuth scopes cover an API method, for tool
+ * arguments that perform an action REST guards with a separate method.
+ *
+ * @param path - the API method, for example "documents.archive".
+ * @param scopes - the OAuth scopes granted to the access token.
+ * @throws {AuthorizationError} if the scopes do not cover the method.
+ */
+export function authorizeScope(path: string, scopes: string[]) {
+  if (!AuthenticationHelper.canAccess(path, scopes)) {
+    throw AuthorizationError(
+      "Access token does not have access to this resource"
+    );
+  }
 }
 
 /**
@@ -93,6 +111,36 @@ export function success<T>(data: T | T[]): CallToolResult {
       text: JSON.stringify(item),
     })),
   };
+}
+
+/** Tells MCP clients how to read the next page of a list, for tool descriptions. */
+export const paginationHint =
+  "Results are returned in pages: when the last result includes nextOffset, call this tool again with offset set to that value to read the next page.";
+
+/**
+ * Helper function to format one page of a list for MCP tool responses. When
+ * more results remain, nextOffset is added to the last item so that every
+ * block is still a list item.
+ *
+ * @param items - the presented items on this page.
+ * @param page - the requested offset and limit, and whether more results remain.
+ * @returns a formatted response object for MCP tools.
+ */
+export function successPage(
+  items: object[],
+  {
+    offset,
+    limit,
+    hasMore,
+  }: { offset: number; limit: number; hasMore: boolean }
+): CallToolResult {
+  return success(
+    items.map((item, index) =>
+      hasMore && index === items.length - 1
+        ? { ...item, nextOffset: offset + limit }
+        : item
+    )
+  );
 }
 
 /**

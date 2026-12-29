@@ -78,4 +78,36 @@ describe("NotionClient", () => {
     await assertion;
     expect(search).toHaveBeenCalledTimes(9);
   });
+
+  it("should query a database without filter_properties when Notion rejects them", async () => {
+    const notion = new NotionClient("token");
+    const query = vi
+      .spyOn(notion["client"].databases, "query")
+      .mockRejectedValueOnce(
+        new APIResponseError({
+          code: APIErrorCode.ValidationError,
+          status: 400,
+          message:
+            "The provided `filter_properties` contains an invalid attribute: title.",
+          headers: new Headers(),
+          rawBodyText: "",
+        })
+      )
+      .mockResolvedValue({
+        object: "list",
+        type: "page_or_database",
+        page_or_database: {},
+        results: [],
+        has_more: false,
+        next_cursor: null,
+      });
+
+    const promise = notion["queryDatabase"]("database-id");
+
+    await vi.runAllTimersAsync();
+    await expect(promise).resolves.toEqual([]);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[0][0].filter_properties).toEqual(["title"]);
+    expect(query.mock.calls[1][0].filter_properties).toBeUndefined();
+  });
 });

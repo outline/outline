@@ -189,7 +189,10 @@ class Comment extends ParanoidModel<
       transaction: ctx.transaction,
       where: { [Op.and]: and },
       include,
-      order: [[sort, direction]],
+      order: [
+        [sort, direction],
+        ["id", direction],
+      ],
       offset,
       limit,
     });

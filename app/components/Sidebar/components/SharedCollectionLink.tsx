@@ -48,8 +48,6 @@ function CollectionLink({ node, shareId, hideRootNode }: Props) {
           shareId={shareId}
           node={childNode}
           prefetchDocument={documents.prefetchDocument}
-          activeDocumentId={ui.activeDocumentId}
-          activeDocument={documents.active}
         />
       ))}
     </>

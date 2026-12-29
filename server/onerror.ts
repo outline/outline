@@ -85,6 +85,7 @@ export default function onerror(app: Koa) {
       return;
     }
 
+    this.set("Cache-Control", "no-store");
     this.set(err.headers);
     this.status = err.status;
     this.type = this.accepts("json", "html") || "json";
@@ -98,7 +99,7 @@ export default function onerror(app: Koa) {
     } else {
       this.body = JSON.stringify({
         ok: false,
-        error: snakeCase(err.id),
+        error: getErrorCode(err),
         status: Number(err.status),
         message: String(err.message || err.name),
         data: err.errorData ?? undefined,
@@ -151,6 +152,32 @@ export function reportRequestError(
   }
 
   return err;
+}
+
+/** Codes from `errors.ts` for statuses whose standard name does not match them. */
+const errorCodeByStatus: Record<number, string> = {
+  400: "invalid_request",
+  401: "authentication_required",
+  403: "authorization_error",
+  429: "rate_limit_exceeded",
+  500: "internal_error",
+};
+
+/**
+ * Returns the error code to send to the client. Errors raised by libraries have
+ * no id, so their code is derived from the status.
+ *
+ * @param err the error to send to the client.
+ * @returns the error code, never empty.
+ */
+function getErrorCode(err: RequestError): string {
+  const status = err.status ?? 500;
+  return (
+    snakeCase(err.id) ||
+    errorCodeByStatus[status] ||
+    snakeCase(http.STATUS_CODES[status]) ||
+    "internal_error"
+  );
 }
 
 /**

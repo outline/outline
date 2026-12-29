@@ -7,7 +7,8 @@ import { authorize } from "@server/policies";
 import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import {
   error,
-  success,
+  paginationHint,
+  successPage,
   buildAPIContext,
   getActorFromContext,
   optionalString,
@@ -44,15 +45,14 @@ export function templateTools(server: McpServer, scopes: string[]) {
       "list_templates",
       {
         title: "List templates",
-        description:
-          'Lists document templates the user has access to, including workspace-wide templates and templates within accessible collections. To create a document from a template unchanged, pass its ID as templateId to create_document. To read or adapt the template body, use fetch with resource "template", then pass the modified text as the text parameter to create_document.',
+        description: `Lists document templates the user has access to, including workspace-wide templates and templates within accessible collections. To create a document from a template unchanged, pass its ID as templateId to create_document. To read or adapt the template body, use fetch with resource "template", then pass the modified text as the text parameter to create_document. ${paginationHint}`,
         annotations: {
           destructiveHint: false,
           idempotentHint: true,
           openWorldHint: false,
           readOnlyHint: true,
         },
-        inputSchema: z.object({
+        inputSchema: z.strictObject({
           collectionId: optionalString().describe(
             "A collection ID to filter templates by. Omit to include workspace-wide templates and templates from all accessible collections."
           ),
@@ -110,14 +110,21 @@ export function templateTools(server: McpServer, scopes: string[]) {
                 where,
                 order: [["updatedAt", "DESC"]],
                 offset: effectiveOffset,
-                limit: effectiveLimit,
+                limit: effectiveLimit + 1,
               }
             );
 
-            return success(
-              templates.map((template) =>
-                pathToUrl(user.team, presentTemplate(template))
-              )
+            return successPage(
+              templates
+                .slice(0, effectiveLimit)
+                .map((template) =>
+                  pathToUrl(user.team, presentTemplate(template))
+                ),
+              {
+                offset: effectiveOffset,
+                limit: effectiveLimit,
+                hasMore: templates.length > effectiveLimit,
+              }
             );
           } catch (message) {
             return error(message);

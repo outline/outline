@@ -5,6 +5,8 @@ import type { User } from "@server/models";
 import Integration from "@server/models/Integration";
 import {
   buildAdmin,
+  buildApiKey,
+  buildOAuthAuthentication,
   buildTeam,
   buildUser,
   buildGuestUser,
@@ -144,6 +146,64 @@ describe("#integrations.update", () => {
 });
 
 describe("#integrations.create", () => {
+  const analytics = {
+    type: IntegrationType.Analytics,
+    service: IntegrationService.Umami,
+    settings: {
+      measurementId: "123",
+      instanceUrl: "https://umami.example.com",
+      scriptName: "script.js",
+    },
+  };
+
+  it("should not allow a create scoped api key", async () => {
+    const admin = await buildAdmin();
+    const apiKey = await buildApiKey({ userId: admin.id, scope: ["create"] });
+
+    const res = await server.post("/api/integrations.create", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: analytics,
+    });
+
+    expect(res.status).toEqual(403);
+    expect(await Integration.count({ where: { teamId: admin.teamId } })).toBe(
+      0
+    );
+  });
+
+  it("should not allow a create scoped OAuth token", async () => {
+    const admin = await buildAdmin();
+    const { accessToken } = await buildOAuthAuthentication({
+      user: admin,
+      scope: ["create"],
+    });
+
+    const res = await server.post("/api/integrations.create", {
+      headers: { authorization: `Bearer ${accessToken}` },
+      body: analytics,
+    });
+
+    expect(res.status).toEqual(403);
+    expect(await Integration.count({ where: { teamId: admin.teamId } })).toBe(
+      0
+    );
+  });
+
+  it("should allow an integrations create scoped api key", async () => {
+    const admin = await buildAdmin();
+    const apiKey = await buildApiKey({
+      userId: admin.id,
+      scope: ["integrations:create"],
+    });
+
+    const res = await server.post("/api/integrations.create", {
+      headers: { authorization: `Bearer ${apiKey.value}` },
+      body: analytics,
+    });
+
+    expect(res.status).toEqual(200);
+  });
+
   it("should fail with status 400 bad request for an invalid url value supplied in settings param", async () => {
     const admin = await buildAdmin();
 

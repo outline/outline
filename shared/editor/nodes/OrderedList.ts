@@ -44,7 +44,9 @@ export default class OrderedList extends Node {
             order: dom.hasAttribute("start")
               ? parseInt(dom.getAttribute("start") || "1", 10)
               : 1,
-            listStyle: dom.style.listStyleType,
+            listStyle: LIST_STYLES.includes(dom.style.listStyleType)
+              ? dom.style.listStyleType
+              : "number",
           }),
         },
       ],

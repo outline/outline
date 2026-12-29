@@ -1,12 +1,20 @@
+import type { CollectionPermission } from "@shared/types";
 import { NotificationEventType } from "@shared/types";
 import { Collection, Notification, User } from "@server/models";
 import type { CollectionUserEvent } from "@server/types";
+import { isElevatedCollectionPermission } from "@server/utils/permissions";
 import { BaseTask, TaskPriority } from "./base/BaseTask";
 
 export default class CollectionAddUserNotificationsTask extends BaseTask<CollectionUserEvent> {
   public async perform(event: CollectionUserEvent) {
     const recipient = await User.findByPk(event.userId);
-    if (!recipient) {
+    if (
+      !recipient ||
+      recipient.isSuspended ||
+      !recipient.subscribedToEventType(
+        NotificationEventType.AddUserToCollection
+      )
+    ) {
       return;
     }
 
@@ -25,18 +33,31 @@ export default class CollectionAddUserNotificationsTask extends BaseTask<Collect
       }
     }
 
+    // Skip people whose access does not go up, such as group members that
+    // already have access to the collection.
+    const permission = event.changes?.attributes.permission as
+      | CollectionPermission
+      | undefined;
     if (
-      !recipient.isSuspended &&
-      recipient.subscribedToEventType(NotificationEventType.AddUserToCollection)
-    ) {
-      await Notification.create({
-        event: NotificationEventType.AddUserToCollection,
-        userId: event.userId,
-        actorId: event.actorId,
-        teamId: event.teamId,
+      permission &&
+      !(await isElevatedCollectionPermission({
+        user: recipient,
         collectionId: event.collectionId,
-      });
+        permission,
+        skipMembershipId: event.modelId,
+      }))
+    ) {
+      return;
     }
+
+    await Notification.create({
+      event: NotificationEventType.AddUserToCollection,
+      userId: event.userId,
+      actorId: event.actorId,
+      teamId: event.teamId,
+      collectionId: event.collectionId,
+      membershipId: event.modelId,
+    });
   }
 
   public get options() {

@@ -36,6 +36,10 @@ type Props = {
 type ToolbarDropdownProps = {
   active: boolean;
   item: MenuItem;
+  /** Whether the dropdown is open. */
+  isOpen: boolean;
+  /** Called when the dropdown requests to open or close. */
+  onOpenChange: (open: boolean) => void;
   tooltip?: string;
   shortcut?: string;
 };
@@ -46,9 +50,8 @@ type ToolbarDropdownProps = {
 function ToolbarDropdown(props: ToolbarDropdownProps) {
   const { commands, view } = useEditor();
   const { t } = useTranslation();
-  const { item, shortcut, tooltip } = props;
+  const { item, shortcut, tooltip, isOpen, onOpenChange } = props;
   const { state } = view;
-  const [isOpen, setIsOpen] = useState<boolean>(false);
   const {
     query,
     setQuery,
@@ -59,12 +62,12 @@ function ToolbarDropdown(props: ToolbarDropdownProps) {
 
   const handleOpenChange = useCallback(
     (open: boolean) => {
-      setIsOpen(open);
+      onOpenChange(open);
       if (open) {
         resetFilter();
       }
     },
-    [resetFilter]
+    [onOpenChange, resetFilter]
   );
 
   const items: TMenuItem[] = useMemo(() => {
@@ -127,6 +130,14 @@ function ToolbarMenu(props: Props) {
   const isMobile = useMobile();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const hasSelection = !state.selection.empty;
+
+  // Only one dropdown is open at a time. Radix does not close a modal menu
+  // when the click outside it opens another modal menu.
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const handleOpenChange = (index: number) => (open: boolean) =>
+    setOpenIndex((current) =>
+      open ? index : current === index ? null : current
+    );
 
   // On mobile the toolbar is a single bar holding both the text and the block
   // controls, wider than the screen. It scrolls to the group that suits the
@@ -192,6 +203,8 @@ function ToolbarMenu(props: Props) {
               key={index}
               active={isActive && !item.label}
               item={item}
+              isOpen={openIndex === index}
+              onOpenChange={handleOpenChange(index)}
               tooltip={item.label === item.tooltip ? undefined : item.tooltip}
               shortcut={item.shortcut}
             />

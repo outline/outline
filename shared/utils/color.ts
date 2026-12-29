@@ -194,8 +194,13 @@ export interface ThemedPresetColor {
   light: string;
   /** The value in dark themes. */
   dark: string;
-  /** A CSS color that shows the hue of the preset in menus. */
+  /** A CSS color that shows the preset in menus. */
   swatch: string;
+  /**
+   * The highlight and text colors of the hue, shown as the two halves of the
+   * swatch in menus, if any.
+   */
+  splitSwatch?: [string, string];
 }
 
 interface ThemedValue {
@@ -226,13 +231,13 @@ const colorPalette: {
   {
     value: "orange",
     text: { light: "#8F4700", dark: "#F6A56D" },
-    highlight: { legacy: "#FED46A", light: "#FED9C0", dark: "#5D3414" },
+    highlight: { legacy: "#FED46A", light: "#FFD7BB", dark: "#613106" },
     cell: { light: "#FEEADD", dark: "#3D2514" },
   },
   {
     value: "yellow",
     text: { light: "#755900", dark: "#DBB658" },
-    highlight: { legacy: "#FDEA9B", light: "#F6DFA8", dark: "#503D01" },
+    highlight: { legacy: "#FDEA9B", light: "#FCDE94", dark: "#503D01" },
     cell: { light: "#FAEED1", dark: "#352A0E" },
   },
   {
@@ -270,6 +275,13 @@ const colorPalette: {
 const swatch = (value: ColorValue, light: string) =>
   `var(--text-color-${value}, ${light})`;
 
+const splitSwatch = (
+  color: (typeof colorPalette)[number]
+): [string, string] => [
+  `var(--highlight-${color.value}, ${color.highlight.light})`,
+  swatch(color.value, color.text.light),
+];
+
 /** Preset text colors. */
 export const textColorPresets: ThemedPresetColor[] = colorPalette.map(
   (color) => ({
@@ -277,6 +289,7 @@ export const textColorPresets: ThemedPresetColor[] = colorPalette.map(
     value: color.value,
     variable: `--text-color-${color.value}`,
     swatch: swatch(color.value, color.text.light),
+    splitSwatch: splitSwatch(color),
   })
 );
 
@@ -286,7 +299,8 @@ export const highlightPresets: ThemedPresetColor[] = colorPalette.map(
     ...color.highlight,
     value: color.value,
     variable: `--highlight-${color.value}`,
-    swatch: swatch(color.value, color.text.light),
+    swatch: `var(--highlight-${color.value}, ${color.highlight.light})`,
+    splitSwatch: splitSwatch(color),
   })
 );
 

@@ -1,9 +1,18 @@
 import { isEmpty } from "es-toolkit/compat";
 import { z } from "zod";
 import { CommentStatusFilter } from "@shared/types";
+import { CommentValidation } from "@shared/validations";
 import { commentSchema } from "@server/editor";
 import { BaseSchema, ProsemirrorSchema } from "@server/routes/api/schema";
+import parseImages from "@server/utils/parseImages";
 import { zodEmojiType } from "@server/utils/zod";
+
+// Uses the same parser as the image download, so the request fails before it.
+const CommentTextSchema = z
+  .string()
+  .refine((text) => parseImages(text).length <= CommentValidation.maxImages, {
+    error: `Comment must not have more than ${CommentValidation.maxImages} images`,
+  });
 
 const BaseIdSchema = z.object({
   /** Comment Id */
@@ -40,7 +49,7 @@ export const CommentsCreateSchema = BaseSchema.extend({
       data: ProsemirrorSchema({ schema: commentSchema }).optional(),
 
       /** Create comment with this text */
-      text: z.string().optional(),
+      text: CommentTextSchema.optional(),
 
       /**
        * Plain text substring to anchor the comment to as an inline comment.
@@ -89,7 +98,7 @@ export const CommentsUpdateSchema = BaseSchema.extend({
     data: ProsemirrorSchema({ schema: commentSchema }).optional(),
 
     /** Update comment with this text */
-    text: z.string().optional(),
+    text: CommentTextSchema.optional(),
   }).refine((obj) => !(isEmpty(obj.data) && isEmpty(obj.text)), {
     error: "One of data or text is required",
   }),

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { CollectionPermission, NotificationEventType } from "@shared/types";
-import { Collection, UserMembership } from "@server/models";
+import { Collection, GroupMembership, UserMembership } from "@server/models";
 import NotificationSettingsHelper from "@server/models/helpers/NotificationSettingsHelper";
 import type { EmailProps } from "./BaseEmail";
 import BaseEmail, { EmailMessageCategory } from "./BaseEmail";
@@ -14,13 +14,14 @@ import Heading from "./components/Heading";
 type InputProps = EmailProps & {
   userId: string;
   collectionId: string;
+  membershipId?: string;
   actorName: string;
   teamUrl: string;
 };
 
 type BeforeSend = {
   collection: Collection;
-  membership: UserMembership;
+  membership: UserMembership | GroupMembership;
 };
 
 type Props = InputProps & BeforeSend;
@@ -36,18 +37,26 @@ export default class CollectionSharedEmail extends BaseEmail<
     return EmailMessageCategory.Notification;
   }
 
-  protected async beforeSend({ userId, collectionId }: InputProps) {
+  protected async beforeSend({
+    userId,
+    collectionId,
+    membershipId,
+  }: InputProps) {
     const collection = await Collection.findByPk(collectionId);
     if (!collection) {
       return false;
     }
 
-    const membership = await UserMembership.findOne({
-      where: {
-        collectionId,
-        userId,
-      },
-    });
+    // Older notifications have no membershipId.
+    const membership = membershipId
+      ? ((await UserMembership.findByPk(membershipId)) ??
+        (await GroupMembership.findByPk(membershipId)))
+      : await UserMembership.findOne({
+          where: {
+            collectionId,
+            userId,
+          },
+        });
     if (!membership) {
       return false;
     }

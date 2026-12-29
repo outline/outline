@@ -80,7 +80,7 @@ router.post(
           type: UnfurlResourceType.Document,
           document,
           anchor: urlObj.hash,
-          signedUrls: true,
+          isPublic: true,
           url: `${share.canonicalUrl}/doc/${document.url.replace("/doc/", "")}${urlObj.hash}`,
         });
         return;
@@ -119,6 +119,7 @@ router.post(
             type: UnfurlResourceType.Mention,
             user,
             document,
+            viewer: actor,
           },
           {
             includeEmail: !!can(actor, "readEmail", user),

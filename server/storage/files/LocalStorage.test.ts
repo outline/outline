@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import { readFile, rm } from "node:fs/promises";
+import path from "node:path";
 import JWT from "jsonwebtoken";
 import { Hour } from "@shared/utils/time";
 import env from "@server/env";
@@ -71,6 +74,26 @@ describe("LocalStorage", () => {
 
       expect(remaining).toBeGreaterThanOrEqual(Hour.seconds / 2);
       expect(remaining).toBeLessThanOrEqual(Hour.seconds);
+    });
+  });
+
+  describe("store", () => {
+    it("should write the file into newly created directories", async () => {
+      const storage = new LocalStorage();
+      const root = `uploads/${randomUUID()}`;
+      const key = `${root}/nested/file.txt`;
+
+      try {
+        await storage.store({ body: Buffer.from("hello"), key });
+        await expect(
+          readFile(path.join(env.FILE_STORAGE_LOCAL_ROOT_DIR, key), "utf8")
+        ).resolves.toBe("hello");
+      } finally {
+        await rm(path.join(env.FILE_STORAGE_LOCAL_ROOT_DIR, root), {
+          recursive: true,
+          force: true,
+        });
+      }
     });
   });
 

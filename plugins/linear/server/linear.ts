@@ -183,8 +183,9 @@ export class Linear {
       return { error: "Resource not found" };
     }
 
-    const [author, state, labels] = await Promise.all([
+    const [author, assignee, state, labels] = await Promise.all([
       issue.creator,
+      issue.assignee,
       issue.state,
       issue.paginate((args) => issue.labels(args), {}),
     ]);
@@ -224,6 +225,10 @@ export class Linear {
         completionPercentage,
       },
       createdAt: issue.createdAt.toISOString(),
+      assignee: assignee
+        ? { name: assignee.name, avatarUrl: assignee.avatarUrl ?? "" }
+        : null,
+      dueDate: issue.dueDate ?? null,
     } satisfies UnfurlIssueOrPR;
   }
 

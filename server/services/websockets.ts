@@ -21,6 +21,9 @@ import { getUserForJWT } from "@server/utils/jwt";
 import { websocketQueue } from "../queues";
 import WebsocketsProcessor from "../queues/processors/WebsocketsProcessor";
 
+/** The longest setTimeout delay, a longer session reconnects early and is checked again. */
+const MaxTimeout = 2 ** 31 - 1;
+
 type SocketWithAuth = IO.Socket & {
   client: IO.Socket["client"] & {
     auth?: { userId: string; teamId: string };
@@ -110,6 +113,7 @@ export default function init(
         socket.conn.close();
       }
     }, 1000);
+    let expiryTimeout: NodeJS.Timeout | undefined;
 
     socket.on("disconnect", async () => {
       Metrics.increment("websockets.disconnected");
@@ -117,14 +121,24 @@ export default function init(
 
       // Cancel the pending auth timeout, now we're disconnected
       clearTimeout(authTimeout);
+      clearTimeout(expiryTimeout);
 
       // Release the connection's auth reference so it isn't retained
       socket.client.auth = undefined;
     });
 
     try {
-      const user = await authenticate(socket);
+      const { user, expiresAt } = await authenticate(socket);
       Logger.debug("websockets", `Authenticated socket ${socket.id}`);
+
+      // Close the transport when the session expires so the client reconnects
+      // and authenticates again.
+      if (expiresAt && socket.connected) {
+        expiryTimeout = setTimeout(
+          () => socket.conn.close(),
+          Math.min(expiresAt.getTime() - Date.now(), MaxTimeout)
+        );
+      }
 
       socket.emit("authenticated", true);
       void authenticated(io, socket, user).catch((err) => {
@@ -218,9 +232,11 @@ async function authenticated(
 
 /**
  * Authenticate the socket with the given token, returning the user model and
- * attaching lightweight auth identifiers for the lifetime of the connection.
+ * session expiry, and attaching lightweight auth identifiers for the lifetime of the connection.
  */
-async function authenticate(socket: SocketWithAuth): Promise<User> {
+async function authenticate(
+  socket: SocketWithAuth
+): Promise<{ user: User; expiresAt?: Date }> {
   const cookies = socket.request.headers.cookie
     ? cookie.parse(socket.request.headers.cookie)
     : {};
@@ -230,7 +246,7 @@ async function authenticate(socket: SocketWithAuth): Promise<User> {
     throw AuthenticationError("No access token");
   }
 
-  const { user } = await getUserForJWT(accessToken);
+  const { user, expiresAt } = await getUserForJWT(accessToken);
   socket.client.auth = { userId: user.id, teamId: user.teamId };
-  return user;
+  return { user, expiresAt };
 }

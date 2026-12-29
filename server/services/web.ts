@@ -26,18 +26,11 @@ export default function init(app: Koa = new Koa(), server?: Server) {
   void initI18n();
 
   if (env.isProduction) {
-    // Trust the X-Forwarded-* headers set by an upstream proxy, eg
-    // X-Forwarded-For. Defaults to true, but can be disabled with
-    // PROXY_HEADERS_TRUSTED when the app is reachable directly.
-    if (env.PROXY_HEADERS_TRUSTED) {
-      app.proxy = true;
-      if (env.PROXY_IP_HEADER) {
-        app.proxyIpHeader = env.PROXY_IP_HEADER;
-      }
-      if (env.PROXY_MAX_IPS_COUNT) {
-        app.maxIpsCount = env.PROXY_MAX_IPS_COUNT;
-      }
-    } else if (env.URL.startsWith("https://") && !(server instanceof Server)) {
+    if (
+      !env.PROXY_HEADERS_TRUSTED &&
+      env.URL.startsWith("https://") &&
+      !(server instanceof Server)
+    ) {
       // TLS is terminated upstream, but without X-Forwarded-Proto the app
       // cannot tell, so the CSRF token falls back to a cookie that a sibling
       // subdomain is able to write.

@@ -147,8 +147,6 @@ export function withProxyAgent<T extends Strategy>(strategy: T): T {
  * Passport OAuth state store backed by signed state and a CSRF nonce cookie.
  */
 export class StateStore {
-  constructor(private pkce = false) {}
-
   key = "state";
 
   store = (

@@ -62,7 +62,7 @@ export function createOIDCRouter(
           passReqToCallback: true,
           scope: env.OIDC_SCOPES,
           // @ts-expect-error Strategy typings target Express and do not match koa-passport usage
-          store: new StateStore(endpoints.pkce),
+          store: new StateStore(),
           state: true,
           pkce: endpoints.pkce ?? false,
         },

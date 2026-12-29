@@ -100,7 +100,7 @@ export type UnfurlResponse = {
     type: UnfurlResourceType.Issue;
     /** Issue link */
     url: string;
-    /** Issue identifier */
+    /** Issue identifier, empty when the service does not display one */
     id: string;
     /** Issue title */
     title: string;
@@ -119,6 +119,10 @@ export type UnfurlResponse = {
     };
     /** Issue's creation time */
     createdAt: string;
+    /** Issue's assignee */
+    assignee?: { name: string; avatarUrl: string } | null;
+    /** Issue's due date */
+    dueDate?: string | null;
   };
   [UnfurlResourceType.PR]: {
     /** The resource type */

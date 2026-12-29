@@ -196,6 +196,40 @@ export default class Link extends Mark<LinkOptions> {
     };
 
     const plugin: Plugin = new Plugin({
+      // The link mark is not inclusive, so typing over a selected link drops
+      // it. Add it back and keep it stored while typing continues.
+      appendTransaction: (transactions, oldState, newState) => {
+        const type = newState.schema.marks.link;
+        const { selection } = oldState;
+        const { $from: $cursor, empty } = newState.selection;
+        if (!empty || !transactions.some((tr) => tr.docChanged)) {
+          return null;
+        }
+
+        let mark: ProsemirrorMark | undefined;
+        if (selection.empty) {
+          mark = type.isInSet(oldState.storedMarks ?? []);
+        } else {
+          const range = getMarkRange(selection.$from, type);
+          mark = range && selection.to <= range.to ? range.mark : undefined;
+        }
+
+        const start = transactions.reduce(
+          (pos, tr) => tr.mapping.map(pos, -1),
+          selection.from
+        );
+        if (
+          !mark ||
+          start >= $cursor.pos ||
+          !newState.doc.resolve(start).sameParent($cursor)
+        ) {
+          return null;
+        }
+
+        return newState.tr
+          .addMark(start, $cursor.pos, mark)
+          .setStoredMarks(mark.addToSet($cursor.marks()));
+      },
       props: {
         decorations: (state: EditorState) => plugin.getState(state),
         handleDOMEvents: {

@@ -9,14 +9,15 @@ import type { Event } from "@server/types";
 
 export class WebhookEventHelper {
   /**
-   * Whether an event relates to a personal collection, or to a document,
-   * attachment or file operation in one. Such events are never sent to workspace webhooks,
-   * as any admin can change where a webhook delivers to.
+   * Whether an event relates to content that admins cannot read: a personal
+   * collection, a draft document, or a document, attachment or file operation
+   * in either. Such events are never sent to workspace webhooks, as any admin
+   * can change where a webhook delivers to.
    *
    * @param event The event to check.
-   * @returns true if the event is in a personal collection.
+   * @returns true if the event is hidden from admins.
    */
-  public static async isInPersonalCollection(event: Event): Promise<boolean> {
+  public static async isHiddenFromAdmins(event: Event): Promise<boolean> {
     const modelId = "modelId" in event ? event.modelId : null;
     const collectionIds: string[] = [];
     let documentId = "documentId" in event ? event.documentId : null;
@@ -49,14 +50,17 @@ export class WebhookEventHelper {
       documentId = documentId ?? attachment?.documentId ?? null;
     }
 
-    // The document may have moved since the event, so its current collection
-    // is checked as well.
+    // The document may have moved or been unpublished since the event, so its
+    // current state is checked as well.
     if (documentId) {
       const document = await Document.unscoped().findOne({
-        attributes: ["collectionId"],
+        attributes: ["collectionId", "publishedAt"],
         where: { id: documentId },
         paranoid: false,
       });
+      if (document && !document.publishedAt) {
+        return true;
+      }
       if (document?.collectionId) {
         collectionIds.push(document.collectionId);
       }

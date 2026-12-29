@@ -143,7 +143,11 @@ export default class Mention extends Node {
               type,
               modelId,
               actorId: dom.dataset.actorid,
-              label: dom.innerText,
+              // toDOM prefixes user mentions with "@", which is not part of the label.
+              label:
+                type === MentionType.User
+                  ? (dom.textContent ?? "").replace(/^@/, "")
+                  : (dom.textContent ?? ""),
               id: dom.id,
               anchorId:
                 dom.dataset.anchorId ?? dom.getAttribute("href")?.split("#")[1],
@@ -166,8 +170,10 @@ export default class Mention extends Node {
           : "a",
         {
           // Dates have nothing to unfurl and cards already show the preview,
-          // so both opt out of the hover preview behaviour.
+          // so both opt out of the hover preview behaviour, as do mentions
+          // that do not include the id to look up.
           class:
+            !node.attrs.modelId ||
             node.attrs.type === MentionType.Date ||
             node.attrs.display === MentionDisplay.Card
               ? node.type.name
@@ -191,7 +197,9 @@ export default class Mention extends Node {
           "data-anchor-id": node.attrs.anchorId,
           "data-url": isExternalMention(node.attrs.type)
             ? sanitizeUrl(node.attrs.href)
-            : `mention://${node.attrs.id}/${node.attrs.type}/${node.attrs.modelId}`,
+            : node.attrs.modelId
+              ? `mention://${node.attrs.id}/${node.attrs.type}/${node.attrs.modelId}`
+              : undefined,
           "data-unfurl": JSON.stringify(node.attrs.unfurl),
           "data-display":
             node.attrs.display === MentionDisplay.Card
@@ -476,6 +484,8 @@ export default class Mention extends Node {
       // the URL to render, so they always use it. The "@" prefix allows them to
       // be parsed back into a mention on the way in.
       state.write(`@[${label}](${sanitizeUrl(node.attrs.href)}${title})`);
+    } else if (mType === MentionType.User && !mId) {
+      state.text(`@${label}`, true);
     } else {
       // Keep the mention:// format for everything else, it round-trips back
       // into a live mention through Outline's own parser.
