@@ -33,14 +33,18 @@ export function authTypeSuffix(
  *
  * @param revision the revision to summarize.
  * @param t translation function.
+ * @param language the language to join names in, in BCP 47 format.
  * @returns the collaborator text, or undefined if unavailable.
  */
 export function revisionCollaboratorText(
   revision: Revision,
-  t: TFunction
+  t: TFunction,
+  language: string
 ): string | undefined {
   if (revision.collaborators && revision.collaborators.length === 2) {
-    return `${revision.collaborators[0].name} and ${revision.collaborators[1].name}`;
+    return new Intl.ListFormat(language).format(
+      revision.collaborators.map((user) => user.name)
+    );
   }
   if (revision.collaborators && revision.collaborators.length > 2) {
     return t("{{count}} people", { count: revision.collaborators.length });

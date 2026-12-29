@@ -298,11 +298,18 @@ export class DocumentHelper {
    * collaborative state if available, otherwise it falls back to Markdown.
    *
    * @param document The document or revision or prosemirror data to convert
+   * @param options Options for the conversion
    * @returns The document content as plain text without formatting.
    */
-  static toPlainText(document: Document | Revision | ProsemirrorData) {
+  static toPlainText(
+    document: Document | Revision | ProsemirrorData,
+    options?: {
+      /** Names of node types to leave out of the text */
+      ignoredNodes?: string[];
+    }
+  ) {
     const node = DocumentHelper.toProsemirror(document);
-    return textBetween(node, 0, node.content.size);
+    return textBetween(node, 0, node.content.size, options?.ignoredNodes);
   }
 
   /**
