@@ -27,8 +27,9 @@ export function detectLanguage() {
 }
 
 /**
- * Changes the language of the app, and updates the spellchecker language
- * if running in the desktop shell. An unsupported language is ignored.
+ * Changes the language of the app and the document element, and updates the
+ * spellchecker language if running in the desktop shell. An unsupported
+ * language is ignored.
  *
  * @param locale The locale to change to, in CLDR format (en_US)
  * @param instance The i18n instance to use
@@ -56,6 +57,7 @@ export async function changeLanguage(
   await Desktop.bridge?.setSpellCheckerLanguages(["en-US", localeBCP]);
 
   if (typeof document !== "undefined") {
+    document.documentElement.lang = localeBCP;
     document.documentElement.dir = isRTLLanguage(language) ? "rtl" : "ltr";
   }
 }
