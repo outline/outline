@@ -103,7 +103,7 @@ function Linear() {
                             <Time
                               dateTime={integration.createdAt}
                               relative={false}
-                              format={{ en_US: "MMMM d, y" }}
+                              format="date"
                             />
                           </>
                         ) : (

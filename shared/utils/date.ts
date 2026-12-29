@@ -437,7 +437,7 @@ function dateFormatter(
   tag: string,
   options: Intl.DateTimeFormatOptions
 ): Intl.DateTimeFormat {
-  const key = `${tag}:${Object.keys(options).sort().join(",")}`;
+  const key = `${tag}:${JSON.stringify(options)}`;
   let formatter = formatters.get(key);
   if (!formatter) {
     formatter = new Intl.DateTimeFormat(tag, options);
@@ -518,6 +518,42 @@ export function dateToReadable(
     return dateFormatter(tag, options).format(date);
   }
   return dateFormatter(tag, { ...options, ...timeOptions }).format(date);
+}
+
+/** The absolute date styles used in the interface. */
+const absoluteStyles = {
+  /** e.g. "December 28, 2026 at 6:22 PM" */
+  dateTime: { ...yearOptions, ...timeOptions },
+  /** e.g. "Dec 28, 6:22 PM" */
+  shortDateTime: { ...dateOptions, ...timeOptions, month: "short" },
+  /** e.g. "December 28, 2026" */
+  date: yearOptions,
+  /** e.g. "Dec 28, 2026" */
+  shortDate: { dateStyle: "medium" },
+} satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+export type AbsoluteDateStyle = keyof typeof absoluteStyles;
+
+/**
+ * Formats a date into an absolute, localized label. The word order, numerals
+ * and hour cycle follow the language, the calendar is always Gregorian.
+ *
+ * @param date The date to format.
+ * @param style The parts of the date to include, and their length.
+ * @param language The user's language preference, defaults to US English.
+ * @returns the localized label.
+ */
+export function dateToAbsolute(
+  date: Date,
+  style: AbsoluteDateStyle,
+  language?: keyof typeof locales | null
+): string {
+  return dateFormatter(languageTag(language), {
+    ...absoluteStyles[style],
+
+    // Year headings and date pickers in the interface are Gregorian.
+    calendar: "gregory",
+  }).format(date);
 }
 
 /**

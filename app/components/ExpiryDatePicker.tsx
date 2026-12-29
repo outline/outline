@@ -1,10 +1,9 @@
-import { format as formatDate } from "date-fns";
 import { CloseIcon } from "outline-icons";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import styled, { useTheme } from "styled-components";
 import { Calendar } from "@shared/components/Calendar";
-import { dateLocale } from "@shared/utils/date";
+import { dateLocale, dateToAbsolute } from "@shared/utils/date";
 import Button from "~/components/Button";
 import ButtonSmall from "~/components/ButtonSmall";
 import NudeButton from "~/components/NudeButton";
@@ -60,7 +59,7 @@ const ExpiryDatePicker = ({
         <PopoverTrigger>
           <PickerButton neutral>
             {selectedDate
-              ? formatDate(selectedDate, "MMM dd, yyyy", { locale })
+              ? dateToAbsolute(selectedDate, "shortDate", userLocale)
               : (placeholder ?? t("Choose a date"))}
           </PickerButton>
         </PopoverTrigger>

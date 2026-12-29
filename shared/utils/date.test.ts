@@ -1,5 +1,6 @@
 import {
   dateRangeToReadable,
+  dateToAbsolute,
   dateToReadable,
   dateToRelativeReadable,
   dateToTimestamp,
@@ -110,6 +111,39 @@ describe("dateToReadable", () => {
     expect(
       normalize(dateToRelativeReadable(toISODateTime(today), t, "uk_UA"))
     ).toBe("Today о 13:00");
+  });
+});
+
+describe("dateToAbsolute", () => {
+  const date = new Date(2026, 11, 5, 18, 22);
+
+  it("uses US English, also without a language", () => {
+    expect(normalize(dateToAbsolute(date, "dateTime", "en_US"))).toBe(
+      "December 5, 2026 at 6:22 PM"
+    );
+    expect(normalize(dateToAbsolute(date, "shortDateTime", "en_US"))).toBe(
+      "Dec 5, 6:22 PM"
+    );
+    expect(normalize(dateToAbsolute(date, "shortDate"))).toBe("Dec 5, 2026");
+  });
+
+  it("uses the word order and clock of other languages", () => {
+    expect(normalize(dateToAbsolute(date, "dateTime", "en_GB"))).toBe(
+      "5 December 2026 at 18:22"
+    );
+    expect(normalize(dateToAbsolute(date, "shortDateTime", "en_GB"))).toBe(
+      "5 Dec, 18:22"
+    );
+    expect(normalize(dateToAbsolute(date, "date", "it_IT"))).toBe(
+      "5 dicembre 2026"
+    );
+    expect(normalize(dateToAbsolute(date, "shortDate", "it_IT"))).toBe(
+      "5 dic 2026"
+    );
+  });
+
+  it("uses the Gregorian calendar in Persian", () => {
+    expect(dateToAbsolute(date, "date", "fa_IR")).toContain("۲۰۲۶");
   });
 });
 

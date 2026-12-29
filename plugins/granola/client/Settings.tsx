@@ -167,7 +167,7 @@ const ConnectionItem = observer(function ConnectionItem({
           <Time
             dateTime={connection.createdAt}
             relative={false}
-            format={{ en_US: "MMMM d, y" }}
+            format="date"
           />
         </>
       }
