@@ -1,7 +1,15 @@
 import { subDays } from "date-fns";
 import { Document } from "@server/models";
-import { buildDocument, buildTeam } from "@server/test/factories";
+import {
+  buildAttachment,
+  buildDocument,
+  buildTeam,
+  buildUser,
+} from "@server/test/factories";
+import { mockTaskSchedule } from "@server/test/support";
 import CleanupDeletedDocumentsTask from "./CleanupDeletedDocumentsTask";
+
+const schedule = mockTaskSchedule();
 
 const props = {
   limit: 100,
@@ -93,5 +101,27 @@ describe("CleanupDeletedDocumentsTask", () => {
         paranoid: false,
       })
     ).toEqual(0);
+  });
+
+  it("should destroy a referenced attachment uploaded by the only contributor", async () => {
+    const user = await buildUser();
+    const attachment = await buildAttachment({
+      teamId: user.teamId,
+      userId: user.id,
+      documentId: null,
+    });
+    await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      text: `![text](${attachment.redirectUrl})`,
+      deletedAt: subDays(new Date(), 60),
+    });
+
+    await new CleanupDeletedDocumentsTask().perform(props);
+
+    expect(schedule).toHaveBeenCalledWith({
+      attachmentId: attachment.id,
+      teamId: user.teamId,
+    });
   });
 });
