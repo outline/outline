@@ -520,41 +520,23 @@ export function dateToReadable(
   return dateFormatter(tag, { ...options, ...timeOptions }).format(date);
 }
 
-/**
- * The absolute date styles used in the interface. US English has its own
- * pattern, every other language uses the platform's conventions.
- */
+/** The absolute date styles used in the interface. */
 const absoluteStyles = {
-  /** e.g. "December 28th, 2026 6:22 PM" */
-  dateTime: {
-    pattern: "MMMM do, yyyy h:mm a",
-    options: { ...yearOptions, ...timeOptions },
-  },
-  /** e.g. "Dec 28th, 6:22 PM" */
-  shortDateTime: {
-    pattern: "MMM do, h:mm a",
-    options: { ...dateOptions, ...timeOptions, month: "short" },
-  },
+  /** e.g. "December 28, 2026 at 6:22 PM" */
+  dateTime: { ...yearOptions, ...timeOptions },
+  /** e.g. "Dec 28, 6:22 PM" */
+  shortDateTime: { ...dateOptions, ...timeOptions, month: "short" },
   /** e.g. "December 28, 2026" */
-  date: {
-    pattern: "MMMM d, y",
-    options: yearOptions,
-  },
+  date: yearOptions,
   /** e.g. "Dec 28, 2026" */
-  shortDate: {
-    pattern: "MMM dd, yyyy",
-    options: { dateStyle: "medium" },
-  },
-} satisfies Record<
-  string,
-  { pattern: string; options: Intl.DateTimeFormatOptions }
->;
+  shortDate: { dateStyle: "medium" },
+} satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 export type AbsoluteDateStyle = keyof typeof absoluteStyles;
 
 /**
  * Formats a date into an absolute, localized label. The word order, numerals
- * and hour cycle follow the language.
+ * and hour cycle follow the language, the calendar is always Gregorian.
  *
  * @param date The date to format.
  * @param style The parts of the date to include, and their length.
@@ -566,11 +548,12 @@ export function dateToAbsolute(
   style: AbsoluteDateStyle,
   language?: keyof typeof locales | null
 ): string {
-  const { pattern, options } = absoluteStyles[style];
-  if (!language || language === "en_US") {
-    return format(date, pattern);
-  }
-  return dateFormatter(languageTag(language), options).format(date);
+  return dateFormatter(languageTag(language), {
+    ...absoluteStyles[style],
+
+    // Year headings and date pickers in the interface are Gregorian.
+    calendar: "gregory",
+  }).format(date);
 }
 
 /**

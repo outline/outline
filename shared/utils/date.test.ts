@@ -117,15 +117,14 @@ describe("dateToReadable", () => {
 describe("dateToAbsolute", () => {
   const date = new Date(2026, 11, 5, 18, 22);
 
-  it("keeps the US English patterns, also without a language", () => {
-    expect(dateToAbsolute(date, "dateTime", "en_US")).toBe(
-      "December 5th, 2026 6:22 PM"
+  it("uses US English, also without a language", () => {
+    expect(normalize(dateToAbsolute(date, "dateTime", "en_US"))).toBe(
+      "December 5, 2026 at 6:22 PM"
     );
-    expect(dateToAbsolute(date, "shortDateTime", "en_US")).toBe(
-      "Dec 5th, 6:22 PM"
+    expect(normalize(dateToAbsolute(date, "shortDateTime", "en_US"))).toBe(
+      "Dec 5, 6:22 PM"
     );
-    expect(dateToAbsolute(date, "date", "en_US")).toBe("December 5, 2026");
-    expect(dateToAbsolute(date, "shortDate")).toBe("Dec 05, 2026");
+    expect(normalize(dateToAbsolute(date, "shortDate"))).toBe("Dec 5, 2026");
   });
 
   it("uses the word order and clock of other languages", () => {
@@ -141,6 +140,10 @@ describe("dateToAbsolute", () => {
     expect(normalize(dateToAbsolute(date, "shortDate", "it_IT"))).toBe(
       "5 dic 2026"
     );
+  });
+
+  it("uses the Gregorian calendar in Persian", () => {
+    expect(dateToAbsolute(date, "date", "fa_IR")).toContain("۲۰۲۶");
   });
 });
 
