@@ -36,4 +36,25 @@ describe("Video node markdown round-trip", () => {
       expect(roundTripped.toJSON()).toEqual(doc.toJSON());
     }
   );
+
+  it.each([
+    "my *best* _clip_ ~~one~~",
+    "clip] one [two](three)",
+    "back\\slash `code` $x$ ==y== !!z!!",
+    "\"double\" 'single' &amp; <https://example.com>",
+    "first line\nsecond line\n\nlast line",
+    "",
+    null,
+  ])("keeps the caption %j", (title) => {
+    const doc = nodes.doc.create(null, [
+      nodes.video.create({
+        src: "/api/attachments.redirect?id=x",
+        title,
+        width: 640,
+        height: 480,
+      }),
+    ]);
+    const roundTripped = parser.parse(serializer.serialize(doc));
+    expect(roundTripped.toJSON()).toEqual(doc.toJSON());
+  });
 });

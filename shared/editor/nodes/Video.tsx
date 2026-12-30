@@ -349,11 +349,10 @@ export default class Video extends Node {
   toMarkdown(state: MarkdownSerializerState, node: ProsemirrorNode) {
     // Separate writes, so that a list or quote delimiter also prefixes the opener.
     state.write("\n");
-    state.write(
-      `[${node.attrs.title} ${node.attrs.width ?? ""}x${
-        node.attrs.height ?? ""
-      }](${node.attrs.src})`
-    );
+    const { title, src, width, height } = node.attrs;
+    const size = `${width ?? ""}x${height ?? ""}`;
+    const text = title === null ? size : `${title} ${size}`;
+    state.write(`[${state.esc(text, false, "linkText")}](${src})`);
     state.closeBlock(node);
   }
 
