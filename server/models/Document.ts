@@ -943,14 +943,22 @@ class Document extends ArchivableModel<
     } = await withAccess(ctx, options);
     const userId = ctx.auth.user.id;
 
-    return this.scope([
+    const scoped = this.scope([
       includeDrafts ? "withDrafts" : "defaultScope",
       "withoutStateOrText",
       ...((includeViews
         ? [{ method: ["withViews", userId] }]
         : []) as ScopeOptions[]),
       { method: ["withMembership", userId, findOptions.paranoid] },
-    ]).findAll(findOptions);
+    ]);
+
+    if (findOptions.transaction) {
+      return scoped.findAll(findOptions);
+    }
+
+    return this.sequelize!.transaction((transaction) =>
+      scoped.findAll({ ...findOptions, transaction })
+    );
   }
 
   /**
@@ -968,8 +976,14 @@ class Document extends ArchivableModel<
     const { includeDrafts, ...countOptions } = await withAccess(ctx, options);
 
     // Membership joins are not needed to count, and can count a row twice.
-    return (includeDrafts ? this.unscoped() : this.scope("defaultScope")).count(
-      countOptions
+    const scoped = includeDrafts ? this.unscoped() : this.scope("defaultScope");
+
+    if (countOptions.transaction) {
+      return scoped.count(countOptions);
+    }
+
+    return this.sequelize!.transaction((transaction) =>
+      scoped.count({ ...countOptions, transaction })
     );
   }
 
