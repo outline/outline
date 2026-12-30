@@ -40,7 +40,7 @@ export interface ZipWalkOptions {
 export interface ZipTreeNode {
   /** The file name (last path segment) including extension. */
   name: string;
-  /** Title derived from the file name (extension stripped, deserialized). */
+  /** Title derived from the name (deserialized, extension stripped from files). */
   title: string;
   /** Path within the zip (no leading slash, segments joined with `/`). */
   pathInZip: string;
@@ -334,9 +334,12 @@ export default class ZipHelper {
         pathSoFar = pathSoFar ? `${pathSoFar}/${segment}` : segment;
         let next = nodesByPath.get(pathSoFar);
         if (!next) {
+          const isFolder = i < segments.length - 1 || entryName.endsWith("/");
           next = {
             name: segment,
-            title: deserializeFilename(path.parse(segment).name),
+            title: deserializeFilename(
+              isFolder ? segment : path.parse(segment).name
+            ),
             pathInZip: pathSoFar,
             children: [],
           };
