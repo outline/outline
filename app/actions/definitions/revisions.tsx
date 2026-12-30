@@ -29,11 +29,16 @@ import {
   urlify,
 } from "~/utils/routeHelpers";
 
-function getActiveRevisionId({ location, getActiveModel }: ActionContext) {
+/**
+ * The id of the revision that can be restored, there is none for the current
+ * version of the document.
+ */
+function getRestorableRevisionId({ location, getActiveModel }: ActionContext) {
   const match = matchPath<{ revisionId: string }>(location.pathname, {
     path: matchDocumentHistory,
   });
-  return getActiveModel(Revision)?.id ?? match?.params.revisionId;
+  const id = getActiveModel(Revision)?.id ?? match?.params.revisionId;
+  return id?.startsWith("latest") ? undefined : id;
 }
 
 /**
@@ -68,9 +73,9 @@ export const restoreRevision = createInternalLinkAction({
   visible: (context) =>
     !!context.activeDocumentId &&
     stores.policies.abilities(context.activeDocumentId).update &&
-    !!getActiveRevisionId(context),
+    !!getRestorableRevisionId(context),
   to: (context) => {
-    const revisionId = getActiveRevisionId(context);
+    const revisionId = getRestorableRevisionId(context);
     const document = context.activeDocumentId
       ? stores.documents.get(context.activeDocumentId)
       : undefined;

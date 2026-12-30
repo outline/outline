@@ -98,7 +98,7 @@ function CollaborativeEditor({
   const [isResetting, setResetting] = useState(false);
   const [showCursorNames, setShowCursorNames] = useState(false);
   const [remoteProvider, setRemoteProvider] = useState<CollaborationProvider>();
-  const [hasLocalPersistence, setHasLocalPersistence] = useState(true);
+  const [isLocalLoaded, setLocalLoaded] = useState(false);
   const [isLocalSynced, setLocalSynced] = useState(false);
   const [isRemoteSynced, setRemoteSynced] = useState(false);
   const [ydoc] = useState(() => new Y.Doc());
@@ -127,7 +127,7 @@ function CollaborativeEditor({
         : undefined;
 
     if (!localProvider) {
-      setHasLocalPersistence(false);
+      setLocalLoaded(true);
     }
 
     const provider = new CollaborationProvider({
@@ -235,11 +235,12 @@ function CollaborativeEditor({
 
         // Only a non-empty local document can replace the preview.
         setLocalSynced(ydoc.getXmlFragment("default").length > 0);
+        setLocalLoaded(true);
       })
       .catch(() => {
         // IndexedDB exists but is unusable, e.g. Firefox private browsing.
         if (isActive) {
-          setHasLocalPersistence(false);
+          setLocalLoaded(true);
         }
       });
     provider.on("synced", () => {
@@ -393,10 +394,13 @@ function CollaborativeEditor({
   const onSyncedEvent = useEffectEvent(() => onSynced?.());
 
   useEffect(() => {
-    if ((!hasLocalPersistence || isLocalSynced) && isRemoteSynced) {
-      void onSyncedEvent();
+    if (!isLocalLoaded || !isRemoteSynced) {
+      return;
     }
-  }, [hasLocalPersistence, isLocalSynced, isRemoteSynced]);
+    void onSyncedEvent();
+    documentContext.setSynced(true);
+    return () => documentContext.setSynced(false);
+  }, [documentContext, isLocalLoaded, isRemoteSynced]);
 
   // Disconnect the realtime connection while idle. `isIdle` also checks for
   // page visibility and will immediately disconnect when a tab is hidden.

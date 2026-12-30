@@ -28,7 +28,7 @@ type Props = RouteComponentProps<Params, StaticContext, LocationState>;
 
 export default function DocumentScene(props: Props) {
   const { ui } = useStores();
-  const history = useHistory();
+  const history = useHistory<LocationState | undefined>();
   const { pane, isSplitView } = useSplitView();
   const { documentSlug } = props.match.params;
   const currentPath = props.location.pathname;
@@ -47,10 +47,12 @@ export default function DocumentScene(props: Props) {
 
   useEffect(() => {
     // When opening a document directly on app load, sidebarContext will not be set.
-    if (!props.location.state?.sidebarContext) {
+    // Read from history as effects of child components can replace the location.
+    const { location } = history;
+    if (!location.state?.sidebarContext) {
       history.replace(
-        patchLocation(props.location, {
-          state: { ...props.location.state, sidebarContext: "collections" }, // optimistic preference of "collections"
+        patchLocation(location, {
+          state: { ...location.state, sidebarContext: "collections" }, // optimistic preference of "collections"
         })
       );
     }

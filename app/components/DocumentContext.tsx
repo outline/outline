@@ -50,6 +50,10 @@ class DocumentContext {
   @observable
   hasLocalPersistence = true;
 
+  /** Whether the editor holds both the local and the server state of the document */
+  @observable
+  isSynced = false;
+
   constructor() {
     makeObservable(this);
   }
@@ -112,6 +116,11 @@ class DocumentContext {
   ) => {
     this.hasUnsyncedChanges = hasUnsyncedChanges;
     this.hasLocalPersistence = hasLocalPersistence;
+  };
+
+  @action
+  setSynced = (isSynced: boolean) => {
+    this.isSynced = isSynced;
   };
 
   @action

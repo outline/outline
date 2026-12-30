@@ -1,11 +1,9 @@
 import type { Location } from "history";
 import { observer } from "mobx-react";
-import { AllSelection } from "prosemirror-state";
 import { useRef, useCallback } from "react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Prompt, matchPath, useHistory } from "react-router-dom";
-import { toast } from "sonner";
 import styled from "styled-components";
 import { breakpoint } from "@shared/styles/breakpoint";
 import { EditorStyleHelper } from "@shared/editor/styles/EditorStyleHelper";
@@ -33,7 +31,6 @@ import useMobile from "~/hooks/useMobile";
 import useStores from "~/hooks/useStores";
 import isTextInput from "~/utils/isTextInput";
 import Logger from "~/utils/Logger";
-import { client } from "~/utils/ApiClient";
 import { emojiToUrl } from "~/utils/emoji";
 import {
   documentHistoryPath,
@@ -41,6 +38,7 @@ import {
   matchDocumentHistory,
 } from "~/utils/routeHelpers";
 import { useDocumentSave } from "../hooks/useDocumentSave";
+import { useRestoreRevision } from "../hooks/useRestoreRevision";
 import Container from "./Container";
 import Contents from "./Contents";
 import Editor from "./Editor";
@@ -52,8 +50,6 @@ import SharedHeader from "./SharedHeader";
 
 type LocationState = {
   title?: string;
-  restore?: boolean;
-  revisionId?: string;
   sidebarContext?: SidebarContextType;
 };
 
@@ -117,9 +113,9 @@ function DocumentScene({
     onFileUploadStop,
   } = useDocumentSave({ document, editorRef, readOnly });
 
+  const isRestorePending = useRestoreRevision({ editorRef, replaceSelection });
+
   const onSynced = useCallback(async () => {
-    const restore = history.location.state?.restore;
-    const revisionId = history.location.state?.revisionId;
     const editor = editorRef.current;
 
     if (!editor) {
@@ -132,33 +128,7 @@ function DocumentScene({
     if (searchTerm) {
       editor.commands.find({ text: searchTerm });
     }
-
-    if (!restore) {
-      return;
-    }
-
-    history.replace(document.path, {
-      ...history.location.state,
-      restore: undefined,
-      revisionId: undefined,
-    });
-
-    if (!revisionId) {
-      return;
-    }
-
-    const response = await client.post("/revisions.info", {
-      id: revisionId,
-    });
-
-    if (response) {
-      await replaceSelection(
-        response.data,
-        new AllSelection(editor.view.state.doc)
-      );
-      toast.success(t("Document restored"));
-    }
-  }, [replaceSelection, t, history, document.path]);
+  }, [history]);
 
   const onUndoRedo = useCallback(
     (event: KeyboardEvent) => {
@@ -479,7 +449,7 @@ function DocumentScene({
                       onSave={onSave}
                       onPublish={onPublish}
                       onCancel={goBack}
-                      readOnly={readOnly}
+                      readOnly={readOnly || isRestorePending}
                       canUpdate={abilities.update}
                       canComment={abilities.comment}
                       autoFocus={document.isJustCreated}
