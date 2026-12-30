@@ -1,10 +1,11 @@
 import { action, observable } from "mobx";
 import { v4 as uuidv4 } from "uuid";
-import type { Node } from "prosemirror-model";
+import type { Node, Schema } from "prosemirror-model";
 import { Fragment, Slice } from "prosemirror-model";
-import type { EditorState } from "prosemirror-state";
+import type { Command, EditorState } from "prosemirror-state";
 import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
+import type { Primitive } from "utility-types";
 import type { WidgetProps } from "@shared/editor/lib/Extension";
 import Extension from "@shared/editor/lib/Extension";
 import { addMark } from "@shared/editor/commands/addMark";
@@ -483,24 +484,6 @@ export default class PasteHandler extends Extension {
     }
   };
 
-  private insertMentionList = () => {
-    const { view } = this.editor;
-    const { state } = view;
-    const result = this.findPlaceholder(state, this.placeholderId());
-
-    // Remove just the placeholder here.
-    // Mention list will be created by SuggestionsMenu.
-    if (result) {
-      const tr = state.tr.setMeta(this.key, {
-        remove: { id: this.placeholderId() },
-      });
-
-      view.dispatch(
-        tr.setSelection(TextSelection.near(tr.doc.resolve(result[0])))
-      );
-    }
-  };
-
   // Not a list of embeds technically, but inserts many embeds at once.
   private insertEmbedList = () => {
     const { view } = this.editor;
@@ -568,8 +551,7 @@ export default class PasteHandler extends Extension {
   private handleList(listNode: Node) {
     const { view, schema } = this.editor;
     const { state } = view;
-    const { from } = state.selection;
-    let tr = state.tr;
+    const tr = state.tr;
 
     const links: string[] = [];
     let allLinks = true;
@@ -595,15 +577,17 @@ export default class PasteHandler extends Extension {
 
     // it's possible that the links can be converted to mentions
     if (showPasteMenu) {
-      const placeholderId = links[0];
-      const to = from + listNode.nodeSize;
+      tr.replaceSelectionWith(listNode);
 
-      tr = state.tr.replaceSelectionWith(listNode).setMeta(this.key, {
-        add: { from, to, id: placeholderId },
-      });
+      // The list is not always inserted at the cursor, it can be placed after
+      // the current paragraph or replace it.
+      const range = tr.changedRange();
+      if (range) {
+        tr.setMeta(this.key, { add: { ...range, id: links[0] } });
+      }
     } else {
       // Paste as simple list
-      tr = tr.replaceSelectionWith(listNode, this.shiftKey);
+      tr.replaceSelectionWith(listNode, this.shiftKey);
     }
 
     view.dispatch(tr);
@@ -661,8 +645,8 @@ export default class PasteHandler extends Extension {
         break;
       }
       case "mention_list": {
+        // The links are converted by the command of the same name.
         this.hidePasteMenu();
-        this.insertMentionList();
         break;
       }
       case "embed_list": {
@@ -674,6 +658,56 @@ export default class PasteHandler extends Extension {
         break;
     }
   };
+
+  commands({ schema }: { schema: Schema }) {
+    return {
+      /**
+       * Converts the links in the last pasted list to mentions, in place.
+       *
+       * @param attrs The mention type of each url, and the id of the actor.
+       */
+      mention_list:
+        (attrs: Record<string, Primitive>): Command =>
+        (state, dispatch) => {
+          const id = this.placeholderId();
+          const range = this.findPlaceholder(state, id);
+          if (!range) {
+            return false;
+          }
+
+          const tr = state.tr.setMeta(this.key, { remove: { id } });
+          state.doc.nodesBetween(range[0], range[1], (node, pos) => {
+            const link = node.textContent;
+            const type = attrs[link];
+
+            // The size only matches when there is nothing else in the paragraph.
+            if (
+              node.type !== schema.nodes.paragraph ||
+              !type ||
+              node.content.size !== link.length
+            ) {
+              return;
+            }
+
+            const from = tr.mapping.map(pos + 1);
+            tr.replaceWith(
+              from,
+              from + link.length,
+              schema.nodes.mention.create({
+                id: uuidv4(),
+                type,
+                label: link,
+                href: link,
+                modelId: uuidv4(),
+                actorId: attrs.actorId,
+              })
+            );
+          });
+          dispatch?.(tr);
+          return true;
+        },
+    };
+  }
 
   keys() {
     return {
