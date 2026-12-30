@@ -148,15 +148,11 @@ function CollectionRow({
       if (!onCreateChild) {
         return;
       }
-      try {
-        newChildTitleRef.current?.setIsEditing(false);
-        await onCreateChild(value);
+      newChildTitleRef.current?.setIsEditing(false);
+      await onCreateChild(value);
 
-        // Remove the input in the same paint as the new tree item.
-        flushSync(closeAddingNewChild);
-      } catch (_err) {
-        newChildTitleRef.current?.setIsEditing(true);
-      }
+      // Remove the input in the same paint as the new tree item.
+      flushSync(closeAddingNewChild);
     },
     [onCreateChild, closeAddingNewChild]
   );

@@ -105,13 +105,9 @@ export const PersonalDocs = observer(function PersonalDocs() {
 
   const handleNewDocSubmit = useCallback(
     async (value: string) => {
-      try {
-        newTitleRef.current?.setIsEditing(false);
-        await handleNewDoc(value);
-        closeAddingNew();
-      } catch (_err) {
-        newTitleRef.current?.setIsEditing(true);
-      }
+      newTitleRef.current?.setIsEditing(false);
+      await handleNewDoc(value);
+      closeAddingNew();
     },
     [handleNewDoc, closeAddingNew]
   );
