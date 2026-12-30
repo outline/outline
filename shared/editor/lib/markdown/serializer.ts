@@ -645,7 +645,10 @@ export class MarkdownSerializerState {
       );
     }
     if (context === "linkText") {
-      str = str.replace(/</g, "&lt;").replace(/\n/g, "&#10;");
+      str = str
+        .replace(/</g, "&lt;")
+        .replace(/\n/g, "&#10;")
+        .replace(/\r/g, "&#13;");
     }
     if (startOfLine && startOfLineTest.test(str)) {
       str = str

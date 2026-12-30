@@ -43,6 +43,7 @@ describe("Video node markdown round-trip", () => {
     "back\\slash `code` $x$ ==y== !!z!!",
     "\"double\" 'single' &amp; <https://example.com>",
     "first line\nsecond line\n\nlast line",
+    "first line\r\nsecond line\r\rlast line",
     "",
     null,
   ])("keeps the caption %j", (title) => {
