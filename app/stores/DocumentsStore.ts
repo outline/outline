@@ -569,6 +569,9 @@ export default class DocumentsStore extends Store<Document> {
       });
       invariant(res?.data, "Data not available");
       const moved: Document[] = res.data.documents.map(this.add);
+
+      // The move is saved, so a later failure must not undo it.
+      previous = undefined;
       this.addPolicies(res.policies);
 
       if (collectionId === PersonalCollectionId) {

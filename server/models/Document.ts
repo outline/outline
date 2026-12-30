@@ -1057,6 +1057,7 @@ class Document extends ArchivableModel<
       attributes: [
         "collectionId",
         "parentDocumentId",
+        "previousDocumentId",
         "publishedAt",
         "archivedAt",
       ],

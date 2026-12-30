@@ -1426,6 +1426,54 @@ describe("previousDocumentId", () => {
     expect(await structure()).toEqual([third.id, first.id]);
   });
 
+  it("should keep the manual position in an alphabetical collection", async () => {
+    const { user, collection, first } = await setup();
+    const build = (title: string) =>
+      buildDocument({
+        title,
+        userId: user.id,
+        teamId: user.teamId,
+        collectionId: collection.id,
+        parentDocumentId: first.id,
+      });
+
+    // The manual order is B, C, A.
+    const a = await build("A");
+    const c = await build("C");
+    const b = await build("B");
+    await Collection.update(
+      { sort: { field: "title", direction: "asc" } },
+      { where: { id: collection.id } }
+    );
+
+    await withContext(user, (ctx) =>
+      c.unpublishWithCtx(ctx, { detach: false })
+    );
+    await withContext(user, (ctx) =>
+      c.publish(ctx, { collectionId: collection.id })
+    );
+
+    const reloaded = await Collection.findByPk(collection.id, {
+      includeDocumentStructure: true,
+      rejectOnEmpty: true,
+    });
+    expect(reloaded.getChildDocuments(first.id).map((node) => node.id)).toEqual(
+      [b.id, c.id, a.id]
+    );
+  });
+
+  it("should reload the previous sibling when the document is locked", async () => {
+    const { user, first, second } = await setup();
+    await withContext(user, (ctx) =>
+      second.unpublishWithCtx(ctx, { detach: false })
+    );
+    second.set("previousDocumentId", null, { raw: true });
+
+    await Document.lockForStructureChange(second);
+
+    expect(second.previousDocumentId).toEqual(first.id);
+  });
+
   it("should clear the previous sibling when detached", async () => {
     const { user, second } = await setup();
 
