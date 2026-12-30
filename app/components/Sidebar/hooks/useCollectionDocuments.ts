@@ -1,5 +1,8 @@
 import { useMemo } from "react";
-import { sortNavigationNodes } from "@shared/utils/collections";
+import {
+  insertNavigationNode,
+  sortNavigationNodes,
+} from "@shared/utils/collections";
 import type Collection from "~/models/Collection";
 import type Document from "~/models/Document";
 
@@ -21,6 +24,9 @@ export default function useCollectionDocuments(
   const draftNavNode = insertDraftDocument
     ? activeDocument?.asNavigationNode
     : undefined;
+  const previousDocumentId = insertDraftDocument
+    ? activeDocument.previousDocumentId
+    : null;
 
   return useMemo(() => {
     if (!collection?.sortedDocuments) {
@@ -29,10 +35,19 @@ export default function useCollectionDocuments(
 
     return draftNavNode
       ? sortNavigationNodes(
-          [draftNavNode, ...collection.sortedDocuments],
+          insertNavigationNode(
+            collection.sortedDocuments,
+            draftNavNode,
+            previousDocumentId
+          ),
           collection.sort,
           false
         )
       : collection.sortedDocuments;
-  }, [draftNavNode, collection?.sortedDocuments, collection?.sort]);
+  }, [
+    draftNavNode,
+    previousDocumentId,
+    collection?.sortedDocuments,
+    collection?.sort,
+  ]);
 }

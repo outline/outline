@@ -235,4 +235,19 @@ describe("#flattenExpandedTree", () => {
     expect(flattened.map((item) => item.node.id)).toEqual(["a", "f", "draft"]);
     expect(flattened[1].hasChildren).toBe(true);
   });
+
+  it("should not count a draft in the index of its siblings", () => {
+    const draft = { ...buildNode("draft"), isDraft: true };
+    const flattened = flatten(["f"], (node) =>
+      node.id === "f" ? [buildNode("g"), draft, buildNode("h")] : node.children
+    );
+
+    expect(
+      flattened.slice(2).map((item) => [item.node.id, item.index])
+    ).toEqual([
+      ["g", 0],
+      ["draft", 1],
+      ["h", 1],
+    ]);
+  });
 });

@@ -1148,6 +1148,17 @@ class Collection extends ParanoidModel<
   };
 
   /**
+   * Returns the published documents that are directly below a parent.
+   *
+   * @param parentDocumentId the parent document, or null for the collection root.
+   * @returns the child nodes, or an empty array if the parent is not found.
+   */
+  getChildDocuments = (parentDocumentId: string | null): NavigationNode[] =>
+    (parentDocumentId
+      ? this.getDocumentTree(parentDocumentId)?.children
+      : this.documentStructure) ?? [];
+
+  /**
    * Returns the navigation tree of the collection that a viewer gets. Each
    * tree that is sent in a response or copied for a user must come from this
    * method. It uses the loaded structure when present, otherwise the cache.

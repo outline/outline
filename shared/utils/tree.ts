@@ -86,7 +86,7 @@ export interface FlattenedTreeNode {
   node: NavigationNode;
   /** Depth of the node in the tree. */
   depth: number;
-  /** Index of the node among its siblings. */
+  /** Index of the node among its published siblings. */
   index: number;
   /** Id of the parent node, if any. */
   parentId?: string;
@@ -135,7 +135,10 @@ export const flattenExpandedTree = ({
     siblingDepth: number,
     parent: FlattenedTreeNode | undefined
   ) => {
-    siblings.forEach((node, index) => {
+    // A draft is not part of the document structure, so it does not count.
+    let index = 0;
+
+    siblings.forEach((node, position) => {
       const children = getChildren(node);
       const item: FlattenedTreeNode = {
         node,
@@ -144,11 +147,14 @@ export const flattenExpandedTree = ({
         parentId: parent ? parent.node.id : parentId,
         hasChildren: children.length > 0,
         trailingAncestors:
-          parent && index === siblings.length - 1
+          parent && position === siblings.length - 1
             ? [parent, ...parent.trailingAncestors]
             : noAncestors,
       };
       flattened.push(item);
+      if (!node.isDraft) {
+        index++;
+      }
 
       if (children.length && isExpanded(node.id)) {
         visit(children, siblingDepth + 1, item);

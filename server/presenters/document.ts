@@ -97,6 +97,7 @@ async function presentDocument(
     preferences: document.preferences,
     collectionId: undefined,
     parentDocumentId: undefined,
+    previousDocumentId: undefined,
     lastViewedAt: undefined,
     isCollectionDeleted: undefined,
     backlinkIds: options?.backlinkIds,
@@ -126,6 +127,7 @@ async function presentDocument(
       res.ownerId = document.collection?.ownerId ?? null;
     }
     res.parentDocumentId = document.parentDocumentId;
+    res.previousDocumentId = document.previousDocumentId;
     res.createdBy = presentUser(document.createdBy);
     res.updatedBy = presentUser(document.updatedBy);
     res.collaboratorIds = document.collaboratorIds ?? [];

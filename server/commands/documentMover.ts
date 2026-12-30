@@ -111,16 +111,16 @@ async function documentMover(
     document.lastModifiedById = user.id;
     document.updatedBy = user;
 
+    const siblings = newCollection?.getChildDocuments(parentDocumentId) ?? [];
+    document.previousDocumentId =
+      siblings.slice(0, index ?? 0).at(-1)?.id ?? null;
+
     // A personal collection has no drafts, so a draft moved into it is published.
     if (newCollection?.isPersonal) {
-      const siblings = parentDocumentId
-        ? newCollection.getDocumentTree(parentDocumentId)?.children
-        : newCollection.documentStructure;
-
       // Without an index the document is appended, as for a published move.
       await document.publish(ctx, {
         collectionId,
-        index: index ?? siblings?.length,
+        index: index ?? siblings.length,
       });
     }
   }

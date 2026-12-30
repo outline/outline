@@ -19,6 +19,7 @@ import {
 } from "@server/test/factories";
 import { withContext } from "@server/test/support";
 import { sequelize } from "@server/storage/database";
+import Collection from "./Collection";
 import GroupMembership from "./GroupMembership";
 import GroupUser from "./GroupUser";
 import Event from "./Event";
@@ -1355,5 +1356,83 @@ describe("#owners", () => {
       ["documents.add_owner", first.id],
       ["documents.add_owner", second.id],
     ]);
+  });
+});
+
+describe("previousDocumentId", () => {
+  const setup = async () => {
+    const user = await buildUser();
+    const props = { userId: user.id, teamId: user.teamId };
+    const collection = await buildCollection(props);
+    const build = () =>
+      buildDocument({ ...props, collectionId: collection.id });
+
+    // The factory adds each document to the start of the collection.
+    const third = await build();
+    const second = await build();
+    const first = await build();
+
+    const structure = async () => {
+      const reloaded = await Collection.findByPk(collection.id, {
+        includeDocumentStructure: true,
+        rejectOnEmpty: true,
+      });
+      return reloaded.documentStructure?.map((node) => node.id);
+    };
+    return { user, collection, first, second, third, structure };
+  };
+
+  it("should keep the position when unpublished and published", async () => {
+    const { user, collection, first, second, third, structure } = await setup();
+
+    await withContext(user, (ctx) =>
+      second.unpublishWithCtx(ctx, { detach: false })
+    );
+    expect(second.previousDocumentId).toEqual(first.id);
+    expect(await structure()).toEqual([first.id, third.id]);
+
+    await withContext(user, (ctx) =>
+      second.publish(ctx, { collectionId: collection.id })
+    );
+    expect(second.previousDocumentId).toBeNull();
+    expect(await structure()).toEqual([first.id, second.id, third.id]);
+  });
+
+  it("should keep the position when the next sibling is archived", async () => {
+    const { user, collection, first, second, third, structure } = await setup();
+
+    await withContext(user, (ctx) =>
+      first.unpublishWithCtx(ctx, { detach: false })
+    );
+    await withContext(user, (ctx) => second.archiveWithCtx(ctx));
+    await withContext(user, (ctx) =>
+      first.publish(ctx, { collectionId: collection.id })
+    );
+
+    expect(await structure()).toEqual([first.id, third.id]);
+  });
+
+  it("should publish first when the previous sibling is gone", async () => {
+    const { user, collection, first, second, third, structure } = await setup();
+
+    await withContext(user, (ctx) =>
+      third.unpublishWithCtx(ctx, { detach: false })
+    );
+    await withContext(user, (ctx) => second.archiveWithCtx(ctx));
+    await withContext(user, (ctx) =>
+      third.publish(ctx, { collectionId: collection.id })
+    );
+
+    expect(await structure()).toEqual([third.id, first.id]);
+  });
+
+  it("should clear the previous sibling when detached", async () => {
+    const { user, second } = await setup();
+
+    await withContext(user, (ctx) =>
+      second.unpublishWithCtx(ctx, { detach: true })
+    );
+
+    expect(second.previousDocumentId).toBeNull();
   });
 });

@@ -220,10 +220,10 @@ const DocumentLink = observer(function DocumentLink({
     }
     const afterSelf = isDragging
       ? []
-      : [{ parentDocumentId: parentId, index: index + 1, depth }];
+      : [{ parentDocumentId: parentId, index: indexAfter(node, index), depth }];
     const afterAncestors = trailingAncestors.map((ancestor) => ({
       parentDocumentId: ancestor.parentId,
-      index: ancestor.index + 1,
+      index: indexAfter(ancestor.node, ancestor.index),
       depth: ancestor.depth,
     }));
     return [...afterSelf, ...afterAncestors];
@@ -231,7 +231,7 @@ const DocumentLink = observer(function DocumentLink({
     expanded,
     hasChildren,
     isDragging,
-    node.id,
+    node,
     parentId,
     index,
     depth,
@@ -363,6 +363,10 @@ const DocumentLink = observer(function DocumentLink({
     />
   );
 });
+
+/** Drafts are not part of the document structure, so they take up no index. */
+const indexAfter = (node: NavigationNode, index: number) =>
+  node.isDraft ? index : index + 1;
 
 type ReorderDropCursorProps = {
   node: NavigationNode;

@@ -1,5 +1,5 @@
 import invariant from "invariant";
-import { compact, omitBy, orderBy } from "es-toolkit/compat";
+import { compact, omitBy, orderBy, pick } from "es-toolkit/compat";
 import {
   action,
   computed,
@@ -536,6 +536,30 @@ export default class DocumentsStore extends Store<Document> {
   }) => {
     this.movingDocumentId = documentId;
 
+    const document = this.get(documentId);
+    const collection = collectionId
+      ? this.rootStore.collections.get(collectionId)
+      : undefined;
+    let previous: Partial<Document> | undefined;
+
+    // A draft is not in the document structure, so its position is only on the
+    // document. Update it now so that the row does not wait for the response.
+    if (document?.isDraft && collection && typeof index === "number") {
+      previous = pick(document, [
+        "collectionId",
+        "parentDocumentId",
+        "previousDocumentId",
+      ]);
+      const siblings = parentDocumentId
+        ? collection.getChildrenForDocument(parentDocumentId)
+        : collection.sortedDocuments;
+
+      document.collectionId = collection.id;
+      document.parentDocumentId = parentDocumentId ?? undefined;
+      document.previousDocumentId =
+        siblings?.slice(0, index).at(-1)?.id ?? null;
+    }
+
     try {
       const res = await client.post("/documents.move", {
         id: documentId,
@@ -560,6 +584,13 @@ export default class DocumentsStore extends Store<Document> {
       if (membership) {
         await membership.fetchDocuments({ force: true });
       }
+    } catch (err) {
+      runInAction(() => {
+        if (document && previous) {
+          Object.assign(document, previous);
+        }
+      });
+      throw err;
     } finally {
       this.movingDocumentId = undefined;
     }

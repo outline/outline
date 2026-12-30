@@ -756,6 +756,13 @@ class Document extends ArchivableModel<
   @Column(DataType.UUID)
   parentDocumentId: string | null;
 
+  /**
+   * The sibling that this document is placed after while it is a draft. The
+   * draft is placed first when this is null or no longer a sibling.
+   */
+  @Column(DataType.UUID)
+  previousDocumentId: string | null;
+
   @BelongsTo(() => User, "lastModifiedById")
   updatedBy: User;
 
@@ -1394,7 +1401,7 @@ class Document extends ArchivableModel<
   publish = async (
     ctx: Context,
     {
-      index = 0,
+      index,
       collectionId,
       silent = false,
       event = true,
@@ -1454,7 +1461,15 @@ class Document extends ArchivableModel<
       });
 
       if (collection) {
-        await collection.addDocumentToStructure(this, index, { transaction });
+        // Without an index, keep the position that the document had as a draft.
+        const draftIndex =
+          collection
+            .getChildDocuments(this.parentDocumentId)
+            .findIndex((node) => node.id === this.previousDocumentId) + 1;
+
+        await collection.addDocumentToStructure(this, index ?? draftIndex, {
+          transaction,
+        });
         if (this.collection) {
           this.collection.documentStructure = collection.documentStructure;
         }
@@ -1480,6 +1495,7 @@ class Document extends ArchivableModel<
     }
 
     this.publishedAt = new Date();
+    this.previousDocumentId = null;
 
     if (event) {
       return this.saveWithCtx(ctx, { silent }, { name: "publish", data });
@@ -1542,6 +1558,11 @@ class Document extends ArchivableModel<
       : undefined;
 
     if (collection) {
+      // Remember the position, so that it is kept if published again.
+      const siblings = collection.getChildDocuments(this.parentDocumentId);
+      const index = siblings.findIndex((node) => node.id === this.id);
+      this.previousDocumentId = siblings[index - 1]?.id ?? null;
+
       await collection.removeDocumentInStructure(this, { transaction });
       if (this.collection) {
         this.collection.documentStructure = collection.documentStructure;
@@ -1559,6 +1580,7 @@ class Document extends ArchivableModel<
     if (options.detach) {
       this.collectionId = null;
       this.parentDocumentId = null;
+      this.previousDocumentId = null;
     }
 
     // Withdrawing the document also disables its public share links.

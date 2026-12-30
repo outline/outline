@@ -211,6 +211,12 @@ export default class Document extends ArchivableModel implements Searchable {
   parentDocument?: Document;
 
   /**
+   * The id of the sibling that this document is placed after while it is a draft.
+   */
+  @observable
+  previousDocumentId: string | null = null;
+
+  /**
    * The ids of users that have edited this document.
    */
   @observable

@@ -1,4 +1,5 @@
 import stores from "~/stores";
+import { client } from "~/utils/ApiClient";
 
 describe("DocumentsStore", () => {
   describe("get", () => {
@@ -87,6 +88,41 @@ describe("DocumentsStore", () => {
 
       const results = stores.documents.editedByUser(userId);
       expect(results.map((doc) => doc.id)).toEqual([newer.id, older.id]);
+    });
+  });
+
+  describe("move", () => {
+    it("should move a draft immediately and restore it on failure", async () => {
+      const node = (id: string) => ({ id, title: id, url: id, children: [] });
+      const collection = stores.collections.add({
+        id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        name: "Collection",
+        sort: { field: "index", direction: "asc" },
+        documents: [node("first"), node("second")],
+      });
+      const draft = stores.documents.add({
+        id: "cccccccc-cccc-cccc-cccc-cccccccccccc",
+        title: "Draft",
+        collectionId: collection.id,
+        parentDocumentId: "first",
+        previousDocumentId: null,
+      });
+      const post = vi
+        .spyOn(client, "post")
+        .mockRejectedValueOnce(new Error("Failed"));
+
+      const promise = stores.documents.move({
+        documentId: draft.id,
+        collectionId: collection.id,
+        index: 2,
+      });
+      expect(draft.parentDocumentId).toBeUndefined();
+      expect(draft.previousDocumentId).toEqual("second");
+
+      await expect(promise).rejects.toThrow("Failed");
+      expect(draft.parentDocumentId).toEqual("first");
+      expect(draft.previousDocumentId).toBeNull();
+      post.mockRestore();
     });
   });
 });

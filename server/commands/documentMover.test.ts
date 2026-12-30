@@ -1,4 +1,4 @@
-import { Collection } from "@server/models";
+import { Collection, Document } from "@server/models";
 import Pin from "@server/models/Pin";
 import {
   buildDocument,
@@ -362,5 +362,54 @@ describe("documentMover", () => {
     expect(response.documents[0].collection).toBeNull();
     expect(response.documents[0].updatedBy.id).toEqual(user.id);
     expect(response.documents[0].publishedAt).toBeNull();
+  });
+
+  it("should store the previous sibling when a draft is moved", async () => {
+    const user = await buildUser();
+    const props = { userId: user.id, teamId: user.teamId };
+    const collection = await buildCollection(props);
+    const second = await buildDocument({
+      ...props,
+      collectionId: collection.id,
+    });
+    const first = await buildDocument({
+      ...props,
+      collectionId: collection.id,
+    });
+    const child = await buildDocument({
+      ...props,
+      collectionId: collection.id,
+      parentDocumentId: first.id,
+    });
+    const draft = await buildDraftDocument({
+      ...props,
+      collectionId: collection.id,
+    });
+
+    const move = async (location: {
+      index?: number;
+      parentDocumentId?: string;
+    }) => {
+      await withContext(user, (ctx) =>
+        documentMover(ctx, {
+          document: draft,
+          collectionId: collection.id,
+          ...location,
+        })
+      );
+      const reloaded = await Document.unscoped().findByPk(draft.id, {
+        rejectOnEmpty: true,
+      });
+      return reloaded.previousDocumentId;
+    };
+
+    expect(await move({ index: 1 })).toEqual(first.id);
+    expect(await move({ index: 2 })).toEqual(second.id);
+    expect(await move({ index: 99 })).toEqual(second.id);
+    expect(await move({ index: 0 })).toBeNull();
+    expect(await move({ index: 1, parentDocumentId: first.id })).toEqual(
+      child.id
+    );
+    expect(await move({})).toBeNull();
   });
 });
