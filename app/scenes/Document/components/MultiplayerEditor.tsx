@@ -398,8 +398,8 @@ function CollaborativeEditor({
       return;
     }
     void onSyncedEvent();
-    documentContext.setSynced(true);
-    return () => documentContext.setSynced(false);
+    documentContext.setSyncedOnce(true);
+    return () => documentContext.setSyncedOnce(false);
   }, [documentContext, isLocalLoaded, isRemoteSynced]);
 
   // Disconnect the realtime connection while idle. `isIdle` also checks for

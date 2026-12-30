@@ -67,13 +67,14 @@ export function useRestoreRevision({
 }: UseRestoreRevisionOptions): boolean {
   const { t } = useTranslation();
   const { revisions } = useStores();
-  const { isSynced } = useDocumentContext();
+  const { hasSyncedOnce } = useDocumentContext();
   const history = useHistory<RestoreLocationState | undefined>();
   const location = useLocation<RestoreLocationState | undefined>();
   const [revisionId, setRevisionId] = useState<string>();
 
   const isRequested = !!location.state?.restore;
-  const isReady = isSynced && !!revisionId && !!revisions.get(revisionId)?.data;
+  const isReady =
+    hasSyncedOnce && !!revisionId && !!revisions.get(revisionId)?.data;
 
   useEffect(() => {
     if (isRequested) {
