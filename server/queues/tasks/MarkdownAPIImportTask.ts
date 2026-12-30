@@ -889,8 +889,11 @@ export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
       const sibling = byTitle.get(child.title);
 
       if (sibling) {
-        if (sibling.markdownText === "" && markdownText) {
+        if (sibling.markdownText === "" && !isFolder) {
           sibling.markdownText = markdownText;
+
+          // Links to the document use the path of the file, not the folder.
+          sibling.pathInZip = child.pathInZip;
         }
         if (isFolder) {
           this.collectDocumentsAndAttachments({

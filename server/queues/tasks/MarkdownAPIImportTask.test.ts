@@ -633,6 +633,33 @@ describe("MarkdownAPIImportTask document export archives", () => {
     expect(child?.parentDocumentId).toBe(parent?.id);
   });
 
+  it("keeps the names, nesting and links of folders with dots in any zip order", async () => {
+    const files = Object.entries({
+      "01. Guides/v1.2 release.md": "# v1.2 release\n\nRelease body",
+      "01. Guides/v1.2 release/Notes.md":
+        "# Notes\n\n[up](../v1.2%20release.md)",
+    });
+
+    for (const entries of [files, [...files].reverse()]) {
+      const admin = await buildAdmin();
+      const { documents, collections } = await importArchive(
+        admin,
+        Object.fromEntries(entries)
+      );
+
+      expect(collections.map((c) => c.name)).toEqual(["01. Guides"]);
+      expect(documents.map((d) => d.title).sort()).toEqual([
+        "Notes",
+        "v1.2 release",
+      ]);
+      const release = documents.find((d) => d.title === "v1.2 release");
+      const notes = documents.find((d) => d.title === "Notes");
+      expect(release?.text).toContain("Release body");
+      expect(notes?.parentDocumentId).toBe(release?.id);
+      expect(notes?.text).toContain(`/doc/${release?.id}`);
+    }
+  });
+
   it("uses the file as the collection overview when creating new collections", async () => {
     const admin = await buildAdmin();
 

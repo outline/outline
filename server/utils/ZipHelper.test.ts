@@ -174,6 +174,23 @@ describe("ZipHelper.toFileTree", () => {
     expect(root.children[0].children[0].pathInZip).toBe("Collection/page.md");
   });
 
+  it("strips the extension from the titles of files but not folders", async () => {
+    const zipPath = await ZipHelper.toTmpFile(async (zip) => {
+      zip.addEmptyDirectory("01. empty");
+      zip.addBuffer(Buffer.from("body"), "v1.2 release/a.b.c.md");
+      zip.addBuffer(Buffer.from("body"), "notes.md/page.md");
+    });
+
+    const root = await ZipHelper.toFileTree(zipPath);
+    expect(root.children.map((c) => c.title).sort()).toEqual([
+      "01. empty",
+      "notes.md",
+      "v1.2 release",
+    ]);
+    const release = root.children.find((c) => c.name === "v1.2 release");
+    expect(release?.children.map((c) => c.title)).toEqual(["a.b.c"]);
+  });
+
   it("filters macOS metadata and dotfiles at any depth", async () => {
     const zipPath = await writeZip({
       "__MACOSX/Collection/page.md": "junk",
