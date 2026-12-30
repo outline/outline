@@ -1,4 +1,4 @@
-import { cloneDeep, debounce, isEqual } from "es-toolkit/compat";
+import { debounce, isEqual } from "es-toolkit/compat";
 import { Node } from "prosemirror-model";
 import type { Selection } from "prosemirror-state";
 import { AllSelection, TextSelection } from "prosemirror-state";
@@ -232,10 +232,11 @@ export function useDocumentSave({
 
       const { view, schema } = editor;
       const sel = selection ?? TextSelection.near(view.state.doc.resolve(0));
-      const doc = Node.fromJSON(
-        schema,
-        ProsemirrorHelper.replaceTemplateVariables(template.data, auth.user!)
+      const data = ProsemirrorHelper.replaceTemplateVariables(
+        template.data,
+        auth.user!
       );
+      const doc = Node.fromJSON(schema, data);
 
       if (doc) {
         view.dispatch(
@@ -267,7 +268,7 @@ export function useDocumentSave({
         document.color = template.color;
       }
 
-      document.data = cloneDeep(template.data);
+      document.data = data;
       updateIsDirtyRef.current();
 
       return onSaveRef.current({
