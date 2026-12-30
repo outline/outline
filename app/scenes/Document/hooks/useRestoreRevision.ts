@@ -1,3 +1,4 @@
+import { cloneDeep } from "es-toolkit/compat";
 import type { History } from "history";
 import { AllSelection } from "prosemirror-state";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -5,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useHistory, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { Second } from "@shared/utils/time";
-import type Revision from "~/models/Revision";
+import Revision from "~/models/Revision";
 import type { Editor as TEditor } from "~/editor";
 import { useDocumentContext } from "~/components/DocumentContext";
 import useStores from "~/hooks/useStores";
@@ -97,7 +98,12 @@ export function useRestoreRevision({
       return;
     }
 
-    void replaceSelection(revision, new AllSelection(editor.view.state.doc));
+    // Replacing template variables modifies the data, so pass a copy.
+    const { title, icon, color, data } = revision;
+    void replaceSelection(
+      new Revision({ title, icon, color, data: cloneDeep(data) }, revisions),
+      new AllSelection(editor.view.state.doc)
+    );
     toast.success(t("Document restored"));
   });
 
