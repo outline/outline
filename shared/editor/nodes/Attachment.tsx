@@ -228,6 +228,7 @@ export default class Attachment extends Node {
             onFileUploadStop,
             onNotice,
             replaceExisting: true,
+            doc: state.doc,
             attrs: {
               preview: node.attrs.preview,
             },
