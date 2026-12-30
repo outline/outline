@@ -243,6 +243,8 @@
   "Template deleted": "Template deleted",
   "{{ count }} template deleted": "{{ count }} template deleted",
   "{{ count }} template deleted_plural": "{{ count }} templates deleted",
+  "Could not delete {{ count }} template": "Could not delete {{ count }} template",
+  "Could not delete {{ count }} template_plural": "Could not delete {{ count }} templates",
   "Are you sure about that? Deleting the <em>{{ templateName }}</em> template is permanent.": "Are you sure about that? Deleting the <em>{{ templateName }}</em> template is permanent.",
   "Are you sure about that? Deleting {{ count }} template is permanent.": "Are you sure about that? Deleting {{ count }} template is permanent.",
   "Are you sure about that? Deleting {{ count }} template is permanent._plural": "Are you sure about that? Deleting {{ count }} templates is permanent.",
