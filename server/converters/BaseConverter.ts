@@ -1,3 +1,4 @@
+import { isPlainObject } from "es-toolkit";
 import yaml from "js-yaml";
 
 /**
@@ -32,10 +33,7 @@ export abstract class BaseConverter {
 
     try {
       const data: unknown = yaml.load(match[1]);
-      if (data && typeof data === "object" && !Array.isArray(data)) {
-        return data as Record<string, unknown>;
-      }
-      return undefined;
+      return isPlainObject(data) ? data : undefined;
     } catch {
       return undefined;
     }
@@ -43,7 +41,8 @@ export abstract class BaseConverter {
 
   /**
    * Remove YAML frontmatter from the start of the content, if present.
-   * Content that is not valid YAML is not frontmatter and is left in place.
+   * A block that is neither empty nor a YAML mapping is not frontmatter and is
+   * left in place.
    *
    * @param content The markdown content that may contain frontmatter.
    * @returns The markdown content without frontmatter.
@@ -54,9 +53,7 @@ export abstract class BaseConverter {
       return content;
     }
 
-    try {
-      yaml.load(match[1]);
-    } catch {
+    if (match[1].trim() && !this.parseFrontmatter(content)) {
       return content;
     }
 
@@ -64,5 +61,6 @@ export abstract class BaseConverter {
   }
 
   // Frontmatter must start at the beginning of the document
-  private static readonly frontmatterRegex = /^---\n([\s\S]*?)\n---(?:\n|$)/;
+  private static readonly frontmatterRegex =
+    /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 }
