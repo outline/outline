@@ -26,13 +26,13 @@ import MarkdownAPIImportTask, {
 } from "./MarkdownAPIImportTask";
 
 describe("rewriteAttachmentPaths", () => {
-  it("replaces a direct encoded path with the placeholder", () => {
+  it("replaces a direct encoded path with the redirect URL", () => {
     const out = rewriteAttachmentPaths(
       "![alt](My%20Collection/attachments/foo.png)",
       "Doc.md",
       [{ id: "att-1", pathInZip: "My Collection/attachments/foo.png" }]
     );
-    expect(out).toBe("![alt](<<att-1>>)");
+    expect(out).toBe("![alt](/api/attachments.redirect?id=att-1)");
   });
 
   it("normalizes legacy `uploads/` bucket layout", () => {
@@ -46,7 +46,7 @@ describe("rewriteAttachmentPaths", () => {
         },
       ]
     );
-    expect(out).toBe("![x](<<att-2>>)");
+    expect(out).toBe("![x](/api/attachments.redirect?id=att-2)");
   });
 
   it("normalizes legacy `public/` bucket layout", () => {
@@ -60,7 +60,7 @@ describe("rewriteAttachmentPaths", () => {
         },
       ]
     );
-    expect(out).toBe("![x](<<att-3>>)");
+    expect(out).toBe("![x](/api/attachments.redirect?id=att-3)");
   });
 
   it("handles arbitrary folder names like 'attachments/'", () => {
@@ -69,7 +69,7 @@ describe("rewriteAttachmentPaths", () => {
       "Collection/Doc.md",
       [{ id: "att-4", pathInZip: "Collection/attachments/foo.png" }]
     );
-    expect(out).toBe("![x](<<att-4>>)");
+    expect(out).toBe("![x](/api/attachments.redirect?id=att-4)");
   });
 
   it("matches nested attachments folders", () => {
@@ -83,7 +83,7 @@ describe("rewriteAttachmentPaths", () => {
         },
       ]
     );
-    expect(out).toBe("![x](<<att-5>>)");
+    expect(out).toBe("![x](/api/attachments.redirect?id=att-5)");
   });
 
   it("substitutes multiple references in the same document", () => {
@@ -95,7 +95,9 @@ describe("rewriteAttachmentPaths", () => {
         { id: "id-b", pathInZip: "C/attachments/b.png" },
       ]
     );
-    expect(out).toBe("![a](<<id-a>>) and ![b](<<id-b>>)");
+    expect(out).toBe(
+      "![a](/api/attachments.redirect?id=id-a) and ![b](/api/attachments.redirect?id=id-b)"
+    );
   });
 
   it("is a no-op when no attachments match", () => {
@@ -131,14 +133,14 @@ describe("rewriteAttachmentPaths", () => {
         "Col/Doc2.md",
         attachments
       )
-    ).toBe("![](<<B>>)");
+    ).toBe("![](/api/attachments.redirect?id=B)");
     expect(
       rewriteAttachmentPaths(
         "![](attachments/image.png)",
         "Col/Doc2/Page.md",
         attachments
       )
-    ).toBe("![](<<B>>)");
+    ).toBe("![](/api/attachments.redirect?id=B)");
     expect(
       rewriteAttachmentPaths(
         "![](attachments/image.png)",
@@ -153,7 +155,7 @@ describe("rewriteAttachmentPaths", () => {
       { id: "A", pathInZip: "x/img/a.png" },
       { id: "B", pathInZip: "y/myimg/a.png" },
     ]);
-    expect(out).toBe("![](<<B>>)");
+    expect(out).toBe("![](/api/attachments.redirect?id=B)");
   });
 
   it("does not change text outside of link destinations", () => {
@@ -168,7 +170,7 @@ describe("rewriteAttachmentPaths", () => {
     const out = rewriteAttachmentPaths("![](img/file%231.png)", "x/Doc.md", [
       { id: "A", pathInZip: "x/img/file#1.png" },
     ]);
-    expect(out).toBe("![](<<A>>)");
+    expect(out).toBe("![](/api/attachments.redirect?id=A)");
   });
 
   it("resolves a destination with parentheses", () => {
@@ -177,7 +179,7 @@ describe("rewriteAttachmentPaths", () => {
       "x/Doc.md",
       [{ id: "A", pathInZip: "x/assets/pic(copy).png" }]
     );
-    expect(out).toBe("![](<<A>>)");
+    expect(out).toBe("![](/api/attachments.redirect?id=A)");
   });
 
   it("resolves a link reference definition", () => {
@@ -186,14 +188,14 @@ describe("rewriteAttachmentPaths", () => {
       "x/Doc.md",
       [{ id: "A", pathInZip: "x/assets/pic.png" }]
     );
-    expect(out).toBe("![alt][pic]\n\n[pic]: <<A>>");
+    expect(out).toBe("![alt][pic]\n\n[pic]: /api/attachments.redirect?id=A");
   });
 
   it("matches a destination that is not validly percent-encoded as written", () => {
     const out = rewriteAttachmentPaths("![](100%.png)", "x/Doc.md", [
       { id: "A", pathInZip: "x/100%.png" },
     ]);
-    expect(out).toBe("![](<<A>>)");
+    expect(out).toBe("![](/api/attachments.redirect?id=A)");
   });
 
   it("matches paths with a different Unicode normalization", () => {
@@ -201,10 +203,10 @@ describe("rewriteAttachmentPaths", () => {
 
     expect(
       rewriteAttachmentPaths("![](café.png)", "x/Doc.md", attachments)
-    ).toBe("![](<<A>>)");
+    ).toBe("![](/api/attachments.redirect?id=A)");
     expect(
       rewriteAttachmentPaths("![](caf%C3%A9.png)", "x/Doc.md", attachments)
-    ).toBe("![](<<A>>)");
+    ).toBe("![](/api/attachments.redirect?id=A)");
   });
 });
 
@@ -584,6 +586,51 @@ describe("MarkdownAPIImportTask document export archives", () => {
     };
     expect(await attachmentSize("Doc1")).toEqual(1);
     expect(await attachmentSize("Doc2")).toEqual(2);
+  });
+
+  it("keeps double angle brackets in the text of a document", async () => {
+    const admin = await buildAdmin();
+    const code = [
+      'cout << "Name: ";\ncin >> name;',
+      "cat <<EOF>> out.txt",
+      `[a](<<${randomUUID()}>>)`,
+    ].join("\n");
+
+    const { documents } = await importArchive(admin, {
+      "Col/Notes.md": [
+        "# Notes",
+        `\`\`\`\n${code}\n\`\`\``,
+        "Inline `class A <<interface>>` code",
+        "Shift 1 << 2 then ![one](files/my%20pic%20[1].png) and 8 >> 1",
+        "![two](<files/my pic [1].png>)",
+        "[file](files/data.csv)",
+        "![gone](files/gone.png)",
+        '[other](Other.md "Other title (new)")',
+      ].join("\n\n"),
+      "Col/Other.md": "# Other\n\nBody",
+      "Col/files/my pic [1].png": "1",
+      "Col/files/data.csv": "22",
+    });
+
+    const notes = documents.find((d) => d.title === "Notes");
+    const other = documents.find((d) => d.title === "Other");
+    const content = JSON.stringify(notes?.content);
+    const text = notes?.text ?? "";
+
+    expect(content).toContain(JSON.stringify(code).slice(1, -1));
+    expect(content).toContain("class A <<interface>>");
+    expect(content).toContain("Shift 1 << 2 then ");
+    expect(content).toContain(" and 8 >> 1");
+    expect(content).toContain("files/gone.png");
+    expect(content).toContain(`"modelId":"${other?.id}"`);
+
+    const ids = [...text.matchAll(/attachments\.redirect\?id=([\w-]+)/g)].map(
+      (match) => match[1]
+    );
+    expect(ids).toHaveLength(3);
+    expect(ids[0]).toEqual(ids[1]);
+    expect(Number((await Attachment.findByPk(ids[0]))?.size)).toEqual(1);
+    expect(Number((await Attachment.findByPk(ids[2]))?.size)).toEqual(2);
   });
 
   it("merges a document with its folder when importing into a collection", async () => {
