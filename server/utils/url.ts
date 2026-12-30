@@ -7,6 +7,9 @@ import { InvalidRequestError } from "@server/errors";
 
 const UrlIdLength = 10;
 
+// The only IPv6 range that IANA allocates for global unicast.
+const ipv6GlobalUnicast = ipaddr.parseCIDR("2000::/3");
+
 /**
  * Generates a random identifier for use in model URLs.
  *
@@ -40,7 +43,8 @@ export function isInvalidAppPath(path: string): boolean {
 }
 
 /**
- * Checks if an IP address is private, loopback, or link-local.
+ * Checks if an IP address is anything other than a public address, such as
+ * private, loopback, link-local, or reserved.
  *
  * @param ip - The IP address to check.
  * @returns true if the IP is private.
@@ -50,8 +54,13 @@ export function isPrivateIP(ip: string): boolean {
     return false;
   }
 
-  // Only globally-routable unicast addresses are permitted
-  return ipaddr.parse(ip).range() !== "unicast";
+  const address = ipaddr.parse(ip);
+  if (address.range() !== "unicast") {
+    return true;
+  }
+
+  // ipaddr.js also reports "unicast" for IPv6 ranges that it does not know.
+  return address.kind() === "ipv6" && !address.match(ipv6GlobalUnicast);
 }
 
 /**
