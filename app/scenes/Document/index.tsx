@@ -19,7 +19,7 @@ type Params = {
 
 type LocationState = {
   title?: string;
-  restore?: boolean;
+  restore?: number;
   revisionId?: string;
   sidebarContext?: SidebarContextType;
 };

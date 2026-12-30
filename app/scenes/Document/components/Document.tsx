@@ -413,6 +413,7 @@ function DocumentScene({
                 docFullWidth={document.fullWidth}
                 showContents={showContents}
                 tocPosition={tocPos}
+                inert={isRestorePending}
               >
                 {revision ? (
                   <RevisionViewer
@@ -449,7 +450,7 @@ function DocumentScene({
                       onSave={onSave}
                       onPublish={onPublish}
                       onCancel={goBack}
-                      readOnly={readOnly || isRestorePending}
+                      readOnly={readOnly}
                       canUpdate={abilities.update}
                       canComment={abilities.comment}
                       autoFocus={document.isJustCreated}

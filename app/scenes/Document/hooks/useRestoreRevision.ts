@@ -16,7 +16,8 @@ import { patchLocation } from "~/utils/history";
 const restoreTimeout = 10 * Second.ms;
 
 interface RestoreLocationState {
-  restore?: boolean;
+  /** The time origin of the page load that made the request. */
+  restore?: number;
   revisionId?: string;
 }
 
@@ -45,8 +46,9 @@ export function takeRestoreRequest(
     return undefined;
   }
 
-  // An entry that is returned to, or reloaded, holds an old request.
-  const isStale = history.action === "POP";
+  // An entry that is returned to, or from an earlier page load, holds an old request.
+  const isStale =
+    history.action === "POP" || restore !== performance.timeOrigin;
   history.replace(patchLocation(history.location, { state }));
   return isStale ? undefined : revisionId;
 }

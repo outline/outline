@@ -86,7 +86,8 @@ export const restoreRevision = createInternalLinkAction({
 
     return {
       pathname: document.path,
-      state: { restore: true, revisionId },
+      // The page load identifies the request, so that it is not valid after a reload.
+      state: { restore: performance.timeOrigin, revisionId },
     };
   },
 });
