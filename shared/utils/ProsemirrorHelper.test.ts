@@ -214,6 +214,23 @@ describe("ProsemirrorHelper", () => {
     });
   });
 
+  describe("isCommentPosted", () => {
+    const mark = { id: "comment-id", userId: "user-id", text: "target" };
+
+    it("should return true when any mark of the comment is not a draft", () => {
+      const marks = [{ ...mark, draft: true }, mark];
+      expect(ProsemirrorHelper.isCommentPosted(marks, mark.id)).toBe(true);
+    });
+
+    it("should return false for a draft beside a posted comment", () => {
+      const marks = [
+        { ...mark, draft: true },
+        { ...mark, id: "other-id" },
+      ];
+      expect(ProsemirrorHelper.isCommentPosted(marks, mark.id)).toBe(false);
+    });
+  });
+
   describe("everyNode", () => {
     const data = {
       type: "doc",
