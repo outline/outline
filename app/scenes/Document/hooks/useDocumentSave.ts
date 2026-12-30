@@ -2,15 +2,24 @@ import { cloneDeep, debounce, isEqual } from "es-toolkit/compat";
 import { Node } from "prosemirror-model";
 import type { Selection } from "prosemirror-state";
 import { AllSelection, TextSelection } from "prosemirror-state";
-import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useCallback,
+  useMemo,
+} from "react";
 import { useHistory } from "react-router-dom";
 import { toast } from "sonner";
 import { errToString } from "@shared/utils/error";
+import { ProsemirrorDataHelper } from "@shared/utils/ProsemirrorDataHelper";
 import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
 import { TextHelper } from "@shared/utils/TextHelper";
 import type Document from "~/models/Document";
 import Template from "~/models/Template";
 import type Revision from "~/models/Revision";
+import { useDocumentContext } from "~/components/DocumentContext";
 import type { Editor as TEditor } from "~/editor";
 import useEventListener from "~/hooks/useEventListener";
 import { useLocationSidebarContext } from "~/hooks/useLocationSidebarContext";
@@ -53,8 +62,16 @@ interface UseDocumentSaveResult {
   onFileUploadStop: () => void;
 }
 
+/**
+ * Whether to delete a draft when its editor unmounts. Only a draft that is known
+ * to be empty is deleted, any node such as an image or a table is content.
+ *
+ * @param options - the last editor content and the state of the draft.
+ * @returns true if the draft is empty and safe to delete.
+ */
 export function shouldAutoDeleteDraftOnUnmount({
-  isEditorEmpty,
+  doc,
+  isSynced,
   title,
   createdById,
   currentUserId,
@@ -63,7 +80,10 @@ export function shouldAutoDeleteDraftOnUnmount({
   hasEmptyTitle,
   isPersistedOnce,
 }: {
-  isEditorEmpty: boolean;
+  /** The last content of the editor, if it loaded. */
+  doc?: Node;
+  /** Whether the editor held the current content from the server. */
+  isSynced: boolean;
   title: string;
   createdById?: string;
   currentUserId?: string;
@@ -73,13 +93,15 @@ export function shouldAutoDeleteDraftOnUnmount({
   isPersistedOnce: boolean;
 }) {
   return (
-    isEditorEmpty &&
+    isSynced &&
     title.trim() === "" &&
     createdById === currentUserId &&
     isDraft &&
     isActive &&
     hasEmptyTitle &&
-    isPersistedOnce
+    isPersistedOnce &&
+    !!doc &&
+    ProsemirrorDataHelper.isEmpty(doc.toJSON())
   );
 }
 
@@ -96,6 +118,7 @@ export function useDocumentSave({
   readOnly,
 }: UseDocumentSaveOptions): UseDocumentSaveResult {
   const { auth, ui } = useStores();
+  const documentContext = useDocumentContext();
   const history = useHistory();
   const sidebarContext = useLocationSidebarContext();
 
@@ -355,6 +378,22 @@ export function useDocumentSave({
     );
   });
 
+  // React clears the editor ref before the cleanup of passive effects runs, so
+  // keep the last editor content from the earlier layout phase.
+  const lastContentRef = useRef<{ doc?: Node; isSynced: boolean }>({
+    isSynced: false,
+  });
+  useLayoutEffect(
+    () => () => {
+      lastContentRef.current = {
+        // oxlint-disable-next-line react-hooks/exhaustive-deps
+        doc: editorRef.current?.view.state.doc,
+        isSynced: documentContext.isSynced,
+      };
+    },
+    [documentContext, editorRef]
+  );
+
   // Auto-delete/auto-save on unmount + debounce cleanup
   const isMountedRef = useRef(false);
   useEffect(() => {
@@ -364,11 +403,6 @@ export function useDocumentSave({
       isMountedRef.current = false;
       autosave.cancel();
 
-      // Read the editor now, as it may be destroyed by the time the check runs.
-      // oxlint-disable-next-line react-hooks/exhaustive-deps
-      const currentDoc = editorRef.current?.view.state.doc;
-      const isEditorEmpty =
-        !currentDoc || ProsemirrorHelper.isEmpty(currentDoc);
       const currentTitle = titleRef.current;
 
       // Defer the check so that a StrictMode remount does not count as an unmount.
@@ -379,7 +413,7 @@ export function useDocumentSave({
 
         if (
           shouldAutoDeleteDraftOnUnmount({
-            isEditorEmpty,
+            ...lastContentRef.current,
             title: currentTitle,
             createdById: document.createdBy?.id,
             currentUserId: auth.user?.id,

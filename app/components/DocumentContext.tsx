@@ -42,6 +42,10 @@ class DocumentContext {
   @observable
   multiplayerErrorCode?: number = undefined;
 
+  /** Whether the editor holds the current content from the collaboration server */
+  @observable
+  isSynced = false;
+
   /** Whether there are local edits the collaboration server has not confirmed */
   @observable
   hasUnsyncedChanges = false;
@@ -103,6 +107,11 @@ class DocumentContext {
   setMultiplayerStatus = (status: ConnectionStatus, errorCode?: number) => {
     this.multiplayerStatus = status;
     this.multiplayerErrorCode = errorCode;
+  };
+
+  @action
+  setSynced = (isSynced: boolean) => {
+    this.isSynced = isSynced;
   };
 
   @action
