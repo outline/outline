@@ -1,7 +1,6 @@
 import { debounce } from "es-toolkit/compat";
 import { observer } from "mobx-react";
 import { ShieldIcon } from "outline-icons";
-import { useState } from "react";
 import * as React from "react";
 import { useTranslation, Trans } from "react-i18next";
 import { toast } from "sonner";
@@ -25,23 +24,27 @@ import Text from "~/components/Text";
 import useCurrentTeam from "~/hooks/useCurrentTeam";
 import usePolicy from "~/hooks/usePolicy";
 import useStores from "~/hooks/useStores";
+import type Team from "~/models/Team";
 import isCloudHosted from "~/utils/isCloudHosted";
 import SettingRow from "./components/SettingRow";
 import { SettingsSection } from "./components/SettingsSection";
+
+type TeamUpdate = Partial<
+  Pick<
+    Team,
+    | "sharing"
+    | "defaultUserRole"
+    | "memberCollectionCreate"
+    | "memberTeamCreate"
+    | "inviteRequired"
+  >
+> & { preferences?: TeamPreferences };
 
 function Security() {
   const { dialogs, users } = useStores();
   const team = useCurrentTeam();
   const { t } = useTranslation();
   const can = usePolicy(team);
-
-  const [data, setData] = useState({
-    sharing: team.sharing,
-    defaultUserRole: team.defaultUserRole,
-    memberCollectionCreate: team.memberCollectionCreate,
-    memberTeamCreate: team.memberTeamCreate,
-    inviteRequired: team.inviteRequired,
-  });
 
   const userRoleOptions: Option[] = React.useMemo(
     () =>
@@ -143,11 +146,8 @@ function Security() {
   );
 
   const saveData = React.useCallback(
-    async (
-      newData: Partial<typeof data> & { preferences?: TeamPreferences }
-    ) => {
+    async (newData: TeamUpdate) => {
       try {
-        setData((prev) => ({ ...prev, ...newData }));
         await team.save(newData);
         showSuccessMessage();
       } catch (err) {
@@ -275,16 +275,13 @@ function Security() {
 
   const handleInviteRequiredChange = React.useCallback(
     async (checked: boolean) => {
-      const inviteRequired = checked;
-      const newData = { ...data, inviteRequired };
-
-      if (inviteRequired) {
+      if (checked) {
         dialogs.openModal({
           title: t("Are you sure you want to require invites?"),
           content: (
             <ConfirmationDialog
               onSubmit={async () => {
-                await saveData(newData);
+                await saveData({ inviteRequired: true });
               }}
               savingText={`${t("Saving")}…`}
               danger
@@ -302,10 +299,10 @@ function Security() {
           ),
         });
       } else {
-        await saveData(newData);
+        await saveData({ inviteRequired: false });
       }
     },
-    [data, saveData, t, dialogs, team.signinMethods]
+    [saveData, t, dialogs, team.signinMethods]
   );
 
   const handleSignoutAll = React.useCallback(() => {
@@ -363,13 +360,13 @@ function Security() {
           >
             <Switch
               id="inviteRequired"
-              checked={data.inviteRequired}
+              checked={team.inviteRequired}
               onChange={handleInviteRequiredChange}
             />
           </SettingRow>
         )}
 
-        {!data.inviteRequired && (
+        {!team.inviteRequired && (
           <SettingRow
             label={t("Default role")}
             name="defaultUserRole"
@@ -378,7 +375,7 @@ function Security() {
             )}
           >
             <InputSelect
-              value={data.defaultUserRole}
+              value={team.defaultUserRole}
               options={userRoleOptions}
               onChange={handleDefaultRoleChange}
               label={t("Default role")}
@@ -399,7 +396,7 @@ function Security() {
         >
           <Switch
             id="sharing"
-            checked={data.sharing}
+            checked={team.sharing}
             onChange={handleSharingChange}
           />
         </SettingRow>
@@ -504,7 +501,7 @@ function Security() {
         >
           <Switch
             id="memberCollectionCreate"
-            checked={data.memberCollectionCreate}
+            checked={team.memberCollectionCreate}
             onChange={handleMemberCollectionCreateChange}
           />
         </SettingRow>
@@ -516,7 +513,7 @@ function Security() {
           >
             <Switch
               id="memberTeamCreate"
-              checked={data.memberTeamCreate}
+              checked={team.memberTeamCreate}
               onChange={handleMemberTeamCreateChange}
             />
           </SettingRow>
