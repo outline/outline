@@ -16,6 +16,7 @@ import {
   PopoverTrigger,
   PopoverContent,
 } from "~/components/primitives/Popover";
+import { useComputed } from "~/hooks/useComputed";
 import useCurrentUser from "~/hooks/useCurrentUser";
 import useMobile from "~/hooks/useMobile";
 import useStores from "~/hooks/useStores";
@@ -45,10 +46,11 @@ function Collaborators(props: Props) {
   const { users, presence, ui } = useStores();
   const { document } = props;
   const { observingUserId } = ui;
-  const documentPresence = presence.get(document.id);
-  const documentPresenceArray = useMemo(
-    () => (documentPresence ? Array.from(documentPresence.values()) : []),
-    [documentPresence]
+
+  // The presence map is changed in place, so its identity cannot be a dependency.
+  const documentPresenceArray = useComputed(
+    () => Array.from(presence.get(document.id)?.values() ?? []),
+    [presence, document.id]
   );
 
   // Use Set for O(1) lookups and stable references. The current user is

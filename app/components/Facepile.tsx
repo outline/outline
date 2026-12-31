@@ -18,18 +18,20 @@ type Props = {
   overflow?: number;
   /** The maximum number of users to display, defaults to 8 */
   limit?: number;
-  /** A component to render the avatar, defaults to Avatar. */
-  renderAvatar?: React.ComponentType<AvatarProps>;
+  /** A function to render each avatar, defaults to rendering Avatar. */
+  renderAvatar?: (props: AvatarProps & { model: User }) => React.ReactNode;
   /** Whether to show tooltips on hover, defaults to true */
   showTooltip?: boolean;
 };
+
+const defaultRenderAvatar = (props: AvatarProps) => <Avatar {...props} />;
 
 function Facepile({
   users,
   overflow = 0,
   size = AvatarSize.Large,
   limit = 8,
-  renderAvatar = Avatar,
+  renderAvatar = defaultRenderAvatar,
   showTooltip = true,
   ...rest
 }: Props) {
@@ -41,7 +43,6 @@ function Facepile({
   // total count and the extra user isn't available to render.
   const showLastInsteadOfBadge = overflow === 1 && present.length - limit === 1;
   const filtered = present.slice(-(showLastInsteadOfBadge ? limit + 1 : limit));
-  const Component = renderAvatar;
 
   if (overflow > 0 && !showLastInsteadOfBadge) {
     filtered.unshift({
@@ -55,10 +56,11 @@ function Facepile({
     <Avatars $size={size} {...rest}>
       {filtered.map((model, index) => {
         const lastChild = index === 0;
+
+        // Not used as a component type, a new callback would remount every avatar.
         return (
-          <Component
-            key={model.id}
-            {...{
+          <React.Fragment key={model.id}>
+            {renderAvatar({
               showTooltip,
               model,
               size,
@@ -68,8 +70,8 @@ function Facepile({
                   ? {}
                   : { clipPath: `url(#${clipPathId(size)})` }),
               },
-            }}
-          />
+            })}
+          </React.Fragment>
         );
       })}
       <VisuallyHidden>
