@@ -79,14 +79,25 @@ export const deleteTemplate = dialogActionFactory({
     return (
       <ConfirmationDialog
         onSubmit={async () => {
-          await performBatch(templates, (template) => template.delete());
-          onSubmit();
-          history.push(settingsPath("templates"));
-          toast.success(
-            templates.length === 1
-              ? t("Template deleted")
-              : t("{{ count }} template deleted", { count: templates.length })
+          const succeeded = await performBatch(templates, (template) =>
+            template.delete()
           );
+          if (succeeded) {
+            onSubmit();
+            history.push(settingsPath("templates"));
+            toast.success(
+              templates.length === 1
+                ? t("Template deleted")
+                : t("{{ count }} template deleted", { count: succeeded })
+            );
+          }
+          if (succeeded < templates.length) {
+            toast.error(
+              t("Could not delete {{ count }} template", {
+                count: templates.length - succeeded,
+              })
+            );
+          }
         }}
         savingText={`${t("Deleting")}…`}
         danger
