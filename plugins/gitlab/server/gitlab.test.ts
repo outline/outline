@@ -5,9 +5,20 @@ import { IntegrationService, IntegrationType } from "@shared/types";
 import { Integration, IntegrationAuthentication } from "@server/models";
 import { buildUser } from "@server/test/factories";
 import { server } from "@server/test/msw";
+import { GitLabIssueProvider } from "./GitLabIssueProvider";
+import env from "./env";
 import { GitLab } from "./gitlab";
 
 const author = { id: 7, username: "octo", avatar_url: "https://a.test/a.png" };
+
+const tokenResponse = {
+  access_token: "new-token",
+  token_type: "Bearer",
+  expires_in: 7200,
+  refresh_token: "new-refresh",
+  scope: "read_api read_user",
+  created_at: 0,
+};
 
 const buildBaseUrl = () => `https://${randomUUID()}.example.com`;
 
@@ -15,19 +26,23 @@ async function buildGitLabIntegration({
   teamId,
   userId,
   url,
+  clientId = "client-id",
+  clientSecret = "client-secret",
   expiresAt = addHours(new Date(), 1),
 }: {
   teamId: string;
   userId: string;
-  url: string;
+  url?: string;
+  clientId?: string | null;
+  clientSecret?: string | null;
   expiresAt?: Date;
 }) {
   const authentication = await IntegrationAuthentication.create({
     service: IntegrationService.GitLab,
     userId,
     teamId,
-    clientId: "client-id",
-    clientSecret: "client-secret",
+    clientId,
+    clientSecret,
     token: "token",
     refreshToken: "refresh",
     expiresAt,
@@ -90,7 +105,6 @@ describe("GitLab", () => {
 
   describe("getProjects", () => {
     it("should follow pagination", async () => {
-      const user = await buildUser();
       const pages: (string | null)[] = [];
       server.use(
         http.get("https://gitlab.com/api/v4/projects", ({ request }) => {
@@ -111,7 +125,6 @@ describe("GitLab", () => {
 
       const projects = await GitLab.getProjects({
         accessToken: "token",
-        teamId: user.teamId,
       });
 
       expect(pages).toEqual(["1", "2"]);
@@ -119,6 +132,75 @@ describe("GitLab", () => {
         "project-1",
         "project-2",
       ]);
+    });
+  });
+
+  describe("oauthAccess", () => {
+    it("should require client credentials for a custom url", async () => {
+      const customUrl = buildBaseUrl();
+      const requests: string[] = [];
+      server.use(
+        http.post(`${customUrl}/oauth/token`, ({ request }) => {
+          requests.push(request.url);
+          return HttpResponse.json(tokenResponse);
+        })
+      );
+
+      await expect(
+        GitLab.oauthAccess({ code: "code", customUrl })
+      ).rejects.toThrow("client credentials");
+      expect(requests).toEqual([]);
+    });
+  });
+
+  describe("fetchSources", () => {
+    it("should use the url of the given integration", async () => {
+      const user = await buildUser();
+      const props = { teamId: user.teamId, userId: user.id };
+      const customUrl = buildBaseUrl();
+      const otherUrl = buildBaseUrl();
+      await buildGitLabIntegration({ ...props, url: otherUrl });
+      const { integration } = await buildGitLabIntegration({
+        ...props,
+        url: customUrl,
+      });
+      const hosts: string[] = [];
+      server.use(
+        ...[customUrl, otherUrl].map((url) =>
+          http.get(`${url}/api/v4/projects`, () => {
+            hosts.push(url);
+            return HttpResponse.json([]);
+          })
+        )
+      );
+
+      await new GitLabIssueProvider().fetchSources(integration);
+
+      expect(hosts).toEqual([customUrl]);
+    });
+
+    it("should not fetch when a custom url has no client credentials", async () => {
+      const user = await buildUser();
+      const customUrl = buildBaseUrl();
+      const { integration } = await buildGitLabIntegration({
+        teamId: user.teamId,
+        userId: user.id,
+        url: customUrl,
+        clientId: null,
+        clientSecret: null,
+      });
+      const requests: string[] = [];
+      server.use(
+        http.get(`${customUrl}/api/v4/projects`, ({ request }) => {
+          requests.push(request.url);
+          return HttpResponse.json([]);
+        })
+      );
+
+      const sources = await new GitLabIssueProvider().fetchSources(integration);
+
+      expect(sources).toEqual([]);
+      expect(requests).toEqual([]);
     });
   });
 
@@ -137,14 +219,7 @@ describe("GitLab", () => {
       server.use(
         http.post(`${customUrl}/oauth/token`, async ({ request }) => {
           tokenRequest = (await request.json()) as Record<string, string>;
-          return HttpResponse.json({
-            access_token: "new-token",
-            token_type: "Bearer",
-            expires_in: 7200,
-            refresh_token: "new-refresh",
-            scope: "read_api read_user",
-            created_at: 0,
-          });
+          return HttpResponse.json(tokenResponse);
         }),
         http.get(
           `${customUrl}/api/v4/projects/:project/merge_requests/5`,
@@ -179,6 +254,77 @@ describe("GitLab", () => {
       await authentication.reload();
       expect(authentication.token).toEqual("new-token");
       expect(authentication.refreshToken).toEqual("new-refresh");
+    });
+
+    it("should refresh a GitLab.com token with the server credentials", async () => {
+      const user = await buildUser();
+      await buildGitLabIntegration({
+        teamId: user.teamId,
+        userId: user.id,
+        clientId: null,
+        clientSecret: null,
+        expiresAt: subHours(new Date(), 1),
+      });
+      let tokenRequest: Record<string, string> | undefined;
+      let authorization: string | null = null;
+      server.use(
+        http.post("https://gitlab.com/oauth/token", async ({ request }) => {
+          tokenRequest = (await request.json()) as Record<string, string>;
+          return HttpResponse.json(tokenResponse);
+        }),
+        http.get(
+          "https://gitlab.com/api/v4/projects/:project/merge_requests/5",
+          ({ request }) => {
+            authorization = request.headers.get("authorization");
+            return HttpResponse.json({}, { status: 404 });
+          }
+        )
+      );
+
+      await GitLab.unfurl(
+        "https://gitlab.com/group/repo/-/merge_requests/5",
+        user
+      );
+
+      expect(tokenRequest).toMatchObject({
+        client_id: env.GITLAB_CLIENT_ID,
+        client_secret: env.GITLAB_CLIENT_SECRET,
+      });
+      expect(authorization).toEqual("Bearer new-token");
+    });
+
+    it.each([
+      {
+        name: "a custom url without client credentials",
+        url: "https://gitlab.example.com",
+        clientId: null,
+        clientSecret: null,
+      },
+      { name: "client credentials without a custom url", url: undefined },
+    ])("should not send requests for $name", async ({ name: _, ...props }) => {
+      const user = await buildUser();
+      await buildGitLabIntegration({
+        teamId: user.teamId,
+        userId: user.id,
+        expiresAt: subHours(new Date(), 1),
+        ...props,
+      });
+      const baseUrl = props.url ?? "https://gitlab.com";
+      const requests: string[] = [];
+      server.use(
+        http.all(`${baseUrl}/*`, ({ request }) => {
+          requests.push(request.url);
+          return HttpResponse.json(tokenResponse);
+        })
+      );
+
+      const result = await GitLab.unfurl(
+        `${baseUrl}/group/repo/-/merge_requests/5`,
+        user
+      );
+
+      expect(result).toHaveProperty("error");
+      expect(requests).toEqual([]);
     });
 
     it("should unfurl a project without progress when statistics fail", async () => {

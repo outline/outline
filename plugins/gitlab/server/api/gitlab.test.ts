@@ -1,5 +1,10 @@
 import { IntegrationService, IntegrationType } from "@shared/types";
-import { buildAdmin, buildUser, buildViewer } from "@server/test/factories";
+import {
+  buildAdmin,
+  buildIntegration,
+  buildUser,
+  buildViewer,
+} from "@server/test/factories";
 import { getTestServer } from "@server/test/support";
 
 const server = getTestServer();
@@ -61,7 +66,7 @@ describe("#gitlab.callback", () => {
 });
 
 describe("#integrations.create", () => {
-  it("should accept the settings of a gitlab integration", async () => {
+  it("should not accept a gitlab integration", async () => {
     const admin = await buildAdmin();
 
     const res = await server.post("/api/integrations.create", admin, {
@@ -71,10 +76,30 @@ describe("#integrations.create", () => {
         settings: { gitlab: { url: "https://gitlab.example.com" } },
       },
     });
-    const body = await res.json();
-    expect(res.status).toEqual(200);
-    expect(body.data.settings).toEqual({
-      gitlab: { url: "https://gitlab.example.com" },
+    expect(res.status).toEqual(400);
+  });
+});
+
+describe("#integrations.update", () => {
+  it("should not accept the settings of a gitlab integration", async () => {
+    const admin = await buildAdmin();
+    const settings = { gitlab: { url: "https://gitlab.example.com" } };
+    const integration = await buildIntegration({
+      userId: admin.id,
+      teamId: admin.teamId,
+      service: IntegrationService.GitLab,
+      type: IntegrationType.Embed,
+      settings,
     });
+
+    const res = await server.post("/api/integrations.update", admin, {
+      body: {
+        id: integration.id,
+        settings: { gitlab: { url: "https://other.example.com" } },
+      },
+    });
+    expect(res.status).toEqual(400);
+    await integration.reload();
+    expect(integration.settings).toEqual(settings);
   });
 });

@@ -1,7 +1,13 @@
 import Router from "@koa/router";
 import type { WhereOptions } from "sequelize";
 import { Op } from "sequelize";
-import { IntegrationType, UserRole } from "@shared/types";
+import {
+  type IntegrationService,
+  IntegrationType,
+  UserCreatableIntegrationService,
+  UserRole,
+} from "@shared/types";
+import { ValidationError } from "@server/errors";
 import auth from "@server/middlewares/authentication";
 import { rateLimiter } from "@server/middlewares/rateLimiter";
 import { transaction } from "@server/middlewares/transaction";
@@ -142,6 +148,17 @@ router.post(
     }
 
     if (settings !== undefined) {
+      // Other services store their settings when they are connected.
+      if (
+        !Object.values<IntegrationService>(
+          UserCreatableIntegrationService
+        ).includes(integration.service)
+      ) {
+        throw ValidationError(
+          "The settings of this integration cannot be updated"
+        );
+      }
+
       integration.settings = settings;
     }
 

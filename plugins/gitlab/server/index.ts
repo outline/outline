@@ -5,18 +5,13 @@ import config from "../plugin.json";
 import { GitLabUtils } from "../shared/GitLabUtils";
 import { GitLabIssueProvider } from "./GitLabIssueProvider";
 import router from "./api/gitlab";
-import { GitLabSettingsSchema } from "./api/schema";
 import { GitLab } from "./gitlab";
 import GitLabWebhookTask from "./tasks/GitLabWebhookTask";
 
 PluginManager.add([
   {
     type: Hook.IntegrationSettings,
-    value: {
-      service: IntegrationService.GitLab,
-      keys: ["gitlab"],
-      schema: GitLabSettingsSchema,
-    },
+    value: { service: IntegrationService.GitLab, keys: ["gitlab"] },
   },
   {
     ...config,

@@ -114,30 +114,17 @@ interface RequestParams {
   customUrl?: string;
 }
 
+interface ClientCredentials {
+  client_id: string;
+  client_secret: string;
+}
+
 interface ResourceParams extends RequestParams {
   path: string;
   id: number;
 }
 
 export class GitLab {
-  /**
-   * Fetches the custom GitLab URL for a team from the first matching
-   * integration, falling back to the default.
-   *
-   * @param teamId - The team ID to fetch settings for.
-   * @returns The GitLab URL to use.
-   */
-  public static async getGitLabUrl(teamId: string) {
-    const integration = await Integration.findOne({
-      where: { service: IntegrationService.GitLab, teamId },
-    });
-
-    const url = (integration?.settings as { gitlab?: { url?: string } })?.gitlab
-      ?.url;
-
-    return url || GitLabUtils.defaultGitlabUrl;
-  }
-
   /**
    * Fetches an issue from a GitLab project.
    *
@@ -245,17 +232,24 @@ export class GitLab {
    * Fetches projects that the user can maintain.
    *
    * @param params.accessToken - Access token for authentication.
-   * @param params.teamId - The team ID used to find the GitLab URL.
+   * @param params.customUrl - Optional custom GitLab URL from integration settings.
+   * @param params.clientId - Optional client ID of the custom instance.
+   * @param params.clientSecret - Optional client secret of the custom instance.
    * @returns Array of projects.
+   * @throws If only one of the custom URL and client credentials is given.
    */
   public static async getProjects({
     accessToken,
-    teamId,
-  }: {
-    accessToken: string;
-    teamId: string;
+    customUrl,
+    clientId,
+    clientSecret,
+  }: RequestParams & {
+    clientId?: string | null;
+    clientSecret?: string | null;
   }) {
-    const customUrl = await this.getGitLabUrl(teamId);
+    // The token is only sent to an address that the integration owns.
+    this.getClientCredentials({ customUrl, clientId, clientSecret });
+
     const projects: SimpleProject[] = [];
     let page: string | null = "1";
 
@@ -331,14 +325,16 @@ export class GitLab {
     try {
       const customUrl = matchedIntegration.settings?.gitlab?.url;
       const { authentication } = matchedIntegration;
+
+      // Resolved first, so that a mismatch also prevents use of the token.
+      const credentials = this.getClientCredentials({
+        customUrl,
+        clientId: authentication.clientId,
+        clientSecret: authentication.clientSecret,
+      });
       const accessToken = await authentication.refreshTokenIfNeeded(
         async (refreshToken: string) =>
-          GitLab.refreshToken({
-            refreshToken,
-            customUrl,
-            clientId: authentication.clientId ?? undefined,
-            clientSecret: authentication.clientSecret ?? undefined,
-          })
+          GitLab.refreshToken({ refreshToken, customUrl, credentials })
       );
 
       // Epics are group-scoped, so they have no project path.
@@ -398,9 +394,10 @@ export class GitLab {
    *
    * @param params.code - The authorization code from the OAuth callback.
    * @param params.customUrl - Optional custom GitLab URL. Falls back to default.
-   * @param params.clientId - Optional custom client ID (falls back to env var).
-   * @param params.clientSecret - Optional custom client secret (falls back to env var).
+   * @param params.clientId - The client ID, required with a custom URL.
+   * @param params.clientSecret - The client secret, required with a custom URL.
    * @returns The parsed access token response.
+   * @throws If only one of the custom URL and client credentials is given.
    */
   public static async oauthAccess({
     code,
@@ -415,8 +412,7 @@ export class GitLab {
   }) {
     return this.requestToken(customUrl, {
       code: code ?? "",
-      client_id: clientId || this.clientId || "",
-      client_secret: clientSecret || this.clientSecret || "",
+      ...this.getClientCredentials({ customUrl, clientId, clientSecret }),
       grant_type: "authorization_code",
       redirect_uri: GitLabUtils.callbackUrl(),
     });
@@ -428,9 +424,40 @@ export class GitLab {
   /** The maximum number of pages to fetch from a paginated endpoint. */
   private static maxPages = 10;
 
-  private static clientSecret = env.GITLAB_CLIENT_SECRET;
+  /**
+   * Returns the OAuth client credentials to use for a GitLab instance. The
+   * server credentials belong to GitLab.com, a custom URL needs its own.
+   *
+   * @param params.customUrl - Optional custom GitLab URL from integration settings.
+   * @param params.clientId - Optional client ID of the custom instance.
+   * @param params.clientSecret - Optional client secret of the custom instance.
+   * @returns The client credentials, as request parameters.
+   * @throws If only one of the custom URL and client credentials is given.
+   */
+  private static getClientCredentials({
+    customUrl,
+    clientId,
+    clientSecret,
+  }: {
+    customUrl?: string;
+    clientId?: string | null;
+    clientSecret?: string | null;
+  }): ClientCredentials {
+    if (customUrl && clientId && clientSecret) {
+      return { client_id: clientId, client_secret: clientSecret };
+    }
 
-  private static clientId = env.GITLAB_CLIENT_ID;
+    if (customUrl || clientId || clientSecret) {
+      throw new Error(
+        "GitLab integration must have both a custom URL and client credentials"
+      );
+    }
+
+    return {
+      client_id: env.GITLAB_CLIENT_ID ?? "",
+      client_secret: env.GITLAB_CLIENT_SECRET ?? "",
+    };
+  }
 
   /**
    * Makes an authenticated GET request to the GitLab API.
@@ -471,18 +498,15 @@ export class GitLab {
   private static async refreshToken({
     refreshToken,
     customUrl,
-    clientId,
-    clientSecret,
+    credentials,
   }: {
     refreshToken: string;
     customUrl?: string;
-    clientId?: string;
-    clientSecret?: string;
+    credentials: ClientCredentials;
   }) {
     return this.requestToken(customUrl, {
       refresh_token: refreshToken,
-      client_id: clientId || this.clientId || "",
-      client_secret: clientSecret || this.clientSecret || "",
+      ...credentials,
       grant_type: "refresh_token",
       redirect_uri: GitLabUtils.callbackUrl(),
     });
