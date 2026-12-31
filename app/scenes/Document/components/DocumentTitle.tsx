@@ -12,12 +12,8 @@ import normalizePastedMarkdown from "@shared/editor/lib/markdown/normalize";
 import { sliceWithoutFirstNode } from "@shared/editor/lib/sliceWithoutFirstNode";
 import { extraArea, s } from "@shared/styles";
 import { light } from "@shared/styles/theme";
-import {
-  getCurrentDateAsString,
-  getCurrentDateTimeAsString,
-  getCurrentTimeAsString,
-} from "@shared/utils/date";
 import { isModKey } from "@shared/utils/keyboard";
+import { TextHelper } from "@shared/utils/TextHelper";
 import { DocumentValidation } from "@shared/validations";
 import type { RefHandle } from "~/components/ContentEditable";
 import ContentEditable from "~/components/ContentEditable";
@@ -27,6 +23,7 @@ import useBoolean from "~/hooks/useBoolean";
 import usePolicy from "~/hooks/usePolicy";
 import { useTranslation } from "react-i18next";
 import lazyWithRetry from "@shared/utils/lazyWithRetry";
+import { matchDateShortcut } from "./dateShortcut";
 
 const IconPicker = lazyWithRetry(() => import("~/components/IconPicker"));
 
@@ -141,24 +138,56 @@ function DocumentTitle({
     [onGoToNextInput, onSave]
   );
 
-  const handleChange = React.useCallback(
-    (input: string) => {
-      let value = input;
+  const handleDateShortcut = React.useCallback(
+    (event: React.SyntheticEvent<HTMLSpanElement>) => {
+      const { nativeEvent } = event;
+      const isInput = nativeEvent instanceof InputEvent;
+      const isUndo = isInput && nativeEvent.inputType === "historyUndo";
 
-      if (/\/date\s$/.test(input)) {
-        value = getCurrentDateAsString();
-        ref?.current?.focusAtEnd();
-      } else if (input.endsWith("/time")) {
-        value = getCurrentTimeAsString();
-        ref?.current?.focusAtEnd();
-      } else if (input.endsWith("/datetime")) {
-        value = getCurrentDateTimeAsString();
-        ref?.current?.focusAtEnd();
+      // Only typed text triggers a shortcut, not a deletion or a redo.
+      if (
+        isInput &&
+        !isUndo &&
+        (nativeEvent.isComposing || nativeEvent.inputType !== "insertText")
+      ) {
+        return;
       }
 
-      onChangeTitle?.(value);
+      const selection = window.getSelection();
+      const node = selection?.focusNode;
+      if (!selection || !(node instanceof Text)) {
+        return;
+      }
+
+      const offset = selection.focusOffset;
+      const match = matchDateShortcut(node.data.slice(0, offset));
+      if (!match) {
+        return;
+      }
+
+      // Undo selects the restored shortcut, so the next key would replace it.
+      if (isUndo) {
+        selection.collapse(node, offset);
+        return;
+      }
+
+      // Leave the shortcut as typed when a full date does not fit.
+      const { shortcut, replacement } = match;
+      const length =
+        TextHelper.codePointLength(event.currentTarget.textContent ?? "") -
+        shortcut.length +
+        replacement.length;
+      if (length > DocumentValidation.maxTitleLength) {
+        return;
+      }
+
+      // Edit through the browser to keep undo history and fire an input event.
+      selection.setBaseAndExtent(node, offset - shortcut.length, node, offset);
+      if (!window.document.execCommand("insertText", false, replacement)) {
+        selection.collapse(node, offset);
+      }
     },
-    [ref, onChangeTitle]
+    []
   );
 
   // Custom paste handling so that if a multiple lines are pasted we
@@ -237,7 +266,9 @@ function DocumentTitle({
   return (
     <Title
       onClick={handleClick}
-      onChange={handleChange}
+      onChange={onChangeTitle}
+      onInput={handleDateShortcut}
+      onCompositionEnd={handleDateShortcut}
       onKeyDown={handleKeyDown}
       onPaste={handlePaste}
       onBlur={handleBlur}
