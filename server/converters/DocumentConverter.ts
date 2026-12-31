@@ -59,11 +59,8 @@ export class DocumentConverter extends BaseConverter {
     } else {
       // A title in YAML frontmatter is authoritative over any heading. The
       // prefix check avoids stringifying binary buffers (e.g. pdf, textpack).
-      const hasFrontmatterPrefix =
-        typeof content === "string"
-          ? content.startsWith("---\n")
-          : content.subarray(0, 4).toString("utf8") === "---\n";
-      if (hasFrontmatterPrefix) {
+      const prefix = this.bufferToString(content.slice(0, 5));
+      if (/^---\r?\n/.test(prefix)) {
         const frontmatter = this.parseFrontmatter(this.bufferToString(content));
         if (
           typeof frontmatter?.title === "string" &&

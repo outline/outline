@@ -776,6 +776,35 @@ Content`;
 
         expect(result.text).toContain("invalid: yaml: content: here");
       });
+
+      it.each([
+        ["text", "Intro words"],
+        ["a list", "- Intro words"],
+        ["a heading", "## Intro words"],
+        ["a date", "2026-11-03"],
+      ])("should keep %s between dividers", async (_name, between) => {
+        const result = await DocumentConverter.convert(
+          `---\n\n${between}\n\n---\n\nBody`,
+          "test.md",
+          "text/markdown"
+        );
+
+        expect(result.text).toContain(between.replace("- ", ""));
+        expect(result.text).toContain("Body");
+      });
+
+      it("should read frontmatter with Windows line endings", async () => {
+        const md =
+          "---\r\ntitle: Fire drill\r\nstatus: Reviewed\r\n---\r\n\r\nBody";
+        const result = await DocumentConverter.convert(
+          Buffer.from(md),
+          "test.md",
+          "text/markdown"
+        );
+
+        expect(result.title).toEqual("Fire drill");
+        expect(result.text).toEqual("Body");
+      });
     });
 
     describe("textpack", () => {
