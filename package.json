@@ -100,7 +100,7 @@
     "@tanstack/react-table": "^8.21.3",
     "@tanstack/react-virtual": "^3.15.4",
     "@types/mailparser": "^3.10.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "async-sema": "^3.1.1",
     "bull": "^4.16.5",
     "chrono-node": "^2.10.3",
