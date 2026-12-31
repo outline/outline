@@ -1,12 +1,14 @@
 // Vendored from request-filtering-agent v3.2.0 (MIT, by azu).
 // Source: https://github.com/azu/request-filtering-agent/blob/cc0f9fcb9e700cd4246db2ea36245439eede4096/src/request-filtering-agent.ts
 // License: see ./LICENSE.md
+// Includes the v3.2.2 rule for public IPv6 ranges, see isPrivateIP.
 //
 // Vendored to:
 //   1. Expose validateIPAddress so the proxy pre-flight check in
 //      server/utils/fetch.ts can reuse the exact same SSRF rules without
 //      duplicating them.
 //   2. Avoid the upstream package's pure-ESM publish.
+//   3. Share the public address rule with server/utils/url.ts.
 //
 // When upgrading, diff against upstream and port any changes here.
 
@@ -18,6 +20,7 @@ import type { TcpNetConnectOpts } from "node:net";
 import type { Duplex } from "node:stream";
 import ipaddr from "ipaddr.js";
 import Logger from "@server/logging/Logger";
+import { isPrivateIP } from "@server/utils/url";
 
 export interface RequestFilteringAgentOptions {
   /**
@@ -119,15 +122,14 @@ export const validateIPAddress = (
         return;
       }
     }
-    const range = parsedAddr.range();
     if (!resolved.allowMetaIPAddress) {
-      if (range === "unspecified") {
+      if (parsedAddr.range() === "unspecified") {
         return new Error(
           `DNS lookup ${address}(family:${family}, host:${host}) is not allowed. Because, It is meta IP address.`
         );
       }
     }
-    if (!resolved.allowPrivateIPAddress && range !== "unicast") {
+    if (!resolved.allowPrivateIPAddress && isPrivateIP(address)) {
       return new Error(
         `DNS lookup ${address}(family:${family}, host:${host}) is not allowed. Because, It is private IP address.`
       );

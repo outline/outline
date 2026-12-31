@@ -54,6 +54,14 @@ describe("fetch", () => {
     await expect(fetch(url)).rejects.toMatchObject({ status: 400 });
   });
 
+  it("should block an IPv6 address outside the global unicast range", async () => {
+    env.ALLOWED_PRIVATE_IP_ADDRESSES = [];
+
+    await expect(
+      fetch(url.replace("127.0.0.1", "[::7f00:1]"))
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
   it("should allow a private address in ALLOWED_PRIVATE_IP_ADDRESSES", async () => {
     env.ALLOWED_PRIVATE_IP_ADDRESSES = ["127.0.0.1"];
 

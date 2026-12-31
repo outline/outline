@@ -87,20 +87,40 @@ describe("validateUrlNotPrivate", () => {
     ["::ffff:192.168.1.1", "RFC1918 via IPv4-mapped IPv6"],
     ["64:ff9b::a9fe:a9fe", "metadata via NAT64"],
     ["2002:a9fe:a9fe::", "metadata via 6to4"],
+    ["2001::1", "Teredo"],
+    ["2001:db8::1", "documentation"],
+    ["::", "unspecified"],
+    ["::1", "loopback"],
+    ["fe80::1", "link-local"],
+    ["fd00::1", "unique local"],
+    ["::7f00:1", "IPv4-compatible IPv6"],
+    ["0:0:0:0:0:0:10.0.0.1", "expanded IPv4-compatible IPv6"],
+    ["::808:808", "IPv4-compatible IPv6 with a public IPv4 address"],
+    ["4000::1", "outside the global unicast range"],
   ])("should reject %s in URL (%s)", async (address) => {
     await expect(
       validateUrlNotPrivate(`https://[${address}]/api`)
     ).rejects.toThrow("is not allowed");
   });
 
-  it("should reject IPv4-mapped IPv6 address resolved via DNS", async () => {
-    lookupSpy.mockResolvedValue([
-      { address: "::ffff:169.254.169.254", family: 6 },
-    ]);
-    await expect(
-      validateUrlNotPrivate("https://metadata.example.com")
-    ).rejects.toThrow("is not allowed");
-  });
+  it.each(["2606:4700:4700::1111", "2001:4860:4860::8888", "3ffe::1"])(
+    "should allow public IPv6 address %s in URL",
+    async (address) => {
+      await expect(
+        validateUrlNotPrivate(`https://[${address}]/api`)
+      ).resolves.toBeUndefined();
+    }
+  );
+
+  it.each(["::ffff:169.254.169.254", "::7f00:1", "::127.0.0.1"])(
+    "should reject %s resolved via DNS",
+    async (address) => {
+      lookupSpy.mockResolvedValue([{ address, family: 6 }]);
+      await expect(
+        validateUrlNotPrivate("https://metadata.example.com")
+      ).rejects.toThrow("is not allowed");
+    }
+  );
 
   it("should reject carrier-grade NAT address", async () => {
     await expect(
@@ -129,6 +149,16 @@ describe("validateUrlNotPrivate", () => {
         validateUrlNotPrivate("https://gitlab.internal")
       ).resolves.toBeUndefined();
     });
+
+    it.each(["::a00:1", "::/96", "10.0.0.0/8,::/96"])(
+      "should allow IPv6 address matching %s",
+      async (allowed) => {
+        env.ALLOWED_PRIVATE_IP_ADDRESSES = allowed.split(",");
+        await expect(
+          validateUrlNotPrivate("https://[::a00:1]/api")
+        ).resolves.toBeUndefined();
+      }
+    );
 
     it("should reject IP outside CIDR range", async () => {
       env.ALLOWED_PRIVATE_IP_ADDRESSES = ["192.168.1.0/24"];
