@@ -46,13 +46,14 @@ function DocumentNew() {
           {
             collectionId: collection?.id,
             parentDocumentId,
-            fullWidth:
-              parentDocument?.fullWidth ||
-              user.getPreference(UserPreference.FullWidthDocuments),
             templateId: query.get("templateId") ?? undefined,
 
-            // An empty title would override the title of the template.
+            // An empty title or a false width would override the template.
             title: query.get("title") || undefined,
+            fullWidth:
+              parentDocument?.fullWidth ||
+              user.getPreference(UserPreference.FullWidthDocuments) ||
+              undefined,
             data: ProsemirrorDataHelper.getEmpty(),
           },
           {
