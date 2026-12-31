@@ -82,7 +82,6 @@ export type UserCreatableIntegrationService = Extract<
   | IntegrationService.GoogleAnalytics
   | IntegrationService.Matomo
   | IntegrationService.Umami
-  | IntegrationService.GitLab
 >;
 
 /** Runtime values of `UserCreatableIntegrationService`. */
@@ -92,7 +91,6 @@ export const UserCreatableIntegrationService = {
   GoogleAnalytics: IntegrationService.GoogleAnalytics,
   Matomo: IntegrationService.Matomo,
   Umami: IntegrationService.Umami,
-  GitLab: IntegrationService.GitLab,
 } as const;
 
 /** The settings stored on an embed integration, plugins augment it with their keys. */
