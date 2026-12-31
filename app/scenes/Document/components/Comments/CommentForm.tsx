@@ -12,6 +12,7 @@ import { useTheme } from "styled-components";
 import { parseReactionShorthand } from "@shared/editor/lib/emoji";
 import type { ProsemirrorData } from "@shared/types";
 import { getEventFiles } from "@shared/utils/files";
+import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
 import { AttachmentValidation, CommentValidation } from "@shared/validations";
 import Comment from "~/models/Comment";
 import { Avatar } from "~/components/Avatar";
@@ -100,6 +101,16 @@ function CommentForm({
     const isEmpty = editorRef.current?.isEmpty() ?? true;
 
     if (isEmpty && thread?.isNew) {
+      // The comment may have been posted from another client.
+      if (
+        ProsemirrorHelper.isCommentPosted(
+          editor?.getComments() ?? [],
+          thread.id
+        )
+      ) {
+        return;
+      }
+
       if (thread.id) {
         editor?.removeComment(thread.id);
       }

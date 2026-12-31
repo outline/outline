@@ -29,6 +29,8 @@ export type CommentMark = {
   userId: string;
   /* The text of the comment */
   text: string;
+  /* Whether the comment has not been posted yet */
+  draft?: boolean;
 };
 
 export type NodeAnchor = { pos: number; id: string; className: string };
@@ -338,6 +340,18 @@ export class ProsemirrorHelper {
       .map((mark) => mark.text);
 
     return anchorTexts.length ? anchorTexts.join("") : undefined;
+  }
+
+  /**
+   * Whether the document marks show that the given comment has been posted, even
+   * if the comment itself is not loaded.
+   *
+   * @param marks all available comment marks in a document.
+   * @param commentId the id of the comment to check.
+   * @returns true if any mark of the comment is not a draft.
+   */
+  static isCommentPosted(marks: CommentMark[], commentId: string): boolean {
+    return marks.some((mark) => mark.id === commentId && !mark.draft);
   }
 
   /**

@@ -6,6 +6,7 @@ import type { Optional } from "utility-types";
 import EditorContainer from "@shared/editor/components/Styles";
 import { AttachmentPreset } from "@shared/types";
 import { ProsemirrorHelper } from "~/models/helpers/ProsemirrorHelper";
+import { ProsemirrorHelper as SharedProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
 import AsyncEditor from "~/components/AsyncEditor";
 import ClickablePadding from "~/components/ClickablePadding";
 import ErrorBoundary from "~/components/ErrorBoundary";
@@ -106,7 +107,12 @@ function Editor({ ref, ...props }: Props & { ref?: React.Ref<SharedEditor> }) {
 
         newCommentIds.forEach((commentId) => {
           const mark = commentMarks.find((c) => c.id === commentId);
-          if (mark) {
+
+          // A posted comment that is not loaded must not become a local draft.
+          if (
+            mark &&
+            !SharedProsemirrorHelper.isCommentPosted(commentMarks, commentId)
+          ) {
             onCreateCommentMark(mark.id, mark.userId, { focus });
           }
         });
