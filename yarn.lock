@@ -3981,6 +3981,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@paralleldrive/cuid2@npm:2.2.2":
+  version: 2.2.2
+  resolution: "@paralleldrive/cuid2@npm:2.2.2"
+  dependencies:
+    "@noble/hashes": "npm:^1.1.5"
+  checksum: 10c0/af5826df93de437121308f4f4ce0b2eeb89b60bb57a1a6592fb89c0d40d311ad1d9f3f6a4db2cce6f2bcf572de1aa3f85704254e89b18ce61c41ebb06564c4ee
+  languageName: node
+  linkType: hard
+
 "@paralleldrive/cuid2@npm:^2.2.2":
   version: 2.3.1
   resolution: "@paralleldrive/cuid2@npm:2.3.1"
@@ -10605,6 +10614,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"formidable@npm:^3.5.6":
+  version: 3.5.6
+  resolution: "formidable@npm:3.5.6"
+  dependencies:
+    "@paralleldrive/cuid2": "npm:2.2.2"
+  checksum: 10c0/19e9154234d7c9444fe08aa87a2e376d2702e09c6467c8c8f6aa04ad0512ba5ef8801df06336bc0106a11439d33a41279e900b578963effeb550713d770ea98b
+  languageName: node
+  linkType: hard
+
 "fractional-index@npm:^1.0.0":
   version: 1.0.0
   resolution: "fractional-index@npm:1.0.0"
@@ -14383,7 +14401,7 @@ __metadata:
     fast-myers-diff: "npm:^3.2.0"
     fetch-retry: "npm:^5.0.6"
     form-data: "npm:^4.0.7"
-    formidable: "npm:^3.5.4"
+    formidable: "npm:^3.5.6"
     fractional-index: "npm:^1.0.0"
     framer-motion: "npm:^13.5.1"
     franc: "npm:^6.2.0"
