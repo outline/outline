@@ -308,7 +308,7 @@
     "msw": "^2.15.0",
     "oxfmt": "0.83.0",
     "oxlint": "1.99.0",
-    "oxlint-tsgolint": "7.0.2009",
+    "oxlint-tsgolint": "7.1.2000",
     "rimraf": "^6.1.6",
     "rollup-plugin-webpack-stats": "^3.1.3",
     "typescript": "^7.1.2",
