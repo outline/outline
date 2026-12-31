@@ -75,6 +75,33 @@ describe("#integrations.update", () => {
     expect(body.data.events.length).toEqual(1);
   });
 
+  it("should only allow updating the events of a connected integration", async () => {
+    const admin = await buildAdmin();
+    const integration = await buildIntegration({
+      userId: admin.id,
+      teamId: admin.teamId,
+    });
+    const { settings } = integration;
+
+    for (const changed of [
+      { url: "https://example.com" },
+      { serviceTeamId: "T123" },
+    ]) {
+      const res = await server.post("/api/integrations.update", admin, {
+        body: { id: integration.id, settings: changed },
+      });
+      expect(res.status).toEqual(400);
+    }
+
+    const res = await server.post("/api/integrations.update", admin, {
+      body: { id: integration.id, events: ["documents.update"] },
+    });
+    expect(res.status).toEqual(200);
+    await integration.reload();
+    expect(integration.settings).toEqual(settings);
+    expect(integration.events).toEqual(["documents.update"]);
+  });
+
   it("should require authorization", async () => {
     const user = await buildUser();
     const integration = await buildIntegration({
