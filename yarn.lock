@@ -9471,14 +9471,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"docx@npm:^9.17.0":
-  version: 9.17.0
-  resolution: "docx@npm:9.17.0"
+"docx@npm:^9.20.0":
+  version: 9.20.0
+  resolution: "docx@npm:9.20.0"
   dependencies:
     "@types/node": "npm:^26.6.2"
     fflate: "npm:^0.8.3"
     nanoid: "npm:^6.0.1"
-  checksum: 10c0/53163503b99246a87a9020121b74b5a12c2fc27e7fcbb9bb5c73f56ca6222d23da0579904fc4b12b0ac4b6a2b324a1e0443d6d34d02ad9337794211e6f1823bd
+  checksum: 10c0/144ebfeaca7b97b361e22d9a12fe9e938c586008d5aa308a2c150ca98a8534665558ca7dff93f2b85204e85f282c56f1b906dd808b6d5deff8f23e04dcec82c7
   languageName: node
   linkType: hard
 
@@ -14373,7 +14373,7 @@ __metadata:
     dd-trace: "npm:^5.142.0"
     diff: "npm:^9.0.0"
     discord-api-types: "npm:^0.38.64"
-    docx: "npm:^9.17.0"
+    docx: "npm:^9.20.0"
     email-providers: "npm:^2.29.0"
     emoji-regex: "npm:^10.6.0"
     es-toolkit: "npm:^1.54.0"
