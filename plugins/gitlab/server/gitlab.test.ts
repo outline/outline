@@ -178,6 +178,30 @@ describe("GitLab", () => {
 
       expect(hosts).toEqual([customUrl]);
     });
+
+    it("should not fetch when a custom url has no client credentials", async () => {
+      const user = await buildUser();
+      const customUrl = buildBaseUrl();
+      const { integration } = await buildGitLabIntegration({
+        teamId: user.teamId,
+        userId: user.id,
+        url: customUrl,
+        clientId: null,
+        clientSecret: null,
+      });
+      const requests: string[] = [];
+      server.use(
+        http.get(`${customUrl}/api/v4/projects`, ({ request }) => {
+          requests.push(request.url);
+          return HttpResponse.json([]);
+        })
+      );
+
+      const sources = await new GitLabIssueProvider().fetchSources(integration);
+
+      expect(sources).toEqual([]);
+      expect(requests).toEqual([]);
+    });
   });
 
   describe("unfurl", () => {

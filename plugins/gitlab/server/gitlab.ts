@@ -233,16 +233,31 @@ export class GitLab {
    *
    * @param params.accessToken - Access token for authentication.
    * @param params.customUrl - Optional custom GitLab URL from integration settings.
+   * @param params.clientId - Optional client ID of the custom instance.
+   * @param params.clientSecret - Optional client secret of the custom instance.
    * @returns Array of projects.
+   * @throws If only one of the custom URL and client credentials is given.
    */
-  public static async getProjects(params: RequestParams) {
+  public static async getProjects({
+    accessToken,
+    customUrl,
+    clientId,
+    clientSecret,
+  }: RequestParams & {
+    clientId?: string | null;
+    clientSecret?: string | null;
+  }) {
+    // The token is only sent to an address that the integration owns.
+    this.getClientCredentials({ customUrl, clientId, clientSecret });
+
     const projects: SimpleProject[] = [];
     let page: string | null = "1";
 
     for (let i = 0; i < this.maxPages && page; i++) {
       const res: { data: SimpleProject[]; headers: Headers } =
         await this.request({
-          ...params,
+          accessToken,
+          customUrl,
           // At least Maintainer access to reduce the sheer volume of projects.
           path: `/projects?simple=true&min_access_level=40&per_page=100&page=${page}`,
           schema: z.array(SimpleProjectSchema),

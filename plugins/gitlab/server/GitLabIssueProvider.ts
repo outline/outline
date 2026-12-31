@@ -56,6 +56,8 @@ export class GitLabIssueProvider extends BaseIssueProvider {
       const projects = await GitLab.getProjects({
         accessToken: integration.authentication.token,
         customUrl: integration.settings?.gitlab?.url,
+        clientId: integration.authentication.clientId,
+        clientSecret: integration.authentication.clientSecret,
       });
 
       sources.push(
