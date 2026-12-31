@@ -242,7 +242,8 @@ function CollaborativeEditor({
           setHasLocalPersistence(false);
         }
       });
-    provider.on("synced", () => {
+    provider.on("synced", ({ state }: { state: boolean }) => {
+      documentContext.setSynced(state);
       presence.touch(documentId, currentUser.id, false);
       setRemoteSynced(true);
       retryCount.current = 0;
@@ -329,6 +330,7 @@ function CollaborativeEditor({
       void localProvider?.destroy();
       setRemoteProvider(undefined);
       documentContext.setMultiplayerStatus(undefined, undefined);
+      documentContext.setSynced(false);
       documentContext.setMultiplayerSyncState(false, true);
     };
     // `token` is intentionally omitted, it is only read when establishing the

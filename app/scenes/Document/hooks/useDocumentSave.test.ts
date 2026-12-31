@@ -1,7 +1,10 @@
+import { doc, p, schema } from "@shared/test/editor";
 import { shouldAutoDeleteDraftOnUnmount } from "./useDocumentSave";
 
 describe("shouldAutoDeleteDraftOnUnmount", () => {
   const baseOptions = {
+    doc: doc(p("")),
+    isSynced: true,
     title: "",
     createdById: "user-1",
     currentUserId: "user-1",
@@ -11,21 +14,31 @@ describe("shouldAutoDeleteDraftOnUnmount", () => {
     isPersistedOnce: true,
   };
 
-  it("does not auto delete drafts with non-empty editor content", () => {
+  it("auto deletes drafts that are still empty and untitled", () => {
+    expect(shouldAutoDeleteDraftOnUnmount(baseOptions)).toBe(true);
+  });
+
+  it.each([
+    ["text", doc(p("text"))],
+    [
+      "only an image",
+      doc(
+        schema.node("paragraph", null, schema.node("image", { src: "/a.png" }))
+      ),
+    ],
+    ["only a divider", doc(schema.node("hr"))],
+  ])("does not auto delete drafts with %s", (_name, content) => {
     expect(
-      shouldAutoDeleteDraftOnUnmount({
-        ...baseOptions,
-        isEditorEmpty: false,
-      })
+      shouldAutoDeleteDraftOnUnmount({ ...baseOptions, doc: content })
     ).toBe(false);
   });
 
-  it("auto deletes drafts that are still empty and untitled", () => {
+  it("does not auto delete drafts when the content is not known", () => {
     expect(
-      shouldAutoDeleteDraftOnUnmount({
-        ...baseOptions,
-        isEditorEmpty: true,
-      })
-    ).toBe(true);
+      shouldAutoDeleteDraftOnUnmount({ ...baseOptions, doc: undefined })
+    ).toBe(false);
+    expect(
+      shouldAutoDeleteDraftOnUnmount({ ...baseOptions, isSynced: false })
+    ).toBe(false);
   });
 });
