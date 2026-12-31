@@ -14471,7 +14471,7 @@ __metadata:
     polished: "npm:^4.3.1"
     prosemirror-changeset: "npm:2.4.7"
     prosemirror-codemark: "npm:^0.4.2"
-    prosemirror-commands: "npm:^1.7.2"
+    prosemirror-commands: "npm:^1.7.3"
     prosemirror-dropcursor: "npm:^1.8.4"
     prosemirror-gapcursor: "npm:^1.4.1"
     prosemirror-history: "npm:^1.5.3"
@@ -15586,14 +15586,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prosemirror-commands@npm:^1.7.2":
-  version: 1.7.2
-  resolution: "prosemirror-commands@npm:1.7.2"
+"prosemirror-commands@npm:^1.7.3":
+  version: 1.7.3
+  resolution: "prosemirror-commands@npm:1.7.3"
   dependencies:
     prosemirror-model: "npm:^1.0.0"
     prosemirror-state: "npm:^1.0.0"
     prosemirror-transform: "npm:^1.10.2"
-  checksum: 10c0/50f5b7ddcd9dc497a3d2e672da87fd457dae4ed4d5e2af326f71dad66dfa2b7937162d32e5e118703d2234e1cc2596b23fc5fd05a917e9f7d89d6602e0480051
+  checksum: 10c0/03309d120cfe4249989237d22abd9055e6bbfd623953c791c3842a4b72639bdedaef813f6ba263727a362465e07412659a29bd4073330d287fd257290e4df3df
   languageName: node
   linkType: hard
 
