@@ -67,19 +67,18 @@ interface AttachmentRef {
 }
 
 /**
- * Rewrites local attachment links and images in markdown text into
- * `<<attachmentId>>` placeholders. Each destination is resolved against the
- * folder of the document, then against the archive root, and is matched
- * exactly against the attachment paths. Legacy bucket layouts (`uploads/`,
- * `public/`) are matched by the path from the bucket folder when the exact
- * match fails.
+ * Rewrites local attachment links and images in markdown text into attachment
+ * redirect URLs. Each destination is resolved against the folder of the
+ * document, then against the archive root, and is matched exactly against the
+ * attachment paths. Legacy bucket layouts (`uploads/`, `public/`) are matched
+ * by the path from the bucket folder when the exact match fails.
  *
  * Exported for tests; not part of the module's public surface.
  *
  * @param markdown The raw markdown text from a single document.
  * @param documentPath Zip-relative path of the document being rewritten.
  * @param attachments Attachment manifest entries to substitute.
- * @returns Markdown text with local paths replaced by `<<id>>` references.
+ * @returns Markdown text with local paths replaced by redirect URLs.
  */
 export function rewriteAttachmentPaths(
   markdown: string,
@@ -110,7 +109,7 @@ export function rewriteAttachmentPaths(
         .map((candidate) => byBucketPath.get(bucketPathOf(candidate) ?? ""))
         .find(Boolean);
 
-    return id ? `<<${id}>>` : undefined;
+    return id ? Attachment.getRedirectUrl(id) : undefined;
   });
 }
 
@@ -631,12 +630,8 @@ export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
 
   /**
    * Pre-rewrites a page's markdown text. Internal `.md` links become mention
-   * markdown so the editor parses them as Document mentions. Attachment paths
-   * are first reduced to `<<id>>` placeholders by the shared rewriter, then
-   * — distinct from the prosemirror-tree walk we used to do — substituted
-   * with their final attachment redirect URLs in the markdown text. Doing
-   * the resolution at the text layer avoids markdown-it parsing `<<id>>` as
-   * an angle-bracket-wrapped URL (which produced broken image src attrs).
+   * markdown so the editor parses them as Document mentions, and attachment
+   * paths become attachment redirect URLs.
    *
    * @param page The per-page task input.
    * @param docMap Path → externalId map for internal link rewriting, shared
@@ -656,24 +651,25 @@ export default class MarkdownAPIImportTask extends APIImportTask<Markdown> {
 
     // Convert `[label](<<id>>)` links from rewriteInternalLinks into mention
     // markdown the editor recognises: `@[label](mention://<uuid>/document/<id>)`.
+    // Mentions have no title, so a link title is dropped. Only ids from this
+    // import are converted, as the page can contain the same syntax as text.
+    const documentIds = new Set(Object.values(docMap));
     text = text.replace(
-      new RegExp(String.raw`\[(${markdownLinkLabel})\]\(<<([^>]+)>>\)`, "g"),
-      (_full, label: string, externalId: string) =>
-        `@[${label}](mention://${randomUUID()}/document/${externalId})`
+      new RegExp(
+        String.raw`\[(${markdownLinkLabel})\]\(<<([^>]+)>>(?:[^()]|\([^()]*\))*\)`,
+        "g"
+      ),
+      (full, label: string, externalId: string) =>
+        documentIds.has(externalId)
+          ? `@[${label}](mention://${randomUUID()}/document/${externalId})`
+          : full
     );
 
-    text = rewriteAttachmentPaths(
+    return rewriteAttachmentPaths(
       text,
       page.path,
       page.attachmentMap.map((m) => ({ id: m.id, pathInZip: m.pathInZip }))
     );
-
-    // Resolve remaining `<<id>>` placeholders to attachment redirect URLs.
-    text = text.replace(/<<([^>]+)>>/g, (_full, id: string) =>
-      Attachment.getRedirectUrl(id)
-    );
-
-    return text;
   }
 
   /**
