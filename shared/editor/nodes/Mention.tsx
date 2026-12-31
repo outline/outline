@@ -28,10 +28,7 @@ import {
 } from "../components/Mentions";
 import { selectBlockLikeVertically } from "../commands/selectBlockLikeVertically";
 import type { MarkdownSerializerState } from "../lib/markdown/serializer";
-import { canDisplayAsCard, transformListToMentions } from "../lib/mention";
-import { findParentNodeClosestToPos } from "../queries/findParentNode";
-import { isInList } from "../queries/isInList";
-import { isList } from "../queries/isList";
+import { canDisplayAsCard } from "../lib/mention";
 import { RepairPlugin } from "../plugins/RepairPlugin";
 import mentionRule from "../rules/mention";
 import type { ComponentProps, NodeWithPos } from "../types";
@@ -407,47 +404,6 @@ export default class Mention extends Node {
             tr.setSelection(NodeSelection.create(tr.doc, pos));
           }
           dispatch?.(tr);
-          return true;
-        },
-      mention_list:
-        (attrs: Record<string, Primitive>): Command =>
-        (state, dispatch) => {
-          const { selection } = state;
-          const position =
-            selection instanceof TextSelection
-              ? selection.$cursor?.pos
-              : selection.$to.pos;
-
-          if (position === undefined || !isInList(state)) {
-            return false;
-          }
-
-          const resolvedPos = state.tr.doc.resolve(position);
-          const nodeWithPos = findParentNodeClosestToPos(resolvedPos, (node) =>
-            isList(node, this.editor.schema)
-          );
-
-          if (!nodeWithPos) {
-            return false;
-          }
-
-          const listNode = nodeWithPos.node,
-            from = nodeWithPos.pos,
-            to = from + listNode.nodeSize;
-
-          const listNodeWithMentions = transformListToMentions(
-            listNode,
-            this.editor.schema,
-            attrs
-          );
-
-          const tr = state.tr.deleteRange(from, to);
-          dispatch?.(
-            tr
-              .setSelection(TextSelection.near(tr.doc.resolve(from)))
-              .replaceSelectionWith(listNodeWithMentions)
-          );
-
           return true;
         },
     };
