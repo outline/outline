@@ -298,6 +298,7 @@ export default class Video extends Node {
             onFileUploadStop,
             onNotice,
             replaceExisting: true,
+            doc: state.doc,
             attrs: node.attrs.title ? { title: node.attrs.title } : undefined,
           });
         };

@@ -1,4 +1,5 @@
 import { t } from "i18next";
+import type { Node as ProsemirrorNode } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
 import { v4 as uuidv4 } from "uuid";
 import type { EditorView } from "prosemirror-view";
@@ -20,6 +21,8 @@ export type Options = {
   isAttachment?: boolean;
   /** Set to true to replace any existing image at the users selection */
   replaceExisting?: boolean;
+  /** The document that the position refers to, the current document if not provided */
+  doc?: ProsemirrorNode;
   /** Callback fired to upload a file */
   uploadFile?: (
     file: File | string,
@@ -70,7 +73,9 @@ const insertFiles = async function (
   // let the user know we're starting to process the files
   onFileUploadStart?.();
 
-  const { schema, doc: docBefore } = view.state;
+  const { schema } = view.state;
+  const docBefore = options.doc ?? view.state.doc;
+  const original = options.replaceExisting ? docBefore.nodeAt(pos) : null;
 
   // we'll use this to track of how many files have succeeded or failed
   let complete = 0;
@@ -147,21 +152,31 @@ const insertFiles = async function (
 
   // the document can change while the files are read above, so map the position
   let insertPos = pos;
-  let replaceExisting = !!options.replaceExisting;
+  let isDeleted = false;
   if (view.state.doc !== docBefore) {
     try {
       const mapped = recreateTransform(docBefore, view.state.doc, {
         maxComplexity: MAX_RECREATE_COMPLEXITY,
       }).mapping.mapResult(pos);
       insertPos = mapped.pos;
-
-      // a deleted node must not be replaced, as another node is now in its place
-      replaceExisting = replaceExisting && !mapped.deleted;
+      isDeleted = mapped.deleted;
     } catch {
-      // the diff is too large to compute, so the node to replace is unknown
-      replaceExisting = false;
+      // the diff is too large to compute, so the mapped position is unknown
+      isDeleted = true;
     }
   }
+
+  // a deleted node must not be replaced, as another node is now in its place
+  const replacePos = original
+    ? findOriginal(
+        docBefore,
+        view.state.doc,
+        original,
+        isDeleted ? undefined : insertPos
+      )
+    : undefined;
+  const replaceExisting = replacePos !== undefined;
+  insertPos = replacePos ?? insertPos;
 
   // the position can be stale before this function is called, e.g. a remote image drop
   insertPos = Math.min(insertPos, view.state.doc.content.size);
@@ -206,13 +221,24 @@ const insertFiles = async function (
         if (view.isDestroyed) {
           return;
         }
-        const result = findPlaceholder(view.state, upload.id);
-        if (result === null) {
+        const { doc } = view.state;
+        let range = findPlaceholder(view.state, upload.id);
+
+        // the placeholder can move to another node if the original is removed
+        if (original && replaceExisting) {
+          const mappedPos = range && range[1] > range[0] ? range[0] : undefined;
+          const from = findOriginal(docBefore, doc, original, mappedPos);
+          range =
+            from !== undefined
+              ? [from, from + original.nodeSize]
+              : range && [range[0], range[0]];
+        }
+        if (range === null) {
           return;
         }
 
         // the editor continues to display the local file, see getDisplayUrl
-        const [from, to] = result;
+        const [from, to] = range;
         const node = type.create({
           ...upload.attrs,
           [getUrlAttr(type)]: src,
@@ -265,3 +291,45 @@ const insertFiles = async function (
 };
 
 export default insertFiles;
+
+/**
+ * Find the node to replace after the document has changed. A node is the same
+ * if it still has the same file, as other attributes can be edited.
+ *
+ * @param docBefore The document that contained the original node.
+ * @param doc The current document.
+ * @param original The original node.
+ * @param mappedPos The mapped position of the original node, if it is known.
+ * @returns the position of the node, or undefined if it no longer exists.
+ */
+function findOriginal(
+  docBefore: ProsemirrorNode,
+  doc: ProsemirrorNode,
+  original: ProsemirrorNode,
+  mappedPos: number | undefined
+): number | undefined {
+  const urlAttr = getUrlAttr(original.type);
+  const findPositions = (parent: ProsemirrorNode) => {
+    const positions: number[] = [];
+    parent.descendants((node, pos) => {
+      if (
+        node.type === original.type &&
+        node.attrs[urlAttr] === original.attrs[urlAttr]
+      ) {
+        positions.push(pos);
+      }
+    });
+    return positions;
+  };
+
+  const positions = findPositions(doc);
+  if (mappedPos !== undefined && positions.includes(mappedPos)) {
+    return mappedPos;
+  }
+
+  // the mapping can lose a node that is still there, so use its file when only
+  // one node has it
+  return positions.length === 1 && findPositions(docBefore).length === 1
+    ? positions[0]
+    : undefined;
+}

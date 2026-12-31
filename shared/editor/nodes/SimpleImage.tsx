@@ -195,6 +195,7 @@ export default class SimpleImage extends Node {
             onFileUploadStop,
             onNotice,
             replaceExisting: true,
+            doc: state.doc,
             attrs: {
               width: node.attrs.width,
               height: node.attrs.height,
