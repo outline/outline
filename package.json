@@ -157,7 +157,7 @@
     "koa-mount": "^4.2.0",
     "koa-sslify": "5.0.1",
     "lib0": "^0.2.121",
-    "mailparser": "^3.15.7",
+    "mailparser": "^3.15.16",
     "mammoth": "^1.13.1",
     "markdown-it": "^14.3.4",
     "markdown-it-container": "^3.0.0",
