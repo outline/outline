@@ -300,6 +300,35 @@ describe("ProsemirrorHelper", () => {
     });
   });
 
+  describe("replaceTemplateVariables", () => {
+    it("replaces variables without changing the input", () => {
+      const template: ProsemirrorData = {
+        type: "doc",
+        content: [
+          heading("By {author}", 1),
+          { type: "blockquote", content: [heading("{author}", 2)] },
+        ],
+      };
+      const original = structuredClone(template);
+
+      for (const name of ["Ada", "Grace"]) {
+        const result = ProsemirrorHelper.replaceTemplateVariables(template, {
+          name,
+          language: "en_US",
+        });
+        expect(result).toEqual({
+          type: "doc",
+          content: [
+            heading(`By ${name}`, 1),
+            { type: "blockquote", content: [heading(name, 2)] },
+          ],
+        });
+      }
+
+      expect(template).toEqual(original);
+    });
+  });
+
   describe("removeMarks", () => {
     it("should remove specified mark types from text nodes", () => {
       const doc: ProsemirrorData = {

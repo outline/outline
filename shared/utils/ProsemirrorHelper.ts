@@ -1,3 +1,4 @@
+import { cloneDeep } from "es-toolkit/compat";
 import type { Schema } from "prosemirror-model";
 import type { Node } from "prosemirror-model";
 import { HeadingSlugger } from "../editor/lib/headingToSlug";
@@ -553,11 +554,11 @@ export class ProsemirrorHelper {
   }
 
   /**
-   * Replaces all template variables in the node.
+   * Replaces all template variables in a copy of the data.
    *
-   * @param data The ProsemirrorData object to replace variables in
+   * @param data The ProsemirrorData object to replace variables in, not modified
    * @param user The user to use for replacing variables
-   * @returns The content with variables replaced
+   * @returns A copy of the content with variables replaced
    */
   static replaceTemplateVariables(data: ProsemirrorData, user: User) {
     function replace(node: ProsemirrorData) {
@@ -573,7 +574,7 @@ export class ProsemirrorHelper {
       return node;
     }
 
-    return replace(data);
+    return replace(cloneDeep(data));
   }
 
   /**

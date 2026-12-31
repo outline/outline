@@ -1,5 +1,4 @@
 import { DocumentIcon, ShapesIcon } from "outline-icons";
-import { cloneDeep } from "es-toolkit/compat";
 import { observer } from "mobx-react";
 import { useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -66,11 +65,10 @@ function useTemplateMenuItem(isActive: boolean): MenuItem | undefined {
         <DocumentIcon />
       ),
       keywords: template.displayTitle,
-      onClick: () => {
-        const data = cloneDeep(template.data);
-        ProsemirrorHelper.replaceTemplateVariables(data, user);
-        editor.insertContent(data);
-      },
+      onClick: () =>
+        editor.insertContent(
+          ProsemirrorHelper.replaceTemplateVariables(template.data, user)
+        ),
     });
 
     const children = (): MenuItem[] => {
