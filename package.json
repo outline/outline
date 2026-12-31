@@ -200,7 +200,7 @@
     "prosemirror-view": "^1.44.4",
     "proxy-from-env": "^1.1.0",
     "query-string": "^9.5.1",
-    "radix-ui": "^1.9.0",
+    "radix-ui": "^1.9.1",
     "rate-limiter-flexible": "^11.9.0",
     "react": "^19.3.1",
     "react-avatar-editor": "^15.2.0",
