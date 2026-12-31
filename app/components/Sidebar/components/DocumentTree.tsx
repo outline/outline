@@ -7,7 +7,10 @@ import scrollIntoView from "scroll-into-view-if-needed";
 import styled from "styled-components";
 import type { NavigationNode } from "@shared/types";
 import { isMobile } from "@shared/utils/browser";
-import { sortNavigationNodes } from "@shared/utils/collections";
+import {
+  insertNavigationNode,
+  sortNavigationNodes,
+} from "@shared/utils/collections";
 import {
   flattenExpandedTree,
   type FlattenedTreeNode,
@@ -97,7 +100,11 @@ export const DocumentTree = observer(function DocumentTree({
               activeDraft.parentDocumentId === node.id
             ) {
               return sortNavigationNodes(
-                [activeDraft.asNavigationNode, ...node.children],
+                insertNavigationNode(
+                  node.children,
+                  activeDraft.asNavigationNode,
+                  activeDraft.previousDocumentId
+                ),
                 collection.sort,
                 false
               );

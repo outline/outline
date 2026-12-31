@@ -7,6 +7,24 @@ type Sort = {
   direction: "asc" | "desc";
 };
 
+/**
+ * Inserts a node after one of its siblings.
+ *
+ * @param nodes The sibling nodes to insert into.
+ * @param node The node to insert.
+ * @param previousId The id of the sibling to insert after. The node is inserted
+ *   first when there is no sibling with this id.
+ * @returns a new list that includes the node.
+ */
+export const insertNavigationNode = (
+  nodes: NavigationNode[],
+  node: NavigationNode,
+  previousId: string | null
+): NavigationNode[] => {
+  const index = nodes.findIndex((sibling) => sibling.id === previousId) + 1;
+  return [...nodes.slice(0, index), node, ...nodes.slice(index)];
+};
+
 export const sortNavigationNodes = (
   nodes: NavigationNode[],
   sort: Sort,

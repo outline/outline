@@ -1,4 +1,5 @@
 import stores from "~/stores";
+import { client } from "~/utils/ApiClient";
 
 describe("DocumentsStore", () => {
   describe("get", () => {
@@ -87,6 +88,83 @@ describe("DocumentsStore", () => {
 
       const results = stores.documents.editedByUser(userId);
       expect(results.map((doc) => doc.id)).toEqual([newer.id, older.id]);
+    });
+  });
+
+  describe("move", () => {
+    it("should move a draft immediately and restore it on failure", async () => {
+      const node = (id: string) => ({ id, title: id, url: id, children: [] });
+      const collection = stores.collections.add({
+        id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        name: "Collection",
+        sort: { field: "index", direction: "asc" },
+        documents: [node("first"), node("second")],
+      });
+      const draft = stores.documents.add({
+        id: "cccccccc-cccc-cccc-cccc-cccccccccccc",
+        title: "Draft",
+        collectionId: collection.id,
+        parentDocumentId: "first",
+        previousDocumentId: null,
+      });
+      const post = vi
+        .spyOn(client, "post")
+        .mockRejectedValueOnce(new Error("Failed"));
+
+      const promise = stores.documents.move({
+        documentId: draft.id,
+        collectionId: collection.id,
+        index: 2,
+      });
+      expect(draft.parentDocumentId).toBeUndefined();
+      expect(draft.previousDocumentId).toEqual("second");
+
+      await expect(promise).rejects.toThrow("Failed");
+      expect(draft.parentDocumentId).toEqual("first");
+      expect(draft.previousDocumentId).toBeNull();
+      post.mockRestore();
+    });
+
+    it("should keep a saved move when a later request fails", async () => {
+      const collection = stores.collections.add({
+        id: "dddddddd-dddd-dddd-dddd-dddddddddddd",
+        name: "Collection",
+        sort: { field: "index", direction: "asc" },
+        documents: [{ id: "first", title: "first", url: "", children: [] }],
+      });
+      const draft = stores.documents.add({
+        id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+        title: "Draft",
+        collectionId: collection.id,
+        previousDocumentId: null,
+      });
+      const membership = stores.userMemberships.add({
+        id: "ffffffff-ffff-ffff-ffff-ffffffffffff",
+        documentId: draft.id,
+      });
+      const post = vi.spyOn(client, "post").mockResolvedValueOnce({
+        data: { documents: [{ id: draft.id, previousDocumentId: "first" }] },
+        policies: [],
+      });
+      const getByDocumentId = vi
+        .spyOn(stores.userMemberships, "getByDocumentId")
+        .mockReturnValue(membership);
+      const fetchDocuments = vi
+        .spyOn(membership, "fetchDocuments")
+        .mockRejectedValueOnce(new Error("Failed"));
+
+      await expect(
+        stores.documents.move({
+          documentId: draft.id,
+          collectionId: collection.id,
+          index: 1,
+        })
+      ).rejects.toThrow("Failed");
+      expect(draft.previousDocumentId).toEqual("first");
+
+      post.mockRestore();
+      getByDocumentId.mockRestore();
+      fetchDocuments.mockRestore();
     });
   });
 });

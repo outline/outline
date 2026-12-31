@@ -54,6 +54,7 @@ import type {
 } from "@shared/types";
 import { CollectionPermission, NavigationNodeType } from "@shared/types";
 import { sortNavigationNodes } from "@shared/utils/collections";
+import { flattenTree } from "@shared/utils/tree";
 import slugify from "@server/utils/slugify";
 import {
   CollectionValidation,
@@ -1146,6 +1147,20 @@ class Collection extends ParanoidModel<
       children: sortNavigationNodes(result.children, this.sort),
     };
   };
+
+  /**
+   * Returns the published documents that are directly below a parent, in the
+   * manual sort order.
+   *
+   * @param parentDocumentId the parent document, or null for the collection root.
+   * @returns the child nodes, or an empty array if the parent is not found.
+   */
+  getChildDocuments = (parentDocumentId: string | null): NavigationNode[] =>
+    (parentDocumentId
+      ? this.documentStructure
+          ?.flatMap((node) => flattenTree(node))
+          .find((node) => node.id === parentDocumentId)?.children
+      : this.documentStructure) ?? [];
 
   /**
    * Returns the navigation tree of the collection that a viewer gets. Each
