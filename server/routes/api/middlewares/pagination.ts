@@ -15,15 +15,19 @@ import { RequestHelper } from "@server/utils/RequestHelper";
  * without a separate COUNT query. For non-client requests, find and count run
  * in parallel and the exact total is returned.
  *
+ * Omit the count function where counting is too expensive. All requests then
+ * fetch the extra row, and the total only indicates if a next page exists.
+ *
  * @param ctx - the Koa application context.
  * @param find - function that fetches rows given offset and limit.
- * @param count - function that returns the total count. Only called for non-client requests.
+ * @param count - function that returns the total count. Only called for non-client requests,
+ * omit to never count.
  * @returns the rows for the current page and pagination metadata with total.
  */
 export async function paginateQuery<T>(
   ctx: AppContext,
   find: (opts: { offset: number; limit: number }) => Promise<T[]>,
-  count: () => Promise<number>
+  count?: () => Promise<number>
 ): Promise<{
   results: T[];
   pagination: PaginationType & { total: number };
@@ -32,7 +36,7 @@ export async function paginateQuery<T>(
 
   const isClientRequest = !!ctx.headers["x-client-version"];
 
-  if (isClientRequest) {
+  if (isClientRequest || !count) {
     const results = await find({ offset, limit: limit + 1 });
     const hasNextPage = results.length > limit;
 
