@@ -13312,9 +13312,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"markdown-it@npm:^14.3.4":
-  version: 14.3.4
-  resolution: "markdown-it@npm:14.3.4"
+"markdown-it@npm:^14.4.0":
+  version: 14.4.0
+  resolution: "markdown-it@npm:14.4.0"
   dependencies:
     argparse: "npm:^2.0.1"
     entities: "npm:^4.5.0"
@@ -13324,7 +13324,7 @@ __metadata:
     uc.micro: "npm:^2.1.0"
   bin:
     markdown-it: bin/markdown-it.mjs
-  checksum: 10c0/fb59e1d95dca1b76dd91a1d87645fff1acfb1a7c18864f00877407f6154f24bdce92062430eccfef30dace01f200b6f0bbd71fe56cfebd2e954e4cf804d81042
+  checksum: 10c0/182b75495899ad27154a24bbf360d4f51812f65e8eb9fd0ec89e31d1b7e3ff1638741700b23b2d477cefe706cb9f26bd7bc05431ee55b2085cf4ad8b1155a653
   languageName: node
   linkType: hard
 
@@ -14424,7 +14424,7 @@ __metadata:
     lint-staged: "npm:^16.4.0"
     mailparser: "npm:^3.15.7"
     mammoth: "npm:^1.13.1"
-    markdown-it: "npm:^14.3.4"
+    markdown-it: "npm:^14.4.0"
     markdown-it-container: "npm:^3.0.0"
     markdown-it-emoji: "npm:^3.1.0"
     mime-types: "npm:^3.0.2"
