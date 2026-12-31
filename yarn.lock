@@ -7749,6 +7749,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@zone-eu/mailsplit@npm:5.4.33":
+  version: 5.4.33
+  resolution: "@zone-eu/mailsplit@npm:5.4.33"
+  dependencies:
+    libbase64: "npm:1.4.1"
+    libmime: "npm:5.6.5"
+    libqp: "npm:3.0.2"
+  checksum: 10c0/a9ea03d7ea8118959a1f7966c862df344e337c3f7ecee81f71718df05b3d4d864d75dccad8c6959269ee54b558a1c9b651a598cd50162d349cb873b08d7d867c
+  languageName: node
+  linkType: hard
+
 "abbrev@npm:^2.0.0":
   version: 2.0.0
   resolution: "abbrev@npm:2.0.0"
@@ -13381,7 +13392,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mailparser@npm:*, mailparser@npm:^3.15.7":
+"mailparser@npm:*":
   version: 3.15.7
   resolution: "mailparser@npm:3.15.7"
   dependencies:
@@ -13395,6 +13406,21 @@ __metadata:
     punycode.js: "npm:2.3.1"
     tlds: "npm:1.261.0"
   checksum: 10c0/4ded76919f5e3c5f28d17b97b68ee0a44274a70733563ffc149db8cc52539d3c7e9576e6003a8de9d35211c2e3efe575c9e4e5a60ed7ebe11883412eb4834ab8
+  languageName: node
+  linkType: hard
+
+"mailparser@npm:^3.15.16":
+  version: 3.15.16
+  resolution: "mailparser@npm:3.15.16"
+  dependencies:
+    "@zone-eu/mailsplit": "npm:5.4.33"
+    he: "npm:1.2.0"
+    libmime: "npm:5.6.5"
+    linkify-it: "npm:6.1.2"
+    nodemailer: "npm:11.4.1"
+    punycode.js: "npm:2.3.1"
+    tlds: "npm:1.261.0"
+  checksum: 10c0/da4edc534e3cb88e95a0f1cce7f0c8b7823ac4e99ff65cd227c81e01050274cd315437fad5f67b3365de4bdc7012fedb85a60f6262f36200055d12c5cfcc542d
   languageName: node
   linkType: hard
 
@@ -14141,6 +14167,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"nodemailer@npm:11.4.1":
+  version: 11.4.1
+  resolution: "nodemailer@npm:11.4.1"
+  checksum: 10c0/fae6303a959db93295fc4f8aff395728f31a406f76cf9bb75c530bffba00df624219bfbb690072cc639729bf80f22ceb3c8699216aee4c07e0386424fb1a52b4
+  languageName: node
+  linkType: hard
+
 "nodemailer@npm:^10.6.11":
   version: 10.6.11
   resolution: "nodemailer@npm:10.6.11"
@@ -14593,7 +14626,7 @@ __metadata:
     koa-sslify: "npm:5.0.1"
     lib0: "npm:^0.2.121"
     lint-staged: "npm:^16.4.0"
-    mailparser: "npm:^3.15.7"
+    mailparser: "npm:^3.15.16"
     mammoth: "npm:^1.13.1"
     markdown-it: "npm:^14.4.0"
     markdown-it-container: "npm:^3.0.0"
