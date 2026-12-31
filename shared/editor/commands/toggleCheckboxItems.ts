@@ -1,6 +1,9 @@
 import type { Node, NodeType } from "prosemirror-model";
 import type { Command } from "prosemirror-state";
-import { findParentNode } from "../queries/findParentNode";
+import {
+  findParentNode,
+  findParentNodeClosestToPos,
+} from "../queries/findParentNode";
 
 /**
  * A prosemirror command to toggle the checkboxs at the current selection.
@@ -12,38 +15,47 @@ import { findParentNode } from "../queries/findParentNode";
  */
 export function toggleCheckboxItems(type: NodeType): Command {
   return (state, dispatch) => {
-    const { empty, from, to } = state.selection;
+    const { empty, ranges } = state.selection;
 
     // If selection spans multiple nodes, find all checkbox items in range
     if (!empty) {
-      const checkboxes: Array<{ pos: number; node: Node }> = [];
+      const checkboxes = new Map<number, Node>();
 
-      state.doc.nodesBetween(from, to, (node, pos) => {
-        if (node.type === type) {
-          checkboxes.push({ pos, node });
-          return false; // Don't descend into checkbox items
-        }
-        return true;
-      });
+      for (const { $from, $to } of ranges) {
+        state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+          if (!node.isTextblock && !node.isLeaf) {
+            return true;
+          }
 
-      if (checkboxes.length === 0) {
+          // Only the closest item owns this content, not the items it is nested in
+          const item = findParentNodeClosestToPos(
+            state.doc.resolve(pos),
+            (parent) => parent.type === type
+          );
+          if (item) {
+            checkboxes.set(item.pos, item.node);
+          }
+          return false;
+        });
+      }
+
+      if (checkboxes.size === 0) {
         return false;
       }
 
       // If any are checked, uncheck all; otherwise check all
-      const anyChecked = checkboxes.some((cb) => cb.node.attrs.checked);
-      const newCheckedState = !anyChecked;
+      const anyChecked = [...checkboxes.values()].some(
+        (node) => node.attrs.checked
+      );
 
       if (dispatch) {
-        let tr = state.tr;
-        // Apply in reverse order to preserve positions
-        for (let i = checkboxes.length - 1; i >= 0; i--) {
-          const { pos, node } = checkboxes[i];
-          tr = tr.setNodeMarkup(pos, undefined, {
+        const { tr } = state;
+        checkboxes.forEach((node, pos) => {
+          tr.setNodeMarkup(pos, undefined, {
             ...node.attrs,
-            checked: newCheckedState,
+            checked: !anyChecked,
           });
-        }
+        });
         dispatch(tr);
       }
       return true;
