@@ -25,10 +25,10 @@ import {
  * @param patch The location fields to override.
  * @returns A location descriptor suitable for history.push or history.replace.
  */
-export function patchLocation(
-  location: Location,
-  patch: LocationDescriptorObject
-): LocationDescriptorObject {
+export function patchLocation<S = LocationState>(
+  location: Location<S>,
+  patch: LocationDescriptorObject<S>
+): LocationDescriptorObject<S> {
   const { pathname, search, hash, state } = location;
   return { pathname, search, hash, state, ...patch };
 }

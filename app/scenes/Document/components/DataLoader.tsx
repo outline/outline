@@ -48,7 +48,7 @@ type Params = {
 type LocationState = {
   /** The document title, if preloaded */
   title?: string;
-  restore?: boolean;
+  restore?: number;
   revisionId?: string;
 };
 

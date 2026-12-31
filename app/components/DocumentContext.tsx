@@ -50,6 +50,10 @@ class DocumentContext {
   @observable
   hasLocalPersistence = true;
 
+  /** Whether the editor has loaded the local and server state, stays true when offline */
+  @observable
+  hasSyncedOnce = false;
+
   constructor() {
     makeObservable(this);
   }
@@ -112,6 +116,11 @@ class DocumentContext {
   ) => {
     this.hasUnsyncedChanges = hasUnsyncedChanges;
     this.hasLocalPersistence = hasLocalPersistence;
+  };
+
+  @action
+  setSyncedOnce = (hasSyncedOnce: boolean) => {
+    this.hasSyncedOnce = hasSyncedOnce;
   };
 
   @action
