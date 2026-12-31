@@ -14013,10 +14013,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nodemailer@npm:10.6.10, nodemailer@npm:^10.6.10":
+"nodemailer@npm:10.6.10":
   version: 10.6.10
   resolution: "nodemailer@npm:10.6.10"
   checksum: 10c0/ae9cc41dffb29615d6ba94500deb4d2625697b2295e066f64b4736e2e7536eca39b0cd1b5559d7ed1bc042a23aa87bd1f77bbc885a041afaad902fea1b61cbd0
+  languageName: node
+  linkType: hard
+
+"nodemailer@npm:^10.6.11":
+  version: 10.6.11
+  resolution: "nodemailer@npm:10.6.11"
+  checksum: 10c0/fca1dc65f548424ec09698e9ba311b40c16537563193c0c58bb65239984a8f9d52955fdf220be703b277f3b364d8ab88bb8cd8e73f2ba9849f03b935e40fe4f0
   languageName: node
   linkType: hard
 
@@ -14476,7 +14483,7 @@ __metadata:
     mobx-utils: "npm:^6.1.1"
     msw: "npm:^2.15.0"
     node-fetch: "npm:2.7.0"
-    nodemailer: "npm:^10.6.10"
+    nodemailer: "npm:^10.6.11"
     octokit: "npm:^5.0.7"
     outline-icons: "npm:^4.9.0"
     oxfmt: "npm:0.83.0"
