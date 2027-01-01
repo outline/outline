@@ -1,11 +1,16 @@
 // @vitest-isolate true
 import path from "node:path";
 import fs from "fs-extra";
+import { Node } from "prosemirror-model";
+import * as Y from "yjs";
+import { yDocToProsemirrorJSON } from "y-prosemirror";
+import { MentionType } from "@shared/types";
 import { errToString } from "@shared/utils/error";
 import { createContext } from "@server/context";
+import { schema } from "@server/editor";
 import Attachment from "@server/models/Attachment";
 import { sequelize } from "@server/storage/database";
-import { buildUser } from "@server/test/factories";
+import { buildDocument, buildUser } from "@server/test/factories";
 import { buildZip } from "@server/test/support";
 import documentImporter from "./documentImporter";
 
@@ -38,6 +43,42 @@ describe("documentImporter", () => {
     expect(response.text).toContain("This is a test document for images");
     expect(response.text).toContain("![](/api/attachments.redirect?id=");
     expect(response.title).toEqual("images");
+  });
+
+  it("should convert links to workspace documents into document mentions", async () => {
+    const user = await buildUser();
+    const target = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      title: "Roadmap",
+    });
+
+    const response = await sequelize.transaction((transaction) =>
+      documentImporter({
+        user,
+        mimeType: "text/markdown",
+        fileName: "Note.md",
+        content: `# Note\n\n@[Roadmap](${user.team.url}${target.path})`,
+        ctx: createContext({ user, transaction }),
+      })
+    );
+
+    expect(response.text).toContain(`/doc/${target.id}`);
+    expect(response.text).not.toContain(target.path);
+
+    const ydoc = new Y.Doc();
+    Y.applyUpdate(ydoc, response.state);
+    const stateDoc = Node.fromJSON(
+      schema,
+      yDocToProsemirrorJSON(ydoc, "default")
+    );
+    const stateMentions: string[] = [];
+    stateDoc.descendants((node) => {
+      if (node.type.name === "mention") {
+        stateMentions.push(node.attrs.type);
+      }
+    });
+    expect(stateMentions).toEqual([MentionType.Document]);
   });
 
   it("should convert a TextPack bundle to markdown and turn its assets into attachments", async () => {

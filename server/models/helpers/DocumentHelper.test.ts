@@ -554,7 +554,7 @@ describe("DocumentHelper", () => {
         .filter((line) => line.startsWith(" ") || line.startsWith("+"))
         .map((line) => line.slice(1))
         .join("\n");
-      const patched = DocumentHelper.applyMarkdownToDocument(
+      const patched = await DocumentHelper.applyMarkdownToDocument(
         after,
         "\n\\\nFour",
         TextEditMode.Patch,
@@ -612,7 +612,7 @@ describe("DocumentHelper", () => {
       const markdown = await DocumentHelper.toMarkdown(document, {
         includeTitle: false,
       });
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         markdown,
         TextEditMode.Replace
@@ -828,7 +828,7 @@ describe("DocumentHelper", () => {
 
     it("should merge prepended text into the first paragraph", async () => {
       const document = await buildDocument({ text: "Existing" });
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "x",
         TextEditMode.Prepend
@@ -838,7 +838,7 @@ describe("DocumentHelper", () => {
 
     it("should merge prepended text that ends with spaces", async () => {
       const document = await buildDocument({ text: "Existing" });
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "x  ",
         TextEditMode.Prepend
@@ -848,7 +848,7 @@ describe("DocumentHelper", () => {
 
     it("should not merge prepended text when trailing whitespace has a newline", async () => {
       const document = await buildDocument({ text: "Existing" });
-      const result = DocumentHelper.applyMarkdownToDocument(
+      const result = await DocumentHelper.applyMarkdownToDocument(
         document,
         "x \n ",
         TextEditMode.Prepend

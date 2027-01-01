@@ -1,3 +1,5 @@
+import { MentionType } from "@shared/types";
+import { Document } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import {
@@ -24,6 +26,65 @@ describe("documentCreator", () => {
     await document.reload();
     expect(DocumentHelper.parseMentions(document)).toEqual([
       expect.objectContaining({ modelId: mentioned.id, actorId: user.id }),
+    ]);
+  });
+
+  it("should convert links to workspace documents into document mentions", async () => {
+    const user = await buildUser();
+    const target = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      title: "Roadmap",
+    });
+
+    const document = await withContext(user, (ctx) =>
+      documentCreator(ctx, {
+        title: "Source",
+        text: `@[Roadmap](${user.team.url}${target.path})`,
+      })
+    );
+    const loaded = await Document.findByPk(document.id, {
+      includeState: true,
+      rejectOnEmpty: true,
+    });
+
+    expect(DocumentHelper.parseMentions(loaded)).toEqual([
+      expect.objectContaining({
+        type: MentionType.Document,
+        modelId: target.id,
+      }),
+    ]);
+    expect(loaded.text).toContain(`/doc/${target.id}`);
+    expect(loaded.text).not.toContain(target.path);
+  });
+
+  it("should convert links to workspace documents when content is provided", async () => {
+    const user = await buildUser();
+    const target = await buildDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      title: "Roadmap",
+    });
+    const content = ProsemirrorHelper.toProsemirror(
+      `@[Roadmap](${user.team.url}${target.path})`
+    ).toJSON();
+
+    const document = await withContext(user, (ctx) =>
+      documentCreator(ctx, {
+        title: "Source",
+        content,
+      })
+    );
+    const loaded = await Document.findByPk(document.id, {
+      includeState: true,
+      rejectOnEmpty: true,
+    });
+
+    expect(DocumentHelper.parseMentions(loaded)).toEqual([
+      expect.objectContaining({
+        type: MentionType.Document,
+        modelId: target.id,
+      }),
     ]);
   });
 
