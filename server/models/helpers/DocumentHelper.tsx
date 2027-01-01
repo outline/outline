@@ -9,6 +9,7 @@ import {
   type ExtendedChange,
 } from "@shared/editor/lib/ChangesetHelper";
 import { HeadingSlugger } from "@shared/editor/lib/headingToSlug";
+import type { BlockMapEntry } from "@shared/editor/lib/markdown/serializer";
 import textBetween from "@shared/editor/lib/textBetween";
 import { withTrailingNode } from "@shared/editor/lib/trailingNode";
 import type { NavigationNode, ProsemirrorData } from "@shared/types";
@@ -805,9 +806,18 @@ export class DocumentHelper {
       };
 
       const surgicalResult =
-        affected.length === 1
+        (!text.trim()
+          ? DocumentHelper.tryDeleteBlocks(
+              existingDoc,
+              blockMap,
+              markdown,
+              matchIndex,
+              findText
+            )
+          : undefined) ??
+        (affected.length === 1
           ? DocumentHelper.trySurgicalPatch(existingDoc, pmFrom, pmTo, patch)
-          : undefined;
+          : undefined);
 
       if (surgicalResult) {
         doc = surgicalResult;
@@ -826,6 +836,11 @@ export class DocumentHelper {
         const before = existingDoc.content.cut(0, pmFrom);
         const after = existingDoc.content.cut(pmTo);
         doc = existingDoc.copy(before.append(newContent.content).append(after));
+      }
+
+      // A document must have at least one block.
+      if (!doc.childCount) {
+        doc = doc.copy(Fragment.from(schema.nodes.paragraph.create()));
       }
     } else if (editMode === TextEditMode.Append) {
       const existingDoc = DocumentHelper.toProsemirror(document);
@@ -931,6 +946,55 @@ export class DocumentHelper {
   }
 
   /**
+   * Delete the top-level blocks whose Markdown is exactly covered by a match,
+   * with or without the blank lines around them.
+   *
+   * @param existingDoc The full ProseMirror document.
+   * @param blockMap The position of each top-level block in the markdown.
+   * @param markdown The full document markdown string.
+   * @param matchIndex Start of the match in the markdown.
+   * @param findText The matched markdown.
+   * @returns A new document Node, or undefined if a block is partly covered.
+   */
+  private static tryDeleteBlocks(
+    existingDoc: Node,
+    blockMap: BlockMapEntry[],
+    markdown: string,
+    matchIndex: number,
+    findText: string
+  ): Node | undefined {
+    const trimmedRange = (from: number, to: number) => {
+      const md = markdown.slice(from, to);
+      return {
+        from: from + md.length - md.replace(/^\n+/, "").length,
+        to: from + md.replace(/\n+$/, "").length,
+      };
+    };
+
+    const match = trimmedRange(matchIndex, matchIndex + findText.length);
+    const blocks = blockMap
+      .map((block) => ({
+        ...block,
+        md: trimmedRange(block.mdFrom, block.mdTo),
+      }))
+      .filter(({ md }) => md.to > match.from && md.from < match.to);
+
+    if (
+      !blocks.length ||
+      blocks[0].md.from !== match.from ||
+      blocks[blocks.length - 1].md.to !== match.to
+    ) {
+      return undefined;
+    }
+
+    return existingDoc.copy(
+      existingDoc.content
+        .cut(0, blocks[0].pmFrom)
+        .append(existingDoc.content.cut(blocks[blocks.length - 1].pmTo))
+    );
+  }
+
+  /**
    * Attempt a surgical patch on a single affected top-level block. For
    * textblocks this does an inline replacement. For container nodes (lists,
    * blockquotes, etc.) it re-parses the container markdown with the
@@ -970,8 +1034,8 @@ export class DocumentHelper {
    * replacement. For container nodes, re-parses the container markdown with
    * the modification applied and preserves rich content in unchanged
    * children. The replacement may split the container or introduce blocks
-   * that cannot live inside it, so the result is a fragment of one or more
-   * top-level blocks.
+   * that cannot live inside it, so the result is a fragment of zero or
+   * more top-level blocks.
    *
    * @param node The node to patch.
    * @param patch The patch context.
@@ -983,7 +1047,15 @@ export class DocumentHelper {
   ): Fragment | undefined {
     if (node.isTextblock) {
       const patched = DocumentHelper.tryInlinePatch(node, patch);
-      return patched ? Fragment.from(patched) : undefined;
+      if (!patched) {
+        return undefined;
+      }
+
+      // Drop a paragraph left blank, its formatting syntax can be outside the match.
+      const isBlank =
+        patched.type === schema.nodes.paragraph &&
+        patched.content.content.every((child) => !(child.text ?? "-").trim());
+      return isBlank ? Fragment.empty : Fragment.from(patched);
     }
 
     const {

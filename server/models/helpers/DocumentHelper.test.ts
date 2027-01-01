@@ -5,6 +5,7 @@ import { ChangesetHelper } from "@shared/editor/lib/ChangesetHelper";
 import { EditorStyleHelper } from "@shared/editor/styles/EditorStyleHelper";
 import type { ProsemirrorData } from "@shared/types";
 import { HeadingPrefixStyle, TextEditMode } from "@shared/types";
+import { parser } from "@server/editor";
 import { DocumentHelper } from "./DocumentHelper";
 import { ProsemirrorHelper } from "./ProsemirrorHelper";
 
@@ -946,6 +947,82 @@ describe("DocumentHelper", () => {
 
       expect(removed.text).toBe("Beta");
       expect(merged.text).toBe("Prefix Beta");
+    });
+
+    it.each([
+      ["paragraph", "Gone", "Gone"],
+      ["paragraph with the separator before it", "Gone", "\n\nGone"],
+      ["paragraph with the separator after it", "Gone", "Gone\n\n"],
+      ["paragraph matched inside its formatting", "**Gone**", "Gone"],
+      ["heading", "## Gone", "## Gone"],
+      ["only item of a list", "* Gone", "* Gone"],
+      ["run of blocks", "## Gone\n\nAlso gone", "## Gone\n\nAlso gone"],
+    ])(
+      "should remove a deleted %s and keep its neighbors",
+      async (_name, text, findText) => {
+        const neighbor = (value: string) => ({
+          type: "paragraph",
+          content: [{ type: "text", text: value, marks: [comment] }],
+        });
+        const content = [
+          neighbor("Before"),
+          ...parser.parse(text).toJSON().content,
+          neighbor("After"),
+        ];
+        const result = DocumentHelper.applyMarkdownToDocument(
+          await buildDocument({ content: { type: "doc", content } }),
+          "",
+          TextEditMode.Patch,
+          findText
+        );
+        expect(result.content?.content).toEqual([
+          neighbor("Before"),
+          neighbor("After"),
+        ]);
+      }
+    );
+
+    it.each([
+      ["the first paragraph", "Gone\n\nKeep", "Keep"],
+      ["the last paragraph", "Keep\n\nGone", "Keep"],
+      ["the only paragraph", "Gone", "\\\n"],
+      [
+        "a paragraph next to an empty one",
+        "A\n\n\\\n\nGone\n\nB",
+        "A\n\n\\\nB",
+      ],
+      ["the only paragraph in a quote", "> Gone\n\nB", "> \\\n\nB"],
+      [
+        "the only paragraph in a notice",
+        ":::info\nGone\n:::",
+        "\n:::info\n\\\n:::",
+      ],
+      [
+        "the text of a table cell",
+        "| A    | B |\n|------|---|\n| Gone | C |",
+        "\n| A   | B   |\n|-----|-----|\n|     | C   |\n",
+      ],
+    ])(
+      "should leave a valid document when deleting %s",
+      async (_name, text, expected) => {
+        const result = DocumentHelper.applyMarkdownToDocument(
+          await buildDocument({ text }),
+          "",
+          TextEditMode.Patch,
+          "Gone"
+        );
+        DocumentHelper.toProsemirror(result).check();
+        expect(result.text).toBe(expected);
+      }
+    );
+
+    it("should keep an image when the text next to it is deleted", async () => {
+      const paragraph = await patchParagraph(
+        [{ type: "text", text: "Gone" }, image],
+        "Gone",
+        ""
+      );
+      expect(paragraph).toMatchObject([image]);
     });
 
     it("should change the block type when findText ends with a newline", async () => {
