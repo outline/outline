@@ -1,4 +1,4 @@
-import documentStateFlattener from "@server/commands/documentStateFlattener";
+import FlattenDocumentStateTask from "@server/queues/tasks/FlattenDocumentStateTask";
 import type { DocumentEvent, Event } from "@server/types";
 import BaseProcessor from "./BaseProcessor";
 
@@ -17,10 +17,10 @@ export default class DocumentStateProcessor extends BaseProcessor {
       return;
     }
 
-    await documentStateFlattener({
+    await new FlattenDocumentStateTask().schedule({
       documentId: event.documentId,
       actorId: event.actorId,
-      since: new Date(event.createdAt),
+      since: event.createdAt,
     });
   }
 }

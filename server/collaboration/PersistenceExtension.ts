@@ -316,7 +316,7 @@ export default class PersistenceExtension implements Extension {
 
     await new FlattenDocumentStateTask().scheduleOptional(
       { documentId, actorId: context.user.id },
-      { delay: Minute.ms }
+      { delay: Minute.ms, backoff: { type: "exponential", delay: Minute.ms } }
     );
   }
 }

@@ -1,4 +1,4 @@
-import { QueryTypes } from "sequelize";
+import { Op, QueryTypes, fn, col, where } from "sequelize";
 import { toError } from "@shared/utils/error";
 import { APIUpdateExtension } from "@server/collaboration/APIUpdateExtension";
 import { collaborationSessionExists } from "@server/collaboration/sessions";
@@ -6,6 +6,7 @@ import Logger from "@server/logging/Logger";
 import { Document } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import { sequelize } from "@server/storage/database";
+import { LockHelper } from "@server/storage/LockHelper";
 
 interface Props {
   /** The document ID to flatten. */
@@ -33,7 +34,7 @@ export default async function documentStateFlattener({
 }: Props): Promise<boolean> {
   // Read only the length first, most documents are far below the threshold.
   const [row] = await sequelize.query<{ length: number | null }>(
-    `SELECT octet_length(state) AS length FROM documents WHERE id = :documentId`,
+    stateLengthQuery,
     { replacements: { documentId }, type: QueryTypes.SELECT }
   );
   if (!row?.length || row.length <= flattenStateLength) {
@@ -41,9 +42,24 @@ export default async function documentStateFlattener({
   }
 
   const flattened = await sequelize.transaction(async (transaction) => {
+    // Hold a database-scoped admission lock for the complete rebuild. Unlike
+    // a lease, this cannot expire while synchronous conversion blocks the JS
+    // event loop, and it is automatically released on commit or rollback.
+    await LockHelper.acquire(
+      sequelize,
+      flattenLockName,
+      transaction,
+      flattenLockTimeout
+    );
+
     const document = await Document.unscoped().findOne({
       attributes: ["id", "state", "stateGeneration", "updatedAt"],
-      where: { id: documentId },
+      where: {
+        id: documentId,
+        [Op.and]: where(fn("octet_length", col("state")), {
+          [Op.gt]: flattenStateLength,
+        }),
+      },
       lock: transaction.LOCK.NO_KEY_UPDATE,
       transaction,
     });
@@ -103,3 +119,12 @@ const flattenMinFractionSaved = 0.2;
 
 /** The minimum number of bytes that the new state must save. */
 const flattenMinBytesSaved = 1_000;
+
+/** The PostgreSQL advisory lock shared by all idle Flatten workers. */
+const flattenLockName = "document-state-flattener";
+
+/** Keep admission waits below the 30 second queue health interval. */
+const flattenLockTimeout = 15_000;
+
+/** Returns the persisted byte length without loading the collaborative state. */
+const stateLengthQuery = `SELECT octet_length(state) AS length FROM documents WHERE id = :documentId`;

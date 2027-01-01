@@ -1,3 +1,4 @@
+import { QueryTypes } from "sequelize";
 import { sleep } from "@shared/utils/timers";
 import { sequelize } from "./database";
 import { LockHelper } from "./LockHelper";
@@ -57,6 +58,55 @@ describe("LockHelper", () => {
       await expect(
         LockHelper.acquire(sequelize, "limit:four")
       ).resolves.toBeUndefined();
+    });
+
+    it("should time out while another transaction holds the lock", async () => {
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let acquired = false;
+
+      const first = sequelize.transaction(async (transaction) => {
+        await LockHelper.acquire(sequelize, "limit:timeout", transaction);
+        acquired = true;
+        await held;
+      });
+
+      while (!acquired) {
+        await sleep(10);
+      }
+
+      try {
+        await expect(
+          sequelize.transaction((transaction) =>
+            LockHelper.acquire(sequelize, "limit:timeout", transaction, 100)
+          )
+        ).rejects.toThrow(/lock timeout/);
+      } finally {
+        release();
+        await first;
+      }
+    });
+
+    it("should restore the previous lock timeout after acquisition", async () => {
+      await sequelize.transaction(async (transaction) => {
+        await sequelize.query("SET LOCAL lock_timeout = '7s'", {
+          type: QueryTypes.RAW,
+          transaction,
+        });
+
+        await LockHelper.acquire(sequelize, "limit:restore", transaction, 100);
+
+        const [setting] = await sequelize.query<{ lockTimeout: string }>(
+          `SELECT current_setting('lock_timeout') AS "lockTimeout"`,
+          {
+            type: QueryTypes.SELECT,
+            transaction,
+          }
+        );
+        expect(setting?.lockTimeout).toBe("7s");
+      });
     });
   });
 
