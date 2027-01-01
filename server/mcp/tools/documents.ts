@@ -239,7 +239,8 @@ export function documentTools(server: McpServer, scopes: string[]) {
                   matchedDocuments
                 ),
                 getPublicShareUrlsForDocuments(
-                  user.team,
+                  user,
+                  scopes,
                   matchedDocuments.map((doc) => doc.id)
                 ),
 
@@ -339,7 +340,8 @@ export function documentTools(server: McpServer, scopes: string[]) {
             const [breadcrumbs, shareUrls] = await Promise.all([
               getBreadcrumbsForDocuments(buildAPIContext(extra), documents),
               getPublicShareUrlsForDocuments(
-                user.team,
+                user,
+                scopes,
                 documents.map((document) => document.id)
               ),
             ]);
@@ -900,7 +902,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
                 includeUpdatedAt: true,
               }),
               getDocumentBreadcrumb(updated, user),
-              getPublicShareUrlForDocument(user.team, updated.id),
+              getPublicShareUrlForDocument(user, scopes, updated.id),
             ]);
           return {
             content: [

@@ -181,7 +181,7 @@ export async function loadShareWithParent({
     authorize(user, "read", share);
 
     if (collectionId) {
-      authorize(user, "read", share.collection);
+      authorize(user, "readDocument", share.collection);
     }
 
     return { share, parentShare: null };
@@ -227,11 +227,11 @@ export async function loadShareWithParent({
       }),
     ]);
 
-    // prefer collection share if it exists and user has read access.
+    // prefer collection share if it exists and user has access to its documents.
     if (
       collectionShare &&
       can(user, "read", collectionShare) &&
-      can(user, "read", collectionShare.collection)
+      can(user, "readDocument", collectionShare.collection)
     ) {
       parentShare = collectionShare;
     } else if (parentDocIds.length) {

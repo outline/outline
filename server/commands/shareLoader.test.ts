@@ -3,6 +3,7 @@ import { addDays, subDays } from "date-fns";
 import { DocumentPermission } from "@shared/types";
 import { UserMembership } from "@server/models";
 import {
+  buildAdmin,
   buildCollection,
   buildDocument,
   buildShare,
@@ -104,6 +105,25 @@ describe("shareLoader", () => {
 
       expect(result.share?.id).toEqual(share.id);
       expect(result.parentShare).toBeNull();
+    });
+
+    it("should not return the share of a private collection to an admin without membership", async () => {
+      const user = await buildUser();
+      const admin = await buildAdmin({ teamId: user.teamId });
+      const collection = await buildCollection({
+        permission: null,
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      await buildShare({
+        userId: user.id,
+        teamId: user.teamId,
+        collectionId: collection.id,
+      });
+
+      await expect(
+        loadShareWithParent({ collectionId: collection.id, user: admin })
+      ).rejects.toThrow("Authorization error");
     });
 
     it("should throw error when the requested collection is not part of the share", async () => {
@@ -279,6 +299,39 @@ describe("shareLoader", () => {
 
       expect(result.share?.id).toEqual(share.id);
       expect(result.parentShare).toBeNull();
+    });
+
+    it("should not return parent collection share to an admin without membership", async () => {
+      const user = await buildUser();
+      const admin = await buildAdmin({ teamId: user.teamId });
+      const collection = await buildCollection({
+        permission: null,
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const document = await buildDocument({
+        collectionId: collection.id,
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      await UserMembership.create({
+        userId: admin.id,
+        documentId: document.id,
+        permission: DocumentPermission.Read,
+        createdById: user.id,
+      });
+      await buildShare({
+        userId: user.id,
+        teamId: user.teamId,
+        collectionId: collection.id,
+      });
+
+      const result = await loadShareWithParent({
+        documentId: document.id,
+        user: admin,
+      });
+
+      expect(result.parentShare?.id).toBeUndefined();
     });
 
     it("should not return an expired parentShare", async () => {

@@ -13,6 +13,8 @@ import {
   buildCollection,
   buildDocument,
   buildDraftDocument,
+  buildGuestUser,
+  buildShare,
   buildTemplate,
   buildOAuthAuthentication,
   buildGroup,
@@ -23,6 +25,7 @@ import {
   Document,
   GroupMembership,
   SearchQuery,
+  type User,
   UserMembership,
 } from "@server/models";
 import { SearchQuerySource } from "@server/models/SearchQuery";
@@ -37,6 +40,99 @@ import {
 const server = getTestServer();
 
 describe("list_documents", () => {
+  describe("shareUrl", () => {
+    const buildSharedDocument = async () => {
+      const author = await buildUser();
+      const collection = await buildCollection({
+        teamId: author.teamId,
+        userId: author.id,
+      });
+      const document = await buildDocument({
+        teamId: author.teamId,
+        userId: author.id,
+        collectionId: collection.id,
+        title: "Shareable",
+      });
+      const share = await buildShare({
+        teamId: author.teamId,
+        userId: author.id,
+        documentId: document.id,
+      });
+      return { author, collection, document, share };
+    };
+
+    // Covers the recent, full-text and exact match paths.
+    const listShareUrls = async (accessToken: string, document: Document) => {
+      const responses = await Promise.all(
+        [{}, { query: "Shareable" }, { query: document.urlId }].map((args) =>
+          callMcpTool(server, accessToken, "list_documents", args)
+        )
+      );
+      return responses.map((res) => {
+        const match = parseMcpListContent<{
+          document: { id: string };
+          shareUrl?: string;
+        }>(res?.result?.content).find(
+          (item) => item.document.id === document.id
+        );
+        expect(match).toBeDefined();
+        return match?.shareUrl;
+      });
+    };
+
+    it("is returned to a member", async () => {
+      const { author, document, share } = await buildSharedDocument();
+      const { accessToken } = await buildOAuthUser({ teamId: author.teamId });
+
+      const shareUrls = await listShareUrls(accessToken, document);
+
+      expect(shareUrls).toEqual(
+        Array(3).fill(expect.stringContaining(`/s/${share.id}`))
+      );
+    });
+
+    it("is omitted for guests", async () => {
+      const { author, document } = await buildSharedDocument();
+      const guest = await buildGuestUser({ teamId: author.teamId });
+      await UserMembership.create({
+        userId: guest.id,
+        documentId: document.id,
+        permission: DocumentPermission.Read,
+        createdById: author.id,
+      });
+      const auth = await buildOAuthAuthentication({
+        user: guest,
+        scope: [Scope.Read],
+      });
+
+      expect(await listShareUrls(auth.accessToken!, document)).toEqual(
+        Array(3).fill(undefined)
+      );
+    });
+
+    it("is omitted when the token lacks share scope", async () => {
+      const { author, document } = await buildSharedDocument();
+      const auth = await buildOAuthAuthentication({
+        user: author,
+        scope: ["documents:read"],
+      });
+
+      expect(await listShareUrls(auth.accessToken!, document)).toEqual(
+        Array(3).fill(undefined)
+      );
+    });
+
+    it("is omitted when sharing is disabled for the collection", async () => {
+      const { author, collection, document } = await buildSharedDocument();
+      await collection.update({ sharing: false });
+      const { accessToken } = await buildOAuthUser({ teamId: author.teamId });
+
+      expect(await listShareUrls(accessToken, document)).toEqual(
+        Array(3).fill(undefined)
+      );
+    });
+  });
+
   it("returns recent documents", async () => {
     const { user, accessToken } = await buildOAuthUser();
     const collection = await buildCollection({
@@ -882,6 +978,45 @@ describe("create_document", () => {
 });
 
 describe("update_document", () => {
+  it("only returns shareUrl to users and tokens that can read shares", async () => {
+    const author = await buildUser();
+    const document = await buildDocument({
+      teamId: author.teamId,
+      userId: author.id,
+    });
+    const share = await buildShare({
+      teamId: author.teamId,
+      userId: author.id,
+      documentId: document.id,
+    });
+    const guest = await buildGuestUser({ teamId: author.teamId });
+    await UserMembership.create({
+      userId: guest.id,
+      documentId: document.id,
+      permission: DocumentPermission.ReadWrite,
+      createdById: author.id,
+    });
+
+    const updateAs = async (user: User, scope: string[]) => {
+      const auth = await buildOAuthAuthentication({ user, scope });
+      const res = await callMcpTool(
+        server,
+        auth.accessToken!,
+        "update_document",
+        { id: document.id, title: faker.lorem.words(4), includeContent: true }
+      );
+      const metadata = JSON.parse(res?.result?.content?.[0]?.text ?? "{}");
+      expect(metadata.document.id).toEqual(document.id);
+      return metadata.shareUrl;
+    };
+
+    expect(await updateAs(author, [Scope.Read, Scope.Write])).toContain(
+      `/s/${share.id}`
+    );
+    expect(await updateAs(author, ["documents:write"])).toBeUndefined();
+    expect(await updateAs(guest, [Scope.Read, Scope.Write])).toBeUndefined();
+  });
+
   it("requires the unpublish scope to unpublish a document", async () => {
     const user = await buildUser();
     const document = await buildDocument({
