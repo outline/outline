@@ -267,7 +267,7 @@ function CommentThread({
               highlightedText={index === 0 ? highlightedText : undefined}
               comment={comment}
               onDelete={editor?.removeComment}
-              onUpdate={editor?.updateComment}
+              onUpdate={can.update ? editor?.updateComment : undefined}
               key={comment.id}
               firstOfThread={index === 0}
               lastOfThread={index === commentsInThread.length - 1 && !draft}

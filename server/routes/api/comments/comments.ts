@@ -3,6 +3,7 @@ import { difference } from "es-toolkit/compat";
 import { v4 as uuidv4 } from "uuid";
 import { MentionType, IconType } from "@shared/types";
 import { determineIconType } from "@shared/utils/icon";
+import commentResolver from "@server/commands/commentResolver";
 import { commentParser } from "@server/editor";
 import auth from "@server/middlewares/authentication";
 import { commentingEnabled } from "@server/middlewares/feature";
@@ -355,14 +356,7 @@ router.post(
         of: Comment,
       },
     });
-    const document = await Document.findByPkWithCtx(ctx, comment.documentId, {
-      includeContent: false,
-    });
-    authorize(user, "resolve", comment);
-    authorize(user, "update", document);
-
-    comment.resolve(user);
-    await comment.saveWithCtx(ctx, { silent: true });
+    await commentResolver(ctx, comment, true);
 
     ctx.body = {
       data: presentComment(comment),
@@ -390,14 +384,7 @@ router.post(
         of: Comment,
       },
     });
-    const document = await Document.findByPkWithCtx(ctx, comment.documentId, {
-      includeContent: false,
-    });
-    authorize(user, "unresolve", comment);
-    authorize(user, "update", document);
-
-    comment.unresolve();
-    await comment.saveWithCtx(ctx, { silent: true });
+    await commentResolver(ctx, comment, false);
 
     ctx.body = {
       data: presentComment(comment),
