@@ -19,6 +19,7 @@ export enum IntegrationService {
   Diagrams = "diagrams",
   Grist = "grist",
   Slack = "slack",
+  Discord = "discord",
   GoogleAnalytics = "google-analytics",
   Matomo = "matomo",
   Umami = "umami",
@@ -58,12 +59,13 @@ export const ImportableIntegrationService = {
 /** Integration services that are chat platforms. */
 export type ChatIntegrationService = Extract<
   IntegrationService,
-  IntegrationService.Slack
+  IntegrationService.Slack | IntegrationService.Discord
 >;
 
 /** Runtime values of `ChatIntegrationService`. */
 export const ChatIntegrationService = {
   Slack: IntegrationService.Slack,
+  Discord: IntegrationService.Discord,
 } as const;
 
 /** A link between an Outline user and a user on a chat platform. */

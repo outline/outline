@@ -108,7 +108,7 @@ export type ChatRequest<TTarget> =
   | {
       /** A verification request from the platform, answered with the body. */
       type: "handshake";
-      body: Record<string, string>;
+      body: Record<string, unknown>;
     };
 
 /** The result of handling an event. */
