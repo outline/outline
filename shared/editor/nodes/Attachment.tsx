@@ -314,7 +314,8 @@ export default class Attachment extends Node {
   toMarkdown(state: MarkdownSerializerState, node: ProsemirrorNode) {
     // Separate writes, so that a list or quote delimiter also prefixes the opener.
     state.write("\n");
-    state.write(`[${node.attrs.title} ${node.attrs.size}](${node.attrs.href})`);
+    const text = `${node.attrs.title ?? ""} ${node.attrs.size}`;
+    state.write(`[${state.esc(text, false, "linkText")}](${node.attrs.href})`);
     state.closeBlock(node);
   }
 

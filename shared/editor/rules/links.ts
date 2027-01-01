@@ -65,7 +65,15 @@ export default function linksToNodes(md: MarkdownIt) {
           // of hey, we found a link – lets check to see if it should be
           // converted to a file attachment
           if (insideLink && isAttachment(insideLink)) {
-            const { content } = current;
+            // Escapes and marks split the link text into several tokens.
+            let content = "";
+            for (const child of tokenChildren.slice(j)) {
+              if (isLinkClose(child)) {
+                break;
+              }
+              content += child.content;
+            }
+
             const parts = content.split(" ");
             const size = parts.pop();
             const title = parts.join(" ");
@@ -76,7 +84,11 @@ export default function linksToNodes(md: MarkdownIt) {
               token.attrSet("src", insideLink.attrGet("href") || "");
               token.attrSet("width", size.split("x")[0] || "0");
               token.attrSet("height", size.split("x")[1] || "0");
-              token.attrSet("title", title);
+
+              // Only a size, without a space before it, means no caption.
+              if (parts.length) {
+                token.attrSet("title", title);
+              }
               tokens.splice(i - 1, 3, token);
             } else {
               // convert to attachment token

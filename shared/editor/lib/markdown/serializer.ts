@@ -601,16 +601,27 @@ export class MarkdownSerializerState {
   // Escape the given string so that it can safely appear in Markdown
   // content. If `startOfLine` is true, also escape characters that
   // has special meaning only at the start of the line.
-  esc(str = "", startOfLine, context: "text" | "imageAlt" = "text") {
+  esc(
+    str = "",
+    startOfLine,
+    context: "text" | "imageAlt" | "linkText" = "text"
+  ) {
     if (context === "imageAlt") {
       str = str.replace(/\n/g, "");
     }
     if (escapeCharsTest.test(str)) {
       str = str.replace(/[`*\\~]/g, "\\$&");
     }
+
+    // Link text that is read back as an attribute must not contain any marks. An
+    // underscore before a letter or digit cannot close one, so it is left alone.
+    if (context === "linkText") {
+      str = str.replace(/[[\]$]|[=!](?=[=!])|_(?![a-z\d])/gi, "\\$&");
+    }
+
     // Only escape an opening square bracket when the same line later contains a
     // `](`, meaning it could otherwise be parsed as an inline link or image
-    if (str.indexOf("](") !== -1) {
+    if (context !== "linkText" && str.indexOf("](") !== -1) {
       str = str
         .split("\n")
         .map((line) => {
@@ -632,6 +643,12 @@ export class MarkdownSerializerState {
       str = str.replace(/:([\w+-]+)(?=:)/g, (match, name) =>
         Object.hasOwn(nameToEmoji, name) || isUUID(name) ? "\\" + match : match
       );
+    }
+    if (context === "linkText") {
+      str = str
+        .replace(/</g, "&lt;")
+        .replace(/\n/g, "&#10;")
+        .replace(/\r/g, "&#13;");
     }
     if (startOfLine && startOfLineTest.test(str)) {
       str = str

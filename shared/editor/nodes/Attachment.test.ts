@@ -35,4 +35,16 @@ describe("Attachment node markdown round-trip", () => {
       expect(roundTripped.toJSON()).toEqual(doc.toJSON());
     }
   );
+
+  it("keeps a title that contains Markdown syntax", () => {
+    const doc = nodes.doc.create(null, [
+      nodes.attachment.create({
+        href: "/api/attachments.redirect?id=x",
+        title: "my *best* _file_ [1] \\ `a`\n$x$.pdf",
+        size: "12345",
+      }),
+    ]);
+    const roundTripped = parser.parse(serializer.serialize(doc));
+    expect(roundTripped.toJSON()).toEqual(doc.toJSON());
+  });
 });
