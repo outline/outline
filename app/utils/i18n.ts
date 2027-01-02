@@ -2,6 +2,7 @@ import i18n from "i18next";
 import backend from "i18next-http-backend";
 import { initReactI18next } from "react-i18next";
 import { languages } from "@shared/i18n";
+import { addPluralRules } from "@shared/i18n/plurals";
 import { unicodeCLDRtoBCP47, unicodeBCP47toCLDR } from "@shared/utils/date";
 import { isRTLLanguage } from "@shared/utils/rtl";
 import { cdnPath } from "@shared/utils/urls";
@@ -53,6 +54,8 @@ export function initI18n(defaultLanguage = "en_US") {
     .catch((err) => {
       Logger.error("Failed to initialize i18n", err);
     });
+
+  addPluralRules(i18n);
 
   return i18n;
 }
