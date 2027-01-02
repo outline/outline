@@ -81,6 +81,7 @@ import type { LightboxImage } from "@shared/editor/lib/Lightbox";
 import { LightboxImageFactory } from "@shared/editor/lib/Lightbox";
 import Lightbox from "~/components/Lightbox";
 import { anchorPlugin } from "@shared/editor/plugins/AnchorPlugin";
+import { CompositionCaretPlugin } from "@shared/editor/plugins/CompositionCaretPlugin";
 import { toastNotice } from "./toastNotice";
 
 export type Props = {
@@ -564,6 +565,7 @@ export class Editor extends React.PureComponent<
         class: EditorStyleHelper.dropCursor,
       }),
       gapCursor(),
+      new CompositionCaretPlugin(),
       inputRules({
         rules: this.inputRules,
       }),
